@@ -126,7 +126,7 @@ namespace GnollHackX
         public readonly ObjectDataItem ObjData = null;
         public readonly char HeadingGroupAccelerator;
         public readonly ulong Flags;
-        public int ItemStyle { get; set; }      /* add_extended_menu's info.style; the Hotbar slot with MENU_FLAGS_HOTBAR_SLOT */
+        public int ItemStyle { get; set; }      /* add_extended_menu's info.style; for a spell row the Hotbar slot and the school and level, laid out as GHSpellMenuParser.MenuStyle* */
         public readonly UInt64 Oid;
         public readonly UInt64 Mid;
         public readonly GlyphImageSource GlyphImageSource = new GlyphImageSource();
@@ -173,8 +173,12 @@ namespace GnollHackX
         public sbyte ObjClassType { get { return ObjData?.ClassType ?? -1; } }
         public bool IsLongTapOnly { get { return (Flags & (ulong)MenuFlags.MENU_FLAGS_LONG_TAP_ONLY) != 0; } }
         public bool IsListOnly { get { return (Flags & (ulong)MenuFlags.MENU_FLAGS_LIST_ONLY) != 0; } }
-        /* The spell's hotbar slot 1..24 from MENU_FLAGS_HOTBAR_SLOT and ItemStyle; 0 when the row has none */
-        public int HotbarSlot { get { return (Flags & (ulong)MenuFlags.MENU_FLAGS_HOTBAR_SLOT) != 0 ? GHSpellHotbar.NormalizeSlot(ItemStyle) : 0; } }
+        /* The spell's hotbar slot 1..24 from MENU_FLAGS_HOTBAR_SLOT and ItemStyle's low bits; 0 when the row has none */
+        public int HotbarSlot { get { return GHSpellMenuParser.GetMenuStyleHotbarSlot(ItemStyle, (Flags & (ulong)MenuFlags.MENU_FLAGS_HOTBAR_SLOT) != 0); } }
+        /* The spell's school index into GHSpellMenuParser.SchoolNames from MENU_FLAGS_USE_SPELL_MENU_DATA; -1 when unknown */
+        public int SpellSchool { get { return GHSpellMenuParser.GetMenuStyleSchool(ItemStyle, (Flags & (ulong)MenuFlags.MENU_FLAGS_USE_SPELL_MENU_DATA) != 0); } }
+        /* The spell's level, -1 for a minor cantrip, from MENU_FLAGS_USE_SPELL_MENU_DATA; int.MinValue when unknown */
+        public int SpellLevel { get { return GHSpellMenuParser.GetMenuStyleLevel(ItemStyle, (Flags & (ulong)MenuFlags.MENU_FLAGS_USE_SPELL_MENU_DATA) != 0); } }
         /* A tap, click, keyboard letter or the controller's A can select the row; a long tap needs only Identifier != 0 */
         public bool IsTapSelectable { get { return Identifier != 0 && !IsLongTapOnly; } }
 

@@ -316,7 +316,7 @@ namespace GnollHackX.Pages.Game
                     continue;
                 bool readable;
                 GHSpellInfo spell = GHSpellMenuParser.CreateSpellInfo(mi.Glyph, spellOff, mi.Identifier, mi.NHColor,
-                    mi.MainText, mi.SuffixText, mi.Suffix2Text, mi, out readable);
+                    mi.MainText, mi.SuffixText, mi.Suffix2Text, mi, mi.SpellSchool, mi.SpellLevel, out readable);
                 spell.Selectable = mi.IsTapSelectable;
                 spell.HotbarSlot = mi.HotbarSlot;
                 if (!readable && !_spellRadialUnreadableLogged)

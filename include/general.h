@@ -139,17 +139,25 @@ enum worm_tile_types
 #define MENU_FLAGS_MONOSPACE_FONT_REQUESTED     0x00000004
 #define MENU_FLAGS_COUNT_DISALLOWED             0x00000008
 #define MENU_FLAGS_USE_SKILL_MENU_DATA          0x00000010
-#define MENU_FLAGS_USE_SPELL_MENU_DATA          0x00000020
+#define MENU_FLAGS_USE_SPELL_MENU_DATA          0x00000020 /* the row's spell school and level are in info.style */
 #define MENU_FLAGS_ACTIVE                       0x00000040
 #define MENU_FLAGS_USE_COLOR_FOR_SUFFIXES       0x00000080
 #define MENU_FLAGS_USE_SPECIAL_SYMBOLS          0x00000100
 #define MENU_FLAGS_USE_NUM_ITEMS                0x00000200
 #define MENU_FLAGS_BUTTON_STYLE                 0x00000400
 #define MENU_FLAGS_AUTO_CLICK_OK                0x00000800
-#define MENU_FLAGS_HOTBAR_SLOT                  0x00001000 /* the row's spell is on the hotbar, in slot info.style */
+#define MENU_FLAGS_HOTBAR_SLOT                  0x00001000 /* the row's spell is on the hotbar, its slot in the low bits of info.style */
 #define MENU_FLAGS_RADIAL_ONLY                  0x00002000 /* only the gamepad radial shows this row */
 #define MENU_FLAGS_LONG_TAP_ONLY                0x00004000 /* only a long tap acts on the row; a tap is refused */
 #define MENU_FLAGS_LIST_ONLY                    0x00008000 /* no gamepad radial shows this row */
+
+/* info.style of a spell row: the hotbar slot with MENU_FLAGS_HOTBAR_SLOT; the school and level with
+   MENU_FLAGS_USE_SPELL_MENU_DATA */
+#define MENU_SPELL_STYLE_HOTBAR_SLOT_MASK       0x3F    /* slot 1..63; 0 none */
+#define MENU_SPELL_STYLE_SCHOOL_SHIFT           6
+#define MENU_SPELL_STYLE_SCHOOL_MASK            0x0F    /* skill - P_FIRST_SPELL + 1; 0 unknown */
+#define MENU_SPELL_STYLE_LEVEL_SHIFT            10
+#define MENU_SPELL_STYLE_LEVEL_MASK             0x0F    /* level + 2: minor cantrip -1 is 1; 0 unknown */
 
 /* mflags of start_menu_ex */
 #define GHMENU_START_FLAGS_NONE                 0x00000000UL

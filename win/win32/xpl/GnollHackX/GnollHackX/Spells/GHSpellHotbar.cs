@@ -52,6 +52,34 @@ namespace GnollHackX
 
         public static int SchoolCount { get { return SchoolNames.Length; } }
 
+        /* A spell row's info.style, as include/general.h lays it out (MENU_SPELL_STYLE_*): the Hotbar slot,
+           then school + 1 and level + 2, each 0 when unknown */
+        public const int MenuStyleHotbarSlotMask = 0x3F;
+        public const int MenuStyleSchoolShift = 6;
+        public const int MenuStyleSchoolMask = 0x0F;
+        public const int MenuStyleLevelShift = 10;
+        public const int MenuStyleLevelMask = 0x0F;
+
+        /* The slot 1..MaxSlots under MENU_FLAGS_HOTBAR_SLOT; 0 without it or out of range */
+        public static int GetMenuStyleHotbarSlot(int style, bool hasHotbarSlot)
+        {
+            return hasHotbarSlot ? GHSpellHotbar.NormalizeSlot(style & MenuStyleHotbarSlotMask) : 0;
+        }
+
+        /* The school 0..SchoolCount - 1 under MENU_FLAGS_USE_SPELL_MENU_DATA; -1 without it, unknown (0) or unused (13..15) */
+        public static int GetMenuStyleSchool(int style, bool hasSpellData)
+        {
+            int code = (style >> MenuStyleSchoolShift) & MenuStyleSchoolMask;
+            return hasSpellData && code >= 1 && code <= SchoolCount ? code - 1 : -1;
+        }
+
+        /* The level, -1 for a minor cantrip, under MENU_FLAGS_USE_SPELL_MENU_DATA; int.MinValue without it or unknown (0) */
+        public static int GetMenuStyleLevel(int style, bool hasSpellData)
+        {
+            int code = (style >> MenuStyleLevelShift) & MenuStyleLevelMask;
+            return hasSpellData && code != 0 ? code - 2 : int.MinValue;
+        }
+
         /* The school index of a symbol or mnemonic token; -1 when it is neither */
         public static int GetSchoolIndex(string token)
         {
@@ -194,9 +222,11 @@ namespace GnollHackX
         }
 
         /* A spell row's model; readable is false when the row is neither readable nor a forgotten
-           spell's. A glyph below spellTileOff gives SpellId -1. */
+           spell's. A glyph below spellTileOff gives SpellId -1. The menu's school (-1 unknown) and
+           level (int.MinValue unknown), when known, override the text's, each on its own. */
         public static GHSpellInfo CreateSpellInfo(int glyph, int spellTileOff, long identifier, int nhColor,
-            string mainText, string suffixText, string suffix2Text, object menuItem, out bool readable)
+            string mainText, string suffixText, string suffix2Text, object menuItem, int menuSchool, int menuLevel,
+            out bool readable)
         {
             GHSpellInfo info = new GHSpellInfo();
             info.Glyph = glyph;
@@ -205,6 +235,19 @@ namespace GnollHackX
             info.Selectable = identifier != 0;
             info.MenuItem = menuItem;
             readable = FillFromRow(info, mainText, suffixText, suffix2Text);
+            bool fromMenu = false;
+            if (menuSchool >= 0 && menuSchool < SchoolCount)
+            {
+                info.Skill = menuSchool;
+                fromMenu = true;
+            }
+            if (menuLevel != int.MinValue)
+            {
+                info.Level = menuLevel;
+                fromMenu = true;
+            }
+            if (fromMenu)
+                info.LevelText = GetLevelText(info.Skill, info.Level);
             return info;
         }
 

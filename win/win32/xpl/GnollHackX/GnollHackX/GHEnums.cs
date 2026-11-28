@@ -155,14 +155,14 @@ namespace GnollHackX
         MENU_FLAGS_MONOSPACE_FONT_REQUESTED =   0x00000004,
         MENU_FLAGS_COUNT_DISALLOWED =           0x00000008,
         MENU_FLAGS_USE_SKILL_MENU_DATA =        0x00000010,
-        MENU_FLAGS_USE_SPELL_MENU_DATA =        0x00000020,
+        MENU_FLAGS_USE_SPELL_MENU_DATA =        0x00000020, /* the row's spell school and level are in ItemStyle */
         MENU_FLAGS_ACTIVE =                     0x00000040,
         MENU_FLAGS_USE_COLOR_FOR_SUFFIXES =     0x00000080,
         MENU_FLAGS_USE_SPECIAL_SYMBOLS =        0x00000100,
         MENU_FLAGS_USE_NUM_ITEMS =              0x00000200,
         MENU_FLAGS_BUTTON_STYLE =               0x00000400,
         MENU_FLAGS_AUTO_CLICK_OK =              0x00000800,
-        MENU_FLAGS_HOTBAR_SLOT =                0x00001000, /* the row's spell is on the hotbar, in slot ItemStyle */
+        MENU_FLAGS_HOTBAR_SLOT =                0x00001000, /* the row's spell is on the hotbar, in the low bits of ItemStyle */
         MENU_FLAGS_RADIAL_ONLY =                0x00002000, /* only the gamepad radial shows this row */
         MENU_FLAGS_LONG_TAP_ONLY =              0x00004000, /* only a long tap acts on the row; a tap is refused */
         MENU_FLAGS_LIST_ONLY =                  0x00008000, /* no gamepad radial shows this row */

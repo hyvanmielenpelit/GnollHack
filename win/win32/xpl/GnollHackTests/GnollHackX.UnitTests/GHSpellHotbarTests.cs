@@ -799,7 +799,7 @@ namespace GnollHackX.UnitTests
             bool readable;
 
             GHSpellInfo info = GHSpellMenuParser.CreateSpellInfo(5017, 5000, 0, 5, "Sleep ", "Puts a monster to sleep",
-                "&spenc; 3 &success; 70% &mana; 15.0 &cool; 2/6 &casts; 9", menuItem, out readable);
+                "&spenc; 3 &success; 70% &mana; 15.0 &cool; 2/6 &casts; 9", menuItem, -1, int.MinValue, out readable);
 
             Assert.True(readable);
             Assert.Equal(17, info.SpellId);
@@ -813,13 +813,169 @@ namespace GnollHackX.UnitTests
             Assert.True(info.CooldownActive);
 
             GHSpellInfo selectable = GHSpellMenuParser.CreateSpellInfo(5000, 5000, 1, 0, "Force bolt ", "x",
-                "garbage", null, out readable);
+                "garbage", null, -1, int.MinValue, out readable);
             Assert.False(readable);
             Assert.True(selectable.Selectable);
             Assert.Equal(0, selectable.SpellId);
 
-            GHSpellInfo below = GHSpellMenuParser.CreateSpellInfo(10, 5000, 1, 0, "X ", "", "", null, out readable);
+            GHSpellInfo below = GHSpellMenuParser.CreateSpellInfo(10, 5000, 1, 0, "X ", "", "", null, -1, int.MinValue, out readable);
             Assert.Equal(-1, below.SpellId);
+        }
+
+        /* Menu data: a spell row's info.style */
+
+        private static int PackMenuStyle(int slot, int schoolCode, int levelCode)
+        {
+            return slot | (schoolCode << GHSpellMenuParser.MenuStyleSchoolShift) | (levelCode << GHSpellMenuParser.MenuStyleLevelShift);
+        }
+
+        [Fact]
+        public void MenuStyleLayout_MatchesGeneralH()
+        {
+            Assert.Equal(0x3F, GHSpellMenuParser.MenuStyleHotbarSlotMask);
+            Assert.Equal(6, GHSpellMenuParser.MenuStyleSchoolShift);
+            Assert.Equal(0x0F, GHSpellMenuParser.MenuStyleSchoolMask);
+            Assert.Equal(10, GHSpellMenuParser.MenuStyleLevelShift);
+            Assert.Equal(0x0F, GHSpellMenuParser.MenuStyleLevelMask);
+            Assert.True(GHSpellHotbar.MaxSlots <= GHSpellMenuParser.MenuStyleHotbarSlotMask);
+            Assert.True(GHSpellMenuParser.SchoolCount <= GHSpellMenuParser.MenuStyleSchoolMask);
+        }
+
+        [Fact]
+        public void GetMenuStyleHotbarSlot_ReadsTheLowSixBits()
+        {
+            Assert.Equal(17, GHSpellMenuParser.GetMenuStyleHotbarSlot(PackMenuStyle(17, 12, 15), true));
+            Assert.Equal(24, GHSpellMenuParser.GetMenuStyleHotbarSlot(PackMenuStyle(24, 3, 5), true));
+            Assert.Equal(0, GHSpellMenuParser.GetMenuStyleHotbarSlot(PackMenuStyle(17, 12, 15), false));
+            Assert.Equal(0, GHSpellMenuParser.GetMenuStyleHotbarSlot(PackMenuStyle(0, 3, 5), true));
+            Assert.Equal(0, GHSpellMenuParser.GetMenuStyleHotbarSlot(PackMenuStyle(GHSpellHotbar.MaxSlots + 1, 0, 0), true));
+        }
+
+        [Fact]
+        public void GetMenuStyleSchoolAndLevel_RoundTrip()
+        {
+            int healing3 = PackMenuStyle(5, 3, 5);
+            Assert.Equal(2, GHSpellMenuParser.GetMenuStyleSchool(healing3, true));
+            Assert.Equal(3, GHSpellMenuParser.GetMenuStyleLevel(healing3, true));
+
+            int necromancyMinor = PackMenuStyle(0, 12, 1);
+            Assert.Equal(11, GHSpellMenuParser.GetMenuStyleSchool(necromancyMinor, true));
+            Assert.Equal(-1, GHSpellMenuParser.GetMenuStyleLevel(necromancyMinor, true));
+
+            Assert.Equal(0, GHSpellMenuParser.GetMenuStyleLevel(PackMenuStyle(0, 1, 2), true));
+
+            int abjuration12 = PackMenuStyle(0, 5, 14);
+            Assert.Equal(4, GHSpellMenuParser.GetMenuStyleSchool(abjuration12, true));
+            Assert.Equal(12, GHSpellMenuParser.GetMenuStyleLevel(abjuration12, true));
+
+            Assert.Equal(13, GHSpellMenuParser.GetMenuStyleLevel(PackMenuStyle(0, 1, 15), true));
+        }
+
+        [Fact]
+        public void GetMenuStyleSchoolAndLevel_ZeroUnusedOrNoFlagIsUnknown()
+        {
+            int schoolOnly = PackMenuStyle(0, 3, 0);
+            Assert.Equal(2, GHSpellMenuParser.GetMenuStyleSchool(schoolOnly, true));
+            Assert.Equal(int.MinValue, GHSpellMenuParser.GetMenuStyleLevel(schoolOnly, true));
+
+            int levelOnly = PackMenuStyle(0, 0, 5);
+            Assert.Equal(-1, GHSpellMenuParser.GetMenuStyleSchool(levelOnly, true));
+            Assert.Equal(3, GHSpellMenuParser.GetMenuStyleLevel(levelOnly, true));
+
+            int code;
+            for (code = 13; code <= 15; code++)
+                Assert.Equal(-1, GHSpellMenuParser.GetMenuStyleSchool(PackMenuStyle(0, code, 5), true));
+
+            int full = PackMenuStyle(5, 3, 5);
+            Assert.Equal(-1, GHSpellMenuParser.GetMenuStyleSchool(full, false));
+            Assert.Equal(int.MinValue, GHSpellMenuParser.GetMenuStyleLevel(full, false));
+
+            /* A row from before the layout holds only the slot */
+            Assert.Equal(-1, GHSpellMenuParser.GetMenuStyleSchool(24, true));
+            Assert.Equal(int.MinValue, GHSpellMenuParser.GetMenuStyleLevel(24, true));
+        }
+
+        [Fact]
+        public void GetMenuStyle_FieldsDoNotOverlap()
+        {
+            int allBits = (1 << 14) - 1;
+            Assert.Equal(0, GHSpellMenuParser.GetMenuStyleHotbarSlot(allBits, true));
+            Assert.Equal(-1, GHSpellMenuParser.GetMenuStyleSchool(allBits, true));
+            Assert.Equal(13, GHSpellMenuParser.GetMenuStyleLevel(allBits, true));
+
+            int slotBitsOnly = GHSpellMenuParser.MenuStyleHotbarSlotMask;
+            Assert.Equal(-1, GHSpellMenuParser.GetMenuStyleSchool(slotBitsOnly, true));
+            Assert.Equal(int.MinValue, GHSpellMenuParser.GetMenuStyleLevel(slotBitsOnly, true));
+        }
+
+        [Fact]
+        public void CreateSpellInfo_MenuDataGivesAForgottenSpellItsSchoolAndLevel()
+        {
+            bool readable;
+
+            GHSpellInfo info = GHSpellMenuParser.CreateSpellInfo(5000, 5000, 0, 7, "Force bolt ", "You cannot recall this spell",
+                "", null, 0, 1, out readable);
+
+            Assert.True(readable);
+            Assert.Equal(0, info.Skill);
+            Assert.Equal(1, info.Level);
+            Assert.Equal("Level 1 Arcane Spell", info.LevelText);
+            Assert.Null(info.SuccessText);
+            Assert.Null(info.ManaText);
+            Assert.Null(info.CooldownText);
+            Assert.Null(info.CastsText);
+        }
+
+        [Fact]
+        public void CreateSpellInfo_MenuDataOverridesTheText()
+        {
+            bool readable;
+
+            GHSpellInfo info = GHSpellMenuParser.CreateSpellInfo(5000, 5000, 1, 0, "Force bolt ", "x",
+                "&sparc; 1 &success; 100% &mana; 5.0 &cool; 0 &casts; Inf.", null, 2, 3, out readable);
+
+            Assert.True(readable);
+            Assert.Equal(2, info.Skill);
+            Assert.Equal(3, info.Level);
+            Assert.Equal("Level 3 Healing Spell", info.LevelText);
+            Assert.Equal("100%", info.SuccessText);
+        }
+
+        [Fact]
+        public void CreateSpellInfo_MenuDataOverridesOneFieldAtATime()
+        {
+            bool readable;
+
+            GHSpellInfo schoolOnly = GHSpellMenuParser.CreateSpellInfo(5000, 5000, 1, 0, "Force bolt ", "x",
+                "&sparc; 1 &success; 100% &mana; 5.0 &cool; 0 &casts; Inf.", null, 2, int.MinValue, out readable);
+            Assert.Equal(2, schoolOnly.Skill);
+            Assert.Equal(1, schoolOnly.Level);
+            Assert.Equal("Level 1 Healing Spell", schoolOnly.LevelText);
+
+            GHSpellInfo levelOnly = GHSpellMenuParser.CreateSpellInfo(5000, 5000, 1, 0, "Force bolt ", "x",
+                "&sparc; 1 &success; 100% &mana; 5.0 &cool; 0 &casts; Inf.", null, -1, 4, out readable);
+            Assert.Equal(0, levelOnly.Skill);
+            Assert.Equal(4, levelOnly.Level);
+            Assert.Equal("Level 4 Arcane Spell", levelOnly.LevelText);
+
+            GHSpellInfo forgotten = GHSpellMenuParser.CreateSpellInfo(5000, 5000, 0, 7, "Force bolt ", "You cannot recall this spell",
+                "", null, 0, int.MinValue, out readable);
+            Assert.Equal(0, forgotten.Skill);
+            Assert.Equal(int.MinValue, forgotten.Level);
+            Assert.Null(forgotten.LevelText);
+        }
+
+        [Fact]
+        public void CreateSpellInfo_WithoutMenuDataKeepsTheText()
+        {
+            bool readable;
+
+            GHSpellInfo info = GHSpellMenuParser.CreateSpellInfo(5000, 5000, 1, 0, "Light ", "x",
+                "&spdiv; C &success; 100% &mana; 1.0 &cool; 0 &casts; Inf.", null, -1, int.MinValue, out readable);
+
+            Assert.Equal(3, info.Skill);
+            Assert.Equal(0, info.Level);
+            Assert.Equal("Major Divination Cantrip", info.LevelText);
         }
 
         [Fact]

@@ -67,6 +67,7 @@ static void add_alt_spell_view_menu_item(winid, int, int);
 static void add_alt_spell_menu_row(winid, int, int);
 static void add_alt_spell_menu_section_heading(winid, const char*);
 static void set_spell_hotbar_slot_menu_info(struct extended_menu_info*, int);
+static void set_spell_school_menu_info(struct extended_menu_info*, int);
 static int get_spell_favorites(int*);
 static boolean is_spell_favorite(int);
 static int last_spell_hotbar_slot(void);
@@ -4813,6 +4814,7 @@ add_alt_spell_cast_menu_item(winid tmpwin, int splnum, int splaction)
     }
 
     set_spell_hotbar_slot_menu_info(&info, splnum);
+    set_spell_school_menu_info(&info, splnum);
 
     /* With WC2_SPELL_HOTBAR, an inactive spell's row takes a long tap, which opens its commands */
     if (inactive && (windowprocs.wincap2 & WC2_SPELL_HOTBAR) != 0)
@@ -5443,7 +5445,11 @@ is_spell_favorite(int idx)
         && spellid(idx) != NO_SPELL && spellhotkey(idx) >= 1 && spellhotkey(idx) <= MAX_SPELL_HOTBAR_SLOTS;
 }
 
-/* Marks a row of a spell on the hotbar with MENU_FLAGS_HOTBAR_SLOT and its slot in style */
+#if MAX_SPELL_HOTBAR_SLOTS > MENU_SPELL_STYLE_HOTBAR_SLOT_MASK
+#error MAX_SPELL_HOTBAR_SLOTS does not fit in MENU_SPELL_STYLE_HOTBAR_SLOT_MASK
+#endif
+
+/* Marks a row of a spell on the hotbar with MENU_FLAGS_HOTBAR_SLOT and its slot in the low bits of style */
 static void
 set_spell_hotbar_slot_menu_info(struct extended_menu_info* info, int idx)
 {
@@ -5451,7 +5457,29 @@ set_spell_hotbar_slot_menu_info(struct extended_menu_info* info, int idx)
         return;
 
     info->menu_flags |= MENU_FLAGS_HOTBAR_SLOT;
-    info->style = spellhotkey(idx);
+    info->style |= spellhotkey(idx) & MENU_SPELL_STYLE_HOTBAR_SLOT_MASK;
+}
+
+/* Marks a spell row with MENU_FLAGS_USE_SPELL_MENU_DATA and the spell's school and level in style;
+   a school or level that does not fit is left 0, unknown */
+static void
+set_spell_school_menu_info(struct extended_menu_info* info, int idx)
+{
+    int otyp, skill, level, school_code = 0, level_code = 0;
+    if (!info || idx < 0 || idx >= MAXSPELL || spellid(idx) == NO_SPELL)
+        return;
+
+    otyp = spellid(idx);
+    skill = objects[otyp].oc_skill;
+    level = objects[otyp].oc_spell_level;
+    if (is_magic_skill(skill) && skill - P_FIRST_SPELL + 1 <= MENU_SPELL_STYLE_SCHOOL_MASK)
+        school_code = skill - P_FIRST_SPELL + 1;
+    if (level >= -1 && level + 2 <= MENU_SPELL_STYLE_LEVEL_MASK)
+        level_code = level + 2;
+
+    info->menu_flags |= MENU_FLAGS_USE_SPELL_MENU_DATA;
+    info->style |= (school_code & MENU_SPELL_STYLE_SCHOOL_MASK) << MENU_SPELL_STYLE_SCHOOL_SHIFT;
+    info->style |= (level_code & MENU_SPELL_STYLE_LEVEL_MASK) << MENU_SPELL_STYLE_LEVEL_SHIFT;
 }
 
 /* The highest hotbar slot any spell holds; 0 when the hotbar is empty */
