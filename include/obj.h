@@ -823,6 +823,8 @@ enum elemental_enchantments {
     ((objects[(otyp)].oc_flags3 & O3_BURIED_SEARCHABLE) != 0)
 #define is_otyp_content_description_shuffled(otyp) \
     ((objects[(otyp)].oc_flags3 & O3_CONTENT_DESCRIPTION_SHUFFLED) != 0)
+#define is_otyp_modron_item(otyp) \
+    ((objects[(otyp)].oc_flags6 & O6_MODRON_ITEM) != 0)
 #define otyp_consumes_nutrition_every_20_turns(otyp) \
     ((objects[(otyp)].oc_flags3 & O3_CONSUMES_NUTRITION_EVERY_20_TURNS) != 0)
 #define obj_consumes_nutrition_every_20_turns(otmp) \

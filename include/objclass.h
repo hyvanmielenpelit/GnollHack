@@ -1114,6 +1114,7 @@ struct objclass {
 #define O6_BELT_OF_GIANT_STRENGTH      0x00000040UL
 #define O6_SPECIAL_WISHING_CHANCE      0x00000080UL
 #define O6_EFFECT_IS_POLYMORPH         0x00000100UL
+#define O6_MODRON_ITEM                 0x00000200UL
 
 
 /* flag values for CONFERS_POWERS_TO_SPECIFIED_CHARACTERS_ONLY in nonspell_oc7 */
@@ -1193,7 +1194,7 @@ struct objdescr {
     const char *oc_name;                /* actual name */
     const char *oc_descr;               /* description when name unknown */
     const char* oc_content_name;        /* true description of contents (jars) */
-    const char* oc_content_description; /* unknown description of contents (spellbooks, jars) */
+    const char* oc_content_description; /* unknown description of contents (jars); short description (spells) */
     const char* oc_item_description;    /* description of the item */
     int oc_tile_floor_height;           /* (scaled) height of the item tile in pixels when it appears on the floor */
     uint64_t oc_descr_flags;

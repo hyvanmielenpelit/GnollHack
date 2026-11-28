@@ -798,10 +798,12 @@ study_book(struct obj *spellbook)
             {
                 if (objects[spellbook->otyp].oc_spell_flags & S1_SPELLBOOK_MUST_BE_READ_TO_IDENTIFY)
                 {
-                    if(!OBJ_CONTENT_DESC(spellbook->otyp) || strcmp(OBJ_CONTENT_DESC(spellbook->otyp), "") == 0)
+                    char contentbuf[BUFSZ];
+                    (void)get_spellbook_content_description(spellbook->otyp, contentbuf);
+                    if (!*contentbuf)
                         Sprintf(buf, "The topic of %s is unclear. Read it?", the(cxname(spellbook)));
                     else
-                        Sprintf(buf, "This spellbook contains %s. Read it?", OBJ_CONTENT_DESC(spellbook->otyp));
+                        Sprintf(buf, "This spellbook contains %s. Read it?", contentbuf);
                     takeround = 1;
                     perusetext = 1;
                 }
@@ -1826,6 +1828,67 @@ spelltypemnemonic(int skill)
         impossible("spelltypemnemonic: Unknown spell skill, %d;", skill);
         return empty_string;
     }
+}
+
+/* Adjective form of the spell school, as in "ancient necromantic magic" */
+const char *
+spelltypemnemonic_adjective(int skill)
+{
+    switch (skill)
+    {
+    case P_ARCANE_SPELL:
+        return "arcane";
+    case P_HEALING_SPELL:
+        return "healing";
+    case P_DIVINATION_SPELL:
+        return "divination";
+    case P_ENCHANTMENT_SPELL:
+        return "enchantment";
+    case P_CLERIC_SPELL:
+        return "clerical";
+    case P_MOVEMENT_SPELL:
+        return "movement";
+    case P_TRANSMUTATION_SPELL:
+        return "transmutation";
+    case P_CONJURATION_SPELL:
+        return "conjuration";
+    case P_ABJURATION_SPELL:
+        return "abjuration";
+    case P_CELESTIAL_SPELL:
+        return "celestial";
+    case P_NATURE_SPELL:
+        return "nature";
+    case P_NECROMANCY_SPELL:
+        return "necromantic";
+    default:
+        impossible("spelltypemnemonic_adjective: Unknown spell skill, %d;", skill);
+        return empty_string;
+    }
+}
+
+/* Text for one-line places such as the cast menu: the short description, else the description */
+const char*
+spell_short_description(int otyp)
+{
+    const char* shortdesc = OBJ_CONTENT_DESC(otyp);
+
+    if (shortdesc && *shortdesc)
+        return shortdesc;
+    return OBJ_ITEM_DESC(otyp);
+}
+
+/* Contents named by an unidentified spellbook's reading prompt; empty when it names none */
+char*
+get_spellbook_content_description(int otyp, char* buf)
+{
+    if (!buf)
+        return buf;
+
+    *buf = '\0';
+    if (objects[otyp].oc_spell_flags & S1_SPELLBOOK_MUST_BE_READ_TO_IDENTIFY)
+        Sprintf(buf, "%s %s magic", is_otyp_modron_item(otyp) ? "alien" : "ancient",
+            spelltypemnemonic_adjective(objects[otyp].oc_skill));
+    return buf;
 }
 
 static const char*
@@ -4281,9 +4344,9 @@ dotradspellmenu(const char *prompt, int splaction, int *spell_no)
         {
             int desclen = 0;
             splnum = !flags.spellorder ? i : (int)spl_orderindx[i];
-            if (OBJ_ITEM_DESC(spellid(splnum)))
+            if (spell_short_description(spellid(splnum)))
             {
-                Strcpy(fulldesc, OBJ_ITEM_DESC(spellid(splnum)));
+                Strcpy(fulldesc, spell_short_description(spellid(splnum)));
                 convert_dice_to_ranges(fulldesc);
                 desclen = (int)strlen(fulldesc);
             }
@@ -4355,10 +4418,10 @@ dotradspellmenu(const char *prompt, int splaction, int *spell_no)
 
 
             //Shorten description, if needed
-            if(OBJ_ITEM_DESC(spellid(splnum)))
+            if(spell_short_description(spellid(splnum)))
             {
                 char shorteneddesc[BUFSZ] = "";
-                Strcpy(fulldesc, OBJ_ITEM_DESC(spellid(splnum)));
+                Strcpy(fulldesc, spell_short_description(spellid(splnum)));
                 convert_dice_to_ranges(fulldesc);
                 char* p;
                 for (p = fulldesc; *p; p++)
@@ -4731,10 +4794,10 @@ add_alt_spell_cast_menu_item(winid tmpwin, int splnum, int splaction)
     debugprint("alt_cast_menu: splnum=%d, sp_id=%d, spellorder=%d",
         splnum, (int)spellid(splnum), (int)flags.spellorder);
     print_spell_level_symbol(levelbuf, spellid(splnum));
-    if (OBJ_ITEM_DESC(spellid(splnum)))
+    if (spell_short_description(spellid(splnum)))
     {
         char fulldescbuf[BUFSZ * 8];
-        Strcpy(fulldescbuf, OBJ_ITEM_DESC(spellid(splnum)));
+        Strcpy(fulldescbuf, spell_short_description(spellid(splnum)));
         convert_dice_to_ranges(fulldescbuf);
         char* p;
         for (p = fulldescbuf; *p; p++)
@@ -4902,9 +4965,9 @@ add_alt_spell_view_menu_item(winid tmpwin, int splnum, int splaction)
     Sprintf(fullname, "%s", spellname(splnum));
     *fullname = highc(*fullname);
 
-    if (OBJ_ITEM_DESC(spellid(splnum)))
+    if (spell_short_description(spellid(splnum)))
     {
-        Strcpy(descbuf, OBJ_ITEM_DESC(spellid(splnum)));
+        Strcpy(descbuf, spell_short_description(spellid(splnum)));
         convert_dice_to_ranges(descbuf);
         char* p;
         for (p = descbuf; *p; p++)
@@ -5471,7 +5534,7 @@ set_spell_school_menu_info(struct extended_menu_info* info, int idx)
 
     otyp = spellid(idx);
     skill = objects[otyp].oc_skill;
-    level = objects[otyp].oc_spell_level;
+    level = (int)objects[otyp].oc_spell_level;
     if (is_magic_skill(skill) && skill - P_FIRST_SPELL + 1 <= MENU_SPELL_STYLE_SCHOOL_MASK)
         school_code = skill - P_FIRST_SPELL + 1;
     if (level >= -1 && level + 2 <= MENU_SPELL_STYLE_LEVEL_MASK)
