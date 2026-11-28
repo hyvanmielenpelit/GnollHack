@@ -333,24 +333,24 @@ get_saving_throw_adjustment(struct obj *otmp, struct monst *targetmonst, struct 
         if (targetmonst == &youmonst)
         {
             if (No_magic_resistance)
-                res -= 20;
+                res -= NO_MAGIC_RESISTANCE_SAVING_THROW_PENALTY;
             else if (One_fourth_magic_resistance)
-                res -= 12;
+                res -= ONE_FOURTH_MAGIC_RESISTANCE_SAVING_THROW_PENALTY;
             else if (Half_magic_resistance)
-                res -= 8;
+                res -= HALVED_MAGIC_RESISTANCE_SAVING_THROW_PENALTY;
             else if (Three_fourths_magic_resistance)
-                res -= 4;
+                res -= THREE_FOURTHS_MAGIC_RESISTANCE_SAVING_THROW_PENALTY;
         }
         else
         {
             if (targetmonst->mprops[NO_MAGIC_RESISTANCE])
-                res -= 20;
+                res -= NO_MAGIC_RESISTANCE_SAVING_THROW_PENALTY;
             else if (targetmonst->mprops[ONE_FOURTH_MAGIC_RESISTANCE])
-                res -= 12;
+                res -= ONE_FOURTH_MAGIC_RESISTANCE_SAVING_THROW_PENALTY;
             else if (targetmonst->mprops[HALVED_MAGIC_RESISTANCE])
-                res -= 8;
+                res -= HALVED_MAGIC_RESISTANCE_SAVING_THROW_PENALTY;
             else if (targetmonst->mprops[THREE_FOURTHS_MAGIC_RESISTANCE])
-                res -= 4;
+                res -= THREE_FOURTHS_MAGIC_RESISTANCE_SAVING_THROW_PENALTY;
         }
     }
 
@@ -754,7 +754,7 @@ bhitm(struct monst *mtmp, struct obj *otmp, struct monst *origmonst)
             play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, mtmp->mx, mtmp->my, FALSE);
             special_effect_wait_until_action(0);
             play_sfx_sound_at_location(SFX_ACQUIRE_STUN, mtmp->mx, mtmp->my);
-            increase_mon_property_verbosely(mtmp, STUNNED, 10 + rnd(10));
+            increase_mon_property_verbosely_limited(mtmp, STUNNED, duration, max_duration);
             special_effect_wait_until_end(0);
         }
         else
@@ -5591,7 +5591,7 @@ zapnodir(struct obj *obj)
         break;
     case SPE_HEAVENLY_ARMY:
         You_ex(ATR_NONE, CLR_MSG_SPELL, "recite an old prayer to %s...", u_gname());
-        for (int n = d(2, 4); n > 0; n--)
+        for (int n = d(HEAVENLY_ARMY_NUMBER_DICE, HEAVENLY_ARMY_NUMBER_DIESIZE); n > 0; n--)
         {
             int roll = rn2(3);
             switch (roll)
@@ -5698,7 +5698,7 @@ zapnodir(struct obj *obj)
         int vismonstcount = 0;
         struct monst* lastseenmon = (struct monst*)0;
 
-        for (int n = d(1, 2); n > 0; n--)
+        for (int n = d(GREAT_YENDORIAN_SUMMONING_NUMBER_DICE, GREAT_YENDORIAN_SUMMONING_NUMBER_DIESIZE); n > 0; n--)
         {
             monstid = pick_nasty(u.ulevel, MONRNDTYPE_TAME);
             mtmp = summoncreature(obj->otyp, monstid, "", MM_SUMMON_NASTY_ANIMATION, 
@@ -5753,7 +5753,7 @@ zapnodir(struct obj *obj)
         int vismonstcount = 0;
         struct monst* lastseenmon = (struct monst*)0;
 
-        for (int n = d(2, 4); n > 0; n--)
+        for (int n = d(CALL_GHOUL_NUMBER_DICE, CALL_GHOUL_NUMBER_DIESIZE); n > 0; n--)
         {
             monstid = PM_GHOUL;
             mtmp = summoncreature(obj->otyp, monstid, "", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
@@ -7441,7 +7441,7 @@ zapyourself(struct obj *obj, boolean ordinary)
             int kformat = NO_KILLER_PREFIX;
             char kname[BUFSZ] = "";
             Sprintf(kname, "casting a petrification spell on %sself", uhim());
-            make_stoned(5L, (char*)0, kformat, kname, HINT_KILLED_PETRIFICATION);
+            make_stoned((long)DELAYED_PETRIFICATION_TURNS, (char*)0, kformat, kname, HINT_KILLED_PETRIFICATION);
         }
         break;
     case SPE_GAZE_OF_PETRIFICATION:
@@ -10047,7 +10047,7 @@ zhitu(int type, struct obj *origobj, struct monst *origmonst, int dmgdice, int d
                 int kformat = KILLED_BY_AN;
                 char kname[BUFSZ];
                 Strcpy(kname, killername);
-                make_stoned(5L, (char*)0, kformat, kname, HINT_KILLED_PETRIFICATION_RAY);
+                make_stoned((long)DELAYED_PETRIFICATION_TURNS, (char*)0, kformat, kname, HINT_KILLED_PETRIFICATION_RAY);
             }
         }
         return;
@@ -12283,11 +12283,11 @@ check_magic_resistance_and_inflict_damage(struct monst *mtmp, struct obj *otmp, 
         if (nomr)
             applicable_mr = 0;
         else if(quartermr)
-            applicable_mr = max(0, mtmp->data->mr - 75);
+            applicable_mr = max(0, mtmp->data->mr - ONE_FOURTH_MAGIC_RESISTANCE_REDUCTION);
         else if (halfmr)
-            applicable_mr = max(0, mtmp->data->mr - 50);
+            applicable_mr = max(0, mtmp->data->mr - HALVED_MAGIC_RESISTANCE_REDUCTION);
         else if (threequartersmr)
-            applicable_mr = max(0, mtmp->data->mr - 25);
+            applicable_mr = max(0, mtmp->data->mr - THREE_FOURTHS_MAGIC_RESISTANCE_REDUCTION);
 
         if (applicable_mr <= 0)
             resisted = FALSE;

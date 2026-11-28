@@ -79,7 +79,7 @@
         || (Lycanthrope_warning && (mon)->data->mflags2 & M2_WERE) \
         || (Angel_warning && (mon)->data->mflags2 & M2_ANGEL) \
         || (Ogre_warning && (mon)->data->mlet == S_OGRE) \
-    ) && !is_peaceful((mon)) && (distu((mon)->mx, (mon)->my) < 100))
+    ) && !is_peaceful((mon)) && (distu((mon)->mx, (mon)->my) < WARNING_RANGE * WARNING_RANGE))
 
 /*     && (((int) ((mon)->m_lev / 4)) >= context.warnlevel)) */
 

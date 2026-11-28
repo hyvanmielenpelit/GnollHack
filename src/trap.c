@@ -3630,7 +3630,7 @@ void start_delayed_petrification(struct monst *mtmp, boolean by_you)
     set_mon_delayed_killer_by_you(mtmp, by_you);
 
     int existing_stoning = get_mon_property(mtmp, STONED);
-    (void)set_mon_property_verbosely(mtmp, STONED, existing_stoning == 0 ? 5 : max(1, existing_stoning - 1));
+    (void)set_mon_property_verbosely(mtmp, STONED, existing_stoning == 0 ? DELAYED_PETRIFICATION_TURNS : max(1, existing_stoning - 1));
 
     /* unstoned is checked every round in a delayed fashion */
 }

@@ -1617,10 +1617,11 @@ do_vicinity_map(struct obj *sobj)
                if already clairvoyant, non-skilled spell acts like skilled */
             extended = (sobj && (is_obj_blessed(sobj) || Clairvoyant));
     int newglyph, oldglyph,
-        lo_y = ((u.uy - 5 < 0) ? 0 : u.uy - 5),
-        hi_y = ((u.uy + 6 >= ROWNO) ? ROWNO - 1 : u.uy + 6),
-        lo_x = ((u.ux - 9 < 1) ? 1 : u.ux - 9), /* avoid column 0 */
-        hi_x = ((u.ux + 10 >= COLNO) ? COLNO - 1 : u.ux + 10),
+        lo_y = ((u.uy - (CLAIRVOYANCE_HEIGHT - 1) / 2 < 0) ? 0 : u.uy - (CLAIRVOYANCE_HEIGHT - 1) / 2),
+        hi_y = ((u.uy + (CLAIRVOYANCE_HEIGHT - 1) / 2 >= ROWNO) ? ROWNO - 1 : u.uy + (CLAIRVOYANCE_HEIGHT - 1) / 2),
+        lo_x = ((u.ux - (CLAIRVOYANCE_WIDTH - 1) / 2 < 1) ? 1 /* avoid column 0 */
+                : u.ux - (CLAIRVOYANCE_WIDTH - 1) / 2),
+        hi_x = ((u.ux + (CLAIRVOYANCE_WIDTH - 1) / 2 >= COLNO) ? COLNO - 1 : u.ux + (CLAIRVOYANCE_WIDTH - 1) / 2),
         ter_typ = TER_DETECT | TER_MAP | TER_TRP | TER_OBJ;
 
     /*

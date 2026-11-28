@@ -28,7 +28,6 @@
 #define OFF 0
 
 /* Various ranges - BOLT_LIM has been split into these */
-#define TELEPATHY_RANGE 8
 #define FIND_RANGE 8
 #define OPEN_RANGE 8
 #define GAZE_RANGE 8
