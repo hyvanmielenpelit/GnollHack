@@ -5528,17 +5528,17 @@ set_spell_hotbar_slot_menu_info(struct extended_menu_info* info, int idx)
 static void
 set_spell_school_menu_info(struct extended_menu_info* info, int idx)
 {
-    int otyp, skill, level, school_code = 0, level_code = 0;
+    int otyp, skill, spell_level, school_code = 0, level_code = 0;
     if (!info || idx < 0 || idx >= MAXSPELL || spellid(idx) == NO_SPELL)
         return;
 
     otyp = spellid(idx);
     skill = objects[otyp].oc_skill;
-    level = (int)objects[otyp].oc_spell_level;
+    spell_level = (int)objects[otyp].oc_spell_level;
     if (is_magic_skill(skill) && skill - P_FIRST_SPELL + 1 <= MENU_SPELL_STYLE_SCHOOL_MASK)
         school_code = skill - P_FIRST_SPELL + 1;
-    if (level >= -1 && level + 2 <= MENU_SPELL_STYLE_LEVEL_MASK)
-        level_code = level + 2;
+    if (spell_level >= -1 && spell_level + 2 <= MENU_SPELL_STYLE_LEVEL_MASK)
+        level_code = spell_level + 2;
 
     info->menu_flags |= MENU_FLAGS_USE_SPELL_MENU_DATA;
     info->style |= (school_code & MENU_SPELL_STYLE_SCHOOL_MASK) << MENU_SPELL_STYLE_SCHOOL_SHIFT;
