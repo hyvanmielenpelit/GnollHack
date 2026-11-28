@@ -754,7 +754,11 @@ bhitm(struct monst *mtmp, struct obj *otmp, struct monst *origmonst)
             play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, mtmp->mx, mtmp->my, FALSE);
             special_effect_wait_until_action(0);
             play_sfx_sound_at_location(SFX_ACQUIRE_STUN, mtmp->mx, mtmp->my);
-            increase_mon_property_verbosely_limited(mtmp, STUNNED, duration, max_duration);
+            /* Games saved by older versions have no duration in this spell's entry */
+            if (max_duration <= 0)
+                increase_mon_property_verbosely(mtmp, STUNNED, 10 + rnd(10));
+            else
+                increase_mon_property_verbosely_limited(mtmp, STUNNED, duration, max_duration);
             special_effect_wait_until_end(0);
         }
         else
