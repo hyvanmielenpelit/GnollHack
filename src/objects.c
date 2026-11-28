@@ -4080,7 +4080,7 @@ SPELL("heavenly army",    "angelic", None, "Summons " SP_XSTR(HEAVENLY_ARMY_NUMB
     12, 225, A_MAX_WIS_CHA, 0, 0, 100, 0, 1, NODIR, NODIR_NONE, 0, 0, 0, 0, 8, 8, 888,
     S1_NO_SOMATIC_COMPONENT | S1_SPELLBOOK_MUST_BE_READ_TO_IDENTIFY, S2_NONE, ALL_TARGETS, AD_NONE, CLR_YELLOW, OBJECT_SOUNDSET_SPELLBOOK,
     O1_NONE, O2_NONE, O3_NONE, O4_VERY_RARE, O5_NONE, O6_NONE),
-SPELL("sunlight beam",   "sun-patterned", None, "Sears the target with sunlight", "Sears the target with sunlight if it is a demon, undead, lycanthrope, or\nlight-vulnerable creature",
+SPELL("sunlight beam",   "sun-patterned", None, "Sears the target with sunlight", "Sears the target with sunlight if it is a demon, undead, lycanthrope, or light-\nvulnerable creature",
     P_CELESTIAL_SPELL,4,   4, 0, 
     3, 10, A_MAX_WIS_CHA, 18, 0, 100, 0, 1, IMMEDIATE, IMMEDIATE_FLASHED_LIGHT, 2, 10, 6, 0, 1, 6, 0,
     S1_NO_SOMATIC_COMPONENT | S1_LDMG_IS_PER_LEVEL_DMG_INCREASE, S2_NONE, M2_DEMON | M2_UNDEAD | M2_WERE, AD_CLRC, CLR_YELLOW, OBJECT_SOUNDSET_SPELLBOOK,
