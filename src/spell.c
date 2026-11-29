@@ -3927,6 +3927,22 @@ spell_levitation_running(void)
     return (boolean)(sec && spell_invocation_present(sec) && spell_effect_running(sec));
 }
 
+/* TRUE when the levitation spell's part is paused and can be resumed */
+boolean
+spell_levitation_resumable(void)
+{
+    const struct spell_effect_control* sec = get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL);
+
+    return (boolean)(sec && spell_invocation_present(sec) && !spell_effect_running(sec));
+}
+
+/* resumes the levitation spell's part, as from the Effects command; returns 1 if a move was taken */
+int
+resume_spell_levitation(void)
+{
+    return resume_controlled_spell_effect(get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL));
+}
+
 /* confers each effect from its at-will invocation unless paused; run at the end of update_extrinsics() */
 void
 sync_controlled_spell_effects(void)

@@ -7647,6 +7647,9 @@ doup(void)
         && (!xupladder || u.ux != xupladder || u.uy != yupladder)
         && (!sstairs.sx || u.ux != sstairs.sx || u.uy != sstairs.sy
             || !sstairs.up)) {
+        /* with nothing to climb, '<' resumes a paused levitation spell, as '>' pauses it */
+        if (spell_levitation_resumable())
+            return resume_spell_levitation();
         play_sfx_sound(SFX_GENERAL_CANNOT);
         You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "go up here.");
         return 0;
