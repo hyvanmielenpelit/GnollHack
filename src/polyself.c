@@ -132,7 +132,7 @@ float_vs_flight(void)
     boolean stuck_in_floor = (u.utrap && u.utraptype != TT_PIT);
 
     /* floating overrides flight; so does being trapped in the floor */
-    if ((HLevitation || ELevitation)
+    if ((HLevitation || ELevitation || HLevitation_from_spell)
         || ((HFlying || EFlying) && stuck_in_floor))
         HBlocks_Flying |= I_SPECIAL;
     else
@@ -140,7 +140,7 @@ float_vs_flight(void)
     /* being trapped on the ground (bear trap, web, molten lava survived
        with fire resistance, former lava solidified via cold, tethered
        to a buried iron ball) overrides floating--the floor is reachable */
-    if ((HLevitation || ELevitation) && stuck_in_floor)
+    if ((HLevitation || ELevitation || HLevitation_from_spell) && stuck_in_floor)
         HBlocks_Levitation |= I_SPECIAL;
     else
         HBlocks_Levitation &= ~I_SPECIAL;

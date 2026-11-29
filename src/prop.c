@@ -37,6 +37,9 @@ const struct propname propertynames[] = {
     { DETECT_MONSTERS, "detecting monsters", "monster detection" },
     { SEE_INVISIBLE, "seeing invisible", "see invisible" },
     { INVISIBILITY, "invisible", "invisibility" },
+    { LEVITATION_INVOCATION, "able to pause and resume levitation", "pausable levitation" },
+    { PASSES_WALLS_INVOCATION, "able to pause and resume passwall", "pausable passwall" },
+    { LEVITATION_FROM_SPELL, "levitating by a spell", "spell levitation" },
     /* properties beyond here don't have timed values during normal play,
        so there's not much point in trying to order them sensibly;
        they're either on or off based on equipment, role, actions, &c */
@@ -377,9 +380,9 @@ NEARDATA struct prop_info property_definitions[MAX_PROPS] =
     { "true-seeing",                  1, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* TRUE_SEEING = 175 */
     { "knight-jumping",               0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* KNIGHT_JUMPING = 176 */
     { "reserved-prop-8",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-9",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-10",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-11",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
+    { "levitation-invocation",        0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* LEVITATION_INVOCATION = 178 */
+    { "passes-walls-invocation",      0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* PASSES_WALLS_INVOCATION = 179 */
+    { "levitation-from-spell",        0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* LEVITATION_FROM_SPELL = 180 */
     { "reserved-prop-12",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
     { "reserved-prop-13",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
     { "reserved-prop-14",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */

@@ -2021,6 +2021,8 @@ namespace GnollHackX.Pages.Game
                         GHApp._polearmBitmap = GHApp.LoadEmbeddedUIBitmap("polearm.png");
                         GHApp._prevWepBitmap = GHApp.LoadEmbeddedUIBitmap("wield.png");
                         GHApp._prevUnwieldBitmap = GHApp.LoadEmbeddedUIBitmap("unwield.png");
+                        GHApp._monsterBitmap = GHApp.LoadEmbeddedUIBitmap("monster.png");
+                        GHApp._effectsBitmap = GHApp.LoadEmbeddedUIBitmap("effects.png");
 
                         GHApp.InitializeArrowButtons();
                         GHApp.InitializeUIBitmaps();
@@ -8545,6 +8547,7 @@ namespace GnollHackX.Pages.Game
         private readonly GHAnimationTimerList _localAnimationTimers = new GHAnimationTimerList();
         private readonly ObjectDataItem[] _localWeaponStyleObjDataItem = new ObjectDataItem[3];
         private readonly GHStatusField[] _localStatusFields = new GHStatusField[(int)NhStatusFields.MAXBLSTATS];
+        private readonly int[] _localStatusButtonValues = new int[(int)status_button_types.MAX_STATUS_BUTTONS];
         private int _local_ux = 0;
         private int _local_uy = 0;
         /* The square Aim and Confirm points at, -1 for none; paint thread */
@@ -8627,6 +8630,10 @@ namespace GnollHackX.Pages.Game
         public string SkillsKeyboardShortcut { get { return Interlocked.CompareExchange(ref _skillsKeyboardShortcut, null, null); } set { Interlocked.Exchange(ref _skillsKeyboardShortcut, value); } }
         public string PolearmKeyboardShortcut { get { return Interlocked.CompareExchange(ref _polearmKeyboardShortcut, null, null); } set { Interlocked.Exchange(ref _polearmKeyboardShortcut, value); } }
         public string PrevWepKeyboardShortcut { get { return Interlocked.CompareExchange(ref _prevWepKeyboardShortcut, null, null); } set { Interlocked.Exchange(ref _prevWepKeyboardShortcut, value); } }
+        private string _monsterKeyboardShortcut = GHUtils.ConstructShortcutText(GHUtils.Meta('M'));
+        private string _effectsKeyboardShortcut = GHUtils.ConstructShortcutText(GHUtils.Meta('Z'));
+        public string MonsterKeyboardShortcut { get { return Interlocked.CompareExchange(ref _monsterKeyboardShortcut, null, null); } set { Interlocked.Exchange(ref _monsterKeyboardShortcut, value); } }
+        public string EffectsKeyboardShortcut { get { return Interlocked.CompareExchange(ref _effectsKeyboardShortcut, null, null); } set { Interlocked.Exchange(ref _effectsKeyboardShortcut, value); } }
         
         private readonly List<GHScreenLogEntry> _localMainScreenDebugLogs = new List<GHScreenLogEntry>();
         private bool _localDarkeningFilterCachePruned;
@@ -8685,6 +8692,8 @@ namespace GnollHackX.Pages.Game
             SKRect skillRect = new SKRect();
             SKRect poleRect = new SKRect();
             SKRect prevWepRect = new SKRect();
+            SKRect monsterRect = new SKRect();
+            SKRect effectsRect = new SKRect();
             SKRect youRect = new SKRect();
             SKRect leftButtonsDeadZoneRect = new SKRect();
             SKRect contextFullColumnsDeadZoneRect = new SKRect();
@@ -8966,6 +8975,7 @@ namespace GnollHackX.Pages.Game
                 if (lockTaken)
                 {
                     curGame.StatusFields.CopyTo(_localStatusFields, 0);
+                    curGame.StatusButtonValues.CopyTo(_localStatusButtonValues, 0);
                 }
             }
             finally
@@ -13353,6 +13363,7 @@ namespace GnollHackX.Pages.Game
                             float text_x = (prevWepDest.Left + prevWepDest.Right) / 2;
                             float text_y = prevWepDest.Bottom - textPaint.FontMetrics.Ascent;
                             textPaint.DrawTextOnCanvas(canvas, isunwield ? "Unwield" : "Wield Last", text_x, text_y, SKTextAlign.Center);
+                            lastdrawnrecty = prevWepDest.Bottom + textPaint.FontSpacing;
                             if (showPrevWepShortcut)
                             {
                                 textPaint.Color = SKColors.Gray;
@@ -13363,6 +13374,95 @@ namespace GnollHackX.Pages.Game
                                 textPaint.TextSize = btnBaseFontSize;
                             }
                         }
+
+                        /* Monster and Effects show when the engine says they apply, each only if it fits above the here
+                           and message windows; Monster comes first, so it keeps the room when only one fits */
+                        float leftButtonsWindowTop = Math.Min(herewindowtop, messagewindowtop);
+                        if (_localStatusButtonValues[(int)status_button_types.STATUS_BUTTON_MONSTER_ABILITIES] != 0)
+                        {
+                            SKRect monsterDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
+                            textPaint.Color = SKColors.White;
+                            textPaint.Typeface = GHApp.LatoRegular;
+                            float btnBaseFontSize = GHConstants.SkillButtonBaseFontSize * monsterDest.Width / 50.0f;
+                            textPaint.TextSize = btnBaseFontSize;
+                            string monsterKeyboardShortcut = MonsterKeyboardShortcut;
+                            bool showMonsterShortcut = showKeyboardShortcuts && !string.IsNullOrEmpty(monsterKeyboardShortcut);
+                            float monsterLabelHeight = textPaint.FontSpacing * (showMonsterShortcut ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1.0f);
+                            SKRect monsterHitRect = new SKRect(monsterDest.Left, monsterDest.Top, monsterDest.Right, monsterDest.Bottom + monsterLabelHeight);
+                            if (monsterHitRect.Bottom <= leftButtonsWindowTop)
+                            {
+                                monsterRect = monsterHitRect;
+                                {
+                                    SKPaint btnPaint = _mapUiPaint;
+                                    ResetPaint(btnPaint);
+                                    if (_localIsPointerHovering && monsterHitRect.Contains(_localPointerHoverLocation))
+                                    {
+                                        btnPaint.ColorFilter = UIUtils.HighlightColorFilter;
+                                    }
+                                    canvas.DrawImage(GHApp._monsterBitmap, monsterDest
+#if GNH_MAUI
+                                    , SKSamplingOptions.Default
+#endif
+                                    , btnPaint);
+                                }
+                                float text_x = (monsterDest.Left + monsterDest.Right) / 2;
+                                float text_y = monsterDest.Bottom - textPaint.FontMetrics.Ascent;
+                                textPaint.DrawTextOnCanvas(canvas, "Monster", text_x, text_y, SKTextAlign.Center);
+                                lastdrawnrecty = monsterDest.Bottom + textPaint.FontSpacing;
+                                if (showMonsterShortcut)
+                                {
+                                    textPaint.Color = SKColors.Gray;
+                                    textPaint.TextSize = btnBaseFontSize * GHConstants.KeyboardShortcutRelativeFontSize;
+                                    textPaint.DrawTextOnCanvas(canvas, monsterKeyboardShortcut, text_x, text_y + textPaint.FontSpacing, SKTextAlign.Center);
+                                    textPaint.Color = SKColors.White;
+                                    lastdrawnrecty += textPaint.FontSpacing;
+                                    textPaint.TextSize = btnBaseFontSize;
+                                }
+                            }
+                        }
+
+                        if (_localStatusButtonValues[(int)status_button_types.STATUS_BUTTON_EFFECTS] != 0)
+                        {
+                            SKRect effectsDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
+                            textPaint.Color = SKColors.White;
+                            textPaint.Typeface = GHApp.LatoRegular;
+                            float btnBaseFontSize = GHConstants.SkillButtonBaseFontSize * effectsDest.Width / 50.0f;
+                            textPaint.TextSize = btnBaseFontSize;
+                            string effectsKeyboardShortcut = EffectsKeyboardShortcut;
+                            bool showEffectsShortcut = showKeyboardShortcuts && !string.IsNullOrEmpty(effectsKeyboardShortcut);
+                            float effectsLabelHeight = textPaint.FontSpacing * (showEffectsShortcut ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1.0f);
+                            SKRect effectsHitRect = new SKRect(effectsDest.Left, effectsDest.Top, effectsDest.Right, effectsDest.Bottom + effectsLabelHeight);
+                            if (effectsHitRect.Bottom <= leftButtonsWindowTop)
+                            {
+                                effectsRect = effectsHitRect;
+                                {
+                                    SKPaint btnPaint = _mapUiPaint;
+                                    ResetPaint(btnPaint);
+                                    if (_localIsPointerHovering && effectsHitRect.Contains(_localPointerHoverLocation))
+                                    {
+                                        btnPaint.ColorFilter = UIUtils.HighlightColorFilter;
+                                    }
+                                    canvas.DrawImage(GHApp._effectsBitmap, effectsDest
+#if GNH_MAUI
+                                    , SKSamplingOptions.Default
+#endif
+                                    , btnPaint);
+                                }
+                                float text_x = (effectsDest.Left + effectsDest.Right) / 2;
+                                float text_y = effectsDest.Bottom - textPaint.FontMetrics.Ascent;
+                                textPaint.DrawTextOnCanvas(canvas, "Effects", text_x, text_y, SKTextAlign.Center);
+                                lastdrawnrecty = effectsDest.Bottom + textPaint.FontSpacing;
+                                if (showEffectsShortcut)
+                                {
+                                    textPaint.Color = SKColors.Gray;
+                                    textPaint.TextSize = btnBaseFontSize * GHConstants.KeyboardShortcutRelativeFontSize;
+                                    textPaint.DrawTextOnCanvas(canvas, effectsKeyboardShortcut, text_x, text_y + textPaint.FontSpacing, SKTextAlign.Center);
+                                    textPaint.Color = SKColors.White;
+                                    lastdrawnrecty += textPaint.FontSpacing;
+                                    textPaint.TextSize = btnBaseFontSize;
+                                }
+                            }
+                        }
                     }
 
                     AddToBoundingRect(ref leftButtonsDeadZoneRect, healthRect);
@@ -13370,6 +13470,8 @@ namespace GnollHackX.Pages.Game
                     AddToBoundingRect(ref leftButtonsDeadZoneRect, skillRect);
                     AddToBoundingRect(ref leftButtonsDeadZoneRect, poleRect);
                     AddToBoundingRect(ref leftButtonsDeadZoneRect, prevWepRect);
+                    AddToBoundingRect(ref leftButtonsDeadZoneRect, monsterRect);
+                    AddToBoundingRect(ref leftButtonsDeadZoneRect, effectsRect);
                     InflateNonEmptyRect(ref leftButtonsDeadZoneRect, GHConstants.MapUIButtonDeadZoneMargin * inverse_canvas_scale);
 
                     /* Context Menu */
@@ -13793,6 +13895,8 @@ namespace GnollHackX.Pages.Game
                     _uiSkillRect = skillRect;
                     _uiPoleRect = poleRect;
                     _uiPrevWepRect = prevWepRect;
+                    _uiMonsterRect = monsterRect;
+                    _uiEffectsRect = effectsRect;
                     _uiYouRect = youRect;
                     _uiDashboardPanelToggleRect = dashboardPanelToggleRect;
                     _uiDashboardLogToggleRect = dashboardLogToggleRect;
@@ -17238,6 +17342,8 @@ namespace GnollHackX.Pages.Game
         private bool _touchWithinSkillButton = false;
         private bool _touchWithinPoleButton = false;
         private bool _touchWithinPrevWepButton = false;
+        private bool _touchWithinMonsterButton = false;
+        private bool _touchWithinEffectsButton = false;
         private bool _touchWithinHealthOrb = false;
         private bool _touchWithinManaOrb = false;
         private bool _touchWithinStatusBar = false;
@@ -17277,6 +17383,8 @@ namespace GnollHackX.Pages.Game
         private SKRect _uiSkillRect;
         private SKRect _uiPoleRect;
         private SKRect _uiPrevWepRect;
+        private SKRect _uiMonsterRect;
+        private SKRect _uiEffectsRect;
         private SKRect _uiYouRect;
         private SKRect _uiDashboardPanelToggleRect;
         private SKRect _uiDashboardLogToggleRect;
@@ -17292,6 +17400,8 @@ namespace GnollHackX.Pages.Game
         private SKRect _uiLocalSkillRect;
         private SKRect _uiLocalPoleRect;
         private SKRect _uiLocalPrevWepRect;
+        private SKRect _uiLocalMonsterRect;
+        private SKRect _uiLocalEffectsRect;
         private SKRect _uiLocalYouRect;
         private SKRect _uiLocalDashboardPanelToggleRect;
         private SKRect _uiLocalDashboardLogToggleRect;
@@ -17321,6 +17431,8 @@ namespace GnollHackX.Pages.Game
                         _uiLocalSkillRect = _uiSkillRect;
                         _uiLocalPoleRect = _uiPoleRect;
                         _uiLocalPrevWepRect = _uiPrevWepRect;
+                        _uiLocalMonsterRect = _uiMonsterRect;
+                        _uiLocalEffectsRect = _uiEffectsRect;
                         _uiLocalYouRect = _uiYouRect;
                         _uiLocalDashboardPanelToggleRect = _uiDashboardPanelToggleRect;
                         _uiLocalDashboardLogToggleRect = _uiDashboardLogToggleRect;
@@ -17346,6 +17458,8 @@ namespace GnollHackX.Pages.Game
                         _touchWithinSkillButton = false;
                         _touchWithinPoleButton = false;
                         _touchWithinPrevWepButton = false;
+                        _touchWithinMonsterButton = false;
+                        _touchWithinEffectsButton = false;
                         _touchWithinHealthOrb = false;
                         _touchWithinManaOrb = false;
                         _touchWithinStatusBar = false;
@@ -17388,6 +17502,14 @@ namespace GnollHackX.Pages.Game
                             else if (_uiLocalPrevWepRect.Contains(e.Location))
                             {
                                 _touchWithinPrevWepButton = true;
+                            }
+                            else if (_uiLocalMonsterRect.Contains(e.Location))
+                            {
+                                _touchWithinMonsterButton = true;
+                            }
+                            else if (_uiLocalEffectsRect.Contains(e.Location))
+                            {
+                                _touchWithinEffectsButton = true;
                             }
                             else if (_uiLocalHealthRect.Contains(e.Location))
                             {
@@ -17469,7 +17591,7 @@ namespace GnollHackX.Pages.Game
 
                                 if (TouchDictionary.Count == 1)
                                 {
-                                    if (_touchWithinSkillButton || _touchWithinPoleButton || _touchWithinPrevWepButton || _touchWithinHealthOrb || _touchWithinManaOrb || _touchWithinStatusBar || (_touchWithinPet > 0 && !ShowDirections && !ShowNumberPad) || _touchWithinYouButton || _touchWithinContextButton != 0 || _touchWithinButtonDeadZone || _touchWithinDashboardToggle || _touchWithinDashboardLogToggle)
+                                    if (_touchWithinSkillButton || _touchWithinPoleButton || _touchWithinPrevWepButton || _touchWithinMonsterButton || _touchWithinEffectsButton || _touchWithinHealthOrb || _touchWithinManaOrb || _touchWithinStatusBar || (_touchWithinPet > 0 && !ShowDirections && !ShowNumberPad) || _touchWithinYouButton || _touchWithinContextButton != 0 || _touchWithinButtonDeadZone || _touchWithinDashboardToggle || _touchWithinDashboardLogToggle)
                                     {
                                         /* Do nothing */
                                     }
@@ -17663,6 +17785,8 @@ namespace GnollHackX.Pages.Game
                                     _touchWithinSkillButton = false;
                                     _touchWithinPoleButton = false;
                                     _touchWithinPrevWepButton = false;
+                                    _touchWithinMonsterButton = false;
+                                    _touchWithinEffectsButton = false;
                                     _touchWithinHealthOrb = false;
                                     _touchWithinManaOrb = false;
                                     _touchWithinStatusBar = false;
@@ -17830,6 +17954,14 @@ namespace GnollHackX.Pages.Game
                             else if (_touchWithinPrevWepButton && !PlayingReplay)
                             {
                                 GenericButton_Clicked(sender, e, GHUtils.Meta('W'));
+                            }
+                            else if (_touchWithinMonsterButton && !PlayingReplay)
+                            {
+                                GenericButton_Clicked(sender, e, GHUtils.Meta('M'));
+                            }
+                            else if (_touchWithinEffectsButton && !PlayingReplay)
+                            {
+                                GenericButton_Clicked(sender, e, GHUtils.Meta('Z'));
                             }
                             else if (_touchWithinContextButton != 0 && !PlayingReplay)
                             {
@@ -25412,6 +25544,8 @@ namespace GnollHackX.Pages.Game
             SkillsKeyboardShortcut = GHUtils.ConstructShortcutText(GHApp.MapCommand('S'));
             PolearmKeyboardShortcut = GHUtils.ConstructShortcutText(GHApp.MapCommand(GHUtils.Meta('P')));
             PrevWepKeyboardShortcut = GHUtils.ConstructShortcutText(GHApp.MapCommand(GHUtils.Meta('W')));
+            MonsterKeyboardShortcut = GHUtils.ConstructShortcutText(GHApp.MapCommand(GHUtils.Meta('M')));
+            EffectsKeyboardShortcut = GHUtils.ConstructShortcutText(GHApp.MapCommand(GHUtils.Meta('Z')));
             UpdateButtonShortcutLabels(RootGrid);
         }
 
@@ -25508,6 +25642,8 @@ namespace GnollHackX.Pages.Game
             _touchWithinSkillButton = false;
             _touchWithinPoleButton = false;
             _touchWithinPrevWepButton = false;
+            _touchWithinMonsterButton = false;
+            _touchWithinEffectsButton = false;
             _touchWithinHealthOrb = false;
             _touchWithinManaOrb = false;
             _touchWithinStatusBar = false;

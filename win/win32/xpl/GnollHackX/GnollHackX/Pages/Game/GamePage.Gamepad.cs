@@ -1974,8 +1974,8 @@ namespace GnollHackX.Pages.Game
                 bool wizardMode = EnableWizardMode;
                 List<GHRadialSourceItem> commands = new List<GHRadialSourceItem>();
                 /* The Quick Commands page: Rest, Search 20 and Extended, which the list keeps at its end, then Skills,
-                   Polearm and Wield Last, each in its own slot whether or not the others are shown, and the two quick
-                   commands from Settings West and Northwest */
+                   Polearm and Wield Last, and Monster and Effects in slots 6 and 7, West and Northwest, each in its own
+                   slot whether or not the others are shown */
                 GHRadialSourceItem[] quick = new GHRadialSourceItem[GHRadialTuning.CommandPageSlotCount];
                 HashSet<int> listed = new HashSet<int>();
                 lock (GHApp._moreBtnLock)
@@ -2043,12 +2043,6 @@ namespace GnollHackX.Pages.Game
                     if (quick[slot] != null)
                         quickPage.Slots[slot] = GHRadialSlotAssigner.CreateCommandItem(quick[slot]);
                 }
-                for (slot = 0; slot < GHApp.GamepadQuickCommandCount; slot++)
-                {
-                    GHRadialItem quickCommand = CreateGamepadQuickCommandItem(slot);
-                    if (quickCommand != null)
-                        quickPage.Slots[quick.Length - GHApp.GamepadQuickCommandCount + slot] = quickCommand;
-                }
                 if (quickPage.FilledCount > 0)
                     commandPages.Add(quickPage);
                 commandPages.AddRange(GHRadialSlotAssigner.BuildPackedPages(commands, "Commands", GHRadialTuning.CommandPageSlotCount, 1));
@@ -2101,15 +2095,19 @@ namespace GnollHackX.Pages.Game
             return description;
         }
 
-        /* Skills, Polearm and Wield Last / Unwield in slots firstSlot, firstSlot + 1 and firstSlot + 2, each set when its
-           on-screen button would be visible */
+        /* Skills, Polearm, Wield Last / Unwield, Monster and Effects in slots firstSlot to firstSlot + 4, each set when
+           its on-screen button would be visible */
         private static void AddGamepadLeftSideItems(GHGame game, GHRadialSourceItem[] slots, int firstSlot)
         {
             bool skillsAvailable;
+            bool monsterAvailable;
+            bool effectsAvailable;
             lock (game.StatusFieldLock)
             {
                 string skillText = game.StatusFields[(int)NhStatusFields.BL_SKILL].Text;
                 skillsAvailable = skillText != null && skillText == "Skill";
+                monsterAvailable = game.StatusButtonValues[(int)status_button_types.STATUS_BUTTON_MONSTER_ABILITIES] != 0;
+                effectsAvailable = game.StatusButtonValues[(int)status_button_types.STATUS_BUTTON_EFFECTS] != 0;
             }
             if (skillsAvailable && GHApp.ShowSkillContextButton)
                 slots[firstSlot] = CreateGamepadLeftSideSource("left:skills", "Skills", "View and advance your skills", "skill.png", 'S');
@@ -2119,17 +2117,23 @@ namespace GnollHackX.Pages.Game
             {
                 weapon = game._weaponStyleObjDataItem[0];
             }
-            if (weapon == null)
-                return;
-            if (weapon.IsAppliablePolearm && GHApp.ShowPolearmContextButton)
-                slots[firstSlot + 1] = CreateGamepadLeftSideSource("left:polearm", "Polearm", "Apply your polearm at a target", "polearm.png", GHUtils.Meta('P'));
-            if (weapon.PreviousWeaponFound || weapon.PreviousUnwield)
+            if (weapon != null)
             {
-                bool unwield = weapon.PreviousUnwield;
-                slots[firstSlot + 2] = CreateGamepadLeftSideSource("left:wieldlast", unwield ? "Unwield" : "Wield Last",
-                    unwield ? "Empty your hands" : "Wield your previous weapon", unwield ? "unwield.png" : "wield.png",
-                    GHUtils.Meta('W'));
+                if (weapon.IsAppliablePolearm && GHApp.ShowPolearmContextButton)
+                    slots[firstSlot + 1] = CreateGamepadLeftSideSource("left:polearm", "Polearm", "Apply your polearm at a target", "polearm.png", GHUtils.Meta('P'));
+                if (weapon.PreviousWeaponFound || weapon.PreviousUnwield)
+                {
+                    bool unwield = weapon.PreviousUnwield;
+                    slots[firstSlot + 2] = CreateGamepadLeftSideSource("left:wieldlast", unwield ? "Unwield" : "Wield Last",
+                        unwield ? "Empty your hands" : "Wield your previous weapon", unwield ? "unwield.png" : "wield.png",
+                        GHUtils.Meta('W'));
+                }
             }
+
+            if (monsterAvailable)
+                slots[firstSlot + 3] = CreateGamepadLeftSideSource("left:monster", "Monster", "Use a monster ability of your current form", "monster.png", GHUtils.Meta('M'));
+            if (effectsAvailable)
+                slots[firstSlot + 4] = CreateGamepadLeftSideSource("left:effects", "Effects", "Pause, resume or end spell effects", "effects.png", GHUtils.Meta('Z'));
         }
 
         /* A left-side button's command; it is sent as the touch button sends it */
@@ -2146,25 +2150,6 @@ namespace GnollHackX.Pages.Game
             source.Row = -1;
             source.ShortcutText = GHUtils.ConstructShortcutText(command);
             return source;
-        }
-
-        /* A quick command from Settings, run as a Quick radial slot is; null for None */
-        private GHRadialItem CreateGamepadQuickCommandItem(int index)
-        {
-            int command = GHApp.GetGamepadQuickCommand(index);
-            SelectableShortcutButton shortcut = GHApp.GetGamepadCommandItem(command);
-            if (command == 0 || shortcut == null || shortcut.GHCommand == 0)
-                return null;
-            GHRadialItem item = new GHRadialItem();
-            item.Id = "quickcmd:" + (index + 1).ToString();
-            item.Label = shortcut.Label;
-            item.Description = GetGamepadCommandDescription(command, shortcut.Name, shortcut.Label);
-            item.IconPath = string.IsNullOrEmpty(shortcut.ImageSourcePath) ? null : "resource://" + shortcut.ImageSourcePath;
-            item.Kind = GHRadialItemKind.Command;
-            item.ClosesOnActivate = true;
-            item.ShortcutText = command > 0 ? GHUtils.ConstructShortcutText(GHApp.MapCommand(command)) : null;
-            item.Tag = (Action)(() => ExecuteGamepadQuickRadialCommand(command));
-            return item;
         }
 
         /* One slot memory per game session */

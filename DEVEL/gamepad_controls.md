@@ -142,7 +142,7 @@ Healing`), and while R2 is Cast Quick the strip also shows L1 + R2's command.
 and pressing L1 the gold **Left Quick** radial, when a shoulder is released (see the shoulder
 paragraph above). They run the chosen action at once, with the direction radial if it asks for a
 direction. Pressing the second shoulder again closes them. Their eight slots are set in **Settings, Quick Radials** (any
-command the bar buttons can hold, or None). The section sits between Actions Radial and Bar Commands,
+command the bar buttons can hold, or None). The section sits between Controller and Bar Commands,
 after Behavior. The page shows Bar Commands with Use Controller off, without a controller backend, or
 with Hide Command Bar off.
 
@@ -150,11 +150,6 @@ with Hide Command Bar off.
 |---|---|
 | Right Quick | 2-Weapon, Swap, Chat, Throw, Cast, Cast Quick, Zap, Zap Quick |
 | Left Quick | Apply, Drop Items, Drop Types, Pray, Yell, Engrave, Pick-axe, Polearm |
-
-**Quick commands.** Quick Command 1 and Quick Command 2 in **Settings, Actions Radial** take any command the
-bar buttons can hold, or None, the default. They appear West and Northwest on the Actions radial's
-Quick Commands page (see [Radials](#radials)) and run as a Quick radial's action does. The section follows
-Controller and is shown whenever Controller is.
 
 **Aim and Confirm.** With **Settings, Controller, Aim and Confirm** on, the left stick only aims: the
 square next to the hero in that direction is outlined, red over a hostile monster in view, and nothing
@@ -262,12 +257,13 @@ radial while its trigger is held, which lasts as long as the trigger.
   the context buttons (eight slots per page, overflowing onto further pages), then the **commands pages**.
   The first is the **Quick Commands** page: Rest, Search 20 and Extended, then Skills, Polearm and
   Wield Last/Unwield when their buttons would show, each in its own slot whether or not the others are
-  shown, and Quick Command 1 and 2 West and Northwest. Every other command of the single commands page
-  and of the command bar in use, which the More list leaves out, follows in alphabetical order, eight per
-  page with no gaps. Back to Game, the count pad and, outside wizard mode, the wizard commands are left
-  out. The hub shows the page number above the page name, and under the highlighted command's name what
-  it does; Cast Quick's description names the quick spell. The Quick radials, the Quick Commands and the
-  command picker in Settings describe their commands the same way.
+  shown, and Monster and Effects West and Northwest, when their buttons would show. Every other
+  command of the single commands page and of the command bar in use, which the More list leaves out,
+  follows in alphabetical order, eight per page with no gaps. Back to Game, the count pad and, outside
+  wizard mode, the wizard commands are left out. The hub shows the page number above the page name, and
+  under the highlighted command's name what it does; Cast Quick's description names the quick spell. The
+  Quick radials, the Quick Commands and the command picker in Settings describe their commands the same
+  way.
   **X** switches between the context page and the first commands page; L1/R1 page.
 - **Spells radial** (the Cast menu, from any binding or the command bar, while the controller is the
   active input; after touch, the mouse or a key it shows as the usual list; the table format stays a

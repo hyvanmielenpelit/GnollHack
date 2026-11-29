@@ -482,9 +482,17 @@
    which allows player to use the '>' command to end levitation early */
 #define HLevitation u.uprops[LEVITATION].intrinsic
 #define ELevitation u.uprops[LEVITATION].extrinsic
+/* the levitation spell's part, which the Effects command can pause and resume */
+#define HLevitation_from_spell u.uprops[LEVITATION_FROM_SPELL].intrinsic
+#define ELevitation_from_spell u.uprops[LEVITATION_FROM_SPELL].extrinsic
+#define Levitation_from_spell (HLevitation_from_spell || ELevitation_from_spell)
+/* the ability to pause and resume the levitation spell's part */
+#define HLevitation_invocation u.uprops[LEVITATION_INVOCATION].intrinsic
+#define ELevitation_invocation u.uprops[LEVITATION_INVOCATION].extrinsic
+#define Levitation_invocation (HLevitation_invocation || ELevitation_invocation)
 /* BLevitation has I_SPECIAL set if trapped in the floor,
    FROM_ACQUIRED set if inside solid rock (or in water on Plane of Water) */
-#define Levitation ((HLevitation || ELevitation) && !Blocks_Levitation)
+#define Levitation ((HLevitation || ELevitation || Levitation_from_spell) && !Blocks_Levitation)
 
 #define HLevitation_control u.uprops[LEVITATION_CONTROL].intrinsic
 #define ELevitation_control u.uprops[LEVITATION_CONTROL].extrinsic
@@ -540,6 +548,10 @@
 #define HPasses_walls u.uprops[PASSES_WALLS].intrinsic
 #define EPasses_walls u.uprops[PASSES_WALLS].extrinsic
 #define Passes_walls (HPasses_walls || EPasses_walls)
+/* the ability to pause and resume passwall */
+#define HPasses_walls_invocation u.uprops[PASSES_WALLS_INVOCATION].intrinsic
+#define EPasses_walls_invocation u.uprops[PASSES_WALLS_INVOCATION].extrinsic
+#define Passes_walls_invocation (HPasses_walls_invocation || EPasses_walls_invocation)
 
 /*** Physical attributes ***/
 #define HSlow_digestion u.uprops[SLOW_DIGESTION].intrinsic

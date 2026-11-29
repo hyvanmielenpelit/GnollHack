@@ -4749,6 +4749,7 @@ reset_remaining_static_variables(void)
 #endif
     reset_allmain();
     reset_apply();
+    reset_cmd();
     reset_hunger_status();
     reset_drawbridge();
     reset_dig();

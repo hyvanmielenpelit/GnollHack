@@ -1261,6 +1261,14 @@ enum spl_sort_types {
     NUM_SPELL_SORTBY
 };
 
+/* status buttons whose availability is sent with update_status_button */
+enum status_button_types {
+    STATUS_BUTTON_NONE = 0,
+    STATUS_BUTTON_MONSTER_ABILITIES,
+    STATUS_BUTTON_EFFECTS,
+    MAX_STATUS_BUTTONS
+};
+
 struct multishot_result {
     int wielder_attacks; /* Multishot due to the wielder skill */
     int weapon_attacks; /* Multishot due to the weapon */

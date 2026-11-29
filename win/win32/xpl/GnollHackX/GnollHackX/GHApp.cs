@@ -4556,8 +4556,8 @@ namespace GnollHackX
         public static readonly GHGamepadButton[] GamepadGrips = { GHGamepadButton.L4, GHGamepadButton.L5, GHGamepadButton.R4, GHGamepadButton.R5 };
 
         /* Use Controller, Hide Command Bar, Hint Size, Aim and Confirm, Initial Spells to Favorites, New Spells to Favorites,
-           the grips, the trigger commands, the Quick radial slots and the quick commands from the preferences, each missing
-           one at its default */
+           the grips, the trigger commands and the Quick radial slots from the preferences, each missing one at its
+           default */
         public static void LoadGamepadSettings()
         {
             GamepadEnabled = Preferences.Get("GamepadEnabled", true);
@@ -4580,9 +4580,6 @@ namespace GnollHackX
                 SetGamepadTriggerCommand(trigger, Preferences.Get(GamepadTriggerPreferenceKey(trigger), DefaultGamepadTriggerCommand(trigger)));
                 SetGamepadTriggerSecondaryCommand(trigger, Preferences.Get(GamepadTriggerSecondaryPreferenceKey(trigger), DefaultGamepadTriggerSecondaryCommand(trigger)));
             }
-            int quickIndex;
-            for (quickIndex = 0; quickIndex < GamepadQuickCommandCount; quickIndex++)
-                SetGamepadQuickCommand(quickIndex, Preferences.Get(GamepadQuickCommandPreferenceKey(quickIndex), 0));
         }
 
         /* Once: a grip or Quick radial slot still saved at its old default takes the current one; other choices stay */
@@ -4873,33 +4870,6 @@ namespace GnollHackX
         public static SelectableShortcutButton GetGamepadCommandItem(int command)
         {
             return GamepadGripCommandItems[GamepadGripCommandIndexInList(command, 0)];
-        }
-
-        /* The Actions radial's Quick Commands page keeps its last GamepadQuickCommandCount slots, West and Northwest, for
-           commands chosen in Settings: SelectableShortcutButton.GHCommand values, 0 for None */
-        public const int GamepadQuickCommandCount = 2;
-        private static readonly int[] _gamepadQuickCommands = new int[GamepadQuickCommandCount];
-
-        /* index is 0-based; the key numbers the commands from 1 */
-        public static string GamepadQuickCommandPreferenceKey(int index)
-        {
-            return "GamepadQuickCommand" + (index + 1).ToString() + "Command";
-        }
-
-        /* 0 is None, also for an index out of range */
-        public static int GetGamepadQuickCommand(int index)
-        {
-            if (index < 0 || index >= GamepadQuickCommandCount)
-                return 0;
-            return Interlocked.CompareExchange(ref _gamepadQuickCommands[index], 0, 0);
-        }
-
-        /* A command not in GamepadGripCommandItems becomes None */
-        public static void SetGamepadQuickCommand(int index, int command)
-        {
-            if (index < 0 || index >= GamepadQuickCommandCount)
-                return;
-            Interlocked.Exchange(ref _gamepadQuickCommands[index], GamepadGripCommandItems[GamepadGripCommandIndexInList(command, 0)].GHCommand);
         }
         public static bool UseSingleMoreCommandsPage { get { return Interlocked.CompareExchange(ref _useSingleMoreCommandsPage, 0, 0) != 0; } set { Interlocked.Exchange(ref _useSingleMoreCommandsPage, value ? 1 : 0); } }
         public static bool ShowSkillContextButton { get { return Interlocked.CompareExchange(ref _showSkillContextButton, 0, 0) != 0; } set { Interlocked.Exchange(ref _showSkillContextButton, value ? 1 : 0); } }
@@ -6049,6 +6019,8 @@ namespace GnollHackX
         public static SKImage _polearmBitmap;
         public static SKImage _prevWepBitmap;
         public static SKImage _prevUnwieldBitmap;
+        public static SKImage _monsterBitmap;
+        public static SKImage _effectsBitmap;
         public static SKImage[] _arrowBitmap = new SKImage[9];
         public static SKImage _orbBorderBitmap;
         public static SKImage _orbFillBitmap;
@@ -6862,6 +6834,7 @@ namespace GnollHackX
             new SelectableShortcutButton("Inventory", "Inventory", 'i', false, false, 0, AppResourceName + ".Assets.UI.inventory.png"),
             new SelectableShortcutButton("Kick", "Kick", 'd', true, false, 0, AppResourceName + ".Assets.UI.kick.png"),
             new SelectableShortcutButton("Loot", "Loot", 'l', false, true, 0, AppResourceName + ".Assets.UI.loot.png"),
+            new SelectableShortcutButton("Monster Ability", "Monster", 'M', false, true, 0, AppResourceName + ".Assets.UI.monster.png"),
             new SelectableShortcutButton("Pick-axe", "Pick-axe", 'X', false, true, 0, AppResourceName + ".Assets.UI.pickaxe.png"),
             new SelectableShortcutButton("Polearm", "Polearm", 'P', false, true, 0, AppResourceName + ".Assets.UI.polearm.png"),
             new SelectableShortcutButton("Pray", "Pray", 'p', false, true, 0, AppResourceName + ".Assets.UI.pray.png"),
@@ -6871,6 +6844,7 @@ namespace GnollHackX
             new SelectableShortcutButton("Search", "Search", 's', false, false, 0, AppResourceName + ".Assets.UI.search.png"),
             new SelectableShortcutButton("Search 20 Times", "Search 20", '\0', false, false, -102, AppResourceName + ".Assets.UI.search20.png"),
             new SelectableShortcutButton("Set Quick Spell", "Quick Spell", (char)4, false, true, 0, AppResourceName + ".Assets.UI.quickset.png"),
+            new SelectableShortcutButton("Spell Effects", "Effects", 'Z', false, true, 0, AppResourceName + ".Assets.UI.effects.png"),
             new SelectableShortcutButton("Swap Handedness", "Handedness", 'h', false, true, 0, AppResourceName + ".Assets.UI.handedness.png"),
             new SelectableShortcutButton("Swap Weapon", "Swap", 'x', false, false, 0, AppResourceName + ".Assets.UI.swap.png"),
             new SelectableShortcutButton("Teleport", "Teleport", 't', true, false, 0, AppResourceName + ".Assets.UI.teleport.png"),
@@ -6954,6 +6928,7 @@ namespace GnollHackX
             { GHUtils.Meta('R'), "Mount or dismount a saddled steed" },
             { GHUtils.Meta('T'), "Empty a container onto the floor" },
             { GHUtils.Meta('X'), "Dig with a pick-axe or another digging tool" },
+            { GHUtils.Meta('Z'), "Pause, resume or end spell effects" },
             { GHUtils.Meta('c'), "List additional actions" },
             { GHUtils.Meta('d'), "Dip an item into something" },
             { GHUtils.Meta('e'), "Wipe off your face" },

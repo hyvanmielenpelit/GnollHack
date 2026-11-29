@@ -47,6 +47,23 @@ already touching, but do not undertake unrelated reformatting passes.
 - **`struct you` (`u`)**: The player character state (`u.ux`, `u.uy`, `u.uhp`).
 - **`dlevel_t` (`level`)**: The current dungeon level state.
 
+## Static Variables and Repeated Runs
+
+The engine is a library, and one process runs many games with it: a new game starts
+inside the same loaded library, so nothing is reinitialized by the loader. Every
+non-`const` static variable must therefore return to its initial value when a game ends,
+or the next run starts with the previous game's leftovers.
+
+- **Define such variables at file scope**, not as `static` locals inside a function: a
+  function-local static cannot be reset from outside the function.
+- **Reset them in the file's `reset_<name>()` function** (for example `reset_spells()` in
+  `spell.c`, `reset_cmd()` in `cmd.c`), to exactly the value they are initialized with.
+- **If the file has no reset function, add one**, declare it in `include/extern.h`, and
+  call it from `reset_remaining_static_variables()` in `src/end.c`, which runs the reset
+  functions of every file when a game ends.
+- `static const` tables need nothing. A cache that is "always rewritten before it is read"
+  still gets reset: the reset is what makes a second run start like the first one.
+
 ## Window Procs (`winprocs.h`)
 - The C core does not know about MAUI or Windows. It communicates via function pointers in `window_procs`.
 - `display_nhwindow`, `putstr`, `getlin`: Examples of callbacks implemented in `libshare` and forwarded to C#.

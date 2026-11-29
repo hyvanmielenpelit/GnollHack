@@ -482,8 +482,10 @@ static NEARDATA const char *const levi_texts[] = {
 static void
 levitation_dialogue(void)
 {
+    /* the longer timed part ends the levitation */
+    int64_t lev_timeout = max(HLevitation & TIMEOUT, HLevitation_from_spell & TIMEOUT);
     /* -1 because the last message comes via float_down() */
-    int64_t i = (((HLevitation & TIMEOUT) - 1L) / 2L);
+    int64_t i = ((lev_timeout - 1L) / 2L);
 
     if (ELevitation)
         return;
@@ -492,7 +494,7 @@ levitation_dialogue(void)
         && !is_pool_or_lava(u.ux,u.uy))
         return;
 
-    if (((HLevitation & TIMEOUT) % 2L) && i > 0L && i <= SIZE(levi_texts)) {
+    if ((lev_timeout % 2L) && i > 0L && i <= SIZE(levi_texts)) {
         const char *s = levi_texts[SIZE(levi_texts) - i];
 
         if (index(s, '%')) {
@@ -752,7 +754,7 @@ nh_timeout(void)
         sick_dialogue();
     if (FoodPoisoned)
         food_poisoned_dialogue();
-    if (HLevitation & TIMEOUT)
+    if ((HLevitation & TIMEOUT) || (HLevitation_from_spell & TIMEOUT))
         levitation_dialogue();
     if (HPasses_walls & TIMEOUT)
         phaze_dialogue();
@@ -799,6 +801,9 @@ nh_timeout(void)
     for (i = 0; i < 3; i++)
         for (mon = mmtmp[i]; mon; mon = mon->nmon)
             reduce_item_cooldown(mon->minvent);
+
+    /* records which pausable spell effects are running before the timers count down */
+    note_spell_effect_states();
 
     for (upp = u.uprops; upp < u.uprops + SIZE(u.uprops); upp++)
     {
@@ -1199,7 +1204,14 @@ nh_timeout(void)
                 Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "vision of invisible monsters is becoming less clear.");
                 break;
             case LEVITATION:
-                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less buoyant.");
+                /* a longer spell part warns when it runs out */
+                if ((HLevitation_from_spell & TIMEOUT) <= 3)
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less buoyant.");
+                break;
+            case LEVITATION_FROM_SPELL:
+                /* only when nothing else keeps the hero up; a potion part ending on the same turn warns instead */
+                if (!ELevitation && (HLevitation & TIMEOUT) < 3 && !(HLevitation & ~(I_SPECIAL | TIMEOUT)))
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less buoyant.");
                 break;
             case FLYING:
                 /* timed Flying is via #wizintrinsic only */
@@ -1209,6 +1221,16 @@ nh_timeout(void)
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're starting to get back to your %s self again.",
                     !Upolyd ? "normal" : "unusual");
                 nomul(0);
+                break;
+            case LEVITATION_INVOCATION:
+                /* a running effect gives its own warning */
+                if ((HLevitation_from_spell & TIMEOUT) == 0)
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "power to resume levitation is about to fade.");
+                break;
+            case PASSES_WALLS_INVOCATION:
+                /* a running effect gives its own warning */
+                if ((HPasses_walls & TIMEOUT) == 0)
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "power to resume passwall is about to fade.");
                 break;
             case REFLECTING:
                 Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less reflecting than before.");
@@ -4776,6 +4798,10 @@ property_expiry_message(int propidx, boolean was_flying)
     case LEVITATION:
         (void)float_down(I_SPECIAL | TIMEOUT, 0L);
         break;
+    case LEVITATION_FROM_SPELL:
+        /* lands only if nothing else keeps the hero up */
+        (void)float_down(0L, 0L);
+        break;
     case FLYING:
         /* timed Flying is via #wizintrinsic only */
         if (was_flying && !Flying) {
@@ -4824,6 +4850,10 @@ property_expiry_message(int propidx, boolean was_flying)
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're back to your %s self again.",
                     !Upolyd ? "normal" : "unusual");
         }
+        break;
+    case LEVITATION_INVOCATION:
+    case PASSES_WALLS_INVOCATION:
+        spell_invocation_expired(propidx);
         break;
     case SLEEPING:
         if (!Sleeping)

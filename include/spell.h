@@ -42,6 +42,19 @@ struct spell {
 #define SPELLCMD_MOVE_FAVORITE_FIRST 13
 #define SPELLCMD_MOVE_FAVORITE_LAST  14
 
+/* spell effects that the Effects command can pause, resume or end */
+struct spell_effect_control
+{
+    short spell_otyp;        /* spell object type, e.g. SPE_LEVITATION */
+    short effect_prop;       /* property the spell confers, e.g. LEVITATION */
+    short invocation_prop;   /* timed property allowing pause and resume; 0 means endable only */
+    uchar sec_flags;         /* SEC_* */
+    const char* effect_name; /* menu and message noun */
+};
+
+#define SEC_NONE           0x00
+#define SEC_STARTS_PAUSED  0x01 /* casting grants the invocation only; the effect waits to be resumed */
+
 /* levels of memory destruction with a scroll of amnesia */
 #define ALL_MAP 0x1
 #define ALL_SPELLS 0x2

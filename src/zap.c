@@ -8105,6 +8105,7 @@ cancel_monst(struct monst *mdef, struct obj *obj, boolean youattack, boolean all
 
         /* Remove all buffs */
         boolean was_flying = !!Flying;
+        note_spell_effect_states();
         for (int i = 1; i < MAX_PROPS; i++)
         {
             if ((u.uprops[i].intrinsic & TIMEOUT) && (property_definitions[i].pflags & PROPFLAGS_BUFF_CANCELLABLE))

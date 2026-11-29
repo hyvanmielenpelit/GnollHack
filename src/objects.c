@@ -4599,7 +4599,7 @@ SPELL("haste monster",    "cinereous", None, None, "Increases the speed of the t
     4, 30, A_MAX_INT_WIS, 0, 0, 100, 0, 1, IMMEDIATE, IMMEDIATE_NONE, 0, 0, 0, 0, 3, 10, 300,
     S1_NO_SOMATIC_COMPONENT, S2_NONE, ALL_TARGETS, AD_NONE, CLR_GRAY, OBJECT_SOUNDSET_SPELLBOOK,
     O1_NONE, O2_NONE, O3_NONE, O4_NONE, O5_NONE, O6_NONE),
-SPELL("levitation",    "tan", None, "Raises the caster off the ground", "Raises the caster off the ground. It cannot be ended at will",
+SPELL("levitation",    "tan", None, "Raises the caster off the ground", "Raises the caster off the ground. It can be paused and resumed at will",
     P_MOVEMENT_SPELL,4,  4, 0,
     2, 16, A_MAX_INT_WIS, 0, 0, 100, 0, 1, NODIR, NODIR_NONE, 0, 0, 0, 0, 5, 10, 140,
     S1_NO_SOMATIC_COMPONENT, S2_NONE, ALL_TARGETS, AD_NONE, CLR_BROWN, OBJECT_SOUNDSET_SPELLBOOK,

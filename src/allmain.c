@@ -465,6 +465,9 @@ moveloop(uchar resuming)
             curs_on_u();
         }
 
+        /* status buttons can change without a status line update */
+        update_status_buttons(FALSE);
+
         context.move = 1;
 
         if (multi >= 0 && occupation && !Sleeping && !Paralyzed_or_immobile) /* No occupation when sleeping or paralyzed */

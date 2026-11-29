@@ -1886,6 +1886,8 @@ namespace GnollHackX
 
         public readonly object StatusFieldLock = new object();
         public readonly GHStatusField[] StatusFields = new GHStatusField[(int)NhStatusFields.MAXBLSTATS];
+        /* Indexed by status_button_types; 1 when the button applies; guarded by StatusFieldLock */
+        public readonly int[] StatusButtonValues = new int[(int)status_button_types.MAX_STATUS_BUTTONS];
 
         public void ClientCallback_StatusInit(int reassessment)
         {
@@ -3105,6 +3107,14 @@ namespace GnollHackX
             if (IsRecording)
             {
                 RecordFunctionCall(RecordedFunctionID.UpdateStatusButton, cmd, btn, val, bflags);
+            }
+
+            if (btn >= 0 && btn < (int)status_button_types.MAX_STATUS_BUTTONS)
+            {
+                lock (StatusFieldLock)
+                {
+                    StatusButtonValues[btn] = val;
+                }
             }
         }
 

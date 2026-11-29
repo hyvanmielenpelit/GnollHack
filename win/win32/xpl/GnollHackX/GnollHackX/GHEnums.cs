@@ -1565,6 +1565,14 @@ namespace GnollHackX
         GAME_STATUS_RESULT_ATTACHMENT,
     }
 
+    public enum status_button_types
+    {
+        STATUS_BUTTON_NONE = 0,
+        STATUS_BUTTON_MONSTER_ABILITIES,
+        STATUS_BUTTON_EFFECTS,
+        MAX_STATUS_BUTTONS
+    }
+
     public enum game_status_data_types
     {
         GAME_STATUS_ATTACHMENT_GENERIC = 0,

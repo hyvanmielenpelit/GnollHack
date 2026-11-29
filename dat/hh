@@ -131,6 +131,7 @@ M-w     wearall put on many pieces of armor
 M-x     examine show item statistics
 M-y     you     show your character statistics
 M-z     viewspell view or manage a spell
+M-Z     effects pause, resume, or end spell effects
 
 If the "number_pad" option is on, these additional variants are available:
 

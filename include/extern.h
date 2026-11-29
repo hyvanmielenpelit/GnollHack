@@ -336,6 +336,8 @@ E int rnd_extcmd_idx(void);
 E int dodeletesavedgame(void);
 E int doconduct(void);
 E int domonsterability(void);
+E void update_status_buttons(boolean);
+E void reset_cmd(void);
 E int domonability(void);
 E int doability(void);
 E int dospellmainmenu(void);
@@ -3814,6 +3816,13 @@ E const char* spell_short_description(int);
 E char* get_spellbook_content_description(int, char*);
 E void set_spell_hotbar_slot(int, int);
 E int auto_add_spell_to_hotbar(int, boolean);
+E int doeffects(void);
+E const struct spell_effect_control* get_spell_effect_control_by_otyp(int);
+E const struct spell_effect_control* get_spell_effect_control_by_prop(int);
+E boolean has_controllable_spell_effects(void);
+E int pause_controlled_spell_effect(const struct spell_effect_control*);
+E void note_spell_effect_states(void);
+E void spell_invocation_expired(int);
 
 
 /* ### steal.c ### */

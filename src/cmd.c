@@ -301,6 +301,15 @@ reset_occupations(void)
     reset_trapset();
 }
 
+/* values last sent with update_status_button, indexed by status_button_types */
+static int last_status_button_values[MAX_STATUS_BUTTONS] = { 0 };
+
+void
+reset_cmd(void)
+{
+    memset((genericptr_t)last_status_button_values, 0, sizeof(last_status_button_values));
+}
+
 /* If a time is given, use it to timeout this function, otherwise the
  * function times out by its own means.
  */
@@ -898,6 +907,22 @@ doability(void)
             }
         }
 
+        if (has_controllable_spell_effects())
+        {
+            /* Spell effects */
+            Strcpy(available_ability_list[abilitynum].name, "Spell effects");
+            available_ability_list[abilitynum].function_ptr = &doeffects;
+            available_ability_list[abilitynum].target_mtmp = 0;
+
+            any = zeroany;
+            any.a_int = abilitynum + 1;
+
+            add_active_menu(win, EFFECTS_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF, &any,
+                0, 0, ATR_NONE, NO_COLOR, available_ability_list[abilitynum].name, MENU_UNSELECTED);
+
+            abilitynum++;
+        }
+
 #ifndef GNH_MOBILE
         /* SKILL-BASED ABILITIES */
         any = zeroany;
@@ -1179,6 +1204,26 @@ domonsterability(void)
         res = (available_ability_list[j].function_ptr)();
 
     return res;
+}
+
+/* sends whether the Monster and Effects status buttons apply; only changed values unless force is set */
+void
+update_status_buttons(boolean force)
+{
+    int monster_val = ((Upolyd || u.usteed) && print_monster_abilities(WIN_ERR, 0) > 0) ? 1 : 0;
+    int effects_val = has_controllable_spell_effects() ? 1 : 0;
+
+    if (force || monster_val != last_status_button_values[STATUS_BUTTON_MONSTER_ABILITIES])
+    {
+        last_status_button_values[STATUS_BUTTON_MONSTER_ABILITIES] = monster_val;
+        update_status_button(M('M'), STATUS_BUTTON_MONSTER_ABILITIES, monster_val, 0UL);
+    }
+
+    if (force || effects_val != last_status_button_values[STATUS_BUTTON_EFFECTS])
+    {
+        last_status_button_values[STATUS_BUTTON_EFFECTS] = effects_val;
+        update_status_button(M('Z'), STATUS_BUTTON_EFFECTS, effects_val, 0UL);
+    }
 }
 
 static
@@ -3143,6 +3188,7 @@ wiz_intrinsic(void)
                 }
                 goto def_feedback;
             case LEVITATION:
+            case LEVITATION_FROM_SPELL:
             case FLYING:
                 float_vs_flight();
                 /*FALLTHRU*/
@@ -5096,7 +5142,7 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
         you_have("teleport control", from_what(TELEPORT_CONTROL));
     /* actively levitating handled earlier as a status condition */
     if (Blocks_Levitation) { /* levitation is blocked */
-        if (ELevitation || HLevitation) {
+        if (ELevitation || HLevitation || HLevitation_from_spell) {
             /* either trapped in the floor or inside solid rock
                (or both if chained to buried iron ball and have
                moved one step into solid rock somehow) */
@@ -5112,6 +5158,10 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
     }
     if (Levitation_control)
         you_have("levitation control", from_what(LEVITATION_CONTROL));
+    if (Levitation_invocation)
+        you_can("pause and resume levitation", from_what(LEVITATION_INVOCATION));
+    if (Passes_walls_invocation)
+        you_can("pause and resume passwall", from_what(PASSES_WALLS_INVOCATION));
     /* actively flying handled earlier as a status condition */
     if (Blocks_Flying) { /* flight is blocked */
         if (HFlying || EFlying) {
@@ -6654,6 +6704,7 @@ struct ext_func_tab extcmdlist[] = {
     { '%', "dropmany", "drop many items", dodropmany },
     { 'D', "droptype", "drop specific item types", doddrop },
     { 'e', "eat", "eat something", doeat, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_allobj, "eat" },
+    { M('Z'), "effects", "pause, resume, or end spell effects", doeffects, IFBURIED | AUTOCOMPLETE | INSPELLMENU },
     { 'E', "engrave", "engrave writing on the floor", doengrave, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_styluses, "write with" },
     { M('E'), "engravequick", "engrave the preset writing on the floor", doengravequick },
     { '\0', "enhance", "advance or check weapon and spell skills", enhance_weapon_skill, IFBURIED | AUTOCOMPLETE },
@@ -7049,6 +7100,7 @@ commands_init(void)
     /* M('R') is ride nearby */
     /* M('X') is apply a pickaxe */
     /* M('Y') is toggle buff timers */
+    /* M('Z') is effects */
     /* M('W') is previous weapon */
     /* M('<') is last item */
 

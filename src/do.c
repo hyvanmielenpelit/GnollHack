@@ -7461,7 +7461,18 @@ dodown(void)
        turn off controlled levitation */
     if (Levitation && !Levitation_control) /* With levitiation control you can essentially fly while floating, so you can go up and down the stairs */
     {
-        if ((HLevitation & I_SPECIAL) || (ELevitation & W_ARTIFACT_INVOKED)) 
+        /* a running pausable levitation spell is paused, as from the Effects command; with a blessed potion
+           or an invoked artifact also in control, both end together below */
+        const struct spell_effect_control* lev_sec = get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL);
+        if (lev_sec && (HLevitation_invocation & TIMEOUT) && (HLevitation_from_spell & TIMEOUT))
+        {
+            if (!(HLevitation & I_SPECIAL) && !(ELevitation & W_ARTIFACT_INVOKED))
+                return pause_controlled_spell_effect(lev_sec);
+            HLevitation_from_spell &= ~TIMEOUT;
+            context.botl = TRUE;
+        }
+
+        if ((HLevitation & I_SPECIAL) || (ELevitation & W_ARTIFACT_INVOKED))
         {
             /* end controlled levitation */
             if (ELevitation & W_ARTIFACT_INVOKED) {
@@ -7478,11 +7489,12 @@ dodown(void)
             }
             if (float_down(I_SPECIAL | TIMEOUT, W_ARTIFACT_INVOKED)) {
                 return 1; /* came down, so moved */
-            } else if (!HLevitation && !ELevitation) {
+            } else if (!HLevitation && !ELevitation && !HLevitation_from_spell) {
                 Your("latent levitation ceases.");
                 return 1; /* did something, effectively moved */
             }
         }
+
         if (Blocks_Levitation) {
             ; /* weren't actually floating after all */
         } else if (Blind) {

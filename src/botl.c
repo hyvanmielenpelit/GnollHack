@@ -1900,6 +1900,9 @@ evaluate_and_notify_windowport(boolean *valsetlist, int idx)
         status_update(BL_FLUSH, (genericptr_t) 0, 0, 0,
                       NO_COLOR, (uint64_t *) 0);
 
+    /* a full redraw resends every status button */
+    update_status_buttons(context.botlx);
+
     context.botl = context.botlx = iflags.time_botl = FALSE;
     update_all = FALSE;
 }

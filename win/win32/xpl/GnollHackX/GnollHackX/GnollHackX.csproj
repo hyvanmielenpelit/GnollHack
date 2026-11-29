@@ -115,6 +115,7 @@
     <None Remove="Assets\UI\dropmany.png" />
     <None Remove="Assets\UI\droptypes.png" />
     <None Remove="Assets\UI\eat.png" />
+    <None Remove="Assets\UI\effects.png" />
     <None Remove="Assets\UI\engrave.png" />
     <None Remove="Assets\UI\engravequick.png" />
     <None Remove="Assets\UI\examine.png" />
@@ -509,6 +510,7 @@
     <EmbeddedResource Include="Assets\UI\discoveries.png" />
     <EmbeddedResource Include="Assets\UI\dropmany.png" />
     <EmbeddedResource Include="Assets\UI\eat.png" />
+    <EmbeddedResource Include="Assets\UI\effects.png" />
     <EmbeddedResource Include="Assets\UI\engrave.png" />
     <EmbeddedResource Include="Assets\UI\examine.png" />
     <EmbeddedResource Include="Assets\UI\exit-to-map.png" />
