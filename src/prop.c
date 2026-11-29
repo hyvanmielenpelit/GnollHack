@@ -37,8 +37,8 @@ const struct propname propertynames[] = {
     { DETECT_MONSTERS, "detecting monsters", "monster detection" },
     { SEE_INVISIBLE, "seeing invisible", "see invisible" },
     { INVISIBILITY, "invisible", "invisibility" },
-    { LEVITATION_INVOCATION, "able to pause and resume levitation", "pausable levitation" },
-    { PASSES_WALLS_INVOCATION, "able to pause and resume passwall", "pausable passwall" },
+    { LEVITATION_INVOCATION, "able to pause and resume levitation", "levitation toggling" },
+    { PASSES_WALLS_INVOCATION, "able to pause and resume passwall", "passwall toggling" },
     { LEVITATION_FROM_SPELL, "levitating by a spell", "spell levitation" },
     /* properties beyond here don't have timed values during normal play,
        so there's not much point in trying to order them sensibly;

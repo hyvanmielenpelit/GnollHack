@@ -779,13 +779,14 @@ dosinkfall(void)
         You((innate_lev || blockd_lev) ? "wobble unsteadily for a moment."
                                        : "gain control of your flight.");
     } else {
-        int64_t save_ELev = ELevitation, save_HLev = HLevitation, save_HLev_spell = HLevitation_from_spell;
+        int64_t save_ELev = ELevitation, save_HLev = HLevitation, save_HLev_spell = HLevitation_from_spell,
+            save_ELev_spell = ELevitation_from_spell;
 
         /* fake removal of levitation in advance so that final
            disclosure will be right in case this turns out to
            be fatal; fortunately the fact that rings and boots
            are really still worn has no effect on bones data */
-        ELevitation = HLevitation = HLevitation_from_spell = 0L;
+        ELevitation = HLevitation = HLevitation_from_spell = ELevitation_from_spell = 0L;
         You("crash to the floor!");
         dmg = rn1(8, 25 - (int) ACURR(A_CON));
         losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE), fell_on_sink, NO_KILLER_PREFIX);
@@ -801,6 +802,7 @@ dosinkfall(void)
         ELevitation = save_ELev;
         HLevitation = save_HLev;
         HLevitation_from_spell = save_HLev_spell;
+        ELevitation_from_spell = save_ELev_spell;
     }
 
     /*
@@ -825,7 +827,9 @@ dosinkfall(void)
     ELevitation &= ~W_ARTIFACT_INVOKED;
     HLevitation &= ~(I_SPECIAL | TIMEOUT);
     /* the spell part is paused; its invocation still allows a resume */
+    u.uspell_effect_pauses |= SEP_LEVITATION;
     HLevitation_from_spell &= ~TIMEOUT;
+    update_extrinsics();
     HLevitation++;
     if (uleft && uleft->otyp == RIN_LEVITATION) {
         obj = uleft;
@@ -2759,7 +2763,7 @@ spoteffects(boolean pick)
            that a trap here is being triggered twice, so adjust
            the timeout to prevent that */
         if (trap && (HLevitation & TIMEOUT) == 1L
-            && !(ELevitation || (HLevitation & ~(I_SPECIAL | TIMEOUT)) || HLevitation_from_spell))
+            && !(ELevitation || (HLevitation & ~(I_SPECIAL | TIMEOUT)) || Levitation_from_spell))
         {
             if (rn2(2)) { /* defer timeout */
                 incr_itimeout(&HLevitation, 1L);

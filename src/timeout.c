@@ -487,7 +487,7 @@ levitation_dialogue(void)
     /* -1 because the last message comes via float_down() */
     int64_t i = ((lev_timeout - 1L) / 2L);
 
-    if (ELevitation)
+    if (ELevitation || ELevitation_from_spell || (HLevitation_from_spell & ~TIMEOUT))
         return;
 
     if (!ACCESSIBLE(levl[u.ux][u.uy].typ)
@@ -1204,8 +1204,9 @@ nh_timeout(void)
                 Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "vision of invisible monsters is becoming less clear.");
                 break;
             case LEVITATION:
-                /* a longer spell part warns when it runs out */
-                if ((HLevitation_from_spell & TIMEOUT) <= 3)
+                /* a longer or lasting spell part warns, or keeps the hero up, instead */
+                if ((HLevitation_from_spell & TIMEOUT) <= 3 && !ELevitation_from_spell
+                    && !(HLevitation_from_spell & ~TIMEOUT))
                     You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less buoyant.");
                 break;
             case LEVITATION_FROM_SPELL:

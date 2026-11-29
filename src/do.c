@@ -7464,11 +7464,13 @@ dodown(void)
         /* a running pausable levitation spell is paused, as from the Effects command; with a blessed potion
            or an invoked artifact also in control, both end together below */
         const struct spell_effect_control* lev_sec = get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL);
-        if (lev_sec && (HLevitation_invocation & TIMEOUT) && (HLevitation_from_spell & TIMEOUT))
+        if (lev_sec && spell_levitation_running())
         {
             if (!(HLevitation & I_SPECIAL) && !(ELevitation & W_ARTIFACT_INVOKED))
                 return pause_controlled_spell_effect(lev_sec);
+            u.uspell_effect_pauses |= SEP_LEVITATION;
             HLevitation_from_spell &= ~TIMEOUT;
+            update_extrinsics();
             context.botl = TRUE;
         }
 
@@ -7489,7 +7491,7 @@ dodown(void)
             }
             if (float_down(I_SPECIAL | TIMEOUT, W_ARTIFACT_INVOKED)) {
                 return 1; /* came down, so moved */
-            } else if (!HLevitation && !ELevitation && !HLevitation_from_spell) {
+            } else if (!HELevitation && !Levitation_from_spell) {
                 Your("latent levitation ceases.");
                 return 1; /* did something, effectively moved */
             }

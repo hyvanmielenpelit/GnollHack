@@ -92,6 +92,9 @@ static int resume_controlled_spell_effect(const struct spell_effect_control*);
 static int end_spell_effect(const struct spell_effect_control*);
 static boolean u_in_passwall_only_spot(void);
 static int spell_effect_menu_action(const struct spell_effect_control*, int64_t*);
+static boolean spell_invocation_present(const struct spell_effect_control*);
+static boolean spell_invocation_at_will(const struct spell_effect_control*);
+static boolean spell_effect_running(const struct spell_effect_control*);
 
 
 /* since the spellbook itself doesn't blow up, don't say just "explodes" */
@@ -99,10 +102,10 @@ static const char explodes[] = "radiates explosive energy";
 
 /* spell effects that the Effects command can pause and resume, or end early */
 static const struct spell_effect_control spell_effect_controls[] = {
-    { SPE_LEVITATION,    LEVITATION_FROM_SPELL, LEVITATION_INVOCATION, SEC_NONE, "levitation" },
-    { SPE_PASSWALL,      PASSES_WALLS,  PASSES_WALLS_INVOCATION,  SEC_NONE, "passwall" },
-    { SPE_INVISIBILITY,  INVISIBILITY,  0,                        SEC_NONE, "invisibility" },
-    { SPE_MASS_CONFLICT, CONFLICT,      0,                        SEC_NONE, "conflict" },
+    { SPE_LEVITATION,    LEVITATION_FROM_SPELL, LEVITATION_INVOCATION,   SEC_EXCLUSIVE_EFFECT, SEP_LEVITATION, "levitation" },
+    { SPE_PASSWALL,      PASSES_WALLS,          PASSES_WALLS_INVOCATION, SEC_NONE,             SEP_PASSWALL,   "passwall" },
+    { SPE_INVISIBILITY,  INVISIBILITY,          0,                       SEC_NONE,             0,              "invisibility" },
+    { SPE_MASS_CONFLICT, CONFLICT,              0,                       SEC_NONE,             0,              "conflict" },
 };
 
 /* whether each row's effect had a timed part when the timers were last sampled */
@@ -3886,6 +3889,67 @@ get_spell_effect_control_by_prop(int prop)
     return (const struct spell_effect_control*)0;
 }
 
+/* TRUE when the row's invocation has any source: timed, permanent or extrinsic */
+static boolean
+spell_invocation_present(const struct spell_effect_control* sec)
+{
+    return (boolean)(sec->invocation_prop > 0
+        && (u.uprops[sec->invocation_prop].intrinsic || u.uprops[sec->invocation_prop].extrinsic));
+}
+
+/* TRUE when the row's invocation has a source without a time limit that confers the effect */
+static boolean
+spell_invocation_at_will(const struct spell_effect_control* sec)
+{
+    if (sec->invocation_prop <= 0)
+        return FALSE;
+
+    return (boolean)(u.uprops[sec->invocation_prop].extrinsic
+        || ((sec->sec_flags & SEC_EXCLUSIVE_EFFECT) && (u.uprops[sec->invocation_prop].intrinsic & INTRINSIC)));
+}
+
+/* TRUE when the effect runs: it has a timed part, or an at-will invocation confers it while not paused */
+static boolean
+spell_effect_running(const struct spell_effect_control* sec)
+{
+    if (u.uprops[sec->effect_prop].intrinsic & TIMEOUT)
+        return TRUE;
+
+    return (boolean)(spell_invocation_at_will(sec) && !(u.uspell_effect_pauses & sec->pause_bit));
+}
+
+/* TRUE when the levitation spell's part runs and can be paused */
+boolean
+spell_levitation_running(void)
+{
+    const struct spell_effect_control* sec = get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL);
+
+    return (boolean)(sec && spell_invocation_present(sec) && spell_effect_running(sec));
+}
+
+/* confers each effect from its at-will invocation unless paused; run at the end of update_extrinsics() */
+void
+sync_controlled_spell_effects(void)
+{
+    int i;
+
+    for (i = 0; i < SIZE(spell_effect_controls); i++)
+    {
+        const struct spell_effect_control* sec = &spell_effect_controls[i];
+        if (sec->invocation_prop <= 0)
+            continue;
+
+        struct prop* inv = &u.uprops[sec->invocation_prop];
+        struct prop* eff = &u.uprops[sec->effect_prop];
+        boolean paused = (u.uspell_effect_pauses & sec->pause_bit) != 0;
+
+        if (!paused)
+            eff->extrinsic |= inv->extrinsic;
+        if (sec->sec_flags & SEC_EXCLUSIVE_EFFECT)
+            eff->intrinsic = (eff->intrinsic & ~INTRINSIC) | (paused ? 0L : (inv->intrinsic & INTRINSIC));
+    }
+}
+
 /* TRUE when the Effects menu would list at least one item */
 boolean
 has_controllable_spell_effects(void)
@@ -3897,7 +3961,7 @@ has_controllable_spell_effects(void)
         const struct spell_effect_control* sec = &spell_effect_controls[i];
         if (sec->invocation_prop > 0)
         {
-            if (u.uprops[sec->invocation_prop].intrinsic & TIMEOUT)
+            if (spell_invocation_present(sec))
                 return TRUE;
         }
         else if (u.uprops[sec->effect_prop].intrinsic & TIMEOUT)
@@ -3906,17 +3970,17 @@ has_controllable_spell_effects(void)
     return FALSE;
 }
 
-/* records whether each effect has a timed part, before timers count down or are stripped */
+/* records whether each effect runs, before timers count down or are stripped */
 void
 note_spell_effect_states(void)
 {
     int i;
 
     for (i = 0; i < SIZE(spell_effect_controls); i++)
-        spell_effect_was_running[i] = (u.uprops[spell_effect_controls[i].effect_prop].intrinsic & TIMEOUT) != 0;
+        spell_effect_was_running[i] = spell_effect_running(&spell_effect_controls[i]);
 }
 
-/* an invocation has run out; a running effect gives its own expiry message */
+/* an invocation's timed part has run out; a running effect gives its own expiry message */
 void
 spell_invocation_expired(int propidx)
 {
@@ -3929,7 +3993,9 @@ spell_invocation_expired(int propidx)
     {
         if (spell_effect_controls[i].invocation_prop == propidx)
         {
-            if (!spell_effect_was_running[i])
+            /* the power stays while an item or a permanent source still grants it */
+            if (!spell_effect_was_running[i] && !u.uprops[propidx].extrinsic
+                && !(u.uprops[propidx].intrinsic & ~TIMEOUT))
             {
                 play_sfx_sound(SFX_PROTECTION_END_WARNING);
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "The power to resume your %s fades.",
@@ -3971,7 +4037,8 @@ cast_spell_with_effect_control(int otyp)
     context.botl = TRUE;
 }
 
-/* sets the effect's timed part to the invocation's, never lowering it, and runs the start handling */
+/* clears the pause, sets the effect's timed part to the invocation's without lowering it, and runs the start
+   handling; an at-will invocation confers the rest through update_extrinsics() */
 static void
 start_controlled_spell_effect(const struct spell_effect_control* sec, boolean resuming)
 {
@@ -3980,16 +4047,19 @@ start_controlled_spell_effect(const struct spell_effect_control* sec, boolean re
 
     int64_t inv_timeout = u.uprops[sec->invocation_prop].intrinsic & TIMEOUT;
     int64_t eff_timeout = u.uprops[sec->effect_prop].intrinsic & TIMEOUT;
+    boolean was_levitating = !!Levitation;
+
+    u.uspell_effect_pauses &= ~sec->pause_bit;
+    if (inv_timeout > eff_timeout)
+        u.uprops[sec->effect_prop].intrinsic = (u.uprops[sec->effect_prop].intrinsic & ~TIMEOUT) | inv_timeout;
+    /* direct, so that update_all_character_properties() does not float the hero up a second time */
+    update_extrinsics();
 
     switch (sec->effect_prop)
     {
     case LEVITATION_FROM_SPELL:
     {
-        boolean was_levitating = !!Levitation;
         boolean floated_up = FALSE;
-
-        if (inv_timeout > eff_timeout)
-            HLevitation_from_spell = (HLevitation_from_spell & ~TIMEOUT) | inv_timeout;
 
         if (!was_levitating && !Blocks_Levitation)
         {
@@ -4007,15 +4077,11 @@ start_controlled_spell_effect(const struct spell_effect_control* sec, boolean re
         break;
     }
     case PASSES_WALLS:
-        if (inv_timeout > eff_timeout)
-            HPasses_walls = (HPasses_walls & ~TIMEOUT) | inv_timeout;
         refresh_u_tile_gui_info(TRUE);
         if (resuming)
             You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "able to pass through walls again.");
         break;
     default:
-        if (inv_timeout > eff_timeout)
-            u.uprops[sec->effect_prop].intrinsic = (u.uprops[sec->effect_prop].intrinsic & ~TIMEOUT) | inv_timeout;
         refresh_u_tile_gui_info(TRUE);
         if (resuming)
             Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s resumes.", sec->effect_name);
@@ -4027,7 +4093,7 @@ start_controlled_spell_effect(const struct spell_effect_control* sec, boolean re
 static int
 resume_controlled_spell_effect(const struct spell_effect_control* sec)
 {
-    if (!sec || sec->invocation_prop <= 0 || !(u.uprops[sec->invocation_prop].intrinsic & TIMEOUT))
+    if (!sec || !spell_invocation_present(sec))
         return 0;
 
     start_controlled_spell_effect(sec, TRUE);
@@ -4061,7 +4127,7 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
     int64_t inv_timeout = u.uprops[sec->invocation_prop].intrinsic & TIMEOUT;
     int64_t eff_timeout = u.uprops[prop].intrinsic & TIMEOUT;
 
-    if (!inv_timeout || !eff_timeout)
+    if (!spell_invocation_present(sec) || !spell_effect_running(sec))
         return 0;
 
     /* another timed source of the same property lasts longer */
@@ -4082,17 +4148,18 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
         return 0;
     }
 
-    /* another source that keeps passwall going makes the pause safe */
-    if (prop == PASSES_WALLS && u_in_passwall_only_spot() && !EPasses_walls && !(HPasses_walls & ~TIMEOUT))
+    /* another source that keeps passwall going makes the pause safe; the invocation's own conferred bits do not */
+    if (prop == PASSES_WALLS && u_in_passwall_only_spot()
+        && !(EPasses_walls & ~EPasses_walls_invocation) && !(HPasses_walls & ~TIMEOUT))
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot pause %s while inside solid matter.", sec->effect_name);
         return 0;
     }
 
-    /* potion, innate and controlled levitation all live in HLevitation */
+    /* only when normal levitation would not keep the hero up */
     if (prop == LEVITATION_FROM_SPELL && !Blocks_Levitation && is_pool_or_lava(u.ux, u.uy)
-        && !ELevitation && !HLevitation
+        && !HELevitation
         && !(HFlying || EFlying)
         && !(is_pool(u.ux, u.uy) && (Walks_on_water || Swimming)))
     {
@@ -4104,7 +4171,10 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
     }
 
     boolean was_flying = !!Flying;
+    u.uspell_effect_pauses |= sec->pause_bit;
     u.uprops[prop].intrinsic &= ~TIMEOUT;
+    /* drops what an at-will invocation confers, before the expiry handling looks */
+    update_extrinsics();
     property_expiry_message(prop, was_flying);
     update_all_character_properties((struct obj*)0, TRUE);
     context.botl = context.botlx = TRUE;
@@ -4169,7 +4239,7 @@ end_spell_effect(const struct spell_effect_control* sec)
 #define EFFECT_ACTION_END    2
 #define NUM_EFFECT_ACTIONS   3
 
-/* the effect row's action in the Effects menu, or -1 if it is not listed */
+/* the effect row's action in the Effects menu, or -1 if it is not listed; turns_left is -1 for at will */
 static int
 spell_effect_menu_action(const struct spell_effect_control* sec, int64_t* turns_left)
 {
@@ -4177,11 +4247,10 @@ spell_effect_menu_action(const struct spell_effect_control* sec, int64_t* turns_
 
     if (sec->invocation_prop > 0)
     {
-        int64_t inv_timeout = u.uprops[sec->invocation_prop].intrinsic & TIMEOUT;
-        if (!inv_timeout)
+        if (!spell_invocation_present(sec))
             return -1;
-        *turns_left = inv_timeout;
-        return eff_timeout ? EFFECT_ACTION_PAUSE : EFFECT_ACTION_RESUME;
+        *turns_left = spell_invocation_at_will(sec) ? -1L : (u.uprops[sec->invocation_prop].intrinsic & TIMEOUT);
+        return spell_effect_running(sec) ? EFFECT_ACTION_PAUSE : EFFECT_ACTION_RESUME;
     }
     if (!eff_timeout)
         return -1;
@@ -4244,8 +4313,11 @@ doeffects(void)
             item_rows[item_count] = sec;
             item_actions[item_count] = action;
 
-            Sprintf(buf, "%s %s (%lld turn%s left)", action_verbs[action], sec->effect_name,
-                (long long)turns_left, plur(turns_left));
+            if (turns_left < 0)
+                Sprintf(buf, "%s %s (at will)", action_verbs[action], sec->effect_name);
+            else
+                Sprintf(buf, "%s %s (%lld turn%s left)", action_verbs[action], sec->effect_name,
+                    (long long)turns_left, plur(turns_left));
 
             any = zeroany;
             any.a_int = item_count + 1;

@@ -945,6 +945,9 @@ update_extrinsics(void)
     }
 
 
+    /* At-will invocations confer their spell effects unless paused */
+    sync_controlled_spell_effects();
+
     /* Check if any of the recurring properties should be cleared out */
     for (idx = 0; idx <= LAST_PROP; idx++)
     {
@@ -1790,6 +1793,11 @@ from_what(int propidx)
             struct obj *obj = (struct obj *) 0;
             int innateness = is_innate(propidx);
             boolean because_used = FALSE;
+            const struct spell_effect_control* sec = get_spell_effect_control_by_prop(propidx);
+            /* an item granting the invocation confers the effect with its own slot bits */
+            int conferring_prop = (sec && sec->effect_prop == propidx && sec->invocation_prop > 0
+                && (u.uprops[propidx].extrinsic & u.uprops[sec->invocation_prop].extrinsic))
+                ? sec->invocation_prop : 0;
 
             /*
              * Properties can be obtained from multiple sources and we
@@ -1838,6 +1846,11 @@ from_what(int propidx)
                 Sprintf(buf, because_of, yname(obj));
                 because_used = TRUE;
             }
+            else if (conferring_prop > 0 && (obj = what_gives(conferring_prop, !wizard)) != 0)
+            {
+                Sprintf(buf, because_of, yname(obj));
+                because_used = TRUE;
+            }
             /*obj->oartifact
                                              ? bare_artifactname(obj)
                                              : ysimple_name(obj));
@@ -1864,7 +1877,11 @@ from_what(int propidx)
                 int64_t dur = u.uprops[propidx].intrinsic & TIMEOUT;
                 if (*buf)
                     Strcat(buf, " and");
-                Sprintf(eos(buf), " %s%s (%lld turn%s left)", because_used ? "" : "because of ", "an effect", (long long)dur, plur(dur));
+                /* only the spell sets these timers */
+                boolean from_spell = (propidx == LEVITATION_FROM_SPELL || propidx == LEVITATION_INVOCATION
+                    || propidx == PASSES_WALLS_INVOCATION);
+                Sprintf(eos(buf), " %s%s (%lld turn%s left)", because_used ? "" : "because of ",
+                    from_spell ? "a spell" : "an effect", (long long)dur, plur(dur));
             }
         }
         else { /* negative property index */

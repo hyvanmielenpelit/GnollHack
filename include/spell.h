@@ -49,11 +49,17 @@ struct spell_effect_control
     short effect_prop;       /* property the spell confers, e.g. LEVITATION */
     short invocation_prop;   /* timed property allowing pause and resume; 0 means endable only */
     uchar sec_flags;         /* SEC_* */
+    uchar pause_bit;         /* SEP_* bit in u.uspell_effect_pauses; 0 for endable rows */
     const char* effect_name; /* menu and message noun */
 };
 
 #define SEC_NONE           0x00
 #define SEC_STARTS_PAUSED  0x01 /* casting grants the invocation only; the effect waits to be resumed */
+#define SEC_EXCLUSIVE_EFFECT 0x02 /* nothing else confers the effect property, so a permanent invocation may */
+
+/* stable bits stored in saved games; never renumber */
+#define SEP_LEVITATION     0x01
+#define SEP_PASSWALL       0x02
 
 /* levels of memory destruction with a scroll of amnesia */
 #define ALL_MAP 0x1

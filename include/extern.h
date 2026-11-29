@@ -3823,6 +3823,8 @@ E boolean has_controllable_spell_effects(void);
 E int pause_controlled_spell_effect(const struct spell_effect_control*);
 E void note_spell_effect_states(void);
 E void spell_invocation_expired(int);
+E void sync_controlled_spell_effects(void);
+E boolean spell_levitation_running(void);
 
 
 /* ### steal.c ### */

@@ -2797,7 +2797,7 @@ show_monster_glyph_with_extra_info_choose_ascii(int x, int y, int glyph, struct 
                     gbuf[y][x].layers.special_monster_layer_height = SPECIAL_HEIGHT_IN_PIT;
                 }
             }
-            else if ((ELevitation || (HLevitation & TIMEOUT) || (HLevitation_from_spell & TIMEOUT)) && !Blocks_Levitation)
+            else if ((ELevitation || (HLevitation & TIMEOUT) || Levitation_from_spell) && !Blocks_Levitation)
             {
                 gbuf[y][x].layers.special_monster_layer_height = SPECIAL_HEIGHT_LEVITATION;
             }

@@ -4315,7 +4315,20 @@ status_enlightenment(int mode, int final)
         if (Lev_at_will && magic)
             you_are("levitating, at will", "");
         else
-            enl_msg(youtoo, are, were, "levitating", !(magic || is_innate(LEVITATION) || cause_known(LEVITATION)) ? "" : from_what(LEVITATION));
+        {
+            /* normal and spell levitation are reported as separate causes */
+            char levbuf[BUFSZ] = "";
+            boolean show_cause = (magic || is_innate(LEVITATION) || cause_known(LEVITATION));
+            /* the hero cast a timed spell part; an item granting the invocation must have a known power */
+            boolean show_spell_cause = (magic || (HLevitation_from_spell & TIMEOUT)
+                || is_innate(LEVITATION_INVOCATION) || cause_known(LEVITATION_INVOCATION));
+
+            if (show_cause && HELevitation)
+                Strcpy(levbuf, from_what(LEVITATION));
+            if (show_spell_cause && Levitation_from_spell)
+                Sprintf(eos(levbuf), "%s%s", *levbuf ? " and" : "", from_what(LEVITATION_FROM_SPELL));
+            enl_msg(youtoo, are, were, "levitating", levbuf);
+        }
     } else if (Flying) { /* can only fly when not levitating */
         enl_msg(youtoo, are, were, "flying", !(magic || is_innate(FLYING) || cause_known(FLYING)) ? "" : from_what(FLYING));
     }
@@ -5142,7 +5155,7 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
         you_have("teleport control", from_what(TELEPORT_CONTROL));
     /* actively levitating handled earlier as a status condition */
     if (Blocks_Levitation) { /* levitation is blocked */
-        if (ELevitation || HLevitation || HLevitation_from_spell) {
+        if (HELevitation || Levitation_from_spell) {
             /* either trapped in the floor or inside solid rock
                (or both if chained to buried iron ball and have
                moved one step into solid rock somehow) */

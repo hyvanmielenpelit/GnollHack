@@ -492,7 +492,9 @@
 #define Levitation_invocation (HLevitation_invocation || ELevitation_invocation)
 /* BLevitation has I_SPECIAL set if trapped in the floor,
    FROM_ACQUIRED set if inside solid rock (or in water on Plane of Water) */
-#define Levitation ((HLevitation || ELevitation || Levitation_from_spell) && !Blocks_Levitation)
+/* normal levitation: every source except the levitation spell's part */
+#define HELevitation (HLevitation || ELevitation)
+#define Levitation ((HELevitation || Levitation_from_spell) && !Blocks_Levitation)
 
 #define HLevitation_control u.uprops[LEVITATION_CONTROL].intrinsic
 #define ELevitation_control u.uprops[LEVITATION_CONTROL].extrinsic

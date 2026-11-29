@@ -773,7 +773,7 @@ struct you {
     uchar mmlev;             /* monster form level for grow-up tracking */
 
     /* A few extra bools that do not take space because of alignment padding */
-    boolean ureserved_bool2;
+    uchar uspell_effect_pauses; /* SEP_* bits of spell effects paused at will */
     boolean ureserved_bool3;
     boolean ureserved_bool4;
     /* All padding taken */
