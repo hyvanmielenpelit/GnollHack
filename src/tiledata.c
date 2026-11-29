@@ -146,7 +146,7 @@ NEARDATA struct command_tile_definition command_tile_definitions[MAX_COMMAND_TIL
     { "forget-spell" },
     { "cancel" },
     { "ok" },
-    { "no-command" },
+    { "effects" },
     { "no-command" },
     { "no-command" },
     { "no-command" },
