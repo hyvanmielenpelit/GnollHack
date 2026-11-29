@@ -1177,6 +1177,7 @@ dokick_indir(boolean has_dir)
     int dmg = 0, glyph, oldglyph = -1;
     struct monst *mtmp;
     boolean no_kick = FALSE;
+    boolean impact_absorbed = FALSE;
     char buf[BUFSZ], kickobjnam[BUFSZ];
 
     kickobjnam[0] = '\0';
@@ -1812,11 +1813,25 @@ dokick_indir(boolean has_dir)
 
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
  ouch:
-
-            play_player_ouch_sound(MONSTER_OUCH_SOUND_OUCH);
-            pline_ex(ATR_NONE, CLR_MSG_WARNING, "Ouch!  That hurts!");
-            exercise(A_DEX, FALSE);
-            exercise(A_STR, FALSE);
+            impact_absorbed = (Magical_kicking && rn2(3));
+            if (impact_absorbed)
+            {
+                struct obj* kickitem = what_gives(MAGICAL_KICKING, FALSE);
+                if (kickitem)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s the impact.", Yobjnam2(kickitem, "absorb"));
+                    makeknown(kickitem->otyp);
+                }
+                else
+                    pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "A mysterious force absorbs the impact.");
+            }
+            else
+            {
+                play_player_ouch_sound(MONSTER_OUCH_SOUND_OUCH);
+                pline_ex(ATR_NONE, CLR_MSG_WARNING, "Ouch!  That hurts!");
+                exercise(A_DEX, FALSE);
+                exercise(A_STR, FALSE);
+            }
             if (isok(x, y)) {
                 if (Blind)
                     feel_location(x, y); /* we know we hit it */
@@ -1828,10 +1843,13 @@ dokick_indir(boolean has_dir)
                     maploc = &levl[x][y];
                 }
             }
-            if (!rn2(3))
-                set_wounded_legs(RIGHT_SIDE, 5 + rnd(5));
-            dmg = rnd(ACURR(A_CON) > 15 ? 3 : 5);
-            losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE), kickstr(buf, kickobjnam), KILLED_BY);
+            if (!impact_absorbed)
+            {
+                if (!rn2(3))
+                    set_wounded_legs(RIGHT_SIDE, 5 + rnd(5));
+                dmg = rnd(ACURR(A_CON) > 15 ? 3 : 5);
+                losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE), kickstr(buf, kickobjnam), KILLED_BY);
+            }
             if (Is_airlevel(&u.uz) || Levitation)
                 hurtle(-u.dx, -u.dy, rn1(2, 4), TRUE); /* assume it's heavy */
             update_u_action_revert(ACTION_TILE_NO_ACTION);
