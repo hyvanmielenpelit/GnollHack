@@ -663,7 +663,7 @@ drag_ball(xchar x, xchar y, int *bc_control, xchar *ballx, xchar *bally, xchar *
              || levl[uball->ox][uball->oy].typ == POOL))
         || ((t = t_at(uchain->ox, uchain->oy))
             && (is_pit(t->ttyp) || is_hole(t->ttyp)))) {
-        if (Levitation) {
+        if (Levitating) {
             You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "a tug from the iron ball.");
             if (t)
                 t->tseen = 1;
@@ -807,7 +807,7 @@ drop_ball(xchar x, xchar y)
 
         u.ux0 = u.ux;
         u.uy0 = u.uy;
-        if (!Levitation && !MON_AT(x, y) && !u.utrap
+        if (!Levitating && !MON_AT(x, y) && !u.utrap
             && (is_pool(x, y)
                 || ((t = t_at(x, y))
                     && (is_pit(t->ttyp)

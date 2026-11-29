@@ -203,7 +203,7 @@ toggle_stealth(struct obj *obj, int otyp, int64_t oldprop, boolean on)
         {
             if (obj ? !is_boots(obj) : otyp > 0 ? is_otyp_boots(otyp) : TRUE)
                 You("move very quietly.");
-            else if (Levitation || Flying)
+            else if (Levitating || Flying)
                 You("float imperceptibly.");
             else
                 You("walk very quietly.");
@@ -304,7 +304,7 @@ Boots_off(void)
         play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_TAKE_OFF);
 
     context.takeoff.mask &= ~W_ARMF;
-    /* For levitation, float_down() returns if Levitation, so we
+    /* For levitation, float_down() returns if Levitating, so we
      * must do a setworn() _before_ the levitation case.
      */
     int trackidx = add_to_obj_tracking(otmp);
@@ -315,7 +315,7 @@ Boots_off(void)
     case WATER_WALKING_BOOTS:
         /* check for lava since fireproofed boots make it viable */
         if ((is_pool(u.ux, u.uy) || is_lava(u.ux, u.uy))
-            && !Levitation && !Flying && !is_clinger(youmonst.data)
+            && !Levitating && !Flying && !is_clinger(youmonst.data)
             && !context.takeoff.cancelled_don
             /* avoid recursive call to lava_effects() */
             && !iflags.in_lava_effects) {

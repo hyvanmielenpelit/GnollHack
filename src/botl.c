@@ -228,7 +228,7 @@ print_conditions(char *cond)
     if (Hallucination)
         Strcpy(nb = eos(nb), " Hallu");
     /* levitation and flying are mutually exclusive; riding is not */
-    if (Levitation)
+    if (Levitating)
         Strcpy(nb = eos(nb), " Lev");
     if (Flying)
         Strcpy(nb = eos(nb), " Fly");
@@ -1275,7 +1275,7 @@ get_u_condition_bits(void)
     if (Hallucination)
         conditions |= BL_MASK_HALLU;
     /* levitation and flying are mututally exclusive */
-    if (Levitation)
+    if (Levitating)
         conditions |= BL_MASK_LEV;
     if (Flying)
         conditions |= BL_MASK_FLY;

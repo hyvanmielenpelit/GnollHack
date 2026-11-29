@@ -499,8 +499,8 @@
 /* BLevitation has I_SPECIAL set if trapped in the floor,
    FROM_ACQUIRED set if inside solid rock (or in water on Plane of Water) */
 /* normal levitation: every source except the levitation spell's part */
-#define HELevitation (HLevitation || ELevitation)
-#define Levitation ((HELevitation || Levitation_from_spell) && !Blocks_Levitation)
+#define Levitation (HLevitation || ELevitation)
+#define Levitating ((Levitation || Levitation_from_spell) && !Blocks_Levitation)
 
 #define HLevitation_control u.uprops[LEVITATION_CONTROL].intrinsic
 #define ELevitation_control u.uprops[LEVITATION_CONTROL].extrinsic
@@ -508,11 +508,11 @@
 
 /* Can't touch surface, can't go under water; overrides all others */
 #define Lev_at_will                                                    \
-    ((Levitation && Levitation_control) || (((HLevitation & I_SPECIAL) != 0L || (ELevitation & W_ARTIFACT_INVOKED) != 0L) \
+    ((Levitating && Levitation_control) || (((HLevitation & I_SPECIAL) != 0L || (ELevitation & W_ARTIFACT_INVOKED) != 0L) \
      && (HLevitation & ~(I_SPECIAL | TIMEOUT)) == 0L                   \
      && (ELevitation & ~W_ARTIFACT_INVOKED) == 0L))
 
-/* Flying is overridden by Levitation */
+/* Flying is overridden by Levitating */
 #define HFlying u.uprops[FLYING].intrinsic
 #define EFlying u.uprops[FLYING].extrinsic
 /* BFlying has I_SPECIAL set if levitating or trapped in the floor or both,
@@ -547,7 +547,7 @@
 #define Underwater (u.uinwater)
 
 #define Survives_without_air (Breathless || (Underwater && (Amphibious || Swimming)))
-#define Moves_above_ground (Levitation || Flying || (is_clinger(youmonst.data) && !Is_airlevel(&u.uz)))
+#define Moves_above_ground (Levitating || Flying || (is_clinger(youmonst.data) && !Is_airlevel(&u.uz)))
 
 /* Note that Underwater and u.uinwater are both used in code.
    The latter form is for later implementation of other in-water

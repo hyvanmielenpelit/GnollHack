@@ -672,7 +672,7 @@ nh_timeout(void)
     
     /* Conditions */
     boolean was_flying = !!Flying;
-    boolean was_levitating = !!Levitation;
+    boolean was_levitating = !!Levitating;
     boolean had_hallucination = !!Hallucination;
     boolean was_blind = !!Blind;
     boolean was_deaf = !!Deaf;
@@ -1008,7 +1008,7 @@ nh_timeout(void)
             case FUMBLING:
                 /* call this only when a move took place.  */
                 /* otherwise handle fumbling msgs locally. */
-                if (u.umoved && !Levitation) {
+                if (u.umoved && !Levitating) {
                     slip_or_trip();
                     nomul(-2);
                     multi_reason = "fumbling";
@@ -1492,7 +1492,7 @@ nh_timeout(void)
 
     /* Condition change check */
     if ((was_flying != !!Flying)
-        || (was_levitating != !!Levitation)
+        || (was_levitating != !!Levitating)
         || (had_hallucination != !!Hallucination)
         || (was_blind != !!Blind)
         || (was_deaf != !!Deaf)

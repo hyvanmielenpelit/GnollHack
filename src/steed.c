@@ -426,7 +426,7 @@ mount_steed(struct monst *mtmp)
     }
 
     /* Is the player impaired? */
-    if (!force && !(is_flying(mtmp) || is_levitating(mtmp)) && Levitation
+    if (!force && !(is_flying(mtmp) || is_levitating(mtmp)) && Levitating
         && !Lev_at_will)
     {
         play_sfx_sound(SFX_GENERAL_CANNOT_REACH);
@@ -455,7 +455,7 @@ mount_steed(struct monst *mtmp)
 
     if (!force && rn2(100) >= chance)
     {
-        if (Levitation) {
+        if (Levitating) {
             play_sfx_sound(SFX_MOUNT_FAIL_SLIP_AWAY);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s slips away from you.", Monnam(mtmp));
             return FALSE;
@@ -511,7 +511,7 @@ mount_steed(struct monst *mtmp)
     maybewakesteed(mtmp);
     if (!force)
     {
-        if (Levitation && !(is_flying(mtmp) || is_levitating(mtmp)))
+        if (Levitating && !(is_flying(mtmp) || is_levitating(mtmp)))
             /* Must have Lev_at_will at this point */
             pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s magically floats up!", Monnam(mtmp));
         play_sfx_sound(SFX_MOUNT_SUCCESS);

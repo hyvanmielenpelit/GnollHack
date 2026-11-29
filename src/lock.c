@@ -614,7 +614,7 @@ pick_lock_core(struct obj *pick, int x, int y, boolean is_auto)
             {
                 play_sfx_sound(SFX_GENERAL_NOTHING_THERE);
                 There_ex(ATR_NONE, CLR_MSG_FAIL, "isn't any sort of lock up %s.",
-                    Levitation ? "here" : "there");
+                    Levitating ? "here" : "there");
             }
             return PICKLOCK_LEARNED_SOMETHING;
         }

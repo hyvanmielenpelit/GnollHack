@@ -125,14 +125,14 @@ set_uasmon(void)
     status_reassess();
 }
 
-/* Levitation overrides Flying; set or clear BFlying|I_SPECIAL */
+/* Levitating overrides Flying; set or clear BFlying|I_SPECIAL */
 void
 float_vs_flight(void)
 {
     boolean stuck_in_floor = (u.utrap && u.utraptype != TT_PIT);
 
     /* floating overrides flight; so does being trapped in the floor */
-    if ((HELevitation || Levitation_from_spell)
+    if ((Levitation || Levitation_from_spell)
         || ((HFlying || EFlying) && stuck_in_floor))
         HBlocks_Flying |= I_SPECIAL;
     else
@@ -140,7 +140,7 @@ float_vs_flight(void)
     /* being trapped on the ground (bear trap, web, molten lava survived
        with fire resistance, former lava solidified via cold, tethered
        to a buried iron ball) overrides floating--the floor is reachable */
-    if ((HELevitation || Levitation_from_spell) && stuck_in_floor)
+    if ((Levitation || Levitation_from_spell) && stuck_in_floor)
         HBlocks_Levitation |= I_SPECIAL;
     else
         HBlocks_Levitation &= ~I_SPECIAL;
@@ -248,7 +248,7 @@ polyman(const char *fmt, const char *arg)
     }
     check_strangling(TRUE);
 
-    if (!Levitation && !u.ustuck && is_pool_or_lava(u.ux, u.uy))
+    if (!Levitating && !u.ustuck && is_pool_or_lava(u.ux, u.uy))
         spoteffects(TRUE);
 
     see_monsters();
@@ -1033,7 +1033,7 @@ polymon_ex(int mntmp, boolean growing_up, int duration)
     }
     find_ac();
     find_mc();
-    if ((!Levitation && !u.ustuck && !Flying && is_pool_or_lava(u.ux, u.uy))
+    if ((!Levitating && !u.ustuck && !Flying && is_pool_or_lava(u.ux, u.uy))
         || (Underwater && !Swimming))
         spoteffects(TRUE);
     if (Passes_walls && u.utrap
@@ -1987,7 +1987,7 @@ dospinweb(void)
 {
     struct trap *ttmp = t_at(u.ux, u.uy);
 
-    if (Levitation || Is_airlevel(&u.uz) || Underwater
+    if (Levitating || Is_airlevel(&u.uz) || Underwater
         || Is_waterlevel(&u.uz)) {
         You("must be on the ground to spin a web.");
         return 0;

@@ -6969,7 +6969,7 @@ dropz(struct obj *obj, boolean with_impact)
         else if (is_levflag_has_shop(&level.flags))
             sellobj(obj, u.ux, u.uy);
         stackobj(obj);
-        if (Blind && Levitation)
+        if (Blind && Levitating)
         {
             map_object(obj, 0);
         }
@@ -7457,9 +7457,9 @@ dodown(void)
     if (stucksteed(TRUE)) {
         return 0;
     }
-    /* Levitation might be blocked, but player can still use '>' to
+    /* Levitating might be blocked, but player can still use '>' to
        turn off controlled levitation */
-    if (Levitation && !Levitation_control) /* With levitiation control you can essentially fly while floating, so you can go up and down the stairs */
+    if (Levitating && !Levitation_control) /* With levitiation control you can essentially fly while floating, so you can go up and down the stairs */
     {
         /* a running pausable levitation spell is paused, as from the Effects command; with a blessed potion
            or an invoked artifact also in control, both end together below */
@@ -7491,7 +7491,7 @@ dodown(void)
             }
             if (float_down(I_SPECIAL | TIMEOUT, W_ARTIFACT_INVOKED)) {
                 return 1; /* came down, so moved */
-            } else if (!HELevitation && !Levitation_from_spell) {
+            } else if (!Levitation && !Levitation_from_spell) {
                 Your("latent levitation ceases.");
                 return 1; /* did something, effectively moved */
             }
@@ -8171,11 +8171,11 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
                 u_on_dnstairs();
             /* you climb up the {stairs|ladder};
                fly up the stairs; fly up along the ladder */
-            great_effort = (Punished && !Levitation);
+            great_effort = (Punished && !Levitating);
             if (flags.verbose || great_effort)
                 pline("%s %s up%s the %s.",
                       great_effort ? "With great effort, you" : "You",
-                      Levitation ? "float" : Flying ? "fly" : "climb",
+                      Levitating ? "float" : Flying ? "fly" : "climb",
                       (Flying && at_ladder) ? " along" : "",
                       at_ladder ? "ladder" : "stairs");
         }

@@ -1357,7 +1357,7 @@ peffects(struct obj *otmp)
         if (Free_action) {
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "stiffen momentarily.");
         } else {
-            if (Levitation || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz))
+            if (Levitating || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz))
                 You_ex(ATR_NONE, CLR_MSG_POSITIVE, "are motionlessly suspended.");
             else if (u.usteed)
                 You_ex(ATR_NONE, CLR_MSG_POSITIVE, "are frozen in place!");
@@ -1863,7 +1863,7 @@ peffects(struct obj *otmp)
          * (which will take effect after escaping from the rock if it hasn't
          * expired by then).
          */
-        if (!Levitation && !Blocks_Levitation)
+        if (!Levitating && !Blocks_Levitation)
         {
             /* kludge to ensure proper operation of float_up() */
             set_itimeout(&HLevitation, 1L);
@@ -1915,7 +1915,7 @@ peffects(struct obj *otmp)
         else /* timeout is already at least 1 */
             incr_itimeout_limited(&HLevitation, duration, max_duration);
 
-        if (Levitation && IS_SINK(levl[u.ux][u.uy].typ))
+        if (Levitating && IS_SINK(levl[u.ux][u.uy].typ))
             spoteffects(FALSE);
         /* levitating blocks flying */
         float_vs_flight();
@@ -3768,7 +3768,7 @@ dodip(void)
         /* "Dip <the object> into the sink?" */
         if (yn_query(qbuf) == 'y')
         {
-            if (Levitation && !Levitation_control)
+            if (Levitating && !Levitation_control)
             {
                 floating_above("sink");
             }
@@ -3804,7 +3804,7 @@ dodip(void)
         /* "Dip <the object> into the {pool, moat, &c}?" */
         if (yn_query(qbuf) == 'y')
         {
-            if (Levitation && !Levitation_control) 
+            if (Levitating && !Levitation_control) 
             {
                 floating_above(pooltype);
             }

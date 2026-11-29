@@ -62,7 +62,7 @@ goodpos(int x, int y, struct monst *mtmp, uint64_t gpflags)
             return FALSE;
 
         mdat = mtmp->data;
-        if (is_pool(x, y) && (Is_waterlevel(&u.uz) || !(mtmp == &youmonst ? Levitation || Flying || mon_clings_on_water(mtmp) : is_flying(mtmp) || is_levitating(mtmp) || mon_clings_on_water(mtmp))) && !ignorewater)
+        if (is_pool(x, y) && (Is_waterlevel(&u.uz) || !(mtmp == &youmonst ? Levitating || Flying || mon_clings_on_water(mtmp) : is_flying(mtmp) || is_levitating(mtmp) || mon_clings_on_water(mtmp))) && !ignorewater)
         {
             if (mtmp == &youmonst)
                 return (Walks_on_water || Swimming || Amphibious);
@@ -72,7 +72,7 @@ goodpos(int x, int y, struct monst *mtmp, uint64_t gpflags)
         else if (In_modron_level(&u.uz) && IS_AIR(levl[x][y].typ))
         {
             if (mtmp == &youmonst)
-                return (Levitation || Flying || is_incorporeal(youmonst.data));
+                return (Levitating || Flying || is_incorporeal(youmonst.data));
             else
                 return (is_flying(mtmp) || is_levitating(mtmp) || is_incorporeal(mdat));
         }
@@ -1296,7 +1296,7 @@ random_levtport:
             if (killer.name[0]) {
                 ; /* arrival in heaven is pending */
             }
-            else if (Levitation) {
+            else if (Levitating) {
                 escape_by_flying = "float gently down to earth";
             }
             else if (Flying) {
@@ -1494,7 +1494,7 @@ level_tele_trap(struct trap *trap, unsigned trflags)
         Strcpy(verbbuf, "trigger"); /* follows "You sit down." */
     else
         Sprintf(verbbuf, "%s onto",
-                Levitation ? (const char *) "float"
+                Levitating ? (const char *) "float"
                            : locomotion(youmonst.data, "step"));
 
     play_sfx_sound(SFX_LEVEL_TELEPORT_TRAP_ACTIVATE);

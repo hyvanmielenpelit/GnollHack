@@ -4311,7 +4311,7 @@ status_enlightenment(int mode, int final)
         Sprintf(eos(youtoo), "and %s ", steedname);
     }
     /* other movement situations that hero should always know */
-    if (Levitation) {
+    if (Levitating) {
         if (Lev_at_will && magic)
             you_are("levitating, at will", "");
         else
@@ -4323,7 +4323,7 @@ status_enlightenment(int mode, int final)
             boolean show_spell_cause = (magic || (HLevitation_from_spell & TIMEOUT)
                 || is_innate(LEVITATION_INVOCATION) || cause_known(LEVITATION_INVOCATION));
 
-            if (show_cause && HELevitation)
+            if (show_cause && Levitation)
                 Strcpy(levbuf, from_what(LEVITATION));
             if (show_spell_cause && Levitation_from_spell)
                 Sprintf(eos(levbuf), "%s%s", *levbuf ? " and" : "", from_what(LEVITATION_FROM_SPELL));
@@ -5161,7 +5161,7 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
         you_have("teleport control", from_what(TELEPORT_CONTROL));
     /* actively levitating handled earlier as a status condition */
     if (Blocks_Levitation) { /* levitation is blocked */
-        if (HELevitation || Levitation_from_spell) {
+        if (Levitation || Levitation_from_spell) {
             /* either trapped in the floor or inside solid rock
                (or both if chained to buried iron ball and have
                moved one step into solid rock somehow) */
@@ -5190,7 +5190,7 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
                        "had permitted" better than "permitted"), but
                        "weren't" and "permitted" are adequate so the
                        extra complexity to handle that isn't worth it */
-                    Levitation
+                    Levitating
                        ? " if you weren't levitating"
                        : (HBlocks_Flying == I_SPECIAL)
                           /* this is an oversimpliction; being trapped
@@ -11146,7 +11146,7 @@ create_context_menu(enum create_context_menu_types menu_type)
             add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GENERAL, back_to_glyph(u.ux, u.uy), "Go Down",
                 (u.ux == xdnladder && u.uy == ydnladder) ? "Ladder" : "Stairs", 0, NO_COLOR);
         }
-        else if ((Flying || (Levitation && Levitation_control)) && t && t->tseen && is_hole(t->ttyp)
+        else if ((Flying || (Levitating && Levitation_control)) && t && t->tseen && is_hole(t->ttyp)
             && Can_fall_thru(&u.uz))
         {
             add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GENERAL, back_to_glyph(u.ux, u.uy), "Go Down",
@@ -11158,14 +11158,14 @@ create_context_menu(enum create_context_menu_types menu_type)
             {
                 /* Climb out of the pit */
                 add_context_menu('<', cmd_from_func(doup), CONTEXT_MENU_STYLE_GENERAL, back_to_glyph(u.ux, u.uy), 
-                    Flying ? "Fly out" : (Levitation && Levitation_control) ? "Levitate out" : "Climb out",
+                    Flying ? "Fly out" : (Levitating && Levitation_control) ? "Levitate out" : "Climb out",
                     "Pit", 0, NO_COLOR);
             }
             else
             {
                 /* Go down to the pit */
                 add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GENERAL, back_to_glyph(u.ux, u.uy),
-                    Flying ? "Fly down" : (Levitation && Levitation_control) ? "Levitate down" : has_pitwalk(youmonst.data) ? "Climb down" : "Jump down",
+                    Flying ? "Fly down" : (Levitating && Levitation_control) ? "Levitate down" : has_pitwalk(youmonst.data) ? "Climb down" : "Jump down",
                     "Pit", 0, NO_COLOR);
             }
         }

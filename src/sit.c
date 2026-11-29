@@ -54,7 +54,7 @@ dosit(void)
             play_sfx_sound(SFX_GENERAL_THATS_SILLY);
             There_ex(ATR_NONE, CLR_MSG_FAIL, "are no seats in here!");
         }
-        else if (Levitation)
+        else if (Levitating)
         {
             play_sfx_sound(SFX_TUMBLE_IN_AIR);
             You("tumble in place.");

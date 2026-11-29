@@ -2890,7 +2890,7 @@ show_monster_glyph_with_extra_info_choose_ascii(int x, int y, int glyph, struct 
                         extra_mflags |= LMFLAGS_INVISIBLE_TRANSPARENT;
                     if (Flying)
                         extra_mflags |= LMFLAGS_FLYING;
-                    if (Levitation)
+                    if (Levitating)
                         extra_mflags |= LMFLAGS_LEVITATING;
                 }
                 if (canspotself())

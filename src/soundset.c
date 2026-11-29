@@ -16672,7 +16672,7 @@ play_movement_sound(struct monst *mtmp, enum climbing_types climbingid)
                 //                volume = object_soundsets[oss].sounds[sound_type].volume;
             }
         }
-        else if (is_floater(mtmp->data) || Levitation)
+        else if (is_floater(mtmp->data) || Levitating)
         {
             sound_type = OBJECT_SOUND_TYPE_LEVITATION;
             struct obj* otmp = what_gives(LEVITATION, FALSE);

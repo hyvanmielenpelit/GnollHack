@@ -1075,9 +1075,9 @@ minliquid(struct monst *mtmp)
     /* Flying and levitation keeps our steed out of the liquid
        (but not water-walking or swimming; note: if hero is in a
        water location on the Plane of Water, flight and levitating
-       are blocked so this (Flying || Levitation) test fails there
+       are blocked so this (Flying || Levitating) test fails there
        and steed will be subject to water effects, as intended) */
-    if (mtmp == u.usteed && (Flying || Levitation))
+    if (mtmp == u.usteed && (Flying || Levitating))
         return 0;
 
     /* Gremlin multiplying won't go on forever since the hit points

@@ -560,7 +560,7 @@ fall_through(boolean td)
 
     /* we'll fall even while levitating in Sokoban; otherwise, if we
        won't fall and won't be told that we aren't falling, give up now */
-    if (Blind && Levitation && !Sokoban)
+    if (Blind && Levitating && !Sokoban)
         return;
 
     bottom = dunlevs_in_dungeon(&u.uz);
@@ -593,7 +593,7 @@ fall_through(boolean td)
 
     if (Sokoban && Can_fall_thru(&u.uz))
         ; /* KMH -- You can't escape the Sokoban level traps */
-    else if (Levitation || u.ustuck
+    else if (Levitating || u.ustuck
              || (!Can_fall_thru(&u.uz) && !is_levl_candig(&levl[u.ux][u.uy])) || Flying
              || is_clinger(youmonst.data)
              || (Inhell && !is_uevent_invoked() && newlevel == bottom)) {
@@ -1032,12 +1032,12 @@ set_utrap(uint64_t tim, uchar typ)
 void
 reset_utrap(boolean msg)
 {
-    boolean was_Lev = (Levitation != 0), was_Fly = (Flying != 0);
+    boolean was_Lev = (Levitating != 0), was_Fly = (Flying != 0);
 
     set_utrap(0, 0);
 
     if (msg) {
-        if (!was_Lev && Levitation)
+        if (!was_Lev && Levitating)
             float_up();
         if (!was_Fly && Flying)
             You("can fly.");
@@ -1077,10 +1077,10 @@ dotrap(struct trap *trap, unsigned short trflags)
     }
     else if (already_seen && !forcetrap) 
     {
-        if ((Levitation || (Flying && !plunged))
+        if ((Levitating || (Flying && !plunged))
             && (is_pit(ttype) || ttype == HOLE || ttype == BEAR_TRAP))
         {
-            You("%s over %s %s.", Levitation ? "float" : "fly",
+            You("%s over %s %s.", Levitating ? "float" : "fly",
                 a_your[trap->madeby_u],
                 trapdesc);
             return;
@@ -1485,7 +1485,7 @@ dotrap(struct trap *trap, unsigned short trflags)
     case PIT:
     case SPIKED_PIT:
         /* KMH -- You can't escape the Sokoban level traps */
-        if (!Sokoban && (Levitation || (Flying && !plunged)))
+        if (!Sokoban && (Levitating || (Flying && !plunged)))
             break;
         feeltrap(trap);
         if (!Sokoban && is_clinger(youmonst.data) && !plunged)
@@ -1683,7 +1683,7 @@ dotrap(struct trap *trap, unsigned short trflags)
             else 
             {
                 Sprintf(verbbuf, "%s into",
-                        Levitation ? (const char *) "float"
+                        Levitating ? (const char *) "float"
                                    : locomotion(youmonst.data, "stumble"));
             }
             You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s %s spider web!", verbbuf, a_your[trap->madeby_u]);
@@ -1842,7 +1842,7 @@ dotrap(struct trap *trap, unsigned short trflags)
                              SUPPRESS_SADDLE, FALSE));
         else
             Sprintf(verbbuf, "%s onto",
-                    Levitation ? (const char *) "float"
+                    Levitating ? (const char *) "float"
                                : locomotion(youmonst.data, "step"));
         You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s a polymorph trap!", verbbuf);
         if (Antimagic_or_resistance || Polymorph_resistance || Unchanging) {
@@ -3805,7 +3805,7 @@ float_down(int64_t hmask, int64_t emask)
 
     HLevitation &= ~hmask;
     ELevitation &= ~emask;
-    if (Levitation)
+    if (Levitating)
         return 0; /* maybe another ring/potion/boots */
     if (Blocks_Levitation) {
         /* if blocked by terrain, we haven't actually been levitating so
@@ -3985,7 +3985,7 @@ climb_pit(void)
         reset_utrap(FALSE);
         play_movement_sound(&youmonst, CLIMBING_TYPE_STAIRS_UP);
         You("%s to the edge of the pit.",
-            (Sokoban && Levitation)
+            (Sokoban && Levitating)
                 ? "struggle against the air currents and float"
                 : u.usteed ? "ride" : "crawl");
         fill_pit(u.ux, u.uy);
@@ -7600,7 +7600,7 @@ sink_into_lava(void)
             /* can only get here via life-saving; try to get away from lava */
             reset_utrap(TRUE);
             /* levitation or flight have become unblocked, otherwise Tport */
-            if (!Levitation && !Flying)
+            if (!Levitating && !Flying)
                 (void) safe_teleds(TRUE, FALSE);
         } else if (!u.umoved) {
             /* can't fully turn into slime while in lava, but might not

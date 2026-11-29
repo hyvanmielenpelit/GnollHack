@@ -8406,7 +8406,7 @@ zap_updown(struct obj *obj)
                 else
                     pline("Blood %ss %s your %s.",
                           is_lava(u.ux, u.uy) ? "boil" : "pool",
-                          Levitation ? "beneath" : "at",
+                          Levitating ? "beneath" : "at",
                           makeplural(body_part(FOOT)));
             }
         }

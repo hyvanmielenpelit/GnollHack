@@ -159,7 +159,7 @@ moverock(void)
         rx = u.ux + 2 * u.dx; /* boulder destination position */
         ry = u.uy + 2 * u.dy;
         nomul(0);
-        if (Levitation || Is_airlevel(&u.uz)) 
+        if (Levitating || Is_airlevel(&u.uz)) 
         {
             if (Blind)
                 feel_location(sx, sy);
@@ -1703,7 +1703,7 @@ u_rooted(void)
 {
     if (!youmonst.data->mmove) {
         You("are rooted %s.",
-            Levitation || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz)
+            Levitating || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz)
                 ? "in place"
                 : "to the ground");
         nomul(0);
@@ -1797,7 +1797,7 @@ domove_core(void)
     {
         if ((Is_airlevel(&u.uz) || u.uz.dnum == modron_dnum)
             && (levl[u.ux][u.uy].typ == AIR || levl[u.ux][u.uy].typ == CLOUD) 
-            && rn2(4) && !Levitation && !Flying && !is_incorporeal(youmonst.data)
+            && rn2(4) && !Levitating && !Flying && !is_incorporeal(youmonst.data)
            ) 
         {
             switch (rn2(3))
@@ -1818,7 +1818,7 @@ domove_core(void)
         }
 
         /* check slippery ice */
-        on_ice = !Levitation && is_ice(u.ux, u.uy);
+        on_ice = !Levitating && is_ice(u.ux, u.uy);
         if (on_ice)
         {
             if (!skates)
@@ -1951,13 +1951,13 @@ domove_core(void)
             if (is_pool_or_lava(x, y))
             {
                 boolean plunges_in_water_but_survives = Amphibious || Breathless || Swimming || is_swimmer(youmonst.data);
-                boolean does_not_plunge_in_water = Walks_on_water || (Flying && !blocksflying) || (Levitation && !blocksflying)
+                boolean does_not_plunge_in_water = Walks_on_water || (Flying && !blocksflying) || (Levitating && !blocksflying)
                     || (is_flyer(youmonst.data) && !blocksflying) || (is_floater(youmonst.data) && !blocksflying);
                 if (
                     (is_pool(x, y) && (does_not_plunge_in_water || (plunges_in_water_but_survives && !invent)))
                     || 
                     (is_lava(x, y) && 
-                        ((Levitation && !blocksflying)
+                        ((Levitating && !blocksflying)
                             || (Flying && !blocksflying)
                             || likes_lava(youmonst.data)
                             || (is_flyer(youmonst.data) && !blocksflying)
@@ -2599,18 +2599,18 @@ void
 switch_terrain(void)
 {
     boolean blocklev = loc_blocks_flying_and_leviation(u.ux, u.uy),
-            was_levitating = !!Levitation, was_flying = !!Flying;
+            was_levitating = !!Levitating, was_flying = !!Flying;
 
     if (blocklev) {
         /* called from spoteffects(), stop levitating but skip float_down() */
-        if (Levitation)
+        if (Levitating)
             You_cant("levitate in here.");
         HBlocks_Levitation |= FROM_ACQUIRED;
     } else if (HBlocks_Levitation) {
         HBlocks_Levitation &= ~FROM_ACQUIRED;
         /* we're probably levitating now; if not, we must be chained
            to a buried iron ball so get float_up() feedback for that */
-        if (Levitation || HBlocks_Levitation)
+        if (Levitating || HBlocks_Levitation)
             float_up();
     }
     /* the same terrain that blocks levitation also blocks flight */
@@ -2627,7 +2627,7 @@ switch_terrain(void)
         if (Flying)
             You("start flying.");
     }
-    if ((!Levitation ^ was_levitating) || (!Flying ^ was_flying))
+    if ((!Levitating ^ was_levitating) || (!Flying ^ was_flying))
         context.botl = context.botlx = TRUE; /* update Lev/Fly status condition */
 }
 
@@ -2655,7 +2655,7 @@ pooleffects(boolean newspot)
                     is_ice(u.ux, u.uy) ? "ice" : "land");
         } else if (Is_waterlevel(&u.uz)) {
             still_inwater = TRUE;
-        } else if (Levitation) {
+        } else if (Levitating) {
             You("pop out of the %s like a cork!", hliquid("water"));
         } else if (Flying) {
             You("fly out of the %s.", hliquid("water"));
@@ -2678,7 +2678,7 @@ pooleffects(boolean newspot)
     }
 
     /* check for entering water or lava */
-    if (!u.ustuck && !Levitation && !Flying && is_pool_or_lava(u.ux, u.uy)) {
+    if (!u.ustuck && !Levitating && !Flying && is_pool_or_lava(u.ux, u.uy)) {
         if (u.usteed
             && (is_flying(u.usteed) || is_levitating(u.usteed)
                 || is_clinger(u.usteed->data))) {
@@ -2751,7 +2751,7 @@ spoteffects(boolean pick)
 
     check_special_room(FALSE);
 
-    if (IS_SINK(levl[u.ux][u.uy].typ) && Levitation)
+    if (IS_SINK(levl[u.ux][u.uy].typ) && Levitating)
         dosinkfall();
 
     if (!in_steed_dismounting) 
@@ -3571,7 +3571,7 @@ lookaround(void)
                 /* water and lava only stop you if directly in front, and stop
                  * you even if you are running
                  */
-                if (!Levitation && !Flying && !is_clinger(youmonst.data)
+                if (!Levitating && !Flying && !is_clinger(youmonst.data)
                     && x == u.ux + u.dx && y == u.uy + u.dy) {
                     /* No Wwalking check; otherwise they'd be able
                      * to test boots by trying to SHIFT-direction
@@ -3884,7 +3884,7 @@ weight_cap(void)
        so defer their encumbrance benefit until they're fully worn */
     if (afternmv == Boots_on && (ELevitation & W_ARMF) != 0L) {
         ELevitation &= ~W_ARMF;
-        float_vs_flight(); /* in case Levitation is blocking Flying */
+        float_vs_flight(); /* in case Levitating is blocking Flying */
     }
     /* levitation is blocked by being trapped in the floor, but it still
        functions enough in that situation to enhance carrying capacity */
@@ -3930,7 +3930,7 @@ weight_cap(void)
             carrcap = (carrcap * (int64_t) youmonst.data->cwt / WT_HUMAN);*/
   //  }
 
-    if (Levitation || Is_airlevel(&u.uz) /* pugh@cornell */
+    if (Levitating || Is_airlevel(&u.uz) /* pugh@cornell */
         || (u.usteed && strongmonst(u.usteed->data))) {
         if(carrcap < MAX_CARR_CAP)
             carrcap = MAX_CARR_CAP;

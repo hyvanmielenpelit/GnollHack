@@ -2358,7 +2358,7 @@ rottenfood(struct obj *obj)
 
         if (!Blind)
             what = "goes", where = "dark";
-        else if (Levitation || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz))
+        else if (Levitating || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz))
             what = "you lose control of", where = "yourself";
         else
             what = "you slap against the",
@@ -2899,7 +2899,7 @@ eataccessory(struct obj *otmp)
             case LEVITATION:
                 /* undo the `.intrinsic |= FROM_ACQUIRED' done above */
                 u.uprops[LEVITATION].intrinsic = oldprop;
-                if (!Levitation) 
+                if (!Levitating) 
                 {
                     float_up();
                     incr_itimeout(&HLevitation, d(10, 20));
@@ -5002,7 +5002,7 @@ update_hunger_status(boolean incr)
                 nomovemsg_color = CLR_MSG_ATTENTION;
                 afternmv = unfaint;
                 newhs = FAINTED;
-                if (!Levitation)
+                if (!Levitating)
                     selftouch("Falling, you");
             }
 

@@ -237,7 +237,7 @@ drinkfountain(void)
     boolean fountain_blessed = is_levl_blessedftn(&levl[u.ux][u.uy]);
     int ftyp = levl[u.ux][u.uy].subtyp; // (levl[u.ux][u.uy].fountainmask & FOUNTAIN_TYPE_MASK);
 
-    if (Levitation && !Levitation_control) 
+    if (Levitating && !Levitation_control) 
     {
         floating_above("fountain");
         return;
@@ -608,7 +608,7 @@ static const char* const excalmsgs[] = {
 void
 dipfountain(struct obj *obj)
 {
-    if (Levitation && !Levitation_control)
+    if (Levitating && !Levitation_control)
     {
         floating_above("fountain");
         return;
@@ -1294,7 +1294,7 @@ drinksink(void)
     struct obj *otmp;
     struct monst *mtmp;
 
-    if (Levitation && !Levitation_control) 
+    if (Levitating && !Levitation_control) 
     {
         floating_above("sink");
         return;

@@ -318,7 +318,7 @@ kick_monster(struct monst *mon, xchar x, xchar y)
     /* anger target even if wild miss will occur */
     setmangry(mon, TRUE);
 
-    if (Levitation && !rn2(3) && verysmall(mon->data)
+    if (Levitating && !rn2(3) && verysmall(mon->data)
         && !is_flying(mon)) {
         pline("Floating in the air, you miss wildly!");
         exercise(A_DEX, FALSE);
@@ -1331,7 +1331,7 @@ dokick_indir(boolean has_dir)
         update_u_action_revert(ACTION_TILE_NO_ACTION);
         return 1;
     }
-    if (Levitation) 
+    if (Levitating) 
     {
         int xx, yy;
 
@@ -1411,7 +1411,7 @@ dokick_indir(boolean has_dir)
             map_invisible(x, y);
         }
         /* recoil if floating */
-        if ((Is_airlevel(&u.uz) || Levitation) && context.move) {
+        if ((Is_airlevel(&u.uz) || Levitating) && context.move) {
             int range;
 
             range =
@@ -1440,7 +1440,7 @@ dokick_indir(boolean has_dir)
         return 1;
     }
 
-    if (OBJ_AT(x, y) && (!Levitation || Is_airlevel(&u.uz)
+    if (OBJ_AT(x, y) && (!Levitating || Is_airlevel(&u.uz)
                          || Is_waterlevel(&u.uz) || sobj_at(BOULDER, x, y))) 
     {
         play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_OBJECT, obj_to_any(level.objects[x][y]), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
@@ -1459,7 +1459,7 @@ dokick_indir(boolean has_dir)
     {
         if (maploc->typ == SDOOR) 
         {
-            if (is_door_kickable_at_ptr(maploc) && !Levitation && rn2(30) < avrg_attrib)
+            if (is_door_kickable_at_ptr(maploc) && !Levitating && rn2(30) < avrg_attrib)
             {
                 issue_achievement(GUI_ACHIEVEMENT_FOUND_SECRET_DOOR_OR_PASSAGE);
                 play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
@@ -1505,7 +1505,7 @@ dokick_indir(boolean has_dir)
         }
         if (maploc->typ == SCORR) 
         {
-            if (!Levitation && rn2(30) < avrg_attrib)
+            if (!Levitating && rn2(30) < avrg_attrib)
             {
                 issue_achievement(GUI_ACHIEVEMENT_FOUND_SECRET_DOOR_OR_PASSAGE);
                 play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
@@ -1526,7 +1526,7 @@ dokick_indir(boolean has_dir)
         if (IS_THRONE(maploc->typ)) 
         {
             int i;
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             if ((Luck < 0 || maploc->flags) && !rn2(3)) 
             {
@@ -1574,7 +1574,7 @@ dokick_indir(boolean has_dir)
             goto ouch;
         }
         if (IS_ALTAR(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the altar"));
@@ -1586,28 +1586,28 @@ dokick_indir(boolean has_dir)
             return 1;
         }
         if (IS_ANVIL(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the anvil"));
             goto ouch;
         }
         if (IS_BRAZIER(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the brazier"));
             goto ouch;
         }
         if (IS_SIGNPOST(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the signpost"));
             goto ouch;
         }
         if (IS_FOUNTAIN(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the fountain"));
@@ -1624,7 +1624,7 @@ dokick_indir(boolean has_dir)
             return 1;
         }
         if (IS_GRAVE(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             if (rn2(4))
                 goto ouch;
@@ -1749,7 +1749,7 @@ dokick_indir(boolean has_dir)
                 ? 0
                 : 1;
 
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
 
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
@@ -1850,7 +1850,7 @@ dokick_indir(boolean has_dir)
                 dmg = rnd(ACURR(A_CON) > 15 ? 3 : 5);
                 losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE), kickstr(buf, kickobjnam), KILLED_BY);
             }
-            if (Is_airlevel(&u.uz) || Levitation)
+            if (Is_airlevel(&u.uz) || Levitating)
                 hurtle(-u.dx, -u.dy, rn1(2, 4), TRUE); /* assume it's heavy */
             update_u_action_revert(ACTION_TILE_NO_ACTION);
             return 1;
@@ -1872,14 +1872,14 @@ dokick_indir(boolean has_dir)
             exercise(A_STR, FALSE);
             set_wounded_legs(RIGHT_SIDE, 5 + rnd(5));
         }
-        if ((Is_airlevel(&u.uz) || Levitation) && rn2(2))
+        if ((Is_airlevel(&u.uz) || Levitating) && rn2(2))
             hurtle(-u.dx, -u.dy, 1, TRUE);
         update_u_action_revert(ACTION_TILE_NO_ACTION);
         return 1; /* uses a turn */
     }
 
     /* not enough leverage to kick open doors while levitating */
-    if (Levitation)
+    if (Levitating)
         goto ouch;
 
     exercise(A_DEX, TRUE);

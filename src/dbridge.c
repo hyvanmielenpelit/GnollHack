@@ -407,7 +407,7 @@ e_survives_at(struct entity *etmp, int x, int y)
         return TRUE;
     if (is_pool(x, y))
         return (boolean) ((is_u(etmp) && (Walks_on_water || Amphibious || Swimming
-                                          || Flying || Levitation))
+                                          || Flying || Levitating))
                           || is_swimmer(etmp->edata)
                           || is_flyer(etmp->edata)
                           || is_floater(etmp->edata)
@@ -646,7 +646,7 @@ e_missed(struct entity *etmp, boolean chunks)
         /* flying requires mobility */
         misses = 5; /* out of 8 */
     else if (is_floater(etmp->edata)
-             || (is_u(etmp) ? Levitation : is_levitating(etmp->emon))) /* doesn't require mobility */
+             || (is_u(etmp) ? Levitating : is_levitating(etmp->emon))) /* doesn't require mobility */
         misses = 3;
     else if (chunks && is_pool(etmp->ex, etmp->ey))
         misses = 2; /* sitting ducks */
@@ -910,7 +910,7 @@ do_entity(struct entity *etmp)
         {
             if (e_inview && !is_flyer(etmp->edata)
                 && !is_floater(etmp->edata)
-                && (is_u(etmp) ? !(Flying || Levitation)
+                && (is_u(etmp) ? !(Flying || Levitating)
                                : !(is_flying(etmp->emon) || is_levitating(etmp->emon))))
                 pline_ex(ATR_NONE, is_u(etmp) ? CLR_MSG_WARNING : CLR_MSG_ATTENTION, "%s from the bridge.", E_phrase(etmp, "fall"));
             return;
@@ -975,7 +975,7 @@ maybe_close_drawbridge(int x, int y, boolean by_u_intentionally)
     }
     else if (u.ux == x && u.uy == y)
     {
-        if (!Flying && !Levitation && !is_incorporeal(youmonst.data) && !passes_walls(youmonst.data) && youmonst.data->cwt >= WT_ELF)
+        if (!Flying && !Levitating && !is_incorporeal(youmonst.data) && !passes_walls(youmonst.data) && youmonst.data->cwt >= WT_ELF)
         {
             play_sfx_sound_at_location(SFX_DRAWBRIDGE_STARTS_TO_RISE, x2, y2);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "The drawbridge starts to rise, but your weight keeps it down.");

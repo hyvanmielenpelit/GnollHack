@@ -4063,7 +4063,7 @@ start_controlled_spell_effect(const struct spell_effect_control* sec, boolean re
 
     int64_t inv_timeout = u.uprops[sec->invocation_prop].intrinsic & TIMEOUT;
     int64_t eff_timeout = u.uprops[sec->effect_prop].intrinsic & TIMEOUT;
-    boolean was_levitating = !!Levitation;
+    boolean was_levitating = !!Levitating;
 
     u.uspell_effect_pauses &= ~sec->pause_bit;
     if (inv_timeout > eff_timeout)
@@ -4082,7 +4082,7 @@ start_controlled_spell_effect(const struct spell_effect_control* sec, boolean re
             float_up();
             floated_up = TRUE;
         }
-        if (Levitation && IS_SINK(levl[u.ux][u.uy].typ))
+        if (Levitating && IS_SINK(levl[u.ux][u.uy].typ))
             spoteffects(FALSE);
         /* levitating blocks flying */
         float_vs_flight();
@@ -4175,7 +4175,7 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
 
     /* only when normal levitation would not keep the hero up */
     if (prop == LEVITATION_FROM_SPELL && !Blocks_Levitation && is_pool_or_lava(u.ux, u.uy)
-        && !HELevitation
+        && !Levitation
         && !(HFlying || EFlying)
         && !(is_pool(u.ux, u.uy) && (Walks_on_water || Swimming)))
     {
@@ -4199,7 +4199,7 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
     switch (prop)
     {
     case LEVITATION_FROM_SPELL:
-        if (Levitation)
+        if (Levitating)
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are still levitating.");
         else if (Blocks_Levitation)
             Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is paused.", sec->effect_name);

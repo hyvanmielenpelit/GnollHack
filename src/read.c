@@ -3278,7 +3278,7 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
                 }
                 delay_output_milliseconds(400);
             }
-            else if(!Levitation && !Flying)
+            else if(!Levitating && !Flying)
             {
                 You_feel_ex(ATR_NONE, CLR_MSG_WARNING, "the %s shaking %s you!", Underwater ? "water" : "earth", sblessed ? "around" : "above");
             }

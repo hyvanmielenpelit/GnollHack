@@ -1308,7 +1308,7 @@ update_fancy_status_field(int i)
             val = (int64_t) near_capacity();
             break;
         case F_LEV:
-            val = Levitation ? 1L : 0L;
+            val = Levitating ? 1L : 0L;
             break;
         case F_FLY:
             val = Flying ? 1L : 0L;

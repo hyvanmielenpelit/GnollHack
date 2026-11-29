@@ -3439,7 +3439,7 @@ finesse_ahriman(struct obj *obj UNUSED)
 
     /* if we aren't levitating or this isn't an artifact which confers
        levitation via #invoke then freeinv() won't toggle levitation */
-    if (!Levitation || (oart = get_artifact(obj)) == 0
+    if (!Levitating || (oart = get_artifact(obj)) == 0
         || oart->inv_prop != LEVITATION || !(ELevitation & W_ARTIFACT_INVOKED))
         return FALSE;
 
@@ -3451,7 +3451,7 @@ finesse_ahriman(struct obj *obj UNUSED)
     save_Lev = u.uprops[LEVITATION];
     HLevitation &= ~(I_SPECIAL | TIMEOUT);
     ELevitation &= ~W_ARTIFACT_INVOKED;
-    result = (boolean) !Levitation;
+    result = (boolean) !Levitating;
     u.uprops[LEVITATION] = save_Lev;
     return result;
 #endif
@@ -3995,7 +3995,7 @@ retouch_object(struct obj **objp, boolean loseit)
 
     /* if we still have it and caller wants us to drop it, do so now */
     if (loseit && obj) {
-        if (Levitation) {
+        if (Levitating) {
             freeinv(obj);
             (void)hitfloor(obj, TRUE);
         } else {

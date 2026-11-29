@@ -903,7 +903,7 @@ at_your_feet(const char *str)
     } else {
         pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "%s %s %s your %s!", str,
               Blind ? "lands" : vtense(str, "appear"),
-              Levitation ? "beneath" : "at", makeplural(body_part(FOOT)));
+              Levitating ? "beneath" : "at", makeplural(body_part(FOOT)));
     }
 }
 

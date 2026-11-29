@@ -894,9 +894,9 @@ hurtle_step(genericptr_t arg, int x, int y)
          * going to end up past the current spot rather than on it;
          * for that, we need to know that the range is not exhausted
          * and also that the next spot doesn't contain an obstacle */
-        && !(is_mon_mundetected(mon) && hides_under(mon) && (Flying || Levitation))
+        && !(is_mon_mundetected(mon) && hides_under(mon) && (Flying || Levitating))
         && !(is_mon_mundetected(mon) && mon->data->mlet == S_EEL
-             && (Flying || Levitation || Walks_on_water))
+             && (Flying || Levitating || Walks_on_water))
 #endif
         )
     {
@@ -1482,7 +1482,7 @@ throwit(struct obj *obj, int64_t wep_mask)
     }
     else if (obj->otyp == BOOMERANG && !Underwater) 
     {
-        if (Is_airlevel(&u.uz) || Levitation)
+        if (Is_airlevel(&u.uz) || Levitating)
             hurtle(-u.dx, -u.dy, 1, TRUE);
         mon = boomhit(obj, u.dx, u.dy);
 
@@ -1509,7 +1509,7 @@ throwit(struct obj *obj, int64_t wep_mask)
             range = weapon_range(obj, (struct obj*)0);
 
         urange = 0;
-        if (Is_airlevel(&u.uz) || Levitation) 
+        if (Is_airlevel(&u.uz) || Levitating) 
         {
             /* action, reaction... */
             if(youmonst.data->cwt)
@@ -1536,7 +1536,7 @@ throwit(struct obj *obj, int64_t wep_mask)
         thrownobj = obj; /* obj may be null now */
 
         /* have to do this after bhit() so u.ux & u.uy are correct */
-        if (Is_airlevel(&u.uz) || Levitation)
+        if (Is_airlevel(&u.uz) || Levitating)
             hurtle(-u.dx, -u.dy, urange, TRUE);
 
         if (!obj) 
@@ -1666,7 +1666,7 @@ throwit(struct obj *obj, int64_t wep_mask)
                         pline(Blind ? "%s lands %s your %s."
                                     : "%s back to you, landing %s your %s.",
                               Blind ? Something : Tobjnam(obj, "return"),
-                              Levitation ? "beneath" : "at",
+                              Levitating ? "beneath" : "at",
                               makeplural(body_part(FOOT)));
                     }
                     else 

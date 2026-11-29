@@ -1305,7 +1305,7 @@ use_pick_axe2(struct obj *obj)
     } 
     else if (u.dz < 0) 
     {
-        if (Levitation)
+        if (Levitating)
         {
             play_sfx_sound(SFX_GENERAL_NOT_ENOUGH_LEVERAGE);
             You_ex(ATR_NONE, CLR_MSG_FAIL, "don't have enough leverage.");
@@ -3250,7 +3250,7 @@ void
 bury_you(void)
 {
     debugpline0("bury_you");
-    if (!Levitation && !Flying) {
+    if (!Levitating && !Flying) {
         if (u.uswallow)
             You_feel("a sensation like falling into a trap!");
         else

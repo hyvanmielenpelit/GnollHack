@@ -1167,7 +1167,7 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
 
     /* Conditions */
     boolean was_flying = !!Flying;
-    boolean was_levitating = !!Levitation;
+    boolean was_levitating = !!Levitating;
     boolean had_hallucination = !!Hallucination;
     boolean was_blind = !!Blind;
     boolean was_deaf = !!Deaf;
@@ -1212,8 +1212,8 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
         return;
 
     /* PROPERTY STATE TRANSITIONS */
-    /* Levitation and flying */
-    if ((was_flying || was_levitating) && !Flying && !Levitation)
+    /* Levitating and flying */
+    if ((was_flying || was_levitating) && !Flying && !Levitating)
     {
         state_change_detected = TRUE;
         if(was_levitating)
@@ -1221,11 +1221,11 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
         else
             pline("You stop flying%s.", !Is_airlevel(&u.uz) ? " and land down" : "");
     }
-    else if (!(was_flying || was_levitating) && (Levitation || Flying))
+    else if (!(was_flying || was_levitating) && (Levitating || Flying))
     {
         float_vs_flight();
         state_change_detected = TRUE;
-        if (Levitation)
+        if (Levitating)
         {
             float_up();
             spoteffects(FALSE);
@@ -1654,7 +1654,7 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
 
     /* Condition change check */
     if ((was_flying != !!Flying)
-        || (was_levitating != !!Levitation)
+        || (was_levitating != !!Levitating)
         || hallucination_changed
         || (was_blind != !!Blind)
         || (was_deaf != !!Deaf)

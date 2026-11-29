@@ -3152,7 +3152,7 @@ jump(int magic)
         You_ex(ATR_NONE, CLR_MSG_WARNING, "cannot escape from %s!", mon_nam(u.ustuck));
         return 0;
     }
-    else if (Levitation || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz)) 
+    else if (Levitating || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz)) 
     {
         if (magic) 
         {
@@ -4686,7 +4686,7 @@ use_trap(struct obj *otmp)
             is_animal(u.ustuck->data) ? "while swallowed" : "while engulfed";
     else if (Underwater)
         what = "underwater";
-    else if (Levitation)
+    else if (Levitating)
         what = "while levitating";
     else if (is_pool(u.ux, u.uy))
         what = "in water";
@@ -4888,7 +4888,7 @@ use_whip(struct obj *obj)
             update_u_action_revert(ACTION_TILE_NO_ACTION);
             return 1;
         }
-        if (Levitation || u.usteed) {
+        if (Levitating || u.usteed) {
             /* Have a shot at snaring something on the floor */
             otmp = level.objects[u.ux][u.uy];
             if (otmp && otmp->otyp == CORPSE && otmp->corpsenm == PM_HORSE) {
@@ -6926,7 +6926,7 @@ use_golf_club(struct obj *obj)
         return 1;
     }
 
-    if (Levitation) 
+    if (Levitating) 
     {
         int xx, yy;
 
@@ -7006,7 +7006,7 @@ use_golf_club(struct obj *obj)
         }
 
         /* recoil if floating */
-        if ((Is_airlevel(&u.uz) || Levitation) && context.move) 
+        if ((Is_airlevel(&u.uz) || Levitating) && context.move) 
         {
             int range;
 
@@ -7033,7 +7033,7 @@ use_golf_club(struct obj *obj)
         return 1;
     }
 
-    if (OBJ_AT(x, y) && (!Levitation || Is_airlevel(&u.uz)
+    if (OBJ_AT(x, y) && (!Levitating || Is_airlevel(&u.uz)
         || Is_waterlevel(&u.uz) || sobj_at(BOULDER, x, y))) 
     {
         if (kick_object(x, y, kickobjnam, TRUE)) 
@@ -7063,7 +7063,7 @@ use_golf_club(struct obj *obj)
 
         if (IS_THRONE(maploc->typ)) 
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
 
             goto thump;
@@ -7071,7 +7071,7 @@ use_golf_club(struct obj *obj)
 
         if (IS_ALTAR(maploc->typ)) 
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             You("swing your %s at %s.", cxname(obj), (Blind ? something : "the altar"));
             play_sfx_sound(SFX_THUMP_HIT);
@@ -7080,7 +7080,7 @@ use_golf_club(struct obj *obj)
         }
         if (IS_ANVIL(maploc->typ))
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             You("swing your %s at %s.", cxname(obj), (Blind ? something : "the altar"));
             play_sfx_sound(SFX_THUMP_HIT);
@@ -7089,7 +7089,7 @@ use_golf_club(struct obj *obj)
         }
         if (IS_FOUNTAIN(maploc->typ))
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             You("swing at %s.", (Blind ? something : "the fountain"));
             play_sfx_sound_at_location(SFX_SPLASH_HIT, x, y);
@@ -7099,7 +7099,7 @@ use_golf_club(struct obj *obj)
 
         if (IS_GRAVE(maploc->typ))
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
 
             if (Role_if(PM_ARCHAEOLOGIST) || Role_if(PM_SAMURAI)
