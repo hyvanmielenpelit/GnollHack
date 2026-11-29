@@ -121,8 +121,8 @@ z	Go northwest 1 space
 Z	Go northwest until you are on top of something
 ^Z	Go northwest until you are near something
 &. #0,1..4 vs -1
-<	Go up a staircase
->	Go down a staircase
+<	Go up a staircase, or resume spell levitation
+>	Go down a staircase, or pause spell levitation
 /	Show what type of thing a symbol corresponds to
 ?	Give a help message
 &? shell

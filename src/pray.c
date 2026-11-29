@@ -157,7 +157,7 @@ stuck_in_wall(void)
 {
     int i, j, x, y, count = 0;
 
-    if (Passes_walls)
+    if (Passwall)
         return FALSE;
     for (i = -1; i <= 1; i++) {
         x = u.ux + i;

@@ -1036,7 +1036,7 @@ polymon_ex(int mntmp, boolean growing_up, int duration)
     if ((!Levitating && !u.ustuck && !Flying && is_pool_or_lava(u.ux, u.uy))
         || (Underwater && !Swimming))
         spoteffects(TRUE);
-    if (Passes_walls && u.utrap
+    if (Passwall && u.utrap
         && (u.utraptype == TT_INFLOOR || u.utraptype == TT_BURIEDBALL)) {
         if (u.utraptype == TT_INFLOOR) {
             pline_The_ex(ATR_NONE, CLR_MSG_POSITIVE, "rock seems to no longer trap you.");

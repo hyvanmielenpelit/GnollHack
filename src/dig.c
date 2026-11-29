@@ -3287,7 +3287,7 @@ escape_tomb(void)
     } else if (u.uburied) { /* still buried after 'port attempt */
         boolean good;
 
-        if (amorphous(youmonst.data) || Passes_walls
+        if (amorphous(youmonst.data) || Passwall
             || is_incorporeal(youmonst.data)
             || (unsolid(youmonst.data)
                 && !is_watery(youmonst.data))

@@ -555,7 +555,13 @@
 
 #define HPasses_walls u.uprops[PASSES_WALLS].intrinsic
 #define EPasses_walls u.uprops[PASSES_WALLS].extrinsic
+/* the passwall spell's part, which the Effects command can pause and resume */
+#define HPasses_walls_from_spell u.uprops[PASSES_WALLS_FROM_SPELL].intrinsic
+#define EPasses_walls_from_spell u.uprops[PASSES_WALLS_FROM_SPELL].extrinsic
+#define Passes_walls_from_spell (HPasses_walls_from_spell || EPasses_walls_from_spell)
+/* normal passwall: every source except the passwall spell's part */
 #define Passes_walls (HPasses_walls || EPasses_walls)
+#define Passwall (Passes_walls || Passes_walls_from_spell)
 /* the ability to pause and resume passwall */
 #define HPasses_walls_invocation u.uprops[PASSES_WALLS_INVOCATION].intrinsic
 #define EPasses_walls_invocation u.uprops[PASSES_WALLS_INVOCATION].extrinsic

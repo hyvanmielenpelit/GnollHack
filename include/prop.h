@@ -202,7 +202,8 @@ enum prop_types {
     PASSES_WALLS_INVOCATION = 179,
     LEVITATION_FROM_SPELL = 180,
     INVISIBILITY_FROM_SPELL = 181,
-    RESERVED_PROP_13 = 182,
+    PASSES_WALLS_FROM_SPELL = 182,
+    RESERVED_PROP_14 = 183,
     RESERVED_PROP_24  = 193,  /* Keep this - 1 divisible by 24 so MAX_BUFF_TILES is exactly an integer */
     MAX_PROPS         = 194   /* Keep this - 2 divisible by 24 so MAX_BUFF_TILES is exactly an integer */
 };

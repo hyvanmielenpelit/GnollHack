@@ -16644,7 +16644,7 @@ play_movement_sound(struct monst *mtmp, enum climbing_types climbingid)
             passingid = LOCATION_PASSING_TYPE_WATERWALKING;
         else if (!Swimming && floorid == FLOOR_SURFACE_LIQUID)
             passingid = LOCATION_PASSING_TYPE_SUBMERGED;
-        else if (Passes_walls && IS_ROCK(levl[u.ux][u.uy].typ))
+        else if (Passwall && IS_ROCK(levl[u.ux][u.uy].typ))
             passingid = LOCATION_PASSING_TYPE_THROUGH_SOLID_WALLS;
 
         treadingid = Stealth ? FLOOR_TREADING_TYPE_STEALTH : FLOOR_TREADING_TYPE_NORMAL;

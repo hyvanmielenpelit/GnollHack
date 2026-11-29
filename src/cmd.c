@@ -1216,13 +1216,13 @@ update_status_buttons(boolean force)
     if (force || monster_val != last_status_button_values[STATUS_BUTTON_MONSTER_ABILITIES])
     {
         last_status_button_values[STATUS_BUTTON_MONSTER_ABILITIES] = monster_val;
-        update_status_button(M('M'), STATUS_BUTTON_MONSTER_ABILITIES, monster_val, 0UL);
+        update_status_button((int)(uchar)M('M'), STATUS_BUTTON_MONSTER_ABILITIES, monster_val, 0UL);
     }
 
     if (force || effects_val != last_status_button_values[STATUS_BUTTON_EFFECTS])
     {
         last_status_button_values[STATUS_BUTTON_EFFECTS] = effects_val;
-        update_status_button(M('Z'), STATUS_BUTTON_EFFECTS, effects_val, 0UL);
+        update_status_button((int)(uchar)M('Z'), STATUS_BUTTON_EFFECTS, effects_val, 0UL);
     }
 }
 
@@ -3457,6 +3457,22 @@ cause_known(int propindx)
     return FALSE;
 }
 
+/* appends a cause from from_what() to an enlightenment cause list, joined with " and"; truncates at bufsize */
+static void
+append_enlightenment_cause(char *buf, size_t bufsize, const char *cause)
+{
+    size_t len = strlen(buf);
+
+    if (!cause || !*cause || len + 1 >= bufsize)
+        return;
+    if (len > 0)
+    {
+        (void) strncat(buf, " and", bufsize - len - 1);
+        len = strlen(buf);
+    }
+    (void) strncat(buf, cause, bufsize - len - 1);
+}
+
 boolean 
 object_stats_known(struct obj *obj)
 {
@@ -4324,9 +4340,9 @@ status_enlightenment(int mode, int final)
                 || is_innate(LEVITATION_INVOCATION) || cause_known(LEVITATION_INVOCATION));
 
             if (show_cause && Levitation)
-                Strcpy(levbuf, from_what(LEVITATION));
+                append_enlightenment_cause(levbuf, sizeof levbuf, from_what(LEVITATION));
             if (show_spell_cause && Levitation_from_spell)
-                Sprintf(eos(levbuf), "%s%s", *levbuf ? " and" : "", from_what(LEVITATION_FROM_SPELL));
+                append_enlightenment_cause(levbuf, sizeof levbuf, from_what(LEVITATION_FROM_SPELL));
             enl_msg(youtoo, are, were, "levitating", levbuf);
         }
     } else if (Flying) { /* can only fly when not levitating */
@@ -5126,9 +5142,9 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
     /* normal and spell invisibility are reported as separate causes */
     char invisbuf[BUFSZ] = "";
     if (Invisibility)
-        Strcpy(invisbuf, from_what(INVISIBILITY));
+        append_enlightenment_cause(invisbuf, sizeof invisbuf, from_what(INVISIBILITY));
     if (Invisibility_from_spell)
-        Sprintf(eos(invisbuf), "%s%s", *invisbuf ? " and" : "", from_what(INVISIBILITY_FROM_SPELL));
+        append_enlightenment_cause(invisbuf, sizeof invisbuf, from_what(INVISIBILITY_FROM_SPELL));
     if (Invisib)
         you_are("invisible", invisbuf);
     if (Blocks_Invisibility)
@@ -5215,8 +5231,16 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
         you_can("survive without air", from_what(MAGICAL_BREATHING));
     else if (Amphibious)
         you_can("breathe water", from_what(MAGICAL_BREATHING));
-    if (Passes_walls)
-        you_can("walk through walls", from_what(PASSES_WALLS));
+    if (Passwall)
+    {
+        /* normal and spell passwall are reported as separate causes */
+        char passwallbuf[BUFSZ] = "";
+        if (Passes_walls)
+            append_enlightenment_cause(passwallbuf, sizeof passwallbuf, from_what(PASSES_WALLS));
+        if (Passes_walls_from_spell)
+            append_enlightenment_cause(passwallbuf, sizeof passwallbuf, from_what(PASSES_WALLS_FROM_SPELL));
+        you_can("walk through walls", passwallbuf);
+    }
 
     /*** Physical attributes ***/
     if (Divine_regeneration)

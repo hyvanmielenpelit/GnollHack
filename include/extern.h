@@ -3827,6 +3827,7 @@ E void sync_controlled_spell_effects(void);
 E boolean spell_levitation_running(void);
 E boolean spell_levitation_resumable(void);
 E int resume_spell_levitation(void);
+E int pause_spell_levitation(void);
 
 
 /* ### steal.c ### */

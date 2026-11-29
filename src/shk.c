@@ -4245,13 +4245,13 @@ repair_damage(struct monst *shkp, struct damage *tmp_dam, int *once, boolean cat
     x = tmp_dam->place.x;
     y = tmp_dam->place.y;
     if (!IS_ROOM(tmp_dam->typ)) {
-        if ((x == u.ux && y == u.uy && !Passes_walls)
+        if ((x == u.ux && y == u.uy && !Passwall)
             || (x == shkp->mx && y == shkp->my)
             || ((mtmp = m_at(x, y)) != 0 && !passes_walls(mtmp->data)))
             return 0;
     }
     ttmp = t_at(x, y);
-    if (ttmp && x == u.ux && y == u.uy && !Passes_walls)
+    if (ttmp && x == u.ux && y == u.uy && !Passwall)
         return 0;
 
     if (once && *once) {
@@ -4334,7 +4334,7 @@ repair_damage(struct monst *shkp, struct damage *tmp_dam, int *once, boolean cat
              * shop's doorway rather than a wall, there might be some
              * other stuff here which isn't junk, and "your junk" has
              * a slang connotation which could be applicable if hero
-             * has Passes_walls ability.
+             * has Passwall ability.
              */
             if (!Deaf && !muteshk(shkp))
             {

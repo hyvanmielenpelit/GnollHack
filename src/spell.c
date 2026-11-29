@@ -102,10 +102,14 @@ static const char explodes[] = "radiates explosive energy";
 
 /* spell effects that the Effects command can pause and resume, or end early */
 static const struct spell_effect_control spell_effect_controls[] = {
-    { SPE_LEVITATION,    LEVITATION_FROM_SPELL, LEVITATION_INVOCATION,   SEC_EXCLUSIVE_EFFECT, SEP_LEVITATION, "levitation" },
-    { SPE_PASSWALL,      PASSES_WALLS,          PASSES_WALLS_INVOCATION, SEC_NONE,             SEP_PASSWALL,   "passwall" },
-    { SPE_INVISIBILITY,  INVISIBILITY_FROM_SPELL, 0,                     SEC_NONE,             0,              "invisibility" },
-    { SPE_MASS_CONFLICT, CONFLICT,              0,                       SEC_NONE,             0,              "conflict" },
+    { SPE_LEVITATION,    LEVITATION_FROM_SPELL,   LEVITATION_INVOCATION,
+      SEC_EXCLUSIVE_EFFECT, SEP_LEVITATION, "levitation" },
+    { SPE_PASSWALL,      PASSES_WALLS_FROM_SPELL, PASSES_WALLS_INVOCATION,
+      SEC_EXCLUSIVE_EFFECT, SEP_PASSWALL,   "passwall" },
+    { SPE_INVISIBILITY,  INVISIBILITY_FROM_SPELL, 0,
+      SEC_NONE,             0,              "invisibility" },
+    { SPE_MASS_CONFLICT, CONFLICT,                0,
+      SEC_NONE,             0,              "conflict" },
 };
 
 /* whether each row's effect had a timed part when the timers were last sampled */
@@ -3936,6 +3940,13 @@ spell_levitation_resumable(void)
     return (boolean)(sec && spell_invocation_present(sec) && !spell_effect_running(sec));
 }
 
+/* pauses the levitation spell's part, as from the Effects command; returns 1 if a move was taken */
+int
+pause_spell_levitation(void)
+{
+    return pause_controlled_spell_effect(get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL));
+}
+
 /* resumes the levitation spell's part, as from the Effects command; returns 1 if a move was taken */
 int
 resume_spell_levitation(void)
@@ -4010,12 +4021,16 @@ spell_invocation_expired(int propidx)
         if (spell_effect_controls[i].invocation_prop == propidx)
         {
             /* the power stays while an item or a permanent source still grants it */
-            if (!spell_effect_was_running[i] && !u.uprops[propidx].extrinsic
-                && !(u.uprops[propidx].intrinsic & ~TIMEOUT))
+            if (!u.uprops[propidx].extrinsic && !(u.uprops[propidx].intrinsic & ~TIMEOUT))
             {
-                play_sfx_sound(SFX_PROTECTION_END_WARNING);
-                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "The power to resume your %s fades.",
-                    spell_effect_controls[i].effect_name);
+                /* nothing is left to pause */
+                u.uspell_effect_pauses &= ~spell_effect_controls[i].pause_bit;
+                if (!spell_effect_was_running[i])
+                {
+                    play_sfx_sound(SFX_PROTECTION_END_WARNING);
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "The power to resume your %s fades.",
+                        spell_effect_controls[i].effect_name);
+                }
             }
             break;
         }
@@ -4042,13 +4057,18 @@ cast_spell_with_effect_control(int otyp)
     if (duration <= 0 || max_duration <= 0)
         return;
 
+    boolean was_running = spell_effect_running(sec);
     int64_t oldtimeout = u.uprops[sec->invocation_prop].intrinsic & TIMEOUT;
     int64_t oldprop = u.uprops[sec->invocation_prop].intrinsic & ~TIMEOUT;
     int64_t new_duration = oldtimeout + duration > max_duration ? max_duration : oldtimeout + duration;
     u.uprops[sec->invocation_prop].intrinsic = oldprop | new_duration;
 
     if (!(sec->sec_flags & SEC_STARTS_PAUSED))
+    {
         start_controlled_spell_effect(sec, FALSE);
+        if (was_running)
+            Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s is extended.", sec->effect_name);
+    }
 
     context.botl = TRUE;
 }
@@ -4092,7 +4112,7 @@ start_controlled_spell_effect(const struct spell_effect_control* sec, boolean re
             Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s resumes.", sec->effect_name);
         break;
     }
-    case PASSES_WALLS:
+    case PASSES_WALLS_FROM_SPELL:
         refresh_u_tile_gui_info(TRUE);
         if (resuming)
             You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "able to pass through walls again.");
@@ -4150,23 +4170,13 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
     if (eff_timeout > inv_timeout)
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
-        switch (prop)
-        {
-        case PASSES_WALLS:
-            pline_ex(ATR_NONE, CLR_MSG_FAIL,
-                "Other magic keeps you passing through walls longer than your spell would.");
-            break;
-        default:
-            pline_ex(ATR_NONE, CLR_MSG_FAIL, "Other magic keeps your %s going longer than your spell would.",
-                sec->effect_name);
-            break;
-        }
+        pline_ex(ATR_NONE, CLR_MSG_FAIL, "Other magic keeps your %s going longer than your spell would.",
+            sec->effect_name);
         return 0;
     }
 
-    /* another source that keeps passwall going makes the pause safe; the invocation's own conferred bits do not */
-    if (prop == PASSES_WALLS && u_in_passwall_only_spot()
-        && !(EPasses_walls & ~EPasses_walls_invocation) && !(HPasses_walls & ~TIMEOUT))
+    /* normal passwall, a prayer's included, keeps the hero passing and makes the pause safe */
+    if (prop == PASSES_WALLS_FROM_SPELL && u_in_passwall_only_spot() && !Passes_walls)
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot pause %s while inside solid matter.", sec->effect_name);
@@ -4204,8 +4214,8 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
         else if (Blocks_Levitation)
             Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is paused.", sec->effect_name);
         break;
-    case PASSES_WALLS:
-        if (Passes_walls)
+    case PASSES_WALLS_FROM_SPELL:
+        if (Passwall)
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "can still pass through walls.");
         break;
     default:

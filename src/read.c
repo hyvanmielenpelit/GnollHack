@@ -3498,7 +3498,7 @@ drop_boulder_on_player(boolean confused, boolean helmet_protects, boolean byu, b
         return;
     otmp2->quan = confused ? rn1(5, 2) : 1;
     otmp2->owt = weight(otmp2);
-    if (!amorphous(youmonst.data) && !Passes_walls
+    if (!amorphous(youmonst.data) && !Passwall
         && !is_incorporeal(youmonst.data) && !unsolid(youmonst.data)) {
         dmg = weapon_total_dmg_value(otmp2, &youmonst, (struct monst*)0, 1) * (int)otmp2->quan;
         play_object_hit_sound(otmp2, HIT_SURFACE_SOURCE_MONSTER, monst_to_any(&youmonst), dmg, HMON_THROWN);

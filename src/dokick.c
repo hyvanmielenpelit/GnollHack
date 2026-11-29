@@ -776,7 +776,7 @@ really_kick_object(xchar x, xchar y, boolean is_golf_swing)
 
     if ((trap = t_at(x, y)) != 0) 
     {
-        if ((is_pit(trap->ttyp) && !Passes_walls) || trap->ttyp == WEB) 
+        if ((is_pit(trap->ttyp) && !Passwall) || trap->ttyp == WEB) 
         {
             if (!trap->tseen)
                 find_trap(trap);
@@ -1244,7 +1244,7 @@ dokick_indir(boolean has_dir)
         switch (u.utraptype)
         {
         case TT_PIT:
-            if (!Passes_walls)
+            if (!Passwall)
             {
                 play_sfx_sound(SFX_GENERAL_CURRENTLY_UNABLE_TO_DO);
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "There's not enough room to kick down here.");
@@ -1320,7 +1320,7 @@ dokick_indir(boolean has_dir)
     } 
     else if (u.utrap && u.utraptype == TT_PIT) 
     {
-        /* must be Passes_walls */
+        /* must be Passwall */
         struct trap* t = t_at(u.ux, u.uy);
         update_u_action(ACTION_TILE_KICK);
         play_monster_simple_weapon_sound(&youmonst, BAREFOOTED_ATTACK_NUMBER, uarmf, OBJECT_SOUND_TYPE_SWING_MELEE);

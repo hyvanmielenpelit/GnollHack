@@ -427,7 +427,7 @@ e_survives_at(struct entity *etmp, int x, int y)
                               && (is_flying(etmp->emon) || is_levitating(etmp->emon)
                                   || is_clinger(etmp->emon->data))));
     if (is_db_wall(x, y))
-        return (boolean) (is_u(etmp) ? Passes_walls
+        return (boolean) (is_u(etmp) ? Passwall
                           : passes_walls(etmp->edata));
     return TRUE;
 }
@@ -621,7 +621,7 @@ e_eject(struct entity *etmp)
 static boolean
 automiss(struct entity *etmp)
 {
-    return (boolean) ((is_u(etmp) ? Passes_walls : passes_walls(etmp->edata))
+    return (boolean) ((is_u(etmp) ? Passwall : passes_walls(etmp->edata))
                       || is_incorporeal(etmp->edata));
 }
 

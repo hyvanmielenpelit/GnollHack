@@ -257,7 +257,7 @@ radial while its trigger is held, which lasts as long as the trigger.
   the context buttons (eight slots per page, overflowing onto further pages), then the **commands pages**.
   The first is the **Quick Commands** page: Rest, Search 20 and Extended, then Skills, Polearm and
   Wield Last/Unwield when their buttons would show, each in its own slot whether or not the others are
-  shown, and Monster and Effects West and Northwest, when their buttons would show. Every other
+  shown, and Monster and Effects West and Northwest, when they apply. Every other
   command of the single commands page and of the command bar in use, which the More list leaves out,
   follows in alphabetical order, eight per page with no gaps. Back to Game, the count pad and, outside
   wizard mode, the wizard commands are left out. The hub shows the page number above the page name, and

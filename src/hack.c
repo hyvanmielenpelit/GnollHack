@@ -823,13 +823,15 @@ dosinkfall(void)
         lev_boots = (uarmf && uarmf->otyp == LEVITATION_BOOTS);
     }
 
+    /* the spell part is paused; its invocation still allows a resume; rebuilt first, so that the rebuild
+       does not set the invoked-artifact bit cleared below again */
+    if (Levitation_invocation)
+        u.uspell_effect_pauses |= SEP_LEVITATION;
+    HLevitation_from_spell &= ~TIMEOUT;
+    update_extrinsics();
     /* remove worn levitation items */
     ELevitation &= ~W_ARTIFACT_INVOKED;
     HLevitation &= ~(I_SPECIAL | TIMEOUT);
-    /* the spell part is paused; its invocation still allows a resume */
-    u.uspell_effect_pauses |= SEP_LEVITATION;
-    HLevitation_from_spell &= ~TIMEOUT;
-    update_extrinsics();
     HLevitation++;
     if (uleft && uleft->otyp == RIN_LEVITATION) {
         obj = uleft;
@@ -937,7 +939,7 @@ test_move(int ux, int uy, int dx, int dy, int mode)
     {
         if (Blind && mode == DO_MOVE)
             feel_location(x, y);
-        if (Passes_walls && may_passwall(x, y))
+        if (Passwall && may_passwall(x, y))
         {
             ; /* do nothing */
         } 
@@ -959,7 +961,7 @@ test_move(int ux, int uy, int dx, int dy, int mode)
             {
                 return FALSE;
             }
-            if (!(Passes_walls || passes_bars(youmonst.data)))
+            if (!(Passwall || passes_bars(youmonst.data)))
             {
                 if (mode == DO_MOVE && iflags.mention_walls)
                 {
@@ -1008,7 +1010,7 @@ test_move(int ux, int uy, int dx, int dy, int mode)
                 if (is_db_wall(x, y))
                     pline("That drawbridge is up!");
                 /* sokoban restriction stays even after puzzle is solved */
-                else if (Passes_walls && !may_passwall(x, y)
+                else if (Passwall && !may_passwall(x, y)
                          && In_sokoban(&u.uz))
                     pline_The("Sokoban walls resist your ability.");
                 else if (iflags.mention_walls)
@@ -1026,7 +1028,7 @@ test_move(int ux, int uy, int dx, int dy, int mode)
         {
             if (Blind && mode == DO_MOVE)
                 feel_location(x, y);
-            if (Passes_walls && !is_door_nonpassable_at_ptr(tmpr))
+            if (Passwall && !is_door_nonpassable_at_ptr(tmpr))
             {
                 ; /* do nothing */
             }
@@ -1111,7 +1113,7 @@ test_move(int ux, int uy, int dx, int dy, int mode)
         else
         {
  testdiag:
-            if (dx && dy && !Passes_walls
+            if (dx && dy && !Passwall
                 && (!doorless_door(x, y) || block_door(x, y))) 
             {
                 /* Diagonal moves into a door are not allowed. */
@@ -1191,7 +1193,7 @@ test_move(int ux, int uy, int dx, int dy, int mode)
     ust = &levl[ux][uy];
 
     /* Now see if other things block our way . . */
-    if (dx && dy && !Passes_walls && IS_DOOR(ust->typ)
+    if (dx && dy && !Passwall && IS_DOOR(ust->typ)
         && (!doorless_door(ux, uy) || block_entry(x, y))) 
     {
         /* Can't move at a diagonal out of a doorway with door. */
@@ -1203,7 +1205,7 @@ test_move(int ux, int uy, int dx, int dy, int mode)
         return FALSE;
     }
 
-    if (sobj_at(BOULDER, x, y) && (Sokoban || !Passes_walls))
+    if (sobj_at(BOULDER, x, y) && (Sokoban || !Passwall))
     {
         if (!(Blind || Hallucination) && (context.run >= RUNCONTEXT_RUSH) && mode != TEST_TRAV) 
         {
@@ -1235,7 +1237,7 @@ test_move(int ux, int uy, int dx, int dy, int mode)
             /* don't pick two boulders in a row, unless there's a way thru */
             if (sobj_at(BOULDER, ux, uy) && !Sokoban)
             {
-                if (!Passes_walls
+                if (!Passwall
                     && !(tunnels(youmonst.data) && !needspick(youmonst.data))
                     && !carrying(PICK_AXE) && !carrying(DWARVISH_MATTOCK) && !carrying(SPADE_OF_COLOSSAL_EXCAVATION)
                     && !((obj = carrying(WAN_DIGGING))
@@ -1368,7 +1370,7 @@ findtravelpath(int mode)
                     if (!isok(nx, ny)
                         || ((mode == TRAVP_GUESS) && !couldsee(nx, ny)))
                         continue;
-                    if ((!Passes_walls && !can_ooze(&youmonst)
+                    if ((!Passwall && !can_ooze(&youmonst)
                          && closed_door(x, y)) || sobj_at(BOULDER, x, y)
                         || test_move(x, y, nx-x, ny-y, TEST_TRAP)) {
                         /* closed doors and boulders usually
@@ -3665,7 +3667,7 @@ crawl_destination(int x, int y)
     /* diagonal movement has some restrictions */
     if (NODIAG(u.umonnum))
         return FALSE; /* poly'd into a grid bug... */
-    if (Passes_walls)
+    if (Passwall)
         return TRUE; /* or a xorn... */
     /* pool could be next to a door, conceivably even inside a shop */
     if (IS_DOOR(levl[x][y].typ) && (!doorless_door(x, y) || block_door(x, y)))

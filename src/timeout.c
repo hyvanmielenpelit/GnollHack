@@ -638,7 +638,7 @@ slimed_to_death(struct kinfo *kptr)
     return;
 }
 
-/* Intrinsic Passes_walls is temporary when your god is trying to fix
+/* Intrinsic Passwall is temporary when your god is trying to fix
    all troubles and then TROUBLE_STUCK_IN_WALL calls _telesafe_teleds() but
    it can't find anywhere to place you.  If that happens you get a small
    value for (HPasses_walls & TIMEOUT) to move somewhere yourself.
@@ -653,12 +653,15 @@ static NEARDATA const char *const phaze_texts[] = {
 static void
 phaze_dialogue(void)
 {
-    int64_t i = ((HPasses_walls & TIMEOUT) / 2L);
+    /* the longer timed part ends the passwall */
+    int64_t phaze_timeout = max(HPasses_walls & TIMEOUT, HPasses_walls_from_spell & TIMEOUT);
+    int64_t i = (phaze_timeout / 2L);
 
-    if (EPasses_walls || (HPasses_walls & ~TIMEOUT))
+    if (EPasses_walls || (HPasses_walls & ~TIMEOUT)
+        || EPasses_walls_from_spell || (HPasses_walls_from_spell & ~TIMEOUT))
         return;
 
-    if (((HPasses_walls & TIMEOUT) % 2L) && i > 0L && i <= SIZE(phaze_texts))
+    if ((phaze_timeout % 2L) && i > 0L && i <= SIZE(phaze_texts))
         pline1(phaze_texts[SIZE(phaze_texts) - i]);
 }
 
@@ -756,7 +759,7 @@ nh_timeout(void)
         food_poisoned_dialogue();
     if ((HLevitation & TIMEOUT) || (HLevitation_from_spell & TIMEOUT))
         levitation_dialogue();
-    if (HPasses_walls & TIMEOUT)
+    if ((HPasses_walls & TIMEOUT) || (HPasses_walls_from_spell & TIMEOUT))
         phaze_dialogue();
     if (u.mtimedone && !--u.mtimedone) {
         if (Unchanging)
@@ -1198,8 +1201,9 @@ nh_timeout(void)
                 You_feel_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "your is starting to return.");
                 break;
             case INVISIBILITY:
-                /* a longer or lasting spell part warns, or keeps the hero invisible, instead */
-                if ((HInvisibility_from_spell & TIMEOUT) <= 3 && !EInvisibility_from_spell
+                /* a longer or lasting spell part warns, or keeps the hero invisible, instead;
+                   the spell part is counted down later in this pass, so 4 means it ends with this one */
+                if ((HInvisibility_from_spell & TIMEOUT) <= 4 && !EInvisibility_from_spell
                     && !(HInvisibility_from_spell & ~TIMEOUT))
                     You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more visible.");
                 break;
@@ -1212,8 +1216,9 @@ nh_timeout(void)
                 Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "vision of invisible monsters is becoming less clear.");
                 break;
             case LEVITATION:
-                /* a longer or lasting spell part warns, or keeps the hero up, instead */
-                if ((HLevitation_from_spell & TIMEOUT) <= 3 && !ELevitation_from_spell
+                /* a longer or lasting spell part warns, or keeps the hero up, instead;
+                   the spell part is counted down later in this pass, so 4 means it ends with this one */
+                if ((HLevitation_from_spell & TIMEOUT) <= 4 && !ELevitation_from_spell
                     && !(HLevitation_from_spell & ~TIMEOUT))
                     You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less buoyant.");
                 break;
@@ -1227,9 +1232,24 @@ nh_timeout(void)
                 You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less aerial.");
                 break;
             case PASSES_WALLS:
-                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're starting to get back to your %s self again.",
-                    !Upolyd ? "normal" : "unusual");
-                nomul(0);
+                /* a longer or lasting spell part warns, or keeps the hero passing, instead;
+                   the spell part is counted down later in this pass, so 4 means it ends with this one */
+                if ((HPasses_walls_from_spell & TIMEOUT) <= 4 && !EPasses_walls_from_spell
+                    && !(HPasses_walls_from_spell & ~TIMEOUT))
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're starting to get back to your %s self again.",
+                        !Upolyd ? "normal" : "unusual");
+                    nomul(0);
+                }
+                break;
+            case PASSES_WALLS_FROM_SPELL:
+                /* only if nothing else keeps the hero passing; a normal part ending that turn warns instead */
+                if (!EPasses_walls && (HPasses_walls & TIMEOUT) < 3 && !(HPasses_walls & ~TIMEOUT))
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're starting to get back to your %s self again.",
+                        !Upolyd ? "normal" : "unusual");
+                    nomul(0);
+                }
                 break;
             case LEVITATION_INVOCATION:
                 /* a running effect gives its own warning */
@@ -1238,7 +1258,7 @@ nh_timeout(void)
                 break;
             case PASSES_WALLS_INVOCATION:
                 /* a running effect gives its own warning */
-                if ((HPasses_walls & TIMEOUT) == 0)
+                if ((HPasses_walls_from_spell & TIMEOUT) == 0)
                     Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "power to resume passwall is about to fade.");
                 break;
             case REFLECTING:
@@ -4852,7 +4872,8 @@ property_expiry_message(int propidx, boolean was_flying)
     case WARN_GNOME:
         break;
     case PASSES_WALLS:
-        if (!Passes_walls) {
+    case PASSES_WALLS_FROM_SPELL:
+        if (!Passwall) {
             play_sfx_sound(SFX_PROTECTION_END_WARNING);
             if (stuck_in_wall())
                 You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "hemmed in again.");

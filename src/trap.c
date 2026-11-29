@@ -1812,7 +1812,7 @@ dotrap(struct trap *trap, unsigned short trflags)
             /* give Magicbane wielder dose of own medicine */
             if ((uwep && uwep->oartifact && artifact_has_flag(uwep, AF_MAGIC_ABSORBING)) || (uarms && uarms->oartifact && artifact_has_flag(uarms, AF_MAGIC_ABSORBING)))
                 dmgval2 += rnd(4);
-            if (Passes_walls)
+            if (Passwall)
                 dmgval2 = (dmgval2 + 3) / 4;
 
             play_sfx_sound(SFX_FEELING_LETHARGIC);
@@ -3963,7 +3963,7 @@ climb_pit(void)
     if (!u.utrap || u.utraptype != TT_PIT)
         return;
 
-    if (Passes_walls) {
+    if (Passwall) {
         /* marked as trapped so they can pick things up */
         You("ascend from the pit.");
         reset_utrap(FALSE);
@@ -5475,7 +5475,7 @@ try_disarm(struct trap *ttmp, boolean force_failure)
     }
 
     /* We might be forced to move onto the trap's location. */
-    if (sobj_at(BOULDER, ttmp->tx, ttmp->ty) && !Passes_walls && !under_u) 
+    if (sobj_at(BOULDER, ttmp->tx, ttmp->ty) && !Passwall && !under_u) 
     {
         play_sfx_sound(SFX_SOMETHING_IN_WAY);
         There("is a boulder in your way.");

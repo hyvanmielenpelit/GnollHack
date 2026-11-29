@@ -2917,7 +2917,7 @@ check_jump(genericptr_t arg, int x, int y)
     int traj = *(int *) arg;
     struct rm *lev = &levl[x][y];
 
-    if (Passes_walls)
+    if (Passwall)
         return TRUE;
     if (IS_STWALL(lev->typ))
         return FALSE;
@@ -3006,19 +3006,19 @@ is_valid_jump_pos(int x, int y, int magic, boolean showmsg)
             ax = abs(dx), ay = abs(dy);
 
         /* diag: any non-orthogonal destination classifed as diagonal */
-        diag = (magic || Passes_walls || (!dx && !dy)) ? jAny
+        diag = (magic || Passwall || (!dx && !dy)) ? jAny
                : !dy ? jHorz : !dx ? jVert : jDiag;
         /* traj: flatten out the trajectory => some diagonals re-classified */
         if (ax >= 2 * ay)
             ay = 0;
         else if (ay >= 2 * ax)
             ax = 0;
-        traj = (magic || Passes_walls || (!ax && !ay)) ? jAny
+        traj = (magic || Passwall || (!ax && !ay)) ? jAny
                : !ay ? jHorz : !ax ? jVert : jDiag;
         /* walk_path doesn't process the starting spot;
            this is iffy:  if you're starting on a closed door spot,
            you _can_ jump diagonally from doorway (without needing
-           Passes_walls); that's intentional but is it correct? */
+           Passwall); that's intentional but is it correct? */
         if (diag == jDiag && IS_DOOR(lev->typ)
             && (lev->doormask & D_ISOPEN) != 0
             && (traj == jDiag
@@ -3049,7 +3049,7 @@ static int jumping_is_magic;
 static int
 get_invalid_jump_position(int x, int y)
 {
-    return !isok(x, y) || (!ACCESSIBLE(levl[x][y].typ) && !Passes_walls) ? 1 :
+    return !isok(x, y) || (!ACCESSIBLE(levl[x][y].typ) && !Passwall) ? 1 :
             !is_valid_jump_pos(x, y, jumping_is_magic, FALSE) ? 3 : 0;
 }
 
@@ -6856,7 +6856,7 @@ use_golf_club(struct obj *obj)
         switch (u.utraptype) 
         {
         case TT_PIT:
-            if (!Passes_walls)
+            if (!Passwall)
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "There's not enough room for a golf swing down here.");
             else
                 no_golf_swing = FALSE;
@@ -6920,7 +6920,7 @@ use_golf_club(struct obj *obj)
     }
     else if (u.utrap && u.utraptype == TT_PIT) 
     {
-        /* must be Passes_walls */
+        /* must be Passwall */
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_SWING_MELEE);
         You("swing at the side of the pit.");
         return 1;

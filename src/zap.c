@@ -11238,7 +11238,7 @@ zap_over_floor(xchar x, xchar y, int type, boolean *shopdamage, short exploding_
                     }
                     else if (u.utrap && u.utraptype == TT_LAVA)
                     {
-                        if (Passes_walls)
+                        if (Passwall)
                         {
                             You("pass through the now-solid rock.");
                             reset_utrap(TRUE);

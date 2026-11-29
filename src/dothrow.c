@@ -804,7 +804,7 @@ hurtle_step(genericptr_t arg, int x, int y)
     via_jumping = (EWwalking & I_SPECIAL) != 0L;
     stopping_short = (via_jumping && *range < 2);
 
-    if (!Passes_walls || !(may_pass = may_passwall(x, y))) 
+    if (!Passwall || !(may_pass = may_passwall(x, y))) 
     {
         boolean odoor_diag = (IS_DOOR(levl[x][y].typ)
                               && (levl[x][y].doormask & D_ISOPEN)

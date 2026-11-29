@@ -6206,7 +6206,7 @@ flooreffects(struct obj *obj, int x, int y, const char *verb)
             } 
             else 
             {
-                if (!Passes_walls && !throws_rocks(youmonst.data)) 
+                if (!Passwall && !throws_rocks(youmonst.data)) 
                 {
                     losehp(adjust_damage(rnd(15), (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE),
                            "squished under a boulder", NO_KILLER_PREFIX);
@@ -7461,13 +7461,14 @@ dodown(void)
        turn off controlled levitation */
     if (Levitating && !Levitation_control) /* With levitiation control you can essentially fly while floating, so you can go up and down the stairs */
     {
-        /* a running pausable levitation spell is paused, as from the Effects command; with a blessed potion
-           or an invoked artifact also in control, both end together below */
-        const struct spell_effect_control* lev_sec = get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL);
-        if (lev_sec && spell_levitation_running())
+        /* a running pausable levitation spell is paused, as from the Effects command, only if that lands the
+           hero; with a blessed potion or an invoked artifact also in control, both end together below */
+        boolean lev_other_sources = (ELevitation & ~W_ARTIFACT_INVOKED) || (HLevitation & ~(I_SPECIAL | TIMEOUT))
+            || ((HLevitation & TIMEOUT) && !(HLevitation & I_SPECIAL));
+        if (spell_levitation_running() && !lev_other_sources)
         {
             if (!(HLevitation & I_SPECIAL) && !(ELevitation & W_ARTIFACT_INVOKED))
-                return pause_controlled_spell_effect(lev_sec);
+                return pause_spell_levitation();
             u.uspell_effect_pauses |= SEP_LEVITATION;
             HLevitation_from_spell &= ~TIMEOUT;
             update_extrinsics();
