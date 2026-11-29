@@ -5125,7 +5125,7 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
     }
     /* normal and spell invisibility are reported as separate causes */
     char invisbuf[BUFSZ] = "";
-    if (HEInvis)
+    if (Invisibility)
         Strcpy(invisbuf, from_what(INVISIBILITY));
     if (Invisibility_from_spell)
         Sprintf(eos(invisbuf), "%s%s", *invisbuf ? " and" : "", from_what(INVISIBILITY_FROM_SPELL));

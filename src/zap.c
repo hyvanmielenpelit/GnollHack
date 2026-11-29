@@ -7248,8 +7248,8 @@ zapyourself(struct obj *obj, boolean ordinary)
     case WAN_MAKE_INVISIBLE: 
     {
         damage = 0;
-        /* have to test before changing HInvis but must change
-         * HInvis before doing newsym().
+        /* have to test before changing HInvisibility but must change
+         * HInvisibility before doing newsym().
          */
         int msg = !Invis && !Blind && !Blocks_Invisibility;
 
@@ -7261,15 +7261,15 @@ zapyourself(struct obj *obj, boolean ordinary)
             You_feel_ex(ATR_NONE, CLR_MSG_SPELL, "rather itchy under %s.", yname(uarmo));
         }
 
-        incr_itimeout_limited(&HInvis, duration, max_duration);
+        incr_itimeout_limited(&HInvisibility, duration, max_duration);
         refresh_u_tile_gui_info(TRUE);
 
 #if 0
         if (ordinary || !rn2(10))
         { /* permanent */
-            HInvis |= FROM_ACQUIRED;
+            HInvisibility |= FROM_ACQUIRED;
         } else { /* temporary */
-            incr_itimeout(&HInvis, d(obj->charges, 250));
+            incr_itimeout(&HInvisibility, d(obj->charges, 250));
             refresh_u_tile_gui_info(TRUE);
         }
 #endif

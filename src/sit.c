@@ -585,8 +585,8 @@ attrcurse(void)
         }
         /*FALLTHRU*/
     case 7:
-        if (HInvis & INTRINSIC) {
-            HInvis &= ~INTRINSIC;
+        if (HInvisibility & INTRINSIC) {
+            HInvisibility &= ~INTRINSIC;
             You_feel_ex(ATR_NONE, CLR_MSG_NEGATIVE, "paranoid.");
             newsym(u.ux, u.uy);
             break;

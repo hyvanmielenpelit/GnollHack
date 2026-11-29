@@ -1205,7 +1205,7 @@ nh_timeout(void)
                 break;
             case INVISIBILITY_FROM_SPELL:
                 /* only if nothing else keeps the hero invisible; a normal part ending that turn warns instead */
-                if (!EInvis && (HInvis & TIMEOUT) < 3 && !(HInvis & ~TIMEOUT))
+                if (!EInvisibility && (HInvisibility & TIMEOUT) < 3 && !(HInvisibility & ~TIMEOUT))
                     You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more visible.");
                 break;
             case SEE_INVISIBLE:

@@ -1535,16 +1535,16 @@ corpse_after_effect(int pm, uchar gender UNUSED)
         if (!Invis)
         {
             //First temporary
-            set_itimeout(&HInvis, (int64_t)rn1(100, 50));
+            set_itimeout(&HInvisibility, (int64_t)rn1(100, 50));
             if (!Blind && !Blocks_Invisibility)
                 self_invis_message();
         }
         else
         {
             //Then permanent
-            if (!(HInvis & INTRINSIC))
+            if (!(HInvisibility & INTRINSIC))
                 You_feel("hidden!");
-            HInvis |= FROM_ACQUIRED;
+            HInvisibility |= FROM_ACQUIRED;
             HSee_invisible |= FROM_ACQUIRED;
         }
         refresh_u_tile_gui_info(FALSE);
