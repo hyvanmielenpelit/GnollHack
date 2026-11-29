@@ -4132,7 +4132,12 @@ resume_controlled_spell_effect(const struct spell_effect_control* sec)
     if (!sec || !spell_invocation_present(sec))
         return 0;
 
+    /* the sparkle and chime of a successfully cast self-buff */
+    play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
+    play_sfx_sound_at_location(SFX_GENERAL_GAIN_ABILITY_SPELL, u.ux, u.uy);
+    special_effect_wait_until_action(0);
     start_controlled_spell_effect(sec, TRUE);
+    special_effect_wait_until_end(0);
     context.botl = TRUE;
     return 1;
 }
@@ -4206,9 +4211,12 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
     context.botl = context.botlx = TRUE;
     refresh_u_tile_gui_info(TRUE);
 
+    /* the effect-ended sound, wherever the expiry handling above plays none */
     switch (prop)
     {
     case LEVITATION_FROM_SPELL:
+        /* float_down() plays only the descending sound */
+        play_sfx_sound(SFX_PROTECTION_END_WARNING);
         if (Levitating)
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are still levitating.");
         else if (Blocks_Levitation)
@@ -4216,7 +4224,10 @@ pause_controlled_spell_effect(const struct spell_effect_control* sec)
         break;
     case PASSES_WALLS_FROM_SPELL:
         if (Passwall)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "can still pass through walls.");
+        }
         break;
     default:
         break;
@@ -4242,17 +4253,27 @@ end_spell_effect(const struct spell_effect_control* sec)
     context.botl = context.botlx = TRUE;
     refresh_u_tile_gui_info(TRUE);
 
+    /* the effect-ended sound, wherever the expiry handling above plays none */
     switch (prop)
     {
     case INVISIBILITY_FROM_SPELL:
         if (Invis)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are still invisible.");
+        }
         else if (Blind || Blocks_Invisibility)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
             Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s ends.", sec->effect_name);
+        }
         break;
     case CONFLICT:
         if (Conflict)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "still cause conflict.");
+        }
         break;
     default:
         break;
