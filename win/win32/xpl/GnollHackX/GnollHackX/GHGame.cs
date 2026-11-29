@@ -1889,6 +1889,13 @@ namespace GnollHackX
         /* Indexed by status_button_types; 1 when the button applies; guarded by StatusFieldLock */
         public readonly int[] StatusButtonValues = new int[(int)status_button_types.MAX_STATUS_BUTTONS];
 
+        private int _hereWindowSize = GHConstants.DefaultHereWindowSize;
+        /* Object rows the here window shows at most, below its header row; read by the render thread */
+        public int HereWindowSize { get { return Interlocked.CompareExchange(ref _hereWindowSize, 0, 0); } }
+        private int _hereWindowShown = 1;
+        /* The engine's herewindow option; read by the render thread */
+        public bool HereWindowShown { get { return Interlocked.CompareExchange(ref _hereWindowShown, 0, 0) != 0; } }
+
         public void ClientCallback_StatusInit(int reassessment)
         {
             if (IsRecording)
@@ -4284,6 +4291,10 @@ namespace GnollHackX
                     break;
                 case (int)gui_command_types.GUI_CMD_TOGGLE_METRIC_SYSTEM:
                     GHApp.MirroredMetricSystem = cmd_param != 0;
+                    break;
+                case (int)gui_command_types.GUI_CMD_REPORT_HERE_WINDOW_SIZE:
+                    Interlocked.Exchange(ref _hereWindowSize, Math.Max(GHConstants.MinHereWindowSize, Math.Min(GHConstants.MaxHereWindowSize, cmd_param)));
+                    Interlocked.Exchange(ref _hereWindowShown, cmd_param2 != 0 ? 1 : 0);
                     break;
                 case (int)gui_command_types.GUI_CMD_TOGGLE_DICE_AS_RANGES:
                     GHApp.MirroredDiceAsRanges = cmd_param != 0;

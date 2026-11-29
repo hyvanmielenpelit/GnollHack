@@ -4610,6 +4610,7 @@ parseoptions(char *opts, boolean tinitial, boolean tfrom_file)
             if (!initial)
             {
                 need_redraw = TRUE;
+                need_here_window = TRUE;
             }
         }
         return retval;
@@ -6276,6 +6277,7 @@ doset(void) /* changing options via menu by Per Liboriussen */
                 }
             }
         }
+        issue_gui_command(GUI_CMD_REPORT_HERE_WINDOW_SIZE, iflags.wc2_here_window_size, iflags.wc2_herewindow ? 1 : 0, (const char*)0);
     }
 
     if (need_issue_gui_command)

@@ -233,7 +233,8 @@ namespace GnollHackX
             _winId = winid;
         }
 
-        private readonly GHPadding _defaultPadding = new GHPadding(10, 10, 10, 10);
+        public static readonly GHPadding DefaultPadding = new GHPadding(10, 10, 10, 10);
+        private readonly GHPadding _defaultPadding = DefaultPadding;
 
         public GHPublishedWindow Publish()
         {

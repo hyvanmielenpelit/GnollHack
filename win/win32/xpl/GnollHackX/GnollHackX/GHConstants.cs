@@ -488,6 +488,9 @@ namespace GnollHackX
         /* Default for the macOS Metal Rendering setting, read when the game starts */
         public const bool DefaultUseMetalRenderingMac = true;
         public const bool DefaultCharacterClickAction = false;
+        public const int DefaultHereWindowSize = 8;    /* HERE_WIN_SIZ_DFLT in options.c */
+        public const int MinHereWindowSize = 2;
+        public const int MaxHereWindowSize = 20;
         public const bool DefaultDiceAsRanges = true;
         public const bool DefaultDamageFormula = false;
         public const bool DefaultWornShowsEquipment = true;

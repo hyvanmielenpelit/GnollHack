@@ -1198,6 +1198,7 @@ namespace GnollHackX
         GUI_CMD_REPORT_ROLE_CLICK_COMMAND,
         GUI_CMD_CALLBACK_WARM_UP_START,
         GUI_CMD_CALLBACK_WARM_UP_END,
+        GUI_CMD_REPORT_HERE_WINDOW_SIZE,
     }
 
     public enum gui_achievement_categories

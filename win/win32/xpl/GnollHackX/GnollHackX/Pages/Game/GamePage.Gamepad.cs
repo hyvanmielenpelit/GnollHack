@@ -2095,8 +2095,8 @@ namespace GnollHackX.Pages.Game
             return description;
         }
 
-        /* Skills, Polearm, Wield Last / Unwield, Monster and Effects in slots firstSlot to firstSlot + 4, each set when
-           its on-screen button would be visible */
+        /* Monster, Polearm, Effects, Wield Last / Unwield and Skills in slots firstSlot to firstSlot + 4, the game page's
+           left-side order; each set when the command is available */
         private static void AddGamepadLeftSideItems(GHGame game, GHRadialSourceItem[] slots, int firstSlot)
         {
             bool skillsAvailable;
@@ -2110,7 +2110,7 @@ namespace GnollHackX.Pages.Game
                 effectsAvailable = game.StatusButtonValues[(int)status_button_types.STATUS_BUTTON_EFFECTS] != 0;
             }
             if (skillsAvailable && GHApp.ShowSkillContextButton)
-                slots[firstSlot] = CreateGamepadLeftSideSource("left:skills", "Skills", "View and advance your skills", "skill.png", 'S');
+                slots[firstSlot + 4] = CreateGamepadLeftSideSource("left:skills", "Skills", "View and advance your skills", "skill.png", 'S');
 
             ObjectDataItem weapon;
             lock (game._weaponStyleObjDataItemLock)
@@ -2124,16 +2124,16 @@ namespace GnollHackX.Pages.Game
                 if (weapon.PreviousWeaponFound || weapon.PreviousUnwield)
                 {
                     bool unwield = weapon.PreviousUnwield;
-                    slots[firstSlot + 2] = CreateGamepadLeftSideSource("left:wieldlast", unwield ? "Unwield" : "Wield Last",
+                    slots[firstSlot + 3] = CreateGamepadLeftSideSource("left:wieldlast", unwield ? "Unwield" : "Wield Last",
                         unwield ? "Empty your hands" : "Wield your previous weapon", unwield ? "unwield.png" : "wield.png",
                         GHUtils.Meta('W'));
                 }
             }
 
             if (monsterAvailable)
-                slots[firstSlot + 3] = CreateGamepadLeftSideSource("left:monster", "Monster", "Use a monster ability of your current form", "monster.png", GHUtils.Meta('M'));
+                slots[firstSlot] = CreateGamepadLeftSideSource("left:monster", "Monster", "Use a monster ability of your current form", "monster.png", GHUtils.Meta('M'));
             if (effectsAvailable)
-                slots[firstSlot + 4] = CreateGamepadLeftSideSource("left:effects", "Effects", "Pause, resume or end spell effects", "effects.png", GHUtils.Meta('Z'));
+                slots[firstSlot + 2] = CreateGamepadLeftSideSource("left:effects", "Effects", "Pause, resume or end spell effects", "effects.png", GHUtils.Meta('Z'));
         }
 
         /* A left-side button's command; it is sent as the touch button sends it */

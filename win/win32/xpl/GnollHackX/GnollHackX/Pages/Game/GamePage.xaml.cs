@@ -8548,6 +8548,9 @@ namespace GnollHackX.Pages.Game
         private readonly ObjectDataItem[] _localWeaponStyleObjDataItem = new ObjectDataItem[3];
         private readonly GHStatusField[] _localStatusFields = new GHStatusField[(int)NhStatusFields.MAXBLSTATS];
         private readonly int[] _localStatusButtonValues = new int[(int)status_button_types.MAX_STATUS_BUTTONS];
+        /* Here window rows the left-side buttons leave room for, 0 when it is off; kept from the last frame that had a game.
+           Paint thread only */
+        private int _leftButtonsHereWindowRows = GHConstants.DefaultHereWindowSize + 1;
         private int _local_ux = 0;
         private int _local_uy = 0;
         /* The square Aim and Confirm points at, -1 for none; paint thread */
@@ -13225,15 +13228,28 @@ namespace GnollHackX.Pages.Game
                         float testFontSize = GHConstants.SkillButtonBaseFontSize * orbbordersize / 50.0f;
                         textPaint.TextSize = testFontSize;
                         float fontspaceneeded = textPaint.FontSpacing * (showKeyboardShortcuts ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1f);
-                        if (orbsok && skillbuttonok && (prevwepok || polearmok))
-                        {
-                            int noContextButtons = prevwepok && polearmok ? 3 : 2;
-                            float contextButtonBottom = ty + (orbbordersize + 15) * 2 + (orbbordersize + fontspaceneeded) * noContextButtons;
-                            float windowTop = Math.Min(herewindowtop, messagewindowtop);
-                            if (contextButtonBottom > windowTop)
-                                skillbuttonok = false;
-                        }
+                        /* The message and here windows' row height, from the font UIUtils.SetCreateGHWindow gives both */
+                        SKTypeface oldTypeface = textPaint.Typeface;
+                        textPaint.Typeface = GHApp.DejaVuSansMonoTypeface;
+                        textPaint.TextSize = GHConstants.WindowMessageFontSize * messageTextScale;
+                        float messageRowHeight = textPaint.FontSpacing;
+                        textPaint.Typeface = oldTypeface;
                         textPaint.TextSize = oldFontSize;
+
+                        int leftButtonsAvailable = 0;
+                        if (skillbuttonok)
+                            leftButtonsAvailable |= GHLeftSideButtons.Skills;
+                        if (polearmok)
+                            leftButtonsAvailable |= GHLeftSideButtons.Polearm;
+                        if (prevwepok)
+                            leftButtonsAvailable |= GHLeftSideButtons.WieldLast;
+                        if (_localStatusButtonValues[(int)status_button_types.STATUS_BUTTON_MONSTER_ABILITIES] != 0)
+                            leftButtonsAvailable |= GHLeftSideButtons.Monster;
+                        if (_localStatusButtonValues[(int)status_button_types.STATUS_BUTTON_EFFECTS] != 0)
+                            leftButtonsAvailable |= GHLeftSideButtons.Effects;
+
+                        /* The column's start below the orbs, whether or not their values are there to draw them */
+                        float leftButtonsFirstTop = ShowOrbs || !ClassicStatusBar ? ty + orbbordersize + 5 + orbbordersize : lastdrawnrecty;
 
                         /* HP and MP */
                         if ((ShowOrbs || !ClassicStatusBar) && orbsok)
@@ -13255,47 +13271,61 @@ namespace GnollHackX.Pages.Game
                             lastdrawnrecty = orbBorderDest.Bottom;
                         }
 
-                        if (skillbuttonok)
+                        /* The limit is where the message and here windows would reach at the sizes the settings allow, so the
+                           count does not follow what they show now or whether they exist; each button advances the column by
+                           its gap, image and label rows */
+                        if (curGame != null)
+                            _leftButtonsHereWindowRows = curGame.HereWindowShown ? curGame.HereWindowSize + 1 : 0;
+                        float leftButtonsWindowTop = GHLeftSideButtons.GetMessageWindowTop(canvasheight, messageRowHeight, NumDisplayedMessages,
+                            (float)usedButtonRowStackHeight * inverse_canvas_scale + GHConstants.ContextButtonBottomStartMargin);
+                        if (_leftButtonsHereWindowRows > 0)
+                            leftButtonsWindowTop = GHLeftSideButtons.GetMaximumHereWindowTop(leftButtonsWindowTop, messageRowHeight, _leftButtonsHereWindowRows,
+                                GHWindow.DefaultPadding.Top + GHWindow.DefaultPadding.Bottom + 10f * messageTextScale);
+                        int leftButtonsCapacity = GHLeftSideButtons.GetCapacity(leftButtonsFirstTop, leftButtonsWindowTop, 15.0f + orbbordersize + fontspaceneeded);
+                        int leftButtonsShown = GHLeftSideButtons.Select(leftButtonsAvailable, leftButtonsCapacity);
+
+                        /* Top to bottom by permanency: form, wielded polearm, spell effects, weapon swap, skill alert */
+                        if ((leftButtonsShown & GHLeftSideButtons.Monster) != 0)
                         {
-                            SKRect skillDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
+                            SKRect monsterDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
                             textPaint.Color = SKColors.White;
                             textPaint.Typeface = GHApp.LatoRegular;
-                            float btnBaseFontSize = GHConstants.SkillButtonBaseFontSize * skillDest.Width / 50.0f;
+                            float btnBaseFontSize = GHConstants.SkillButtonBaseFontSize * monsterDest.Width / 50.0f;
                             textPaint.TextSize = btnBaseFontSize;
-                            string skillsKeyboardShortcut = SkillsKeyboardShortcut;
-                            bool showSkillsShortcut = showKeyboardShortcuts && !string.IsNullOrEmpty(skillsKeyboardShortcut);
-                            float skillLabelHeight = textPaint.FontSpacing * (showSkillsShortcut ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1.0f);
-                            SKRect skillHitRect = new SKRect(skillDest.Left, skillDest.Top, skillDest.Right, skillDest.Bottom + skillLabelHeight);
-                            skillRect = skillHitRect;
+                            string monsterKeyboardShortcut = MonsterKeyboardShortcut;
+                            bool showMonsterShortcut = showKeyboardShortcuts && !string.IsNullOrEmpty(monsterKeyboardShortcut);
+                            float monsterLabelHeight = textPaint.FontSpacing * (showMonsterShortcut ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1.0f);
+                            SKRect monsterHitRect = new SKRect(monsterDest.Left, monsterDest.Top, monsterDest.Right, monsterDest.Bottom + monsterLabelHeight);
+                            monsterRect = monsterHitRect;
                             {
                                 SKPaint btnPaint = _mapUiPaint;
                                 ResetPaint(btnPaint);
-                                if (_localIsPointerHovering && skillHitRect.Contains(_localPointerHoverLocation))
+                                if (_localIsPointerHovering && monsterHitRect.Contains(_localPointerHoverLocation))
                                 {
                                     btnPaint.ColorFilter = UIUtils.HighlightColorFilter;
                                 }
-                                canvas.DrawImage(GHApp._skillBitmap, skillDest
+                                canvas.DrawImage(GHApp._monsterBitmap, monsterDest
 #if GNH_MAUI
                                 , SKSamplingOptions.Default
 #endif
                                 , btnPaint);
                             }
-                            float text_x = (skillDest.Left + skillDest.Right) / 2;
-                            float text_y = skillDest.Bottom - textPaint.FontMetrics.Ascent;
-                            textPaint.DrawTextOnCanvas(canvas, "Skills", text_x, text_y, SKTextAlign.Center);
-                            lastdrawnrecty = skillDest.Bottom + textPaint.FontSpacing;
-                            if (showSkillsShortcut)
+                            float text_x = (monsterDest.Left + monsterDest.Right) / 2;
+                            float text_y = monsterDest.Bottom - textPaint.FontMetrics.Ascent;
+                            textPaint.DrawTextOnCanvas(canvas, "Monster", text_x, text_y, SKTextAlign.Center);
+                            lastdrawnrecty = monsterDest.Bottom + textPaint.FontSpacing;
+                            if (showMonsterShortcut)
                             {
                                 textPaint.Color = SKColors.Gray;
                                 textPaint.TextSize = btnBaseFontSize * GHConstants.KeyboardShortcutRelativeFontSize;
-                                textPaint.DrawTextOnCanvas(canvas, skillsKeyboardShortcut, text_x, text_y + textPaint.FontSpacing, SKTextAlign.Center);
+                                textPaint.DrawTextOnCanvas(canvas, monsterKeyboardShortcut, text_x, text_y + textPaint.FontSpacing, SKTextAlign.Center);
                                 textPaint.Color = SKColors.White;
                                 lastdrawnrecty += textPaint.FontSpacing;
                                 textPaint.TextSize = btnBaseFontSize;
                             }
                         }
 
-                        if (polearmok)
+                        if ((leftButtonsShown & GHLeftSideButtons.Polearm) != 0)
                         {
                             SKRect poleDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
                             textPaint.Color = SKColors.White;
@@ -13335,7 +13365,47 @@ namespace GnollHackX.Pages.Game
                             }
                         }
 
-                        if (prevwepok)
+                        if ((leftButtonsShown & GHLeftSideButtons.Effects) != 0)
+                        {
+                            SKRect effectsDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
+                            textPaint.Color = SKColors.White;
+                            textPaint.Typeface = GHApp.LatoRegular;
+                            float btnBaseFontSize = GHConstants.SkillButtonBaseFontSize * effectsDest.Width / 50.0f;
+                            textPaint.TextSize = btnBaseFontSize;
+                            string effectsKeyboardShortcut = EffectsKeyboardShortcut;
+                            bool showEffectsShortcut = showKeyboardShortcuts && !string.IsNullOrEmpty(effectsKeyboardShortcut);
+                            float effectsLabelHeight = textPaint.FontSpacing * (showEffectsShortcut ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1.0f);
+                            SKRect effectsHitRect = new SKRect(effectsDest.Left, effectsDest.Top, effectsDest.Right, effectsDest.Bottom + effectsLabelHeight);
+                            effectsRect = effectsHitRect;
+                            {
+                                SKPaint btnPaint = _mapUiPaint;
+                                ResetPaint(btnPaint);
+                                if (_localIsPointerHovering && effectsHitRect.Contains(_localPointerHoverLocation))
+                                {
+                                    btnPaint.ColorFilter = UIUtils.HighlightColorFilter;
+                                }
+                                canvas.DrawImage(GHApp._effectsBitmap, effectsDest
+#if GNH_MAUI
+                                , SKSamplingOptions.Default
+#endif
+                                , btnPaint);
+                            }
+                            float text_x = (effectsDest.Left + effectsDest.Right) / 2;
+                            float text_y = effectsDest.Bottom - textPaint.FontMetrics.Ascent;
+                            textPaint.DrawTextOnCanvas(canvas, "Effects", text_x, text_y, SKTextAlign.Center);
+                            lastdrawnrecty = effectsDest.Bottom + textPaint.FontSpacing;
+                            if (showEffectsShortcut)
+                            {
+                                textPaint.Color = SKColors.Gray;
+                                textPaint.TextSize = btnBaseFontSize * GHConstants.KeyboardShortcutRelativeFontSize;
+                                textPaint.DrawTextOnCanvas(canvas, effectsKeyboardShortcut, text_x, text_y + textPaint.FontSpacing, SKTextAlign.Center);
+                                textPaint.Color = SKColors.White;
+                                lastdrawnrecty += textPaint.FontSpacing;
+                                textPaint.TextSize = btnBaseFontSize;
+                            }
+                        }
+
+                        if ((leftButtonsShown & GHLeftSideButtons.WieldLast) != 0)
                         {
                             SKRect prevWepDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
                             textPaint.Color = SKColors.White;
@@ -13375,92 +13445,43 @@ namespace GnollHackX.Pages.Game
                             }
                         }
 
-                        /* Monster and Effects show when the engine says they apply, each only if it fits above the here
-                           and message windows; Monster comes first, so it keeps the room when only one fits */
-                        float leftButtonsWindowTop = Math.Min(herewindowtop, messagewindowtop);
-                        if (_localStatusButtonValues[(int)status_button_types.STATUS_BUTTON_MONSTER_ABILITIES] != 0)
+                        if ((leftButtonsShown & GHLeftSideButtons.Skills) != 0)
                         {
-                            SKRect monsterDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
+                            SKRect skillDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
                             textPaint.Color = SKColors.White;
                             textPaint.Typeface = GHApp.LatoRegular;
-                            float btnBaseFontSize = GHConstants.SkillButtonBaseFontSize * monsterDest.Width / 50.0f;
+                            float btnBaseFontSize = GHConstants.SkillButtonBaseFontSize * skillDest.Width / 50.0f;
                             textPaint.TextSize = btnBaseFontSize;
-                            string monsterKeyboardShortcut = MonsterKeyboardShortcut;
-                            bool showMonsterShortcut = showKeyboardShortcuts && !string.IsNullOrEmpty(monsterKeyboardShortcut);
-                            float monsterLabelHeight = textPaint.FontSpacing * (showMonsterShortcut ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1.0f);
-                            SKRect monsterHitRect = new SKRect(monsterDest.Left, monsterDest.Top, monsterDest.Right, monsterDest.Bottom + monsterLabelHeight);
-                            if (monsterHitRect.Bottom <= leftButtonsWindowTop)
+                            string skillsKeyboardShortcut = SkillsKeyboardShortcut;
+                            bool showSkillsShortcut = showKeyboardShortcuts && !string.IsNullOrEmpty(skillsKeyboardShortcut);
+                            float skillLabelHeight = textPaint.FontSpacing * (showSkillsShortcut ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1.0f);
+                            SKRect skillHitRect = new SKRect(skillDest.Left, skillDest.Top, skillDest.Right, skillDest.Bottom + skillLabelHeight);
+                            skillRect = skillHitRect;
                             {
-                                monsterRect = monsterHitRect;
+                                SKPaint btnPaint = _mapUiPaint;
+                                ResetPaint(btnPaint);
+                                if (_localIsPointerHovering && skillHitRect.Contains(_localPointerHoverLocation))
                                 {
-                                    SKPaint btnPaint = _mapUiPaint;
-                                    ResetPaint(btnPaint);
-                                    if (_localIsPointerHovering && monsterHitRect.Contains(_localPointerHoverLocation))
-                                    {
-                                        btnPaint.ColorFilter = UIUtils.HighlightColorFilter;
-                                    }
-                                    canvas.DrawImage(GHApp._monsterBitmap, monsterDest
+                                    btnPaint.ColorFilter = UIUtils.HighlightColorFilter;
+                                }
+                                canvas.DrawImage(GHApp._skillBitmap, skillDest
 #if GNH_MAUI
-                                    , SKSamplingOptions.Default
+                                , SKSamplingOptions.Default
 #endif
-                                    , btnPaint);
-                                }
-                                float text_x = (monsterDest.Left + monsterDest.Right) / 2;
-                                float text_y = monsterDest.Bottom - textPaint.FontMetrics.Ascent;
-                                textPaint.DrawTextOnCanvas(canvas, "Monster", text_x, text_y, SKTextAlign.Center);
-                                lastdrawnrecty = monsterDest.Bottom + textPaint.FontSpacing;
-                                if (showMonsterShortcut)
-                                {
-                                    textPaint.Color = SKColors.Gray;
-                                    textPaint.TextSize = btnBaseFontSize * GHConstants.KeyboardShortcutRelativeFontSize;
-                                    textPaint.DrawTextOnCanvas(canvas, monsterKeyboardShortcut, text_x, text_y + textPaint.FontSpacing, SKTextAlign.Center);
-                                    textPaint.Color = SKColors.White;
-                                    lastdrawnrecty += textPaint.FontSpacing;
-                                    textPaint.TextSize = btnBaseFontSize;
-                                }
+                                , btnPaint);
                             }
-                        }
-
-                        if (_localStatusButtonValues[(int)status_button_types.STATUS_BUTTON_EFFECTS] != 0)
-                        {
-                            SKRect effectsDest = new SKRect(tx, lastdrawnrecty + 15.0f, tx + orbbordersize, lastdrawnrecty + 15.0f + orbbordersize);
-                            textPaint.Color = SKColors.White;
-                            textPaint.Typeface = GHApp.LatoRegular;
-                            float btnBaseFontSize = GHConstants.SkillButtonBaseFontSize * effectsDest.Width / 50.0f;
-                            textPaint.TextSize = btnBaseFontSize;
-                            string effectsKeyboardShortcut = EffectsKeyboardShortcut;
-                            bool showEffectsShortcut = showKeyboardShortcuts && !string.IsNullOrEmpty(effectsKeyboardShortcut);
-                            float effectsLabelHeight = textPaint.FontSpacing * (showEffectsShortcut ? 1.0f + GHConstants.KeyboardShortcutRelativeFontSize : 1.0f);
-                            SKRect effectsHitRect = new SKRect(effectsDest.Left, effectsDest.Top, effectsDest.Right, effectsDest.Bottom + effectsLabelHeight);
-                            if (effectsHitRect.Bottom <= leftButtonsWindowTop)
+                            float text_x = (skillDest.Left + skillDest.Right) / 2;
+                            float text_y = skillDest.Bottom - textPaint.FontMetrics.Ascent;
+                            textPaint.DrawTextOnCanvas(canvas, "Skills", text_x, text_y, SKTextAlign.Center);
+                            lastdrawnrecty = skillDest.Bottom + textPaint.FontSpacing;
+                            if (showSkillsShortcut)
                             {
-                                effectsRect = effectsHitRect;
-                                {
-                                    SKPaint btnPaint = _mapUiPaint;
-                                    ResetPaint(btnPaint);
-                                    if (_localIsPointerHovering && effectsHitRect.Contains(_localPointerHoverLocation))
-                                    {
-                                        btnPaint.ColorFilter = UIUtils.HighlightColorFilter;
-                                    }
-                                    canvas.DrawImage(GHApp._effectsBitmap, effectsDest
-#if GNH_MAUI
-                                    , SKSamplingOptions.Default
-#endif
-                                    , btnPaint);
-                                }
-                                float text_x = (effectsDest.Left + effectsDest.Right) / 2;
-                                float text_y = effectsDest.Bottom - textPaint.FontMetrics.Ascent;
-                                textPaint.DrawTextOnCanvas(canvas, "Effects", text_x, text_y, SKTextAlign.Center);
-                                lastdrawnrecty = effectsDest.Bottom + textPaint.FontSpacing;
-                                if (showEffectsShortcut)
-                                {
-                                    textPaint.Color = SKColors.Gray;
-                                    textPaint.TextSize = btnBaseFontSize * GHConstants.KeyboardShortcutRelativeFontSize;
-                                    textPaint.DrawTextOnCanvas(canvas, effectsKeyboardShortcut, text_x, text_y + textPaint.FontSpacing, SKTextAlign.Center);
-                                    textPaint.Color = SKColors.White;
-                                    lastdrawnrecty += textPaint.FontSpacing;
-                                    textPaint.TextSize = btnBaseFontSize;
-                                }
+                                textPaint.Color = SKColors.Gray;
+                                textPaint.TextSize = btnBaseFontSize * GHConstants.KeyboardShortcutRelativeFontSize;
+                                textPaint.DrawTextOnCanvas(canvas, skillsKeyboardShortcut, text_x, text_y + textPaint.FontSpacing, SKTextAlign.Center);
+                                textPaint.Color = SKColors.White;
+                                lastdrawnrecty += textPaint.FontSpacing;
+                                textPaint.TextSize = btnBaseFontSize;
                             }
                         }
                     }

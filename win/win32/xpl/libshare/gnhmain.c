@@ -151,6 +151,7 @@ notify_gui_pregame(void)
     issue_gui_command(GUI_CMD_REPORT_MOUSE_COMMAND, (int)flags.right_click_command, 0, (const char*)0); /* Notification is needed */
     issue_gui_command(GUI_CMD_REPORT_MOUSE_COMMAND, (int)flags.middle_click_command, 1, (const char*)0); /* Notification is needed */
     issue_gui_command(GUI_CMD_REPORT_ROLE_CLICK_COMMAND, get_role_right_click_command(), get_role_middle_click_command(), (const char*)0); /* The controller's By Role */
+    issue_gui_command(GUI_CMD_REPORT_HERE_WINDOW_SIZE, iflags.wc2_here_window_size, iflags.wc2_herewindow ? 1 : 0, (const char*)0);
     /* No notification is needed for iflags.engrave_quicktext or engrave_quickstyle, as it is in iflags */
     /* No notification is needed for iflags.show_damage_formula, as it is in iflags */
 
