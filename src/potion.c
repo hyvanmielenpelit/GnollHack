@@ -1268,7 +1268,9 @@ peffects(struct obj *otmp)
 
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout_limited(&HInvis, duration, max_duration);
+        /* the spell's part has its own timer, which the Effects command can end */
+        incr_itimeout_limited((otmp->otyp == SPE_INVISIBILITY) ? &HInvisibility_from_spell : &HInvis,
+            duration, max_duration);
         newsym(u.ux, u.uy); /* update position */
         refresh_u_tile_gui_info(TRUE);
         special_effect_wait_until_end(0);

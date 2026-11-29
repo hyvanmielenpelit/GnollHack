@@ -5123,12 +5123,18 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
                 (adorn > 0) ? "more " : (adorn < 0) ? "less " : "");
         you_are(buf, from_what(ADORNED));
     }
+    /* normal and spell invisibility are reported as separate causes */
+    char invisbuf[BUFSZ] = "";
+    if (HEInvis)
+        Strcpy(invisbuf, from_what(INVISIBILITY));
+    if (Invisibility_from_spell)
+        Sprintf(eos(invisbuf), "%s%s", *invisbuf ? " and" : "", from_what(INVISIBILITY_FROM_SPELL));
     if (Invisib)
-        you_are("invisible", from_what(INVISIBILITY));
+        you_are("invisible", invisbuf);
     if (Blocks_Invisibility)
         you_are("blocking invisibility ", from_what(BLOCKS_INVISIBILITY));
     else if (Invis)
-        you_are("invisible to others", from_what(INVISIBILITY));
+        you_are("invisible to others", invisbuf);
     /* ordinarily "visible" is redundant; this is a special case for
        the situation when invisibility would be an expected attribute */
     if (Displaced)

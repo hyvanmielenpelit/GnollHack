@@ -104,7 +104,7 @@ static const char explodes[] = "radiates explosive energy";
 static const struct spell_effect_control spell_effect_controls[] = {
     { SPE_LEVITATION,    LEVITATION_FROM_SPELL, LEVITATION_INVOCATION,   SEC_EXCLUSIVE_EFFECT, SEP_LEVITATION, "levitation" },
     { SPE_PASSWALL,      PASSES_WALLS,          PASSES_WALLS_INVOCATION, SEC_NONE,             SEP_PASSWALL,   "passwall" },
-    { SPE_INVISIBILITY,  INVISIBILITY,          0,                       SEC_NONE,             0,              "invisibility" },
+    { SPE_INVISIBILITY,  INVISIBILITY_FROM_SPELL, 0,                     SEC_NONE,             0,              "invisibility" },
     { SPE_MASS_CONFLICT, CONFLICT,              0,                       SEC_NONE,             0,              "conflict" },
 };
 
@@ -2645,8 +2645,8 @@ spelldescription_core(int spell, int booktype)
     if (effect_control)
     {
         Sprintf(buf, "Other:            %s", effect_control->invocation_prop > 0
-            ? "Can be paused and resumed with the Effects command for its duration"
-            : "Can be ended early with the Effects command");
+            ? "Can be toggled on and off"
+            : "Can be ended early");
         putstr(datawin, ATR_INDENT_AT_COLON, buf);
     }
 
@@ -4218,7 +4218,7 @@ end_spell_effect(const struct spell_effect_control* sec)
 
     switch (prop)
     {
-    case INVISIBILITY:
+    case INVISIBILITY_FROM_SPELL:
         if (Invis)
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are still invisible.");
         else if (Blind || Blocks_Invisibility)
@@ -4263,9 +4263,8 @@ int
 doeffects(void)
 {
     static const char* const action_headings[NUM_EFFECT_ACTIONS] = {
-        "Resume Paused Effects", "Pause Active Effects", "End Effects Permanently"
+        "Resume Effects", "Pause Effects", "End Effects Permanently"
     };
-    static const char* const action_verbs[NUM_EFFECT_ACTIONS] = { "Resume", "Pause", "End" };
     const struct spell_effect_control* item_rows[SIZE(spell_effect_controls)];
     int item_actions[SIZE(spell_effect_controls)];
     int item_count = 0;
@@ -4313,11 +4312,12 @@ doeffects(void)
             item_rows[item_count] = sec;
             item_actions[item_count] = action;
 
+            /* the heading says what selecting does */
             if (turns_left < 0)
-                Sprintf(buf, "%s %s (at will)", action_verbs[action], sec->effect_name);
+                Sprintf(buf, "%s (at will)", sec->effect_name);
             else
-                Sprintf(buf, "%s %s (%lld turn%s left)", action_verbs[action], sec->effect_name,
-                    (long long)turns_left, plur(turns_left));
+                Sprintf(buf, "%s (%lld turn%s left)", sec->effect_name, (long long)turns_left, plur(turns_left));
+            *buf = highc(*buf);
 
             any = zeroany;
             any.a_int = item_count + 1;
@@ -4327,7 +4327,7 @@ doeffects(void)
         }
     }
 
-    end_menu(win, "Spell Effects");
+    end_menu(win, "Manage Effects");
 
     i = 0;
     if (select_menu(win, PICK_ONE, &pick_list) > 0)

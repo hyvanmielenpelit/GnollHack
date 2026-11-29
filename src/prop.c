@@ -39,7 +39,8 @@ const struct propname propertynames[] = {
     { INVISIBILITY, "invisible", "invisibility" },
     { LEVITATION_INVOCATION, "able to pause and resume levitation", "levitation toggling" },
     { PASSES_WALLS_INVOCATION, "able to pause and resume passwall", "passwall toggling" },
-    { LEVITATION_FROM_SPELL, "levitating by a spell", "spell levitation" },
+    { LEVITATION_FROM_SPELL, "levitating by a spell", "levitation by a spell" },
+    { INVISIBILITY_FROM_SPELL, "invisible by a spell", "invisibility by a spell" },
     /* properties beyond here don't have timed values during normal play,
        so there's not much point in trying to order them sensibly;
        they're either on or off based on equipment, role, actions, &c */
@@ -383,7 +384,7 @@ NEARDATA struct prop_info property_definitions[MAX_PROPS] =
     { "levitation-invocation",        0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* LEVITATION_INVOCATION = 178 */
     { "passes-walls-invocation",      0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* PASSES_WALLS_INVOCATION = 179 */
     { "levitation-from-spell",        0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* LEVITATION_FROM_SPELL = 180 */
-    { "reserved-prop-12",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
+    { "invisibility-from-spell",      0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* INVISIBILITY_FROM_SPELL = 181 */
     { "reserved-prop-13",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
     { "reserved-prop-14",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
     { "reserved-prop-15",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */

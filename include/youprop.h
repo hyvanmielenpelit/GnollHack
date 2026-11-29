@@ -437,7 +437,13 @@
 
 #define HInvis u.uprops[INVISIBILITY].intrinsic
 #define EInvis u.uprops[INVISIBILITY].extrinsic
-#define Invis ((HInvis || EInvis) && !Blocks_Invisibility)
+/* the invisibility spell's part, which the Effects command can end */
+#define HInvisibility_from_spell u.uprops[INVISIBILITY_FROM_SPELL].intrinsic
+#define EInvisibility_from_spell u.uprops[INVISIBILITY_FROM_SPELL].extrinsic
+#define Invisibility_from_spell (HInvisibility_from_spell || EInvisibility_from_spell)
+/* normal invisibility: every source except the invisibility spell's part */
+#define HEInvis (HInvis || EInvis)
+#define Invis ((HEInvis || Invisibility_from_spell) && !Blocks_Invisibility)
 #define Invisib (Invis && !See_invisible && !True_seeing)
 /* Note: invisibility also hides inventory and steed */
 

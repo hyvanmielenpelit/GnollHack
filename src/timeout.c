@@ -1198,7 +1198,15 @@ nh_timeout(void)
                 You_feel_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "your is starting to return.");
                 break;
             case INVISIBILITY:
-                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more visible.");
+                /* a longer or lasting spell part warns, or keeps the hero invisible, instead */
+                if ((HInvisibility_from_spell & TIMEOUT) <= 3 && !EInvisibility_from_spell
+                    && !(HInvisibility_from_spell & ~TIMEOUT))
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more visible.");
+                break;
+            case INVISIBILITY_FROM_SPELL:
+                /* only if nothing else keeps the hero invisible; a normal part ending that turn warns instead */
+                if (!EInvis && (HInvis & TIMEOUT) < 3 && !(HInvis & ~TIMEOUT))
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more visible.");
                 break;
             case SEE_INVISIBLE:
                 Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "vision of invisible monsters is becoming less clear.");
@@ -4776,6 +4784,7 @@ property_expiry_message(int propidx, boolean was_flying)
         break;
 
     case INVISIBILITY:
+    case INVISIBILITY_FROM_SPELL:
         newsym(u.ux, u.uy);
         if (!Invis && !Blocks_Invisibility && !Blind) {
             play_sfx_sound(SFX_PROTECTION_END_WARNING);

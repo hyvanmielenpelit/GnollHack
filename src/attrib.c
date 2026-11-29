@@ -1879,7 +1879,7 @@ from_what(int propidx)
                     Strcat(buf, " and");
                 /* only the spell sets these timers */
                 boolean from_spell = (propidx == LEVITATION_FROM_SPELL || propidx == LEVITATION_INVOCATION
-                    || propidx == PASSES_WALLS_INVOCATION);
+                    || propidx == PASSES_WALLS_INVOCATION || propidx == INVISIBILITY_FROM_SPELL);
                 Sprintf(eos(buf), " %s%s (%lld turn%s left)", because_used ? "" : "because of ",
                     from_spell ? "a spell" : "an effect", (long long)dur, plur(dur));
             }
