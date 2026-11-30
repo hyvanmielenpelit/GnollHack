@@ -116,6 +116,54 @@ namespace GnollHackX
             }
             return 0.65f;
         }
+        public bool FitsBetweenSideButtons()
+        {
+            switch (_data.style)
+            {
+                case (int)screen_text_types.SCREEN_TEXT_ACTION_INTERRUPTED:
+                    return true;
+                default:
+                    break;
+            }
+            return false;
+        }
+
+        private string _wrapFirstLine;
+        private string _wrapSecondLine;
+        private bool _wrapSplitDone;
+
+        /* Splits at the space closest to the middle; computed once per text */
+        public bool TryGetWrappedLines(out string firstLine, out string secondLine)
+        {
+            if (!_wrapSplitDone)
+            {
+                string text = _data.text;
+                string first = null, second = null;
+                if (!string.IsNullOrEmpty(text))
+                {
+                    int middle = text.Length / 2;
+                    int bestIdx = -1;
+                    int i;
+                    for (i = 0; i < text.Length; i++)
+                    {
+                        if (text[i] == ' ' && (bestIdx < 0 || Math.Abs(i - middle) < Math.Abs(bestIdx - middle)))
+                            bestIdx = i;
+                    }
+                    if (bestIdx >= 0)
+                    {
+                        first = text.Substring(0, bestIdx).Trim();
+                        second = text.Substring(bestIdx + 1).Trim();
+                    }
+                }
+                _wrapFirstLine = first;
+                _wrapSecondLine = second;
+                _wrapSplitDone = true;
+            }
+            firstLine = _wrapFirstLine;
+            secondLine = _wrapSecondLine;
+            return !string.IsNullOrEmpty(firstLine) && !string.IsNullOrEmpty(secondLine);
+        }
+
         public SKTypeface GetTypeface(long counter_value)
         {
             return GHApp.ImmortalTypeface;

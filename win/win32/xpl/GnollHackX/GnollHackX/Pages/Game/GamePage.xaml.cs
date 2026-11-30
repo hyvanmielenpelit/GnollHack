@@ -8770,6 +8770,11 @@ namespace GnollHackX.Pages.Game
             double usedButtonRowStackHeight = UsedButtonRowStack.ThreadSafeHeight;
             double stdRefButtonWidth = StandardReferenceButton.ThreadSafeWidth;
             double stdRefButtonHeight = StandardReferenceButton.ThreadSafeHeight;
+            bool stoneButtonGridVisible = StoneButtonGrid.ThreadSafeIsVisible;
+            double stoneButtonGridX = StoneButtonGrid.ThreadSafeX;
+            double stoneButtonGridY = StoneButtonGrid.ThreadSafeY;
+            double stoneButtonGridWidth = stoneButtonGridVisible ? StoneButtonGrid.ThreadSafeWidth : 0.0;
+            int[] stoneButtonRowSpans = Volatile.Read(ref _stoneButtonRowSpans);
             double gamePageHeight = this.ThreadSafeHeight;
             if (canvasViewWidth == 0.0)
                 canvasViewWidth = 1.0;
@@ -10199,20 +10204,67 @@ namespace GnollHackX.Pages.Game
 
                             //textPaint.TextAlign = SKTextAlign.Center;
                             tx = canvaswidth / 2;
+                            string condsecondline = null;
+                            if (ft.FitsBetweenSideButtons())
+                            {
+                                /* Centered between the orb column drawn later in this paint and the stone buttons beside the text */
+                                float condbasesize = textPaint.TextSize;
+                                /* The outline extends half its stroke width beyond each end */
+                                float condoutlinewidth = condbasesize * relativestrokewidth;
+                                float condsidegap = 5.0f * inverse_canvas_scale;
+                                float condlinetop = statusBarSkiaHeight + 1.5f * inverse_canvas_scale * (float)stdButtonHeight;
+                                float condleftedge = 5.0f + (float)stdRefButtonWidth * inverse_canvas_scale + condsidegap;
+                                float condminwidth = 0.4f * canvaswidth;
+                                float condlineheight = textPaint.FontMetrics.Descent - textPaint.FontMetrics.Ascent;
+
+                                float condrightedge = GetStoneButtonsLeftLimit(condlinetop, condlinetop + condlineheight, canvaswidth, inverse_canvas_scale,
+                                    stoneButtonGridX, stoneButtonGridY, stoneButtonGridWidth, stdButtonWidth, stdButtonHeight, stoneButtonRowSpans) - condsidegap;
+                                float condavailwidth = Math.Max(condminwidth, 2 * Math.Min(tx - condleftedge, condrightedge - tx));
+                                textPaint.MeasureText(str, ref textBounds);
+                                float condtextwidth = textBounds.Width + condoutlinewidth;
+                                float condfitscale = condtextwidth > condavailwidth ? condavailwidth / condtextwidth : 1.0f;
+
+                                string condwrapfirst, condwrapsecond;
+                                if (condfitscale < GHConstants.ConditionTextMinimumFitScale && ft.TryGetWrappedLines(out condwrapfirst, out condwrapsecond))
+                                {
+                                    condrightedge = GetStoneButtonsLeftLimit(condlinetop, condlinetop + condlineheight + textPaint.FontSpacing, canvaswidth, inverse_canvas_scale,
+                                        stoneButtonGridX, stoneButtonGridY, stoneButtonGridWidth, stdButtonWidth, stdButtonHeight, stoneButtonRowSpans) - condsidegap;
+                                    float condwrapavailwidth = Math.Max(condminwidth, 2 * Math.Min(tx - condleftedge, condrightedge - tx));
+                                    textPaint.MeasureText(condwrapfirst, ref textBounds);
+                                    float condwrapwidth = textBounds.Width;
+                                    textPaint.MeasureText(condwrapsecond, ref textBounds);
+                                    condwrapwidth = Math.Max(condwrapwidth, textBounds.Width) + condoutlinewidth;
+                                    float condwrapscale = condwrapwidth > condwrapavailwidth ? condwrapavailwidth / condwrapwidth : 1.0f;
+                                    if (condwrapscale > condfitscale)
+                                    {
+                                        condfitscale = condwrapscale;
+                                        str = condwrapfirst;
+                                        condsecondline = condwrapsecond;
+                                    }
+                                }
+                                textPaint.TextSize = condbasesize * condfitscale;
+                            }
                             ty = statusBarSkiaHeight + 1.5f * inverse_canvas_scale * (float)stdButtonHeight - textPaint.FontMetrics.Ascent;
                             StartProfiling(GHProfilingStyle.Text);
-                            if (relativestrokewidth > 0)
+                            int condlinecount = condsecondline != null ? 2 : 1;
+                            int condlineidx;
+                            for (condlineidx = 0; condlineidx < condlinecount; condlineidx++)
                             {
-                                textPaint.Style = SKPaintStyle.Stroke;
-                                textPaint.StrokeWidth = textPaint.TextSize * relativestrokewidth;
-                                textPaint.Color = strokecolor;
+                                string condlinestr = condlineidx == 0 ? str : condsecondline;
+                                float condliney = ty + condlineidx * textPaint.FontSpacing;
+                                if (relativestrokewidth > 0)
+                                {
+                                    textPaint.Style = SKPaintStyle.Stroke;
+                                    textPaint.StrokeWidth = textPaint.TextSize * relativestrokewidth;
+                                    textPaint.Color = strokecolor;
+                                    //canvas.DrawText(str, tx, ty, textPaint);
+                                    textPaint.DrawTextOnCanvas(canvas, condlinestr, tx, condliney, SKTextAlign.Center);
+                                }
+                                textPaint.Style = SKPaintStyle.Fill;
+                                textPaint.Color = fillcolor;
                                 //canvas.DrawText(str, tx, ty, textPaint);
-                                textPaint.DrawTextOnCanvas(canvas, str, tx, ty, SKTextAlign.Center);
+                                textPaint.DrawTextOnCanvas(canvas, condlinestr, tx, condliney, SKTextAlign.Center);
                             }
-                            textPaint.Style = SKPaintStyle.Fill;
-                            textPaint.Color = fillcolor;
-                            //canvas.DrawText(str, tx, ty, textPaint);
-                            textPaint.DrawTextOnCanvas(canvas, str, tx, ty, SKTextAlign.Center);
                             StopProfiling(GHProfilingStyle.Text);
                             //textPaint.TextAlign = SKTextAlign.Left;
                         }
@@ -16726,6 +16778,37 @@ namespace GnollHackX.Pages.Game
             return new ButtonGridStats(noOfColumns, noOfRows, visibleButtons);
         }
 
+        /* Per stone grid row, columns from its leftmost button to the right edge; 0 if empty */
+        private int[] _stoneButtonRowSpans = new int[0];
+
+        /* Canvas x of the leftmost stone button in the rows overlapping the band; grid values in dp, 6 dp grid spacing */
+        private static float GetStoneButtonsLeftLimit(float bandTop, float bandBottom, float canvaswidth, float scale,
+            double gridX, double gridY, double gridWidth, double buttonWidth, double buttonHeight, int[] rowSpans)
+        {
+            if (gridWidth <= 0)
+                return canvaswidth;
+            if (rowSpans == null || rowSpans.Length == 0)
+                return (float)gridX * scale;
+
+            float gridRight = (float)(gridX + gridWidth) * scale;
+            float limit = canvaswidth;
+            int r;
+            for (r = 0; r < rowSpans.Length; r++)
+            {
+                int n = rowSpans[r];
+                if (n <= 0)
+                    continue;
+                float rowTop = (float)(gridY + r * (buttonHeight + 6.0)) * scale;
+                float rowBottom = rowTop + (float)buttonHeight * scale;
+                if (rowBottom <= bandTop || rowTop >= bandBottom)
+                    continue;
+                float rowLeft = gridRight - (float)(n * buttonWidth + (n - 1) * 6.0) * scale;
+                if (rowLeft < limit)
+                    limit = rowLeft;
+            }
+            return limit;
+        }
+
         private ButtonGridStats OrderStoneButtons(double width, double height)
         {
             if (width == 0 || height == 0)
@@ -17199,6 +17282,19 @@ namespace GnollHackX.Pages.Game
                     }
                 }
             }
+
+            int[] rowSpans = new int[noOfRows];
+            for (int y = 0; y < noOfRows; y++)
+            {
+                int x;
+                for (x = 0; x < noOfColumns; x++)
+                {
+                    if (populated[x, y])
+                        break;
+                }
+                rowSpans[y] = noOfColumns - x;
+            }
+            Volatile.Write(ref _stoneButtonRowSpans, rowSpans);
 
             return new ButtonGridStats(noOfColumns, noOfRows, visibleButtons);
         }
