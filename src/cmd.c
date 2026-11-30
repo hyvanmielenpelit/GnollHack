@@ -7141,10 +7141,11 @@ commands_init(void)
     /* M('O') is overview */
     /* M('P') is apply a polearm */
     /* M('R') is ride nearby */
+    /* M('T') is tip */
+    /* M('W') is previous weapon */
     /* M('X') is apply a pickaxe */
     /* M('Y') is toggle buff timers */
     /* M('Z') is effects */
-    /* M('W') is previous weapon */
     /* M('<') is last item */
 
     update_bindings_list();
