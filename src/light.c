@@ -47,6 +47,9 @@
 
 static light_source *light_base = 0;
 
+/* light_source_identity_check() reports at most once per game; cleared in reset_light_sources() */
+static boolean reported_light_source_mismatch = FALSE;
+
 static void write_ls(int, light_source *);
 static int maybe_write_ls(int, int, boolean);
 
@@ -362,6 +365,7 @@ reset_light_sources(void)
     }
 
     light_base = 0;
+    reported_light_source_mismatch = FALSE;
 }
 
 /*
@@ -611,12 +615,58 @@ light_sources_sanity_check(void)
     }
 }
 
+/*
+ * Report object light sources whose object's o_id leads find_oid() to a
+ * different object, or to none: write_ls() would save such a light source
+ * under an id that relinks it to the wrong object.  Part of
+ * object_identity_check(); reports at most once per game.
+ */
+void
+light_source_identity_check(const char *caller)
+{
+    light_source *ls;
+    struct obj *obj, *found;
+    int mismatches = 0;
+
+    if (reported_light_source_mismatch)
+        return;
+
+    for (ls = light_base; ls; ls = ls->next)
+    {
+        if (ls->type != LS_OBJECT || (ls->flags & LSF_NEEDS_FIXUP) || !ls->id.a_obj)
+            continue;
+
+        obj = ls->id.a_obj;
+        /* a deallocated object is obj_attach_invalid()'s to report at save time */
+        if ((obj->item_flags & ITEM_FLAGS_DEBUG_DEALLOCATED) != 0)
+            continue;
+
+        found = find_oid(obj->o_id);
+        if (found == obj)
+            continue;
+
+        if (mismatches < 3)
+        {
+            debugprint_obj_identity("light source attached", obj);
+            debugprint_obj_identity("light source found", found);
+        }
+        mismatches++;
+    }
+
+    if (mismatches > 0)
+    {
+        debugprint("%s: %d light source mismatches", caller, mismatches);
+        reported_light_source_mismatch = TRUE;
+        silent_impossible("Light source object does not resolve to its object");
+    }
+}
+
 /* Write a light source structure to disk. */
 static void
 write_ls(int fd, light_source *ls)
 {
     anything arg_save;
-    struct obj *otmp;
+    struct obj *otmp, *found;
     struct monst *mtmp;
 
     if (ls->type == LS_OBJECT || ls->type == LS_MONSTER || ls->type == LS_LOCATION)
@@ -634,9 +684,14 @@ write_ls(int fd, light_source *ls)
                 otmp = ls->id.a_obj;
                 ls->id = zeroany;
                 ls->id.a_uint = otmp->o_id;
-                if (find_oid((unsigned) ls->id.a_uint) != otmp)
+                found = find_oid((unsigned) ls->id.a_uint);
+                if (found != otmp)
+                {
+                    debugprint_obj_identity("write_ls attached", otmp);
+                    debugprint_obj_identity("write_ls found", found);
                     impossible("write_ls: can't find obj #%u!",
                                ls->id.a_uint);
+                }
             } 
             else if(ls->type == LS_MONSTER)
             { /* ls->type == LS_MONSTER */

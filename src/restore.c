@@ -1349,6 +1349,7 @@ dorestore0(int fd)
     /* Set up the vision internals, after levl[] data is loaded
        but before docrt(). */
     reglyph_darkroom();
+    object_identity_check("restore");
     run_timers(); /* expire all timers that have gone off while away */
 
     vision_reset();

@@ -78,6 +78,9 @@ static boolean timer_is_local(timer_element*);
 static boolean timer_attach_invalid(timer_element*, boolean);
 static int maybe_write_timer(int, int, boolean);
 static boolean timer_looks_corrupt(timer_element*);
+static int count_obj_timers(struct obj*, short);
+static void check_shared_object_ids(const char*);
+static void check_object_timer_pairs(const char*);
 
 static void stoned_dialogue(void);
 static void vomiting_dialogue(void);
@@ -2642,8 +2645,11 @@ begin_burn(struct obj *obj, boolean already_lit)
 void
 end_burn(struct obj *obj, boolean timer_attached)
 {
-    if (!is_obj_lamplit(obj)) 
+    if (!is_obj_lamplit(obj))
     {
+        debugprint_obj_identity("end_burn", obj);
+        debugprint("end_burn: burn timers=%d, oid resolves=%d",
+            count_obj_timers(obj, BURN_OBJECT), find_oid(obj->o_id) == obj);
         impossible("end_burn: obj %s not lit", xname(obj));
         return;
     }
@@ -2988,6 +2994,12 @@ do_storms(void)
 static timer_element *timer_base; /* "active" */
 static uint64_t timer_id = 1;
 
+/* each object identity report is sent at most once per game; cleared in reset_timers() */
+static boolean reported_shared_oid = FALSE;
+static boolean reported_timer_pair = FALSE;
+static boolean reported_start_timer_pair = FALSE;
+static boolean reported_write_timer_mismatch = FALSE;
+
 /* If defined, then include names when printing out the timer queue */
 #define VERBOSE_TIMER
 
@@ -3221,6 +3233,17 @@ start_timer(int64_t when, short kind, short func_index, anything *arg)
     {
         panic("start_timer");
         return FALSE;
+    }
+
+    if (kind == TIMER_OBJECT && count_obj_timers(arg->a_obj, func_index) > 0)
+    {
+        debugprint("start_timer: func_index=%d", (int) func_index);
+        debugprint_obj_identity("start_timer", arg->a_obj);
+        if (!reported_start_timer_pair)
+        {
+            reported_start_timer_pair = TRUE;
+            silent_impossible("start_timer: object already has a timer of this kind");
+        }
     }
 
     gnu = (timer_element*)alloc(sizeof(timer_element));
@@ -3653,8 +3676,22 @@ write_timer(int fd, timer_element *timer)
         if (timer->needs_fixup)
             bwrite(fd, (genericptr_t) timer, sizeof(timer_element));
         else {
+            struct obj *found;
+
             /* replace object pointer with id */
             arg_save.a_obj = timer->arg.a_obj;
+            found = find_oid((arg_save.a_obj)->o_id);
+            if (found != arg_save.a_obj)
+            {
+                debugprint("write_timer: func_index=%d", (int) timer->func_index);
+                debugprint_obj_identity("write_timer attached", arg_save.a_obj);
+                debugprint_obj_identity("write_timer found", found);
+                if (!reported_write_timer_mismatch)
+                {
+                    reported_write_timer_mismatch = TRUE;
+                    silent_impossible("write_timer: object timer does not resolve to its object");
+                }
+            }
             timer->arg = zeroany;
             timer->arg.a_uint = (arg_save.a_obj)->o_id;
             timer->needs_fixup = 1;
@@ -3779,6 +3816,229 @@ obj_attach_invalid(struct obj *obj, const char *funcname, boolean report)
     }
 
     return FALSE;
+}
+
+/*
+ * Write one debugprint() line identifying obj for a crash report: its o_id,
+ * type and location, the location of its outermost container and the monster
+ * carrying that, and its light and timer state.  Numbers only, so that no
+ * name the player gave an object or a monster reaches the report.
+ */
+void
+debugprint_obj_identity(const char *tag, struct obj *obj)
+{
+    struct obj *top;
+    int steps = 0, top_where, carrier = -1, tame = 0;
+
+    if (!obj)
+    {
+        debugprint("%s: none", tag);
+        return;
+    }
+
+    /* a deallocated obj has already been free()d; its links may be garbage */
+    if ((obj->item_flags & ITEM_FLAGS_DEBUG_DEALLOCATED) != 0)
+    {
+        debugprint("%s: deallocated oid=%u", tag, obj->o_id);
+        return;
+    }
+
+    /* bounded, so that a container chain that loops cannot hang the report */
+    for (top = obj; top->where == OBJ_CONTAINED && top->ocontainer && steps < 32; top = top->ocontainer)
+        steps++;
+
+    if (top->where == OBJ_CONTAINED)
+        top_where = -2; /* the chain did not end */
+    else
+    {
+        top_where = top->where;
+        if (top_where == OBJ_MINVENT && top->ocarry)
+        {
+            carrier = top->ocarry->mnum;
+            tame = is_tame(top->ocarry) ? 1 : 0;
+        }
+    }
+
+    debugprint("%s: oid=%u otyp=%d where=%d top=%d carrier=%d tame=%d lamplit=%d timed=%d age=%lld",
+        tag, obj->o_id, obj->otyp, obj->where, top_where, carrier, tame,
+        is_obj_lamplit(obj) ? 1 : 0, (int) obj->timed, (long long) obj->age);
+}
+
+/*
+ * Number of object timers with func_index attached to obj on the active
+ * list.  run_timers() unlinks a timer before calling its function, so a
+ * timer that is running is not counted.
+ */
+static int
+count_obj_timers(struct obj *obj, short func_index)
+{
+    timer_element *curr;
+    int cnt = 0;
+
+    for (curr = timer_base; curr; curr = curr->next)
+        if (curr->kind == TIMER_OBJECT && !curr->needs_fixup
+            && curr->func_index == func_index && curr->arg.a_obj == obj)
+            cnt++;
+
+    return cnt;
+}
+
+struct oid_entry {
+    unsigned o_id;
+    struct obj *obj;
+};
+
+static int CFDECLSPEC oid_entry_cmp(const genericptr, const genericptr);
+static int count_objs_in_chain(struct obj *);
+static int collect_objs_in_chain(struct obj *, struct oid_entry *, int, int);
+
+static int CFDECLSPEC
+oid_entry_cmp(const genericptr p, const genericptr q)
+{
+    unsigned a = ((const struct oid_entry *) p)->o_id;
+    unsigned b = ((const struct oid_entry *) q)->o_id;
+
+    return (a < b) ? -1 : (a > b) ? 1 : 0;
+}
+
+static int
+count_objs_in_chain(struct obj *chain)
+{
+    int cnt = 0;
+
+    for (; chain; chain = chain->nobj)
+    {
+        cnt++;
+        if (Has_contents(chain))
+            cnt += count_objs_in_chain(chain->cobj);
+    }
+    return cnt;
+}
+
+static int
+collect_objs_in_chain(struct obj *chain, struct oid_entry *arr, int idx, int max)
+{
+    for (; chain && idx < max; chain = chain->nobj)
+    {
+        arr[idx].o_id = chain->o_id;
+        arr[idx].obj = chain;
+        idx++;
+        if (Has_contents(chain))
+            idx = collect_objs_in_chain(chain->cobj, arr, idx, max);
+    }
+    return idx;
+}
+
+/*
+ * Report objects that share an o_id.  The chains walked are exactly those
+ * find_oid() searches, because a shared o_id there makes relink_timers() and
+ * relink_light_sources() attach every timer and light source with that id to
+ * whichever object find_oid() reaches first.
+ */
+static void
+check_shared_object_ids(const char *caller)
+{
+    struct obj *chains[5];
+    struct monst *mchains[3], *mon;
+    struct oid_entry *arr;
+    int i, n = 0, filled = 0, pairs = 0;
+
+    chains[0] = invent;
+    chains[1] = fobj;
+    chains[2] = level.buriedobjlist;
+    chains[3] = migrating_objs;
+    chains[4] = magic_objs;
+    mchains[0] = fmon;
+    mchains[1] = migrating_mons;
+    mchains[2] = mydogs;
+
+    for (i = 0; i < 5; i++)
+        n += count_objs_in_chain(chains[i]);
+    for (i = 0; i < 3; i++)
+        for (mon = mchains[i]; mon; mon = mon->nmon)
+            n += count_objs_in_chain(mon->minvent);
+
+    if (n < 2)
+        return;
+
+    arr = (struct oid_entry *) alloc((size_t) n * sizeof (struct oid_entry));
+    for (i = 0; i < 5; i++)
+        filled = collect_objs_in_chain(chains[i], arr, filled, n);
+    for (i = 0; i < 3; i++)
+        for (mon = mchains[i]; mon; mon = mon->nmon)
+            filled = collect_objs_in_chain(mon->minvent, arr, filled, n);
+
+    qsort((genericptr_t) arr, (size_t) filled, sizeof (struct oid_entry), oid_entry_cmp);
+
+    for (i = 1; i < filled; i++)
+    {
+        if (arr[i].o_id != arr[i - 1].o_id || arr[i].obj == arr[i - 1].obj)
+            continue;
+        if (pairs < 3)
+        {
+            debugprint_obj_identity("shared oid a", arr[i - 1].obj);
+            debugprint_obj_identity("shared oid b", arr[i].obj);
+        }
+        pairs++;
+    }
+    free((genericptr_t) arr);
+
+    if (pairs > 0)
+    {
+        debugprint("%s: %d shared oid pairs", caller, pairs);
+        reported_shared_oid = TRUE;
+        silent_impossible("Object ID shared by more than one object");
+    }
+}
+
+/* Report objects carrying two timers with the same timeout function. */
+static void
+check_object_timer_pairs(const char *caller)
+{
+    timer_element *curr, *later;
+    int pairs = 0;
+
+    for (curr = timer_base; curr; curr = curr->next)
+    {
+        if (curr->kind != TIMER_OBJECT || curr->needs_fixup)
+            continue;
+        for (later = curr->next; later; later = later->next)
+        {
+            if (later->kind == TIMER_OBJECT && !later->needs_fixup
+                && later->func_index == curr->func_index && later->arg.a_obj == curr->arg.a_obj)
+            {
+                if (pairs < 3)
+                {
+                    debugprint("%s: timer pair func_index=%d", caller, (int) curr->func_index);
+                    debugprint_obj_identity("timer pair", curr->arg.a_obj);
+                }
+                pairs++;
+                break;
+            }
+        }
+    }
+
+    if (pairs > 0)
+    {
+        debugprint("%s: %d timer pairs", caller, pairs);
+        reported_timer_pair = TRUE;
+        silent_impossible("Object has two timers of one kind");
+    }
+}
+
+/*
+ * Consistency checks of object identity for crash reports: shared o_ids,
+ * two timers of one kind on one object, and object light sources whose
+ * o_id leads to another object.  Each check reports at most once per game.
+ */
+void
+object_identity_check(const char *caller)
+{
+    if (!reported_shared_oid)
+        check_shared_object_ids(caller);
+    if (!reported_timer_pair)
+        check_object_timer_pairs(caller);
+    light_source_identity_check(caller);
 }
 
 /*
@@ -4002,6 +4262,10 @@ reset_timers(void)
 
     timer_base = 0;
     timer_id = 1;
+    reported_shared_oid = FALSE;
+    reported_timer_pair = FALSE;
+    reported_start_timer_pair = FALSE;
+    reported_write_timer_mismatch = FALSE;
 }
 
 /* to support '#stats' wizard-mode command */

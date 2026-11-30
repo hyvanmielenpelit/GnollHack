@@ -8700,6 +8700,7 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
     }
 
     assign_level(&u.uz0, &u.uz); /* reset u.uz0 */
+    object_identity_check("goto_level");
 #ifdef INSURANCE
     save_currentstate();
 #endif
