@@ -293,46 +293,6 @@ namespace GnollHackM
             }
         }
 
-        /* Sentry .NET's rule: SENTRY_RELEASE, else <entry assembly name>@<informational version, else assembly
-           version>; a version that already contains '@' is the release as it is */
-        internal static string GetRelease()
-        {
-            string release = Environment.GetEnvironmentVariable("SENTRY_RELEASE");
-            if (!string.IsNullOrWhiteSpace(release))
-                return release;
-
-            Assembly assembly = Assembly.GetEntryAssembly();
-            if (assembly == null)
-                return null;
-
-            string name = assembly.GetName().Name;
-            string version = null;
-            try
-            {
-                version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-            }
-            catch (Exception)
-            {
-                version = null;
-            }
-            if (string.IsNullOrEmpty(version))
-                version = assembly.GetName().Version?.ToString();
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(version))
-                return null;
-
-            return version.Contains('@') ? version : name + "@" + version;
-        }
-
-        /* Sentry .NET's rule: SENTRY_ENVIRONMENT, else "debug" with a debugger attached, else "production" */
-        internal static string GetEnvironment()
-        {
-            string environment = Environment.GetEnvironmentVariable("SENTRY_ENVIRONMENT");
-            if (!string.IsNullOrWhiteSpace(environment))
-                return environment;
-
-            return Debugger.IsAttached ? "debug" : "production";
-        }
-
         /* A crash writes its envelope into the database's run folder without calling the transport; the next
            sentry_init sends it through here, in a healthy process. Stores the bytes for the uploader; never throws and
            never does network I/O. */

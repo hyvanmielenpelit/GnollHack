@@ -34,8 +34,8 @@ namespace GnollHackM
                 Dsn = dsn;
 
                 /* Set explicitly on both SDKs, so that native crash events match the managed ones */
-                Release = GHSentryNative.GetRelease();
-                Environment = GHSentryNative.GetEnvironment();
+                Release = GHSentryRelease.Get();
+                Environment = GHSentryRelease.GetEnvironment();
                 if (string.IsNullOrEmpty(dsn))
                     return;
 

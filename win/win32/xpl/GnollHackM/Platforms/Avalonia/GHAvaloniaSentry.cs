@@ -22,8 +22,8 @@ namespace GnollHackM
                     return;
 
                 /* Set explicitly on both SDKs, so that native crash events match the managed ones */
-                string release = GHSentryNative.GetRelease();
-                string environment = GHSentryNative.GetEnvironment();
+                string release = GHSentryRelease.Get();
+                string environment = GHSentryRelease.GetEnvironment();
 #if DEBUG
                 bool debug = true;
 #else

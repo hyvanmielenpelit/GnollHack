@@ -618,3 +618,42 @@ Checks:
 - 2026-11-16 | Sentry 7.0.0 | still-needed | Internal since PR #5631; UnsafeAccessor binding verified by GHSentryOptionsInternalsTests.
 - 2026-11-18 | Sentry 7.0.1 | still-needed | PR #5930 makes ScopeObserver and EnableScopeSync protected internal; CrashedLastRun stays internal and the UseSentry callback has no subclass, so the accessors stay.
 - 2026-11-27 | Sentry 7.1.0 | still-needed | ScopeObserver and EnableScopeSync are still protected internal and CrashedLastRun internal, unchanged from 7.0.1; GHSentryOptionsInternalsTests passed against 7.1.0.
+
+## WA-SENTRY-0014: Sentry .NET never ends a desktop session on exit
+
+- Status: active
+- Added: 2026-11-30
+- GnollHack version: 3.48 (448)
+- Component: sentry-dotnet
+- Package: Sentry, Sentry.Maui
+- Defective version: Sentry 7.1.0
+- Platforms: Windows, Linux, macOS
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-11-30
+- Code: `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MauiProgram.CreateMauiApp`); `win/win32/xpl/GnollHackM/Platforms/Avalonia/AvaloniaDesktopProgram.cs` (`AvaloniaDesktopProgram.Main`)
+- Remove when: GnollHack uses a Sentry release whose process-exit handling ends the session as exited on desktop, and Verify removal passes.
+- Related: https://github.com/getsentry/sentry-dotnet/pull/5863
+
+**Symptom.** On Windows (MAUI and Avalonia), Linux and macOS nearly every session is reported as
+`abnormal` in Release Health, with no crash or error behind it.
+
+**Cause.** `AppDomainProcessExitIntegration` disposes the hub on process exit, and `Hub.Dispose`
+flushes without calling `EndSession`. The persisted `.session` file survives, and the next start
+recovers it as `Abnormal`, since it has no pause timestamp. Only the Android and Cocoa lifecycle
+trackers pause sessions (sentry-dotnet PR #5863). A `ProcessExit` handler of GnollHack's own runs
+after Sentry's, once the hub is disposed, so it cannot end the session.
+
+**Workaround.** `GHApp.EndSentrySession` ends the session in the Windows MAUI `window.Closed`
+handler and in `AvaloniaDesktopProgram.Main` before `Environment.Exit`; Sentry's own process-exit
+handler then sends it. The in-app Exit button ends it in `MainPage.CloseApp` on every flavor, which
+is ordinary API use and untagged.
+
+**Verify removal.** Remove both tagged calls, keeping the one in `MainPage.CloseApp`. Build the
+Windows MAUI flavor and the Avalonia Linux flavor. On each, start the game, close the window,
+start it again and close it. In Sentry, the release of that build must show no `abnormal`
+session among those runs.
+
+Checks:
+- 2026-11-30 | Sentry 7.1.0 | still-needed | Read in the 7.1.0 source: Hub.Dispose has no EndSession call.

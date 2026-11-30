@@ -2145,6 +2145,7 @@ namespace GnollHackX
                 await Task.Delay(60);
                 GHApp.BeforeExitApp();
                 await GHApp.FinishApp();
+                await GHApp.EndSentrySessionAndFlushAsync();
                 GHApp.PlatformService?.CloseApplication();
                 GHApp.AddSentryBreadcrumb("Post CloseApplication", GHConstants.SentryGnollHackGeneralCategoryName);
             }

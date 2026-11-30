@@ -1700,6 +1700,12 @@
     <AssemblyMetadata Include="GHBuildSdkVersion" Value="$(NETCoreSdkVersion)" />
   </ItemGroup>
 
+  <!-- Version and build number, read by GHSentryRelease for the Sentry release name -->
+  <ItemGroup>
+    <AssemblyMetadata Include="GHApplicationDisplayVersion" Value="$(ApplicationDisplayVersion)" />
+    <AssemblyMetadata Include="GHApplicationVersion" Value="$(ApplicationVersion)" />
+  </ItemGroup>
+
   <!-- ReadyToRun mode of an Android or iOS CoreCLR build, for the performance fingerprint and the Version page.
        Read from the final SDK values: MAUI compiles Android Release partially unless MauiEnableFullReadyToRun is set,
        and iOS always fully. -->

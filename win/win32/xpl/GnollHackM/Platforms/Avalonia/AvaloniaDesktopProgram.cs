@@ -69,6 +69,8 @@ internal static class AvaloniaDesktopProgram
 #if LINUX
         GHCefRuntime.ShutdownIfInitialized();
 #endif
+        // WORKAROUND(WA-SENTRY-0014): Sentry .NET never ends a desktop session on exit
+        GnollHackX.GHApp.EndSentrySession();
         /* Explicit: the parked game thread is a foreground thread and would keep the process alive */
         Environment.Exit(exitCode);
         return exitCode;

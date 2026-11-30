@@ -4236,6 +4236,43 @@ namespace GnollHackX
 #endif
         }
 
+#if SENTRY
+        private const int SentrySessionFlushTimeoutMilliseconds = 1000;
+#endif
+
+        /* Ends the release-health session as exited; for an exit that runs AppDomain.ProcessExit, whose Sentry
+           handler then sends it */
+        public static void EndSentrySession()
+        {
+#if SENTRY
+            try
+            {
+                SentrySdk.EndSession();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+#endif
+        }
+
+        /* Ends the session and waits for it to be sent, for an exit that kills the process at once */
+        public static Task EndSentrySessionAndFlushAsync()
+        {
+#if SENTRY
+            try
+            {
+                SentrySdk.EndSession();
+                return SentrySdk.FlushAsync(TimeSpan.FromMilliseconds(SentrySessionFlushTimeoutMilliseconds));
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+#endif
+            return Task.CompletedTask;
+        }
+
         public static void SetSentryTag(string key, string value)
         {
 #if SENTRY

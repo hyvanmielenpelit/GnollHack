@@ -123,6 +123,11 @@ public static class MauiProgram
             .UseSentry(options => {
                 // The DSN is the only required setting.
                 options.Dsn = GHApp.CurrentUserSecrets?.DefaultSentryDNS ?? "";
+                /* Sentry .NET passes both on to sentry-java and sentry-cocoa, so native events match */
+                string release = GHSentryRelease.Get();
+                if (release != null)
+                    options.Release = release;
+                options.Environment = GHSentryRelease.GetEnvironment();
 
 #if DEBUG
                 // Debug messages go to stdout through Console.WriteLine, so this stays
@@ -321,6 +326,8 @@ public static class MauiProgram
                             /* The low-level keyboard hook runs on this thread, so it is released
                                before process exit stops the message loop */
                             KeyboardHook.Stop();
+                            // WORKAROUND(WA-SENTRY-0014): Sentry .NET never ends a desktop session on exit
+                            GHApp.EndSentrySession();
                             if (GHApp.WindowsApp != null)
                             {
                                 GHApp.AddSentryBreadcrumb("Closed: WindowsApp.Exit, Windowed Mode: " + GHApp.WindowedMode, GHConstants.SentryGnollHackGeneralCategoryName);

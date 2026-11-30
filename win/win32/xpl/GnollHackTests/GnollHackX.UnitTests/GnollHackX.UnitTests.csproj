@@ -98,6 +98,7 @@
     <Compile Include="..\..\GnollHackX\GnollHackX\FileDialog\GHFilePlaces.cs" Link="Shared\GHFilePlaces.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\FileDialog\GHFileDialogBehavior.cs" Link="Shared\GHFileDialogBehavior.cs" />
     <Compile Include="..\..\GnollHackM\GHSentryOptionsInternals.cs" Link="Shared\GHSentryOptionsInternals.cs" />
+    <Compile Include="..\..\GnollHackM\GHSentryRelease.cs" Link="Shared\GHSentryRelease.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHCloudRules.cs" Link="Shared\GHCloudRules.cs" />
   </ItemGroup>
 
