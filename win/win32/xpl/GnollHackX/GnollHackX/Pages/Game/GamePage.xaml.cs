@@ -20384,8 +20384,8 @@ namespace GnollHackX.Pages.Game
                                 else
                                     textPaint.TextSize = mi.MinimumTouchableTextSize * scale * customScale;
                                 float minrowheight = mi.MinimumRowHeight(textPaint.FontSpacing, bottomPadding, topPadding, canvaswidth, canvasheight);
-                                /* A hotbar slot circle sits at the row's right end; the text wraps short of it */
-                                float rowrightpadding = rightmenupadding + (showHotbarSlots && mi.HotbarSlot > 0 ? minrowheight * 1.1f : 0f);
+                                /* A hotbar slot circle or a container's item count circle sits at the row's right end; the text wraps short of it */
+                                float rowrightpadding = rightmenupadding + ((showHotbarSlots && mi.HotbarSlot > 0) || mi.IsContentsKnown ? minrowheight * 1.1f : 0f);
                                 /* The stash icon takes the worn icon's place at the row's right end; the count circle moves left of it */
                                 bool rowShowsStashIcon = showStashToggles && mi.IsTapSelectable;
                                 float stashSlotWidth = rowShowsStashIcon ? minrowheight * 1.1f : 0f;
@@ -20810,6 +20810,26 @@ namespace GnollHackX.Pages.Game
                                         textPaint.TextSize = textPaint.TextSize / Math.Max(1.0f, totscale);
                                         textPaint.DrawTextOnCanvas(canvas, str, circlex, circley - (textPaint.FontMetrics.Descent - textPaint.FontMetrics.Ascent) / 2 - textPaint.FontMetrics.Ascent, SKTextAlign.Center);
                                     }
+                                    /* Container item count circle */
+                                    else if (mi.IsContentsKnown && !(drawbbottom <= 0 || drawbtop >= canvasheight))
+                                    {
+                                        float circleradius = Math.Max(0.01f, minrowheight * 0.90f / 2);
+                                        float circlex = drawbright - circleradius - minrowheight / 10 - stashSlotWidth;
+                                        float circley = (drawbtop + drawbbottom) / 2;
+                                        textPaint.Color = isDarkMode ? UIUtils.InventoryDarkWornColor : _numItemsBackgroundColor;
+                                        textPaint.Style = SKPaintStyle.Fill;
+                                        canvas.DrawCircle(circlex, circley, circleradius, textPaint.Paint);
+                                        textPaint.Color = isDarkMode ? SKColors.White : SKColors.Black;
+                                        str = mi.ContentsNumItems.ToString();
+                                        float maxsize = 1.0f * 2.0f * circleradius / (float)Math.Sqrt(2);
+                                        textPaint.TextSize = (float)mi.FontSize * scale * customScale;
+                                        textPaint.MeasureText(str, ref textBounds);
+                                        float scalex = textBounds.Width / maxsize;
+                                        float scaley = textBounds.Height / maxsize;
+                                        float totscale = Math.Max(scalex, scaley);
+                                        textPaint.TextSize = textPaint.TextSize / Math.Max(1.0f, totscale);
+                                        textPaint.DrawTextOnCanvas(canvas, str, circlex, circley - (textPaint.FontMetrics.Descent - textPaint.FontMetrics.Ascent) / 2 - textPaint.FontMetrics.Ascent, SKTextAlign.Center);
+                                    }
                                     /* Hotbar slot circle */
                                     else if (showHotbarSlots && mi.HotbarSlot > 0 && !(drawbbottom <= 0 || drawbtop >= canvasheight))
                                     {
@@ -20902,7 +20922,8 @@ namespace GnollHackX.Pages.Game
             }
             lockTaken = false;
         }
-        private readonly SKColor _numItemsBackgroundColor = new SKColor(228, 203, 158);
+        /* Light-mode background of the num-items and container item count circles */
+        private readonly SKColor _numItemsBackgroundColor = UIUtils.InventoryLightWornColor.WithAlpha(40);
         private readonly SKColor _numItemsBackgroundColorDarkMode = new SKColor(2, 2, 2);
         private readonly SKColor _hotbarSlotBackgroundColor = new SKColor(0xD4, 0xA0, 0x17, 0x80); /* the Spells radial's gold, half transparent */
         /* Hotbar slot circles show only when the menu is opened from the controller, decided as each menu is shown so

@@ -4070,6 +4070,11 @@ obj_to_extended_menu_info(struct obj *otmp)
 {
     struct extended_menu_info info = zeroextendedmenuinfo;
     info.object = otmp;
+    if (otmp && Is_proper_container(otmp) && (iflags.override_ID || is_obj_cknown(otmp)))
+    {
+        info.num_items = (int)count_contained_contents(otmp, FALSE, FALSE, TRUE);
+        info.menu_flags |= MENU_FLAGS_CONTENTS_KNOWN;
+    }
 
     return info;
 }

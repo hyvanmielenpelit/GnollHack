@@ -73,10 +73,13 @@ namespace GnollHackX
                                 0.21f, 0.72f, 0.07f, 0, 0,
                                 0,     0,     0,     1, 0
                             });
-        public static readonly SKColorFilter InventoryLightWornColorFilter = SKColorFilter.CreateBlendMode(SKColors.SaddleBrown.WithAlpha(160), SKBlendMode.SrcIn);
+        /* Worn icon tint in the inventory, also the color of the menus' item count circles */
+        public static readonly SKColor InventoryLightWornColor = SKColors.SaddleBrown.WithAlpha(160);
+        public static readonly SKColor InventoryDarkWornColor = SKColors.Gray.WithAlpha(160);
+        public static readonly SKColorFilter InventoryLightWornColorFilter = SKColorFilter.CreateBlendMode(InventoryLightWornColor, SKBlendMode.SrcIn);
         public static readonly SKColorFilter InventoryLightUnwornColorFilter = SKColorFilter.CreateBlendMode(SKColors.SaddleBrown.WithAlpha(96), SKBlendMode.SrcIn);
         public static readonly SKColorFilter InventoryLightInactiveColorFilter = SKColorFilter.CreateBlendMode(SKColors.SaddleBrown.WithAlpha(48), SKBlendMode.SrcIn);
-        public static readonly SKColorFilter InventoryDarkWornColorFilter = SKColorFilter.CreateBlendMode(SKColors.Gray.WithAlpha(160), SKBlendMode.SrcIn);
+        public static readonly SKColorFilter InventoryDarkWornColorFilter = SKColorFilter.CreateBlendMode(InventoryDarkWornColor, SKBlendMode.SrcIn);
         public static readonly SKColorFilter InventoryDarkUnwornColorFilter = SKColorFilter.CreateBlendMode(SKColors.Gray.WithAlpha(96), SKBlendMode.SrcIn);
         public static readonly SKColorFilter InventoryDarkInactiveColorFilter = SKColorFilter.CreateBlendMode(SKColors.Gray.WithAlpha(48), SKBlendMode.SrcIn);
 

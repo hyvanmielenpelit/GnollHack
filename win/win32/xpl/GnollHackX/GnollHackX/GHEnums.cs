@@ -166,6 +166,7 @@ namespace GnollHackX
         MENU_FLAGS_RADIAL_ONLY =                0x00002000, /* only the gamepad radial shows this row */
         MENU_FLAGS_LONG_TAP_ONLY =              0x00004000, /* only a long tap acts on the row; a tap is refused */
         MENU_FLAGS_LIST_ONLY =                  0x00008000, /* no gamepad radial shows this row */
+        MENU_FLAGS_CONTENTS_KNOWN =             0x00010000, /* the row's container holds ItemStyle items, 0 if empty */
     }
 
     /* mflags of start_menu_ex (GHMENU_START_FLAGS_*) */

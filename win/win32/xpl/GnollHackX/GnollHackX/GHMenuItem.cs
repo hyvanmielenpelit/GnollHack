@@ -179,6 +179,10 @@ namespace GnollHackX
         public int SpellSchool { get { return GHSpellMenuParser.GetMenuStyleSchool(ItemStyle, (Flags & (ulong)MenuFlags.MENU_FLAGS_USE_SPELL_MENU_DATA) != 0); } }
         /* The spell's level, -1 for a minor cantrip, from MENU_FLAGS_USE_SPELL_MENU_DATA; int.MinValue when unknown */
         public int SpellLevel { get { return GHSpellMenuParser.GetMenuStyleLevel(ItemStyle, (Flags & (ulong)MenuFlags.MENU_FLAGS_USE_SPELL_MENU_DATA) != 0); } }
+        /* The row is a container whose contents are known, from MENU_FLAGS_CONTENTS_KNOWN */
+        public bool IsContentsKnown { get { return (Flags & (ulong)MenuFlags.MENU_FLAGS_CONTENTS_KNOWN) != 0; } }
+        /* The number of item stacks in the row's container from ItemStyle; 0 when empty or not known */
+        public int ContentsNumItems { get { return IsContentsKnown ? Math.Max(0, ItemStyle) : 0; } }
         /* A tap, click, keyboard letter or the controller's A can select the row; a long tap needs only Identifier != 0 */
         public bool IsTapSelectable { get { return Identifier != 0 && !IsLongTapOnly; } }
 

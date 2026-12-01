@@ -491,7 +491,7 @@ void lib_add_extended_menu(winid wid, int glyph, const ANY_P* identifier, char a
         (cschar)info.heading_for_group_accelerator, (cschar)info.special_mark,
         (uint64_t)info.menu_flags,
         (uchar)((info.object ? MENU_DATAFLAGS_HAS_OBJECT_DATA : 0) | (info.monster ? MENU_DATAFLAGS_HAS_MONSTER_DATA : 0) | (Hallucination ? MENU_DATAFLAGS_HALLUCINATED : 0) | (info.monster && is_mon_female(info.monster) ? MENU_DATAFLAGS_FEMALE : 0)),
-        info.style, info.object, &ocdata, info.attrs, info.colors);
+        (info.menu_flags & MENU_FLAGS_CONTENTS_KNOWN) ? info.num_items : info.style, info.object, &ocdata, info.attrs, info.colors);
 }
 
 void lib_end_menu_ex(winid wid, const char* prompt, const char* subtitle)

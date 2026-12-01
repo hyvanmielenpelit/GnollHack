@@ -150,6 +150,7 @@ enum worm_tile_types
 #define MENU_FLAGS_RADIAL_ONLY                  0x00002000 /* only the gamepad radial shows this row */
 #define MENU_FLAGS_LONG_TAP_ONLY                0x00004000 /* only a long tap acts on the row; a tap is refused */
 #define MENU_FLAGS_LIST_ONLY                    0x00008000 /* no gamepad radial shows this row */
+#define MENU_FLAGS_CONTENTS_KNOWN               0x00010000 /* the row's container holds info.num_items items, 0 if empty; sent as style */
 
 /* info.style of a spell row: the hotbar slot with MENU_FLAGS_HOTBAR_SLOT; the school and level with
    MENU_FLAGS_USE_SPELL_MENU_DATA */

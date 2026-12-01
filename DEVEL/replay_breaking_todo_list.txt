@@ -78,3 +78,56 @@ Verify
   - Pick up and Pick & Stash in tty: nothing stashed / everything stashed.
   - A replay recorded before the change plays in the new version, and one
     recorded after it plays in the previous version, past a Pick up menu.
+
+==============================================
+RB-0002  Own num_items argument for callback_add_extended_menu
+
+Target:   4.3.1
+Status:   Open (recorded 2026-12-01)
+
+Now
+  callback_add_extended_menu (AddExtendedMenuCallback in
+  win/win32/xpl/libshare/callback.h) has one int argument for counts,
+  maxcount. lib_add_extended_menu (win/win32/xpl/libshare/libproc.c) sends
+  the stack quantity (info.object->quan) there for an object row, and
+  info.num_items only for a row without an object that has
+  MENU_FLAGS_USE_NUM_ITEMS (the item-type selection menu).
+  A container row's known item count therefore rides in the style argument:
+  obj_to_extended_menu_info (src/hack.c) sets info.num_items and
+  MENU_FLAGS_CONTENTS_KNOWN, lib_add_extended_menu sends info.num_items as
+  style when that flag is set, and GHMenuItem.ContentsNumItems (GHMenuItem.cs)
+  reads it from ItemStyle. This kept the callback signature and the replay
+  format unchanged.
+
+Change
+  1. Add an int num_items argument to AddExtendedMenuCallback, after maxcount:
+     callback.h, gnhapi.h and gnhapi.c (the callback parameter of
+     RunGnollHack), the warm-up call in libproc.c, GHDelegates.cs,
+     GnollHackService.cs, GHGame.ClientCallback_AddExtendedMenu and
+     GHGame.ClientCallback_AddMenu.
+  2. lib_add_extended_menu sends info.num_items in it for every row, maxcount
+     only for the quantity, and info.style as style unconditionally.
+     GHMenuItem.NumItems (MENU_FLAGS_USE_NUM_ITEMS) and
+     GHMenuItem.ContentsNumItems (MENU_FLAGS_CONTENTS_KNOWN) read the new
+     argument; ContentsNumItems no longer reads ItemStyle.
+  3. Record num_items in RecordFunctionCall(AddExtendedMenu, ...) (GHGame.cs)
+     and read it in the replay player (GHApp.cs, case
+     RecordedFunctionID.AddExtendedMenu), in the same position.
+  4. Raise ReplayVersionCompatibility (GHConstants.cs) to the version that
+     makes the change.
+
+What it breaks
+  - Replays: the AddExtendedMenu record gains a field, and the player reads
+    records field by field, so replays recorded before the change no longer
+    play. That is why step 4 is required.
+  - The C# and C sides of add_extended_menu: the GUI and its engine library
+    must come from the same build, as they always do. Saves are not affected.
+
+Verify
+  - The drop-types menu still shows each category's count in a circle.
+  - Inventory: a container whose contents are known shows its count, 0 when
+    empty; one whose contents are not known shows no circle (checks M1 and M2
+    of the container_item_count_circle developer runbook in the plans
+    repository, 2026-12-01).
+  - A replay recorded after the change plays past an inventory menu; one
+    recorded before it is refused as incompatible.
