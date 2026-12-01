@@ -159,6 +159,8 @@ namespace GnollHackX.Performance
         public bool? RenderAdapterIsSoftware;
         public bool? DiscreteAdapterPresent;
         public string GpuPreference;                /* the hybrid-graphics preference text */
+        public string GpuSelectionMode;             /* WinUI 3 GPU selection: "auto", "dedicated", "integrated", "default" */
+        public string GpuSelectionOutcome;          /* WinUI 3 GPU selection outcome, e.g. "pre-initialized" */
         public List<string> Adapters;               /* display lines */
 
         /* Settings, e.g. "tile batching off" */
@@ -267,6 +269,8 @@ namespace GnollHackX.Performance
         public const string PowerModeEfficiencyValue = "Best power efficiency";
         public const string PowerPlanSaverValue = "Power saver";
         public const string GpuPreferenceDedicatedValue = "Dedicated";
+        /* GHAngleAdapterSelection's outcome when it forced an adapter */
+        public const string GpuSelectionPreinitialized = "pre-initialized";
 
         /* Checks table status values */
         public const string StatusOk = "ok";
@@ -293,6 +297,7 @@ namespace GnollHackX.Performance
         public const string CodeSoftwareAdapter = "SOFTWARE_ADAPTER";
         public const string CodeWrongGpu = "WRONG_GPU";
         public const string CodeWrongGpuPossible = "WRONG_GPU_POSSIBLE";
+        public const string CodeForcedGpu = "FORCED_GPU";
         public const string CodeGpuBound = "GPU_BOUND";
         public const string CodeCompositor = "COMPOSITOR";
         public const string CodeRefreshBelowMax = "REFRESH_BELOW_MAX";
@@ -1066,6 +1071,19 @@ namespace GnollHackX.Performance
                     gpuSettingAdvice);
             }
 
+            /* WinUI 3 forced the adapter through ANGLE (GNOLLHACK_WIN_GPU) without Windows' High performance setting:
+               on a hybrid laptop the frames are then dropped after the present, invisibly to the frame counters */
+            if (string.Equals(f.GpuSelectionOutcome, GpuSelectionPreinitialized, StringComparison.Ordinal)
+                && !string.Equals(f.GpuPreference?.Trim(), GpuPreferenceDedicatedValue, StringComparison.OrdinalIgnoreCase))
+            {
+                Add(list, CodeForcedGpu, GHFindingArea.GpuPath, GHFindingSeverity.Likely,
+                    "The app forced the GPU without the Windows setting",
+                    "selection " + OrNA(f.GpuSelectionMode) + ", render adapter " + OrNA(f.RenderAdapterName)
+                        + ", GPU preference " + OrNA(f.GpuPreference),
+                    "Frames may be dropped after they are drawn. Remove GNOLLHACK_WIN_GPU, or set Windows Settings > "
+                        + "System > Display > Graphics > GnollHack > High performance, then restart the app.");
+            }
+
             double gpuShare = Share(f, GHHitchCause.Gpu);
             if (!double.IsNaN(gpuShare) && gpuShare >= GpuBoundShare)
             {
@@ -1668,8 +1686,9 @@ namespace GnollHackX.Performance
         private static void AppendMeasurements(StringBuilder sb, GHDiagnosisFacts f)
         {
             Line(sb, "Measurements:");
+            /* An estimated display time means the frame was ready, not that the compositor showed it */
             Line(sb, "  Window: " + F1(f.WindowSeconds) + " s, target " + Fps(f.TargetFps) + " fps, displayed "
-                + F1(f.DisplayedFps) + " fps");
+                + F1(f.DisplayedFps) + " fps" + (f.PresentSource == PresentSourceEstimated ? " (estimated)" : ""));
             AppendWrapped(sb, "  Scene: ", "    ", SceneText(f.SceneBefore));
             string pacing = "pacing rate " + (f.AssumedRefreshMismatch ? "mismatch" : "ok");
             if (Known(f.DisplayModeRefreshHz))
@@ -1963,6 +1982,8 @@ namespace GnollHackX.Performance
             Fact(sb, "renderAdapterIsSoftware", Tri(f.RenderAdapterIsSoftware));
             Fact(sb, "discreteAdapterPresent", Tri(f.DiscreteAdapterPresent));
             Fact(sb, "gpuPreference", Str(f.GpuPreference));
+            Fact(sb, "gpuSelectionMode", Str(f.GpuSelectionMode));
+            Fact(sb, "gpuSelectionOutcome", Str(f.GpuSelectionOutcome));
             FactList(sb, "adapters", f.Adapters);
 
             FactList(sb, "nonDefaultPerformanceSettings", f.NonDefaultPerformanceSettings);

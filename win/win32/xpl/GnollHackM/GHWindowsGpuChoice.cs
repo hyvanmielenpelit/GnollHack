@@ -5,7 +5,7 @@ namespace GnollHackM
 {
     /* The Windows GPU mode of --win-gpu and GNOLLHACK_WIN_GPU, apart from "default" and its synonym "avalonia",
        which choose no adapter: no adapter selection callback on Windows Avalonia, no ANGLE pre-initialization on
-       WinUI 3 */
+       WinUI 3. On WinUI 3 Auto pre-initializes nothing either; only Dedicated and Integrated force an adapter. */
     public enum GHWindowsGpuMode
     {
         Auto,
@@ -23,8 +23,8 @@ namespace GnollHackM
     }
 
     /* The Windows render adapter rules without DXGI, Avalonia or GHApp: the adapter choice of the Windows Avalonia
-       selection callback and of the WinUI 3 ANGLE pre-initialization, its inputs' parsing, and the rule of
-       GHApp.InformAboutGPU */
+       selection callback and of the WinUI 3 ANGLE pre-initialization in its Dedicated and Integrated modes, its
+       inputs' parsing, the rule of GHApp.InformAboutGPU, and when WinUI 3 writes Windows' per-app setting */
     public static class GHWindowsGpuChoice
     {
         private const string PreferenceKey = "GpuPreference";
@@ -79,8 +79,10 @@ namespace GnollHackM
             return GHWindowsGpuPreference.Unset;
         }
 
-        /* GNOLLHACK_WIN_GPU on WinUI 3: false for "default" and "avalonia" (no pre-initialization); otherwise true with
-           the mode: null or empty is Auto, an unknown word is Auto with unknown set; case-insensitive, trimmed */
+        /* GNOLLHACK_WIN_GPU on WinUI 3: false for "default" and "avalonia" (no selection at all); otherwise true with
+           the mode: null or empty is Auto, an unknown word is Auto with unknown set; case-insensitive, trimmed. Of the
+           true results only Dedicated and Integrated pre-initialize; GHAngleAdapterSelection records Windows' first
+           adapter for Auto. */
         public static bool ShouldPreinitialize(string switchText, out GHWindowsGpuMode mode, out bool unknown)
         {
             mode = GHWindowsGpuMode.Auto;
@@ -123,6 +125,21 @@ namespace GnollHackM
                 return GHWindowsGpuPreference.Unset;
             }
             return GHWindowsGpuPreference.Unset;
+        }
+
+        /* Whether WinUI 3 writes Windows' High performance setting for its own value name: an unpackaged app (a
+           packaged app's registry writes go to its private copy), not yet written for this value name, on a hybrid
+           machine (both preference LUIDs known and different), with activeGpu, a GHApp.GetActiveGPU result, saying
+           there is no value ("Not set", also an empty value) or no key ("Not found") */
+        public static bool ShouldWriteDedicatedPreference(bool isPackaged, string activeGpu, bool alreadyWrittenForName,
+            long? highPerformanceLuid, long? minimumPowerLuid)
+        {
+            if (isPackaged || alreadyWrittenForName)
+                return false;
+            if (!highPerformanceLuid.HasValue || !minimumPowerLuid.HasValue
+                || highPerformanceLuid.Value == minimumPowerLuid.Value)
+                return false;
+            return activeGpu == "Not set" || activeGpu == "Not found";
         }
 
         /* "Unset", "Integrated", "Dedicated" */

@@ -3098,12 +3098,50 @@ namespace GnollHackX
             }
         }
 
+#if WINDOWS || WINDOWS_AVALONIA
+        /* The UserGpuPreferences value names for which GnollHack has written Windows' High performance setting, or
+           tried to, joined with '|'. Unpackaged builds installed in different folders share this store. */
+        public static string GpuPreferenceWrittenNames
+        {
+            get
+            {
+                try
+                {
+                    return Preferences.Get("GpuPreferenceWrittenNames", "");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                    return "";
+                }
+            }
+            set
+            {
+                try
+                {
+                    Preferences.Set("GpuPreferenceWrittenNames", value ?? "");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                }
+            }
+        }
+
+        /* Set once at startup, on the UI thread, by GHWindowsGpuPreferenceSetup on WinUI 3: the setting was written,
+           it was written but this process still sees another adapter first, or the write failed */
+        public static bool GpuPreferenceWrittenThisSession { get; set; }
+        public static bool GpuPreferenceRestartNeeded { get; set; }
+        public static bool GpuPreferenceWriteFailedThisSession { get; set; }
+#endif
+
         public static bool InformAboutGPU
         {
             get
             {
 #if WINDOWS || WINDOWS_AVALONIA
-                if (!UseGPU || HasInformedAboutGPU || DeviceGPUs.Count <= 1)
+                /* After a failed write of the Windows setting the alert is the fallback, even when shown before */
+                if (!UseGPU || (HasInformedAboutGPU && !GpuPreferenceWriteFailedThisSession) || DeviceGPUs.Count <= 1)
                     return false;
                 /* From the adapter that renders when it is known and not a software one; otherwise the registry rule
                    of GHWindowsGpuChoice.ShouldInformAboutGpu decides */
@@ -13014,6 +13052,28 @@ namespace GnollHackX
         }
 
 #if WINDOWS || WINDOWS_AVALONIA
+        /* The value name of this app under HKCU\Software\Microsoft\DirectX\UserGpuPreferences: the executable path
+           when unpackaged, the AppUserModelId (or "<FamilyName>!App" before build 19041) when packaged. Throws on
+           failure. */
+        public static string GetGpuPreferenceValueName()
+        {
+            string ghFilePath = Process.GetCurrentProcess()?.MainModule?.FileName;
+            if (ghFilePath == null)
+                ghFilePath = "";
+#if WINDOWS10_0_19041_0_OR_GREATER
+            OperatingSystem osVer = System.Environment.OSVersion;
+            int build = osVer?.Version?.Build ?? 0;
+#pragma warning disable CA1416
+            return !IsPackaged ? ghFilePath : build >= 19041 ? Windows.ApplicationModel.AppInfo.Current.AppUserModelId : Windows.ApplicationModel.Package.Current.Id.FamilyName + "!App";
+#pragma warning restore CA1416
+#elif WINDOWS_AVALONIA
+            /* Unpackaged: the preference is keyed by the executable path */
+            return ghFilePath;
+#else
+            return !IsPackaged ? ghFilePath : Windows.ApplicationModel.Package.Current.Id.FamilyName + "!App";
+#endif
+        }
+
         public static string GetActiveGPU()
         {
             string res = "";
@@ -13023,21 +13083,7 @@ namespace GnollHackX
 #endif
             try
             {
-                string ghFilePath = Process.GetCurrentProcess()?.MainModule?.FileName;
-                if (ghFilePath == null)
-                    ghFilePath = "";
-#if WINDOWS10_0_19041_0_OR_GREATER
-                OperatingSystem osVer = System.Environment.OSVersion;
-                int build = osVer?.Version?.Build ?? 0;
-#pragma warning disable CA1416
-                var t2 = !IsPackaged ? ghFilePath : build >= 19041 ? Windows.ApplicationModel.AppInfo.Current.AppUserModelId : Windows.ApplicationModel.Package.Current.Id.FamilyName + "!App";
-#pragma warning restore CA1416
-#elif WINDOWS_AVALONIA
-                /* Unpackaged: the preference is keyed by the executable path */
-                var t2 = ghFilePath;
-#else
-                var t2 = !IsPackaged ? ghFilePath : Windows.ApplicationModel.Package.Current.Id.FamilyName + "!App";
-#endif
+                var t2 = GetGpuPreferenceValueName();
                 var gpuPref = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\DirectX\UserGpuPreferences");
                 if (gpuPref != null)
                 {

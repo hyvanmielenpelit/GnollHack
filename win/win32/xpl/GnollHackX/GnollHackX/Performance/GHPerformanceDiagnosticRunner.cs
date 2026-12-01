@@ -419,6 +419,8 @@ namespace GnollHackX.Performance
             {
                 f.Fingerprint = post.Fingerprint;
                 f.GpuPreference = post.GpuPreference;
+                f.GpuSelectionMode = post.GpuSelectionMode;
+                f.GpuSelectionOutcome = post.GpuSelectionOutcome;
                 f.RenderAdapterName = post.RenderAdapterName;
                 f.RenderAdapterIsIntegrated = post.RenderAdapterIsIntegrated;
                 f.RenderAdapterIsSoftware = post.RenderAdapterIsSoftware;
@@ -572,11 +574,13 @@ namespace GnollHackX.Performance
 #endif
         }
 
-        /* Thread pool only. The adapter facts are, on WinUI 3, the probe's last result,
-           which the run record's EndWindowAndSave has just refreshed, and on Windows
-           Avalonia the adapter the GPU selection callback chose
-           (GHWindowsGpuSelection.TryGetRenderAdapter); none when neither has named a
-           render adapter in this process. */
+        /* Thread pool only. The adapter facts are, on WinUI 3, the adapter
+           GHAngleAdapterSelection recorded, else the probe's last result, which the run
+           record's EndWindowAndSave has just refreshed (the probe names the busiest 3D
+           adapter, which on a hybrid laptop is the integrated one even when the map is
+           drawn on the discrete one); on Windows Avalonia the adapter the GPU selection
+           callback chose (GHWindowsGpuSelection.TryGetRenderAdapter); none when nothing
+           has named a render adapter in this process. */
         private static PostWindowData CollectPostWindow()
         {
             PostWindowData d = new PostWindowData();
@@ -586,7 +590,10 @@ namespace GnollHackX.Performance
                 List<GHRenderAdapter> all = new List<GHRenderAdapter>();
                 GHRenderAdapter render;
 #if WINDOWS
-                bool known = GHRenderAdapterProbeWindows.TryGetLast(out render, all);
+                bool known = GHAngleAdapterSelection.TryGetRenderAdapter(out render, all)
+                    || GHRenderAdapterProbeWindows.TryGetLast(out render, all);
+                d.GpuSelectionMode = GHAngleAdapterSelection.ModeName;
+                d.GpuSelectionOutcome = GHAngleAdapterSelection.Outcome;
 #else
                 bool known = GHWindowsGpuSelection.TryGetRenderAdapter(out render, all);
 #endif
@@ -835,6 +842,8 @@ namespace GnollHackX.Performance
         {
             public Dictionary<string, string> Fingerprint;
             public string GpuPreference = null;
+            public string GpuSelectionMode = null;
+            public string GpuSelectionOutcome = null;
             public string RenderAdapterName = null;
             public bool? RenderAdapterIsIntegrated = null;
             public bool? RenderAdapterIsSoftware = null;

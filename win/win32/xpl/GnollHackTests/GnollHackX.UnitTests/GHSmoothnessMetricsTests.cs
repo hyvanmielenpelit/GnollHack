@@ -871,6 +871,63 @@ namespace GnollHackX.UnitTests
             Assert.Equal(0, s.CauseCount[(int)GHHitchCause.UiThreadLate]);
         }
 
+        /* 120 Hz, 60 fps target: a painted tick, a skipped tick, a painted tick whose paint crosses the next vsync,
+           then a missed callback, so the gap's closing callback is late. The crossing paint draws 1.0 ms and flushes
+           0.4 ms; inCallbackSwapMs >= 0 keeps it inside its callback with that swap, otherwise it runs after its
+           callback, where no swap is measured. Returns the records; the gap is from index 2 to index 3. */
+        private static GHFrameRecord[] SwapGapRecords(double inCallbackSwapMs)
+        {
+            Timeline t = new Timeline();
+            long period = F / 120;
+            t.Tick(period, 120, 60, GHPacingDecision.Rendered, true, 1.0, 0.4, 0.2, 3.0);
+            t.Tick(period, 120, 60, GHPacingDecision.SkippedDivisor, true);
+            long crossedVsync = t.NextVsync + period;
+            int crossing;
+            if (inCallbackSwapMs >= 0)
+            {
+                crossing = t.Tick(period, 120, 60, GHPacingDecision.Rendered, true, 1.0, 0.4, 0.2, inCallbackSwapMs);
+            }
+            else
+            {
+                crossing = t.Tick(period, 120, 60, GHPacingDecision.Rendered, true, 1.0, 0.4, 0.2);
+                GHFrameRecord r = t.Records[crossing];
+                r.PaintStartTicks = crossedVsync - Ms(0.8);
+                r.LockAttemptTicks = r.PaintStartTicks + Ms(0.1);
+                r.LockResultTicks = r.LockAttemptTicks + Ms(0.01);
+                r.DrawEndTicks = r.PaintStartTicks + Ms(1.0);
+                r.FlushEndTicks = r.DrawEndTicks + Ms(0.4);
+                t.Records[crossing] = r;
+            }
+            t.NextVsync += period;
+            t.Tick(period, 120, 60, GHPacingDecision.Rendered, true, 1.0, 0.4, 0.2, 3.0);
+            return t.Records.ToArray();
+        }
+
+        private static GHHitchCause AttributeSwapGap(GHFrameRecord[] records)
+        {
+            return GHSmoothnessMetrics.Attribute(records, records.Length, 2, 3, null, 0, new bool[records.Length],
+                F / 60, F / 120, Ms(25.0), 0, true);
+        }
+
+        /* A paint crossing the missed vsync with an 8 ms swap inside its callback is the GPU's */
+        [Fact]
+        public void SwapGap_InCallbackSwap_IsGpu()
+        {
+            GHFrameRecord[] records = SwapGapRecords(8.0);
+            Assert.True(Math.Abs(GHSmoothnessMetrics.SwapWaitTicks(records[2]) - Ms(8.0)) <= 1);
+            Assert.Equal(GHHitchCause.Gpu, AttributeSwapGap(records));
+        }
+
+        /* A 1 ms draw cannot by itself make a frame miss a vsync: with no swap measured, the crossing paint is not
+           charged to the CPU */
+        [Fact]
+        public void SwapGap_UnmeasuredSwap_ShortDrawIsNotPaintCpu()
+        {
+            GHFrameRecord[] records = SwapGapRecords(-1.0);
+            Assert.Equal(0L, GHSmoothnessMetrics.SwapWaitTicks(records[2]));
+            Assert.NotEqual(GHHitchCause.PaintCpu, AttributeSwapGap(records));
+        }
+
         /* An inline-painted frame reaches the display no earlier than the vsync after its swap */
         [Fact]
         public void InlineSwapWait_EstimatedDisplayFollowsTheSwap()

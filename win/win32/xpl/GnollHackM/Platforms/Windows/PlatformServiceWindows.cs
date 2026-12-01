@@ -1291,8 +1291,10 @@ namespace GnollHackM
 
             try
             {
+                /* The adapter the GPU selection recorded, else the busiest one the probe saw */
                 GHRenderAdapter render;
-                if (GHRenderAdapterProbeWindows.TryGetLast(out render, null))
+                if (GHAngleAdapterSelection.TryGetRenderAdapter(out render, null)
+                    || GHRenderAdapterProbeWindows.TryGetLast(out render, null))
                     PutFingerprint(fingerprint, "hardware.renderAdapter", GHDxgiAdapters.FingerprintValue(render));
             }
             catch

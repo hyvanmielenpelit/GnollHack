@@ -296,5 +296,46 @@ namespace GnollHackX.UnitTests
         {
             Assert.Equal(expected, GHWindowsGpuChoice.ShouldInformAboutGpu(null, true, isPackaged, activeGpu));
         }
+
+        [Theory]
+        [InlineData("Not set", true)]
+        [InlineData("Not found", true)]
+        [InlineData("Auto", false)]
+        [InlineData("Integrated", false)]
+        [InlineData("Dedicated", false)]
+        [InlineData("Unknown", false)]
+        [InlineData("Not parsed", false)]
+        [InlineData("Exception", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void ShouldWriteDedicatedPreference_HybridUnpackaged_OnlyWithoutValue(string activeGpu, bool expected)
+        {
+            Assert.Equal(expected, GHWindowsGpuChoice.ShouldWriteDedicatedPreference(false, activeGpu, false, RtxLuid, IntelLuid));
+        }
+
+        [Fact]
+        public void ShouldWriteDedicatedPreference_Packaged_IsFalse()
+        {
+            Assert.False(GHWindowsGpuChoice.ShouldWriteDedicatedPreference(true, "Not set", false, RtxLuid, IntelLuid));
+        }
+
+        [Fact]
+        public void ShouldWriteDedicatedPreference_AlreadyWrittenForName_IsFalse()
+        {
+            Assert.False(GHWindowsGpuChoice.ShouldWriteDedicatedPreference(false, "Not set", true, RtxLuid, IntelLuid));
+        }
+
+        [Fact]
+        public void ShouldWriteDedicatedPreference_SingleAdapter_IsFalse()
+        {
+            Assert.False(GHWindowsGpuChoice.ShouldWriteDedicatedPreference(false, "Not set", false, RtxLuid, RtxLuid));
+        }
+
+        [Fact]
+        public void ShouldWriteDedicatedPreference_UnknownLuids_IsFalse()
+        {
+            Assert.False(GHWindowsGpuChoice.ShouldWriteDedicatedPreference(false, "Not set", false, null, IntelLuid));
+            Assert.False(GHWindowsGpuChoice.ShouldWriteDedicatedPreference(false, "Not set", false, RtxLuid, null));
+        }
     }
 }

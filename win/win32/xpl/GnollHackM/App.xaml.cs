@@ -333,7 +333,10 @@ public partial class App : Application
         // WORKAROUND(WA-SKIASHARP-0012): SKSwapChainPanel cannot choose its Direct3D adapter
         /* Before any GL view loads, so the main menu's "Multiple GPUs" alert knows the adapter */
         if (GHApp.UseGPU)
+        {
+            GHWindowsGpuPreferenceSetup.EnsureDedicatedPreference();
             GHAngleAdapterSelection.EnsureSelected();
+        }
 #endif
 #if IOS
         GnollHackM.Platforms.iOS.StatusBarVisibility.Register();

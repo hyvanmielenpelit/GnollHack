@@ -935,6 +935,39 @@ namespace GnollHackX.UnitTests
         }
 
         [Theory]
+        [InlineData("pre-initialized", "Auto", true)]
+        [InlineData("pre-initialized", "Not set", true)]
+        [InlineData("pre-initialized", null, true)]
+        [InlineData("pre-initialized", "Dedicated", false)]
+        [InlineData("Windows default", "Not set", false)]
+        [InlineData(null, "Not set", false)]
+        public void ForcedGpu_PreinitializedWithoutDedicatedSetting(string outcome, string preference, bool fires)
+        {
+            GHDiagnosisFacts f = HealthyFacts();
+            f.RenderAdapterName = "NVIDIA GeForce RTX 3050 Ti Laptop GPU";
+            f.RenderAdapterIsIntegrated = false;
+            f.GpuSelectionMode = "dedicated";
+            f.GpuSelectionOutcome = outcome;
+            f.GpuPreference = preference;
+
+            if (fires)
+                AssertFires(f, GHPerformanceDiagnosis.CodeForcedGpu, GHFindingSeverity.Likely);
+            else
+                AssertSilent(f, GHPerformanceDiagnosis.CodeForcedGpu);
+            AssertSilent(f, GHPerformanceDiagnosis.CodeWrongGpu);
+        }
+
+        [Fact]
+        public void ForcedGpu_FactsCarrySelection()
+        {
+            GHDiagnosisFacts f = HealthyFacts();
+            f.GpuSelectionMode = "auto";
+            f.GpuSelectionOutcome = "Windows default";
+            string report = Report(f);
+            Assert.Contains("\n  gpuSelectionMode=auto\n  gpuSelectionOutcome=Windows default\n", report);
+        }
+
+        [Theory]
         [InlineData(30.0, 70.0, GHFindingSeverity.Suspect)]
         [InlineData(29.0, 71.0, null)]
         [InlineData(20.0, 9.9, null)]  /* 29.9 gate units over 30 s are below the share gate */
@@ -2061,10 +2094,14 @@ namespace GnollHackX.UnitTests
             f.SceneBefore.MapFontSize = 42.5f;
             report = Report(f);
 
-            Assert.Contains("\n  Window: 30.0 s, target 60 fps, displayed 59.5 fps\n"
+            Assert.Contains("\n  Window: 30.0 s, target 60 fps, displayed 59.5 fps (estimated)\n"
                 + "  Scene: Dlvl:3, zoom alternate, map font 42.5\n", report);
             Assert.Contains("\n  scene.levelText=Dlvl:3\n  scene.zoomMode=alternate\n"
                 + "  scene.mapFontSize=42.5\n", report);
+
+            f.PresentSource = GHPerformanceDiagnosis.PresentSourceMeasured;
+            report = Report(f);
+            Assert.Contains("\n  Window: 30.0 s, target 60 fps, displayed 59.5 fps\n", report);
         }
 
         [Fact]

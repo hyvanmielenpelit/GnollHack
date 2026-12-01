@@ -1067,8 +1067,9 @@ namespace GnollHackX.Performance
                vsync time is the latest vblank, the callback's lateness after it is only a
                phase and a missed callback alone counts. When the
                UI thread was busy painting the map across that vsync, including a buffer
-               swap inside the callback, the paint is the cause, not the thread: the draw
-               is charged to the CPU, the flush and swap to the GPU. When it spent more
+               swap inside the callback, the paint is the cause, not the thread: the flush
+               and swap are charged to the GPU when they outlast the draw, and the draw to
+               the CPU only when it alone exceeds half a refresh. When it spent more
                than half a refresh handling game requests just before the late callback,
                the requests are, even with a collection in the gap, when pause data exists;
                without it a collection takes precedence. A collection is the cause when it paused the process
@@ -1114,7 +1115,12 @@ namespace GnollHackX.Performance
                     {
                         long draw = pr.DrawEndTicks != 0 ? pr.DrawEndTicks - pr.PaintStartTicks : 0;
                         long flush = pr.DrawEndTicks != 0 ? pr.FlushEndTicks - pr.DrawEndTicks : 0;
-                        ownPaint = Math.Max(flush, swap) > draw ? GHHitchCause.Gpu : GHHitchCause.PaintCpu;
+                        /* A draw under half a refresh cannot by itself miss the vsync: when no swap or flush
+                           outweighs it, the paint is not the explanation and the later checks decide */
+                        if (flush + swap > draw)
+                            ownPaint = GHHitchCause.Gpu;
+                        else if (draw > halfRefresh)
+                            ownPaint = GHHitchCause.PaintCpu;
                     }
                 }
             }

@@ -10,14 +10,16 @@ namespace GnollHackM
 {
     // WORKAROUND(WA-SKIASHARP-0012): SKSwapChainPanel cannot choose its Direct3D adapter
     /* The Direct3D 11 adapter of the WinUI 3 GL views. SkiaSharp.Views.WinUI keeps one ANGLE display for the whole
-       process and creates it when the first SKSwapChainPanel loads, on the adapter Windows lists first. EnsureSelected
-       creates and initializes that display before then, with SkiaSharp's attributes plus the LUID of the adapter
-       GHWindowsGpuChoice wants, the rule of Windows Avalonia. ANGLE leaves the LUID out of its display key, so
-       SkiaSharp's own eglGetPlatformDisplayEXT call returns the same, initialized display. This happens only when the
-       wanted adapter is a hardware adapter other than Windows' first one; otherwise SkiaSharp chooses as it would
-       alone, its 9_3 and WARP fallbacks included. The choice holds for the life of the process, and the display is
-       never terminated. GNOLLHACK_WIN_GPU sets the mode: auto (the default), dedicated, integrated, or default
-       (also avalonia) for no pre-initialization. */
+       process and creates it when the first SKSwapChainPanel loads, on the adapter Windows lists first. In auto mode
+       (the default) that is the adapter used: Windows lists first the one its per-app graphics setting chooses.
+       GNOLLHACK_WIN_GPU=dedicated or integrated forces an adapter instead: EnsureSelected creates and initializes the
+       display before the first panel loads, with SkiaSharp's attributes plus the LUID of the adapter GHWindowsGpuChoice
+       wants. ANGLE leaves the LUID out of its display key, so SkiaSharp's own eglGetPlatformDisplayEXT call returns the
+       same, initialized display. This happens only when the wanted adapter is a hardware adapter other than Windows'
+       first one; otherwise SkiaSharp chooses as it would alone, its 9_3 and WARP fallbacks included. On a hybrid laptop,
+       forcing the discrete adapter without Windows' High performance setting drops frames after the present. The
+       choice holds for the life of the process, and the display is never terminated. GNOLLHACK_WIN_GPU=default (also
+       avalonia) records no adapter. */
     public static class GHAngleAdapterSelection
     {
         private const string LibEgl = "libEGL.dll";
@@ -65,6 +67,7 @@ namespace GnollHackM
         private static readonly object _lock = new object();
         private static bool _started = false;
         private static string _outcome = null;
+        private static string _modeName = null;
         private static bool _hasRenderAdapter = false;
         private static long _renderLuid = 0;
         private static string _renderName = null;
@@ -187,6 +190,31 @@ namespace GnollHackM
             }
         }
 
+        /* "auto", "dedicated" or "integrated" after EnsureSelected has chosen; "default" for the default switch;
+           null before then */
+        public static string ModeName
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _modeName;
+                }
+            }
+        }
+
+        /* The outcome of EnsureSelected, such as "pre-initialized" or "Windows default"; null before then */
+        public static string Outcome
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _outcome;
+                }
+            }
+        }
+
         /* Records the outcome and returns the log line without its time */
         private static string Select()
         {
@@ -195,9 +223,11 @@ namespace GnollHackM
             bool unknownSwitch;
             if (!GHWindowsGpuChoice.ShouldPreinitialize(switchText, out mode, out unknownSwitch))
             {
+                SetModeName("default");
                 Record(OutcomeDefaultSwitch, false, 0, null, IntPtr.Zero, false);
                 return "Windows GPU not selected, mode default, " + OutcomeDefaultSwitch;
             }
+            SetModeName(GHWindowsGpuChoice.ModeName(mode));
 
             GHWindowsGpuPreference preference = GHWindowsGpuChoice.ParseActiveGpu(GHApp.GetActiveGPU());
             long? highPerformanceLuid, minimumPowerLuid;
@@ -210,10 +240,11 @@ namespace GnollHackM
 
             string context = ", mode " + GHWindowsGpuChoice.ModeName(mode)
                 + (unknownSwitch ? " (unknown " + WinGpuVariable + " \"" + switchText.Trim() + "\")" : "")
-                + ", Windows setting " + GHWindowsGpuChoice.PreferenceName(preference);
+                + ", Windows setting " + GHWindowsGpuChoice.PreferenceName(preference)
+                + (GHApp.GpuPreferenceWrittenThisSession ? ", Windows setting written this session" : "");
 
-            /* An unknown wanted adapter, Windows' first one or a software one: SkiaSharp's own choice */
-            if (wanted == null || wanted.IsSoftware || first.Luid == wanted.Luid)
+            /* Auto mode, an unknown wanted adapter, Windows' first one or a software one: SkiaSharp's own choice */
+            if (mode == GHWindowsGpuMode.Auto || wanted == null || wanted.IsSoftware || first.Luid == wanted.Luid)
             {
                 if (first != null)
                     Record(OutcomeWindowsDefault, true, first.Luid, first.Name, IntPtr.Zero, false);
@@ -296,6 +327,14 @@ namespace GnollHackM
             {
                 luid = 0;
                 return false;
+            }
+        }
+
+        private static void SetModeName(string modeName)
+        {
+            lock (_lock)
+            {
+                _modeName = modeName;
             }
         }
 

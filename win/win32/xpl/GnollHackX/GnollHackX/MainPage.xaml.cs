@@ -1181,6 +1181,14 @@ namespace GnollHackX
                     DisplayAlertGrid("Slow Sounds", "GnollHack is running on Android in Debug Mode using the APK format, which causes sounds to play slow. Please switch Streaming Banks to Memory on in Settings.", "OK", GHColors.Orange);
                     previousInformationShown = true;
                 }
+#if WINDOWS || WINDOWS_AVALONIA
+                if (GHApp.GpuPreferenceRestartNeeded)
+                {
+                    DisplayAlertGrid("High-Performance GPU", "GnollHack has requested Windows to run it on your high-performance GPU. Please restart GnollHack for the setting to take effect.", "OK", GHColors.Orange);
+                    previousInformationShown = true;
+                }
+                else
+#endif
                 if (GHApp.InformAboutGPU)
                 {
                     if (GHApp.IsWindowsAvalonia)
