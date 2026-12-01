@@ -158,7 +158,7 @@ repeat delay. R1 + A, or L3 and then A, runs once. Releasing the stick ends the 
 with the stick centered A is the context button as usual. The D-pad and position and direction prompts
 are unchanged.
 
-**Spells to Favorites.** With **Settings, Behavior, New Spells to Favorites** on, a spell learned during
+**Spells to Favorites.** With **Settings, Adventuring, New Spells to Favorites** on, a spell learned during
 play goes to the first empty slot of the Hotbar, which the Spells radial and the lists call Favorites.
 **Initial Spells to Favorites** does the same for a new caster's starting spells at character creation.
 Both default to on and do not depend on Use Controller. After the learn message, the game says the spell
