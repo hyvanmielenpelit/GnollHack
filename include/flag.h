@@ -244,7 +244,7 @@ struct flag {
     boolean showrace;  /* show hero glyph by race rather than by role */
     boolean travelcmd; /* allow travel command */
     uchar spellorder;
-    schar max_hint_difficulty; /* Maximum difficulty level where hints are shown */
+    schar free_schar1; /* used to be max_hint_difficulty; holds that value in older saves */
     boolean non_scoring; /* The game has been, for example, loaded from an imported save file and has thereby become non-scoring */
     uchar auto_bag_in_style;
     boolean pets_not_gifted;
@@ -631,6 +631,7 @@ struct instance_flags {
     boolean save_file_tracking_on; /* Is save file tracking turned on in GUI settings */
     boolean spell_hotbar_autoadd; /* learn() puts a newly learned spell in the first empty hotbar slot */
     boolean spell_hotbar_autoadd_initial; /* u_init() puts a new character's starting spells in the first empty hotbar slots */
+    schar max_hint_difficulty; /* maximum game difficulty at which hints are shown */
 };
 
 /*

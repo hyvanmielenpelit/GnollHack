@@ -4177,7 +4177,7 @@ itemdescription_core(struct obj *obj, int otyp, struct item_description_stats *s
 
                 print_corpse_properties(datawin, obj->corpsenm);
             }
-            else if ((context.game_difficulty <= 0 || flags.force_hint) && flags.max_hint_difficulty >= MIN_DIFFICULTY_LEVEL) /* Shows up on expert, too, just in case, since this is GnollHack-specific */
+            else if ((context.game_difficulty <= 0 || flags.force_hint) && iflags.max_hint_difficulty >= MIN_DIFFICULTY_LEVEL) /* Shows up on expert, too, just in case, since this is GnollHack-specific */
             {
                 show_corpse_hint = TRUE;
             }
@@ -5459,7 +5459,7 @@ itemdescription_core(struct obj *obj, int otyp, struct item_description_stats *s
         }
 
         /* Hints */
-        boolean show_identify_hint = (flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && is_obj_dknown(obj) && (!stats_known || notfullyidentified);
+        boolean show_identify_hint = (flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && is_obj_dknown(obj) && (!stats_known || notfullyidentified);
         if (show_identify_hint || show_corpse_hint)
         {
             int powercnt = 0;
@@ -8649,7 +8649,7 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "For a moment, you feel as if the fabric of reality stretches back and forth a bit, but then the sensation passes.");
         }
 
-        if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && level_difficulty() >= MINIMUM_DGN_LEVEL_POLY_TRAP && !is_uevent_polymorph_trap_warning())
+        if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && level_difficulty() >= MINIMUM_DGN_LEVEL_POLY_TRAP && !is_uevent_polymorph_trap_warning())
         {
             set_uevent_polymorph_trap_warning(1);
             play_sfx_sound(SFX_WARNING);
@@ -9830,7 +9830,7 @@ pray_hint(const char *pray_what, const char *base_hint, boolean *hintflag_ptr)
     if (!pray_what)
         return;
 
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && (!hintflag_ptr || !*hintflag_ptr))
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && (!hintflag_ptr || !*hintflag_ptr))
     {
         if (hintflag_ptr)
             *hintflag_ptr = TRUE;
@@ -9851,7 +9851,7 @@ standard_hint(const char *hint_txt, boolean *hintflag_ptr)
     if (!hint_txt)
         return;
 
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && (!hintflag_ptr || !*hintflag_ptr))
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && (!hintflag_ptr || !*hintflag_ptr))
     {
         if (hintflag_ptr)
             *hintflag_ptr = TRUE;
@@ -9865,7 +9865,7 @@ reviver_hint(struct monst *mtmp)
     if (!mtmp || !is_reviver(mtmp->data))
         return;
 
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && !u.uhint.monster_revived)
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && !u.uhint.monster_revived)
     {
         u.uhint.monster_revived = TRUE;
 
@@ -9896,7 +9896,7 @@ reviver_hint(struct monst *mtmp)
 void
 item_destruction_hint(int adtyp, boolean isray)
 {
-    if (!(flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty))
+    if (!(flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty))
         return;
 
     boolean* hint_bool_ptr = 0;
@@ -9931,7 +9931,7 @@ item_destruction_hint(int adtyp, boolean isray)
 void
 brain_hint(struct monst *mtmp)
 {
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && !u.uhint.brain_got_eaten)
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && !u.uhint.brain_got_eaten)
     {
         u.uhint.brain_got_eaten = TRUE;
         hint_via_pline("To protect yourself agains brain-eating attacks, you can wear a nose ring of cerebral safeguarding or wear a helmet, which gives you a high chance of blocking the attacks.");
@@ -9946,7 +9946,7 @@ grab_hint(struct monst *mtmp)
     if (!mtmp || mtmp != u.ustuck)
         return;
 
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && !u.uhint.got_grabbed)
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && !u.uhint.got_grabbed)
     {
         u.uhint.got_grabbed = TRUE;
 
@@ -9974,7 +9974,7 @@ grab_hint(struct monst *mtmp)
 void
 check_mobbed_hint(void)
 {
-    if (!(flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) || u.uhint.got_mobbed)
+    if (!(flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) || u.uhint.got_mobbed)
         return;
 
     int i, j, x, y;
@@ -10014,7 +10014,7 @@ void
 check_closed_for_inventory_hint(void)
 {
     struct engr* ep = engr_at(u.ux, u.uy);
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && !u.uhint.closed_for_inventory 
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && !u.uhint.closed_for_inventory 
         && ep && ep->engr_type == ENGR_SIGNPOST && ep->engr_txt && !strcmp(ep->engr_txt, Closed_for_inventory))
     {
         u.uhint.closed_for_inventory = 1;
@@ -10030,7 +10030,7 @@ check_closed_for_inventory_hint(void)
 void
 death_hint(void)
 {
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && killer.name[0] && killer.hint_idx > 0)
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && killer.name[0] && killer.hint_idx > 0)
     {
         uint64_t kbit = (uint64_t)1 << (killer.hint_idx % 64);
         uint64_t* hints_given = &u.uhint.kill_hints_given[min(NUM_KILL_HINT_ULONGS - 1, killer.hint_idx / 64)];

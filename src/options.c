@@ -411,7 +411,7 @@ static struct Comp_Opt {
     { "luggagename", "the name of your (first) luggage (e.g., luggagename:Albert)",
       PL_PSIZ, DISP_IN_GAME },
     { "map_mode", "map display mode under Windows", 20, DISP_IN_GAME }, /*WC*/
-    { "max_hint_difficulty", "maximum difficulty level for showing hints", 10,
+    { "max_hint_difficulty", "maximum game difficulty for showing hints (off, standard ... grand master)", 20,
       DISP_IN_GAME },
     { "menustyle", "user interface for object selection", MENUTYPELEN,
       SET_IN_GAME },
@@ -716,6 +716,7 @@ static void opts_add_others(winid, const char *, int,
 static int handle_add_list_remove(const char *, int);
 static boolean special_handling(const char *,
                                             boolean, boolean);
+static boolean parse_hint_difficulty(const char *, int *);
 static const char *get_compopt_value(const char *, char *);
 static void remove_autopickup_exception(struct autopickup_exception *);
 static int count_ape_maps(int *, int *);
@@ -976,7 +977,7 @@ init_options(void)
     flags.spellorder = SORTBY_NONE;
     flags.auto_bag_in_style = 0;
     flags.force_hint = (CasualMode || ModernMode);
-    flags.max_hint_difficulty = DEFAULT_MAX_HINT_DIFFICULTY;
+    iflags.max_hint_difficulty = DEFAULT_MAX_HINT_DIFFICULTY;
     iflags.run_spot_distance = DEFAULT_RUN_SPOT_DISTANCE;
     iflags.spell_hotbar_autoadd = FALSE;
     iflags.spell_hotbar_autoadd_initial = FALSE;
@@ -2379,6 +2380,65 @@ illegal_menu_cmd_key(char c)
             }
     }
     return FALSE;
+}
+
+/* accepts "off", a difficulty name ignoring case, spaces and underscores, or a number */
+static boolean
+parse_hint_difficulty(const char *str, int *val_p)
+{
+    char buf[BUFSZ], namebuf[BUFSZ];
+    const char *p;
+    int i, n;
+
+    n = 0;
+    for (p = str; *p && n < BUFSZ - 1; p++)
+    {
+        if (*p != ' ' && *p != '\t' && *p != '_')
+            buf[n++] = lowc(*p);
+    }
+    buf[n] = '\0';
+
+    if (!strcmp(buf, "off"))
+    {
+        *val_p = MIN_DIFFICULTY_LEVEL - 1;
+        return TRUE;
+    }
+
+    for (i = MIN_DIFFICULTY_LEVEL; i <= MAX_DIFFICULTY_LEVEL; i++)
+    {
+        n = 0;
+        for (p = get_game_difficulty_text(i); *p && n < BUFSZ - 1; p++)
+        {
+            if (*p != ' ' && *p != '_')
+                namebuf[n++] = lowc(*p);
+        }
+        namebuf[n] = '\0';
+        if (!strcmp(buf, namebuf))
+        {
+            *val_p = i;
+            return TRUE;
+        }
+    }
+
+    p = buf;
+    if (*p == '-')
+        p++;
+    if (!*p)
+        return FALSE;
+    for (; *p; p++)
+    {
+        if (!digit(*p))
+            return FALSE;
+    }
+    if (strlen(buf) > 3) /* keeps atoi() from overflowing */
+        return FALSE;
+
+    i = atoi(buf);
+    if (i < MIN_DIFFICULTY_LEVEL - 1 || i > MAX_DIFFICULTY_LEVEL)
+        return FALSE;
+
+    *val_p = i;
+    return TRUE;
 }
 
 boolean
@@ -5037,27 +5097,21 @@ parseoptions(char *opts, boolean tinitial, boolean tfrom_file)
     {
         int itmp = 0;
 
-        op = string_for_opt(opts, negated);
         if (negated)
         {
-            bad_negation(fullname, TRUE);
-            itmp = MIN_DIFFICULTY_LEVEL;
-            retval = FALSE;
+            iflags.max_hint_difficulty = MIN_DIFFICULTY_LEVEL - 1;
+            return retval;
         }
-        else if (op)
+        op = string_for_opt(opts, FALSE);
+        if (!op)
+            return FALSE;
+        if (!parse_hint_difficulty(op, &itmp))
         {
-            itmp = atoi(op);
+            config_error_add("'%s' requires off, a difficulty from standard to grand master, or a number between %d and %d",
+                             fullname, MIN_DIFFICULTY_LEVEL - 1, MAX_DIFFICULTY_LEVEL);
+            return FALSE;
         }
-
-        if (itmp < MIN_DIFFICULTY_LEVEL - 1 || itmp > MAX_DIFFICULTY_LEVEL)
-        {
-            config_error_add("'%s' requires a value between %d and %d", fullname, MIN_DIFFICULTY_LEVEL - 1, MAX_DIFFICULTY_LEVEL);
-            retval = FALSE;
-        }
-        else
-        {
-            flags.max_hint_difficulty = itmp;
-        }
+        iflags.max_hint_difficulty = (schar) itmp;
         return retval;
     }
 
@@ -6920,11 +6974,11 @@ special_handling(const char *optname, boolean setinitial, boolean setfromfile)
         }
         end_menu(tmpwin, "Select maximum hint difficulty level:");
         if (select_menu(tmpwin, PICK_ONE, &mode_pick) > 0) {
-            flags.max_hint_difficulty = mode_pick->item.a_int - 1 + (MIN_DIFFICULTY_LEVEL - 1);
+            iflags.max_hint_difficulty = mode_pick->item.a_int - 1 + (MIN_DIFFICULTY_LEVEL - 1);
             free((genericptr_t)mode_pick);
             multicolor_buffer[0] = CLR_MSG_HINT;
             multicolor_buffer[1] = CLR_COMPOUND_OPT_SET;
-            pline_multi_ex(ATR_NONE, NO_COLOR, no_multiattrs, multicolor_buffer, "Option \'%s\' is now %s.", optname, flags.max_hint_difficulty < MIN_DIFFICULTY_LEVEL ? "off" : get_game_difficulty_text(flags.max_hint_difficulty));
+            pline_multi_ex(ATR_NONE, NO_COLOR, no_multiattrs, multicolor_buffer, "Option \'%s\' is now %s.", optname, iflags.max_hint_difficulty < MIN_DIFFICULTY_LEVEL ? "off" : get_game_difficulty_text(iflags.max_hint_difficulty));
         }
         destroy_nhwindow(tmpwin);
     } else if (!strcmp("right_click_command", optname) || !strcmp("middle_click_command", optname)) {
@@ -7753,8 +7807,8 @@ get_compopt_value(const char *optname, char *buf)
     else if (!strcmp(optname, "max_hint_difficulty"))
     {
         char dlbuf[BUFSZ];
-        Strcpy(dlbuf, flags.max_hint_difficulty < MIN_DIFFICULTY_LEVEL ? "off" : get_game_difficulty_text(flags.max_hint_difficulty));
-        Sprintf(buf, "%s (%d)", dlbuf, (int)flags.max_hint_difficulty);
+        Strcpy(dlbuf, iflags.max_hint_difficulty < MIN_DIFFICULTY_LEVEL ? "off" : get_game_difficulty_text(iflags.max_hint_difficulty));
+        Sprintf(buf, "%s (%d)", dlbuf, (int)iflags.max_hint_difficulty);
     }
     else if (!strcmp(optname, "right_click_command") || !strcmp(optname, "middle_click_command"))
     {
