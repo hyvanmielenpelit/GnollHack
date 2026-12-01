@@ -26,8 +26,12 @@
   <Import Project="common.props" />
   <Import Project="dirs.props" />
   <Import Project="files.props" />
+  <!-- Builds straight into the GnollHackM Windows gnh folder as recover.exe. ObjDir and SymbolsDir were already
+       expanded with TargetName recoverwin above; no incremental link, so no recover.ilk lands beside the exe -->
   <PropertyGroup>
-    <OutDir>$(BinDir)</OutDir>
+    <OutDir>$(MauiWindowsGnhDir)</OutDir>
+    <TargetName>recover</TargetName>
+    <LinkIncremental>false</LinkIncremental>
   </PropertyGroup>
   <!-- recover.c for the GnollHackM Windows engine: GNH_MOBILE and GNH_WIN give the engine's save file layout
        (SAVESIZE 77, not the tty game's 104) and winconf.h's lock names -->
@@ -35,6 +39,8 @@
     <ClCompile>
       <AdditionalIncludeDirectories>$(IncDir);$(SysWinntDir);$(LibWinDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32CON;DLB;MSWIN_GRAPHICS;GNH_MOBILE;GNH_WIN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- /Zi, not Debug's default /ZI: Edit and Continue needs the incremental link this project turns off -->
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -50,11 +56,4 @@
     <ClInclude Include="$(SysWinntDir)win32api.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Target Name="AfterBuild">
-    <Message Text="Copying recover.exe to $(MauiWindowsGnhDir)" Importance="High" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(MauiWindowsGnhDir)recover.exe" SkipUnchangedFiles="true" />
-  </Target>
-  <Target Name="AfterClean">
-    <Delete Files="$(MauiWindowsGnhDir)recover.exe" />
-  </Target>
 </Project>
