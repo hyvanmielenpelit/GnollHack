@@ -3032,7 +3032,9 @@ namespace GnollHackX
                 query = "";
 
             string initialText = null;
-            if (style == (int)getline_types.GETLINE_GENERAL_PREFILLED && out_string_ptr != IntPtr.Zero)
+            if ((style == (int)getline_types.GETLINE_GENERAL_PREFILLED
+                 || style == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED)
+                && out_string_ptr != IntPtr.Zero)
                 initialText = GHUtils.PtrToEngineString(out_string_ptr);
 
             _getLineString = null;

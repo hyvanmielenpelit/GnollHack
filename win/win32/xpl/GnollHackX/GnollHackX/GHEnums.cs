@@ -1723,6 +1723,7 @@ namespace GnollHackX
         GETLINE_TUNE,
         GETLINE_QUESTION,
         GETLINE_GENERAL_PREFILLED,
+        GETLINE_GENERAL_PREFILLED_SELECTED,
     }
 
     public enum downloaded_file_check_results

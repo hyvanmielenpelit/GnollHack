@@ -1361,6 +1361,7 @@ namespace GnollHackX.Pages.Game
             UIUtils.SetViewCursorOnHandler(ToggleMessageNumberButton, GameCursorType.Info);
             SizeChanged += GamePage_SizeChanged;
             PropertyChanged += GamePage_PropertyChanged;
+            GetLineEntryText.Focused += GetLineEntryText_Focused;
 
             _mainPage = mainPage;
             _gnollHackService = GHApp.GnollHackService;
@@ -4860,6 +4861,8 @@ namespace GnollHackX.Pages.Game
         private int _getLineStyle = 0;
         private Regex _getLineRegex = null;
         private string _getLineInitialText = null;
+        /* The starting caret or selection is applied again after the entry's first focus on this prompt */
+        private bool _getLineInitialSelectionPending = false;
         private void GetLine(string query, string placeholder, string linesuffix, string introline, string initialText, int style, int attr, int color)
         {
 #if GNH_MAUI
@@ -4895,11 +4898,9 @@ namespace GnollHackX.Pages.Game
             GetLineEntryText.Text = "";
             GetLineEntryText.MaxLength = GHConstants.BUFSZ - 1;
             _getLineInitialText = initialText;
-            if (!string.IsNullOrEmpty(initialText))
-            {
+            _getLineInitialSelectionPending = !string.IsNullOrEmpty(initialText);
+            if (_getLineInitialSelectionPending)
                 GetLineEntryText.Text = initialText;
-                GetLineEntryText.CursorPosition = initialText.Length;
-            }
             GetLineQuestionMarkButton.IsVisible = false;
             GetLineMenuButton.IsVisible = false;
             GetLineEntryText.IsEnabled = true;
@@ -4910,6 +4911,8 @@ namespace GnollHackX.Pages.Game
             GetLineAutoComplete.IsVisible = false;
 
             _getLineStyle = style;
+            if (_getLineInitialSelectionPending)
+                SetGetLineInitialSelection();
             _getLineRegex = null;
             GetLineCancelButton.Text = "Cancel";
 
@@ -5038,6 +5041,40 @@ namespace GnollHackX.Pages.Game
                 ShowGetLineScreenKeyboard();
         }
 
+        /* Puts the caret after the starting text, or selects all of it for GETLINE_GENERAL_PREFILLED_SELECTED */
+        private void SetGetLineInitialSelection()
+        {
+            string text = GetLineEntryText.Text;
+            int length = text == null ? 0 : text.Length;
+            // WORKAROUND(WA-AVALONIA-0028): ACM's entry does not report caret moves back to the Entry
+            GetLineEntryText.SelectionLength = 0;
+            GetLineEntryText.CursorPosition = 0;
+            if (_getLineStyle == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED)
+                GetLineEntryText.SelectionLength = length;
+            else
+                GetLineEntryText.CursorPosition = length;
+        }
+
+        private void GetLineEntryText_Focused(object sender, FocusEventArgs e)
+        {
+            if (!_getLineInitialSelectionPending)
+                return;
+            _getLineInitialSelectionPending = false;
+            int promptSerial = _getLinePromptSerial;
+            /* Runs after the platform has placed the caret for the tap that focused the entry */
+            Action apply = () =>
+            {
+                if (promptSerial == _getLinePromptSerial && GetLineGrid.IsVisible)
+                    SetGetLineInitialSelection();
+            };
+#if GNH_MAUI
+            if (Dispatcher == null || !Dispatcher.Dispatch(apply))
+                apply();
+#else
+            Device.BeginInvokeOnMainThread(apply);
+#endif
+        }
+
         /* Focuses the entry and opens the on-screen keyboard for it; false when the keyboard is not available */
         private bool ShowGetLineScreenKeyboard()
         {
@@ -5122,6 +5159,7 @@ namespace GnollHackX.Pages.Game
                         res = res.Replace("’", "'");
                     break;
                 case (int)getline_types.GETLINE_GENERAL_PREFILLED:
+                case (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED:
                     /* A cleared pre-filled answer removes the old text */
                     if (res == "" && !string.IsNullOrEmpty(_getLineInitialText))
                         res = " ";

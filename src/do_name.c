@@ -1794,7 +1794,7 @@ docall(struct obj *obj, const char *introline)
     else
 #endif
 
-    getlin_ex(GETLINE_GENERAL_PREFILLED, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, introline);
+    getlin_ex(GETLINE_GENERAL_PREFILLED_SELECTED, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, introline);
 
     if (!*buf || *buf == '\033')
         return;

@@ -1053,3 +1053,41 @@ screen exactly, and again after Alt+Tab away and back.
 
 Checks:
 - 2026-11-06 | Avalonia.Win32 12.1.4 | still-needed | Round B M3 of `windows_avalonia_parity_research` failed as described; decompiled `WindowImpl.SetFullScreen` and `Win32Platform.WndProc` confirm the cause. No upstream issue found.
+
+## WA-AVALONIA-0028: ACM's entry does not report caret moves back to the Entry
+
+- Status: active
+- Added: 2026-12-02
+- GnollHack version: 3.49 (449)
+- Component: Avalonia.Controls.Maui
+- Package: Avalonia.Controls.Maui
+- Defective version: Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434
+- Platforms: Linux, macOS, Windows (Avalonia)
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-02
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.xaml.cs` (`GamePage.SetGetLineInitialSelection`)
+- Remove when: ACM's `EntryHandler` copies the text box's caret and selection into `CursorPosition` and `SelectionLength`, as MAUI's Android, iOS and WinUI handlers do, in a release GnollHack uses, and Verify removal passes.
+
+**Symptom.** Opening the same level annotation twice in a row (`#annotate`, Cancel, `#annotate`)
+puts the caret at the start of the pre-filled text instead of after it. Found by reading ACM's
+handler, not yet seen running.
+
+**Cause.** ACM's `EntryHandler` maps `CursorPosition` and `SelectionLength` to the Avalonia
+`TextBox`, but nothing maps them back: it does not handle `MauiEntry.SelectionChanged`. After the
+player moves the caret, or the text is replaced, the `Entry` still holds the last values set in
+code, and setting the same value again maps nothing. `EntryExtensions.UpdateCursorPosition` also
+returns early while `SelectionLength` is above zero.
+
+**Workaround.** `SetGetLineInitialSelection` sets `SelectionLength` and `CursorPosition` to `0`
+first, then sets the caret or the selection length it wants, so the last assignment is always a
+change and the selection is empty before the caret moves.
+
+**Verify removal.** Drop the two zeroing assignments. On the Avalonia Windows build, run
+`#annotate`, type `abc`, press OK; then `#annotate`, Cancel, `#annotate`: the caret must be after
+`abc` both times. With `#call`, the second prompt for the same type must have the whole name
+selected.
+
+Checks:
+- 2026-12-02 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | still-needed | Read in `Handlers/EntryHandler.cs` and `Extensions/EntryExtensions.cs` at that tag, and on main at 270ad1a: no `SelectionChanged` handler. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui issues and pull requests for CursorPosition and SelectionLength.

@@ -501,6 +501,7 @@ enum getline_types {
     GETLINE_TUNE,
     GETLINE_QUESTION,
     GETLINE_GENERAL_PREFILLED, /* As GETLINE_GENERAL; the input buffer holds the starting text */
+    GETLINE_GENERAL_PREFILLED_SELECTED, /* As GETLINE_GENERAL_PREFILLED, with the starting text selected */
 };
 
 #define POPUP_FLAGS_NONE        0x00000000UL
