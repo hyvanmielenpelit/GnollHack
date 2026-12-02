@@ -30,6 +30,7 @@ static void randomize(int *, int);
 static void forget(int);
 static void set_lit(int, int, genericptr);
 static void do_class_genocide(void);
+static void set_stinking_cloud_target_range(int);
 
 static boolean
 learnscrolltyp(short scrolltyp)
@@ -1777,12 +1778,23 @@ get_valid_targeted_position(int x, int y, int otyp)
         || distu(x, y) > objects[otyp].oc_spell_range * objects[otyp].oc_spell_range));
 }
 
+/* Squares from the hero that get_invalid_stinking_cloud_pos() accepts */
+static int stinking_cloud_target_range = STINKING_CLOUD_DEFAULT_RANGE;
+
+static void
+set_stinking_cloud_target_range(int otyp)
+{
+    int range = (int)objects[otyp].oc_spell_range;
+
+    stinking_cloud_target_range = range > 0 ? range : STINKING_CLOUD_DEFAULT_RANGE;
+}
+
 int
 get_invalid_stinking_cloud_pos(int x, int y)
 {
     return !isok(x,y) || !cansee(x, y)
               || !ACCESSIBLE(levl[x][y].typ) ? 1 :
-              distu(x, y) >= 32 ? 3 : 0;
+              distu(x, y) > stinking_cloud_target_range * stinking_cloud_target_range ? 3 : 0;
 }
 
 boolean
@@ -1803,7 +1815,7 @@ display_stinking_cloud_positions(int state)
         tmp_at(DISP_BEAM, cmap_to_glyph(S_goodpos));
     } else if (state == 1) {
         int x, y, dx, dy;
-        int dist = 6;
+        int dist = stinking_cloud_target_range;
 
         for (dx = -dist; dx <= dist; dx++)
             for (dy = -dist; dy <= dist; dy++) {
@@ -3218,6 +3230,7 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
                 if (!already_known)
                     pline("This is a scroll of fire!");
                 pline("Where do you want to center the explosion?");
+                set_stinking_cloud_target_range(otyp);
                 getpos_sethilite(display_stinking_cloud_positions,
                                  get_invalid_stinking_cloud_pos);
                 if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0)
@@ -3444,6 +3457,7 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
               already_known ? "stinking " : "");
         cc.x = u.ux;
         cc.y = u.uy;
+        set_stinking_cloud_target_range(otyp);
         getpos_sethilite(display_stinking_cloud_positions,
                          get_invalid_stinking_cloud_pos);
         if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0) 
@@ -4941,5 +4955,6 @@ void
 reset_read(void)
 {
     memset((genericptr_t)&gremlins, 0, sizeof(gremlins));
+    stinking_cloud_target_range = STINKING_CLOUD_DEFAULT_RANGE;
 }
 /*read.c*/

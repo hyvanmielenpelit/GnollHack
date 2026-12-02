@@ -2381,12 +2381,12 @@ itemdescription_core(struct obj *obj, int otyp, struct item_description_stats *s
             }
             if (objects[otyp].oc_spell_range > 0)
             {
-                Sprintf(buf, "%s effect range:    %s%lld'", itemname_hc, itempadding, (long long)objects[otyp].oc_spell_range * 5L);
+                Sprintf(buf, "%s effect range:    %s%lld square%s", itemname_hc, itempadding, (long long)objects[otyp].oc_spell_range, plur(objects[otyp].oc_spell_range));
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
             }
             if (objects[otyp].oc_spell_radius > 0)
             {
-                Sprintf(buf, "%s effect radius:   %s%lld'", itemname_hc, itempadding, (long long)objects[otyp].oc_spell_radius * 5L);
+                Sprintf(buf, "%s effect radius:   %s%lld square%s", itemname_hc, itempadding, (long long)objects[otyp].oc_spell_radius, plur(objects[otyp].oc_spell_radius));
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
             }
 
@@ -2924,7 +2924,7 @@ itemdescription_core(struct obj *obj, int otyp, struct item_description_stats *s
         /* Light sources */
         if (is_obj_light_source(obj))
         {
-            Sprintf(buf, "Light radius:           %d'", 5 * obj_light_radius(obj));
+            Sprintf(buf, "Light radius:           %d square%s", obj_light_radius(obj), plur(obj_light_radius(obj)));
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
 
             if (stats_known)

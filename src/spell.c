@@ -2313,14 +2313,14 @@ spelldescription_core(int spell, int booktype)
     /* Range */
     if (objects[booktype].oc_spell_range > 0)
     {
-        Sprintf(buf, "Range:            %lld'", (long long)objects[booktype].oc_spell_range * 5L);
+        Sprintf(buf, "Range:            %lld square%s", (long long)objects[booktype].oc_spell_range, plur(objects[booktype].oc_spell_range));
         putstr(datawin, ATR_INDENT_AT_COLON, buf);
     }
 
     /* Radius */
     if (objects[booktype].oc_spell_radius > 0)
     {
-        Sprintf(buf, "Radius:           %lld'", (long long)objects[booktype].oc_spell_radius * 5L);
+        Sprintf(buf, "Radius:           %lld square%s", (long long)objects[booktype].oc_spell_radius, plur(objects[booktype].oc_spell_radius));
         putstr(datawin, ATR_INDENT_AT_COLON, buf);
     }
 

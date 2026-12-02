@@ -35,6 +35,9 @@ typedef boolean (*callback_proc)(genericptr_t, genericptr_t);
 /* Stinking cloud damage per turn added if blessed, subtracted if cursed */
 #define STINKING_CLOUD_BUC_DAMAGE_BONUS 4
 
+/* Stinking cloud targeting range in squares when the object gives none */
+#define STINKING_CLOUD_DEFAULT_RANGE 5
+
 enum region_types {
     REGION_GENERAL = 0, /* Normal region */
     REGION_MESSAGE,
