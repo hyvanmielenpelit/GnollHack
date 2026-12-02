@@ -13169,32 +13169,35 @@ namespace GnollHackX
         }
 #endif
 
+        /* The DiscoveredMusicBits preference and its user-data copy only ever gain bits, so they are reconciled to
+           their union. Returns the union of the copies that exist. setPreference: the preference must be set to it.
+           setUserData: the user data must be set to it. saveUserData: that change must also be written to disk;
+           false when the user data had no value, which is set in memory only. */
+        private static long MergeDiscoveredMusic(bool preferenceExists, long preferenceBits, bool userDataExists,
+            long userDataBits, out bool setPreference, out bool setUserData, out bool saveUserData)
+        {
+            long merged = (preferenceExists ? preferenceBits : 0L) | (userDataExists ? userDataBits : 0L);
+            setPreference = userDataExists && (!preferenceExists || merged != preferenceBits);
+            setUserData = preferenceExists && (!userDataExists || merged != userDataBits);
+            saveUserData = setUserData && userDataExists;
+            return merged;
+        }
+
         public static void CheckUserData()
         {
             try
             {
-                if (Preferences.ContainsKey("DiscoveredMusicBits"))
-                {
-                    long val = Preferences.Get("DiscoveredMusicBits", 0L);
-                    if (UserDataContainsDiscoveredTracks())
-                    {
-                        long val2 = GetDiscoveredTracks();
-                        if (val != val2)
-                        {
-                            DeleteUserData();
-                            SetDiscoveredTracks(val, false, true);
-                        }
-                    }
-                    else
-                    {
-                        SetDiscoveredTracks(val, false, true);
-                    }
-                }
-                else
-                {
-                    if (UserDataContainsDiscoveredTracks())
-                        Preferences.Set("DiscoveredMusicBits", GetDiscoveredTracks());
-                }
+                bool preferenceExists = Preferences.ContainsKey("DiscoveredMusicBits");
+                long preferenceBits = preferenceExists ? Preferences.Get("DiscoveredMusicBits", 0L) : 0L;
+                bool userDataExists = UserDataContainsDiscoveredTracks();
+                long userDataBits = GetDiscoveredTracks();
+                bool setPreference, setUserData, saveUserData;
+                long mergedBits = MergeDiscoveredMusic(preferenceExists, preferenceBits,
+                    userDataExists, userDataBits, out setPreference, out setUserData, out saveUserData);
+                if (setUserData)
+                    AddUserData("DiscoveredMusicBits", mergedBits, !saveUserData, out long changedBits);
+                if (setPreference)
+                    Preferences.Set("DiscoveredMusicBits", mergedBits);
             }
             catch (Exception ex)
             {
