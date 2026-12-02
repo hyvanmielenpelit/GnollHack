@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.CompilerServices;
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
@@ -16,7 +17,7 @@ namespace GnollHackM
         private static GHAvaloniaDeviceDisplay _deviceDisplay = null;
         private static GHAvaloniaDeviceInfo _deviceInfo = null;
         private static GHAvaloniaAppInfo _appInfo = null;
-        private static GHAvaloniaPreferences _preferences = null;
+        private static GHFilePreferences _preferences = null;
         private static GHAvaloniaBattery _battery = null;
         private static GHAvaloniaConnectivity _connectivity = null;
         private static GHAvaloniaSecureStorage _secureStorage = null;
@@ -81,7 +82,7 @@ namespace GnollHackM
             if (_appInfo == null)
                 _appInfo = new GHAvaloniaAppInfo();
             if (_preferences == null)
-                _preferences = new GHAvaloniaPreferences();
+                _preferences = new GHFilePreferences(Path.Combine(GHAvaloniaPaths.DataDirectory, "preferences.json"), false);
             if (_battery == null)
                 _battery = new GHAvaloniaBattery();
             if (_connectivity == null)

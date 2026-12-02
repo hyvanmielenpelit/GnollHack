@@ -17,6 +17,8 @@ public partial class App : MauiWinUIApplication
 	/// </summary>
 	public App()
 	{
+        // WORKAROUND(WA-MAUI-0034): Unpackaged Windows preferences are rewritten in place and silently reset when unreadable
+        GnollHackM.GHWinUIEssentials.InstallPreferences();
         this.InitializeComponent();
 		this.RequestedTheme = ApplicationTheme.Dark;
 		GHApp.WindowsApp = this;

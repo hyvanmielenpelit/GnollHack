@@ -67,6 +67,9 @@ public static class MauiProgram
         GHAvaloniaGamepadScroll.Register();
 #endif
         GHApp.TryReadSecrets();
+#if !ANDROID && !IOS
+        GHApp.PreferencesLoadFailure = GHFilePreferences.LastLoadFailure;
+#endif
 #if GNH_AVALONIA && (LINUX || MACOS || WINDOWS_AVALONIA) && SENTRY
         GHAvaloniaSentry.Init();
 #endif

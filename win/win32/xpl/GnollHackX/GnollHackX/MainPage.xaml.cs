@@ -1324,10 +1324,12 @@ namespace GnollHackX
         {
             try
             {
+                GHApp.ReportPreferencesLoadFailure();
                 bool resetFiles = Preferences.Get("ResetAtStart", true);
                 if (resetFiles)
                 {
-                    GHApp.ClearFiles();
+                    /* Regenerable files only: empty preferences do not mean an empty data folder */
+                    GHApp.ClearCoreFiles();
                     Preferences.Set("ResetAtStart", false);
                     Preferences.Set("ResetExternalFiles", true);
                 }

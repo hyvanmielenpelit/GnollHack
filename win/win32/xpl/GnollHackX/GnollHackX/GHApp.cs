@@ -509,16 +509,6 @@ namespace GnollHackX
             }
         }
 
-        public static void ClearFiles()
-        {
-            ClearCoreFiles();
-            ClearTopScores();
-            ClearSavedGames();
-            ClearDumplogs();
-            ClearSnapshots();
-            ClearAiFiles();
-        }
-
         public static void ClearAllFilesInMainDirectory()
         {
             string filesdir = GHPath;
@@ -564,6 +554,24 @@ namespace GnollHackX
                         file.Delete();
                 }
             }
+        }
+
+        /* Why the preferences file could not be read at startup, or null. Set by the platform before
+           MainPage starts; holds no file path. */
+        public static string PreferencesLoadFailure { get; set; }
+
+        public static void ReportPreferencesLoadFailure()
+        {
+            string failure = PreferencesLoadFailure;
+            if (string.IsNullOrEmpty(failure))
+                return;
+            PreferencesLoadFailure = null;
+            MaybeWriteGHLog("Preferences file was unreadable at startup and the preferences were reset: " + failure,
+                true, GHConstants.SentryGnollHackGeneralCategoryName, true);
+#if SENTRY
+            SentrySdk.CaptureMessage("Preferences file unreadable at startup",
+                scope => scope.SetExtra("Failure", failure), SentryLevel.Warning);
+#endif
         }
 
         public static void ClearTopScores()

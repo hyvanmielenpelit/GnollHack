@@ -1312,3 +1312,47 @@ statement. Then:
 
 Checks:
 - 2026-11-19 | Microsoft.Maui.Controls 11.0.10 | unverified | Read in MAUI's source at tag 11.0.10. Runbook check M2 of sentry_startup_fixes_aggregate observes the stack before and after the yield on a device. Searches of dotnet/maui for AnimateToAsync, RunContinuationsAsynchronously and FadeTo continuations found nothing.
+
+## WA-MAUI-0034: Unpackaged Windows preferences are rewritten in place and silently reset when unreadable
+
+- Status: active
+- Added: 2026-12-02
+- GnollHack version: 3.49 (449)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Controls
+- Defective version: Microsoft.Maui.Controls 11.0.10
+- Platforms: Windows (MAUI)
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-02
+- Code: `win/win32/xpl/GnollHackM/Platforms/Windows/GHWinUIEssentials.cs` (`GHWinUIEssentials.InstallPreferences`); `win/win32/xpl/GnollHackM/Platforms/Windows/App.xaml.cs` (`App.App`)
+- Remove when: MAUI's unpackaged Windows Preferences write the file atomically and keep an unreadable file instead of discarding it, in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
+
+**Symptom.** On the unpackaged Windows build (Steam), all preferences came back empty after an
+interrupted run, and with them the start-of-life reset deleted the player's saved games (crash report
+`crash_report-430-48`, 2026-12-02).
+
+**Cause.** `UnpackagedPreferencesImplementation.Save` rewrites `<AppDataDirectory>\..\Settings\preferences.dat`
+on every `Set` with `File.Create` and then serializes into it, so a process killed in between leaves
+an empty or truncated file. `Load` catches the `JsonException` and starts empty without a trace. Read
+in MAUI's source at tag 11.0.10, `src/Essentials/src/Preferences/Preferences.windows.cs`. The same
+`File.Create` also makes two concurrent `Set` calls throw `IOException`
+(https://github.com/dotnet/maui/issues/27167).
+
+**Workaround.** On an unpackaged build, `GHWinUIEssentials.InstallPreferences` installs
+`GHFilePreferences` into the `Preferences` facade with `UnsafeAccessor` before anything reads it, and
+registers it in DI so MAUI's bridge keeps it. It reads and writes the same file in the same format,
+writes through a temporary file and a move, serializes writers, and moves an unreadable file to
+`preferences.dat.corrupt` and reports it. The start-of-life reset no longer deletes player data, so a
+lost preferences file costs settings only.
+
+**Verify removal.** Read `Preferences.windows.cs` at the new MAUI tag: `Save` must write through a
+temporary file and replace, and `Load` must not discard an unreadable file silently. If so, remove the
+`InstallPreferences` call from `App.xaml.cs` and the method from `GHWinUIEssentials.cs`, with both tags,
+build Debug x64, and on a Windows PC: start the app, change a setting, exit, replace `preferences.dat`
+with an empty file, and start again. The workaround is no longer needed if MAUI keeps the unreadable
+file and a game saved before that is still offered by `Play Game`.
+
+Checks:
+- 2026-12-02 | Microsoft.Maui.Controls 11.0.10 | still-needed | Read in MAUI's source at tag 11.0.10 and on main as of 2026-11-14; both write with File.Create and catch JsonException. Searches of dotnet/maui for preferences.dat, unpackaged preferences and corrupt preferences found only #27167, a related concurrency symptom.

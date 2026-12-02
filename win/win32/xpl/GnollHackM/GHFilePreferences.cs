@@ -1,3 +1,4 @@
+#if !ANDROID && !IOS
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,16 +14,19 @@ using PreferencesDictionary =
 
 namespace GnollHackM
 {
-    /* IPreferences kept in memory and written behind to preferences.json in the data directory.
-       Values are strings formatted with the invariant culture (DateTime as ToBinary(), DateTimeOffset
-       as round-trip "O"), keyed by shared name, as in MAUI's unpackaged Windows implementation.
-       Changes are flushed 400 ms after the last one, and on process exit; a flush writes a temporary
-       file and moves it over the old one. An unreadable file is kept as preferences.json.corrupt. */
-    public sealed class GHAvaloniaPreferences : IPreferences
+    /* IPreferences kept in memory and stored in one JSON file, in the format of MAUI's unpackaged Windows
+       implementation: values are strings formatted with the invariant culture (DateTime as ToBinary(),
+       DateTimeOffset as round-trip "O"), keyed by shared name, so either implementation reads the other's file.
+       With writeThrough, Set, Remove and Clear return after the file is written; otherwise changes are flushed
+       400 ms after the last one, and on process exit. A write goes to a temporary file that then replaces the
+       old one, writers are serialized, and a failed write is retried after 5 s. An unreadable file is kept as
+       <file>.corrupt, and LoadFailure says why. */
+    public sealed class GHFilePreferences : IPreferences
     {
-        private const string FileName = "preferences.json";
         private const int FlushDelayMilliseconds = 400;
         private const int RetryDelayMilliseconds = 5000;
+        private const int ReadRetries = 3;
+        private const int ReadRetryDelayMilliseconds = 50;
 
         /* MAUI's Preferences.SupportedTypes, which is internal */
         private static readonly Type[] _supportedTypes =
@@ -41,14 +45,23 @@ namespace GnollHackM
         private readonly object _flushLock = new object();
         private readonly PreferencesDictionary _preferences = new PreferencesDictionary(StringComparer.Ordinal);
         private readonly string _filePath;
+        private readonly bool _writeThrough;
         private readonly System.Threading.Timer _flushTimer;
         private bool _dirty = false;
 
-        public GHAvaloniaPreferences()
+        /* The LoadFailure of the most recently created instance that had one */
+        public static string LastLoadFailure { get; private set; } = null;
+
+        /* Why the file could not be read, as "<exception type> (<file length> bytes)", or null. No path or
+           exception message, which could hold the user's name. */
+        public string LoadFailure { get; private set; } = null;
+
+        public GHFilePreferences(string filePath, bool writeThrough)
         {
-            _filePath = Path.Combine(GHAvaloniaPaths.DataDirectory, FileName);
-            Load();
+            _filePath = filePath;
+            _writeThrough = writeThrough;
             _flushTimer = new System.Threading.Timer(OnFlushTimer, null, Timeout.Infinite, Timeout.Infinite);
+            Load();
             AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
         }
 
@@ -65,16 +78,23 @@ namespace GnollHackM
 
         public void Remove(string key, string sharedName = null)
         {
+            bool changed = false;
             lock (_lock)
             {
                 Dictionary<string, string> inner;
                 if (_preferences.TryGetValue(CleanSharedName(sharedName), out inner) && inner.Remove(key))
+                {
                     MarkDirty();
+                    changed = true;
+                }
             }
+            if (changed && _writeThrough)
+                Flush();
         }
 
         public void Clear(string sharedName = null)
         {
+            bool changed = false;
             lock (_lock)
             {
                 Dictionary<string, string> inner;
@@ -82,8 +102,11 @@ namespace GnollHackM
                 {
                     inner.Clear();
                     MarkDirty();
+                    changed = true;
                 }
             }
+            if (changed && _writeThrough)
+                Flush();
         }
 
         public void Set<T>(string key, T value, string sharedName = null)
@@ -100,6 +123,7 @@ namespace GnollHackM
             else
                 formatted = string.Format(CultureInfo.InvariantCulture, "{0}", value);
 
+            bool changed = false;
             lock (_lock)
             {
                 string name = CleanSharedName(sharedName);
@@ -113,7 +137,10 @@ namespace GnollHackM
                 if (formatted == null)
                 {
                     if (inner.Remove(key))
+                    {
                         MarkDirty();
+                        changed = true;
+                    }
                 }
                 else
                 {
@@ -123,9 +150,13 @@ namespace GnollHackM
                     {
                         inner[key] = formatted;
                         MarkDirty();
+                        changed = true;
                     }
                 }
             }
+            /* Outside _lock: Flush takes _flushLock before _lock */
+            if (changed && _writeThrough)
+                Flush();
         }
 
         public T Get<T>(string key, T defaultValue, string sharedName = null)
@@ -185,7 +216,7 @@ namespace GnollHackM
                     if (!_dirty)
                         return;
                     bytes = JsonSerializer.SerializeToUtf8Bytes(_preferences,
-                        GHAvaloniaPreferencesJsonContext.Default.PreferencesDictionary);
+                        GHFilePreferencesJsonContext.Default.PreferencesDictionary);
                     _dirty = false;
                 }
 
@@ -195,7 +226,7 @@ namespace GnollHackM
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine("GHAvaloniaPreferences: writing " + _filePath + " failed: " + ex.Message);
+                    Debug.WriteLine("GHFilePreferences: writing " + _filePath + " failed: " + ex.Message);
                     lock (_lock)
                     {
                         _dirty = true;
@@ -209,7 +240,8 @@ namespace GnollHackM
         private void MarkDirty()
         {
             _dirty = true;
-            _flushTimer.Change(FlushDelayMilliseconds, Timeout.Infinite);
+            if (!_writeThrough)
+                _flushTimer.Change(FlushDelayMilliseconds, Timeout.Infinite);
         }
 
         private void OnFlushTimer(object state)
@@ -220,7 +252,7 @@ namespace GnollHackM
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("GHAvaloniaPreferences: flush failed: " + ex.Message);
+                Debug.WriteLine("GHFilePreferences: flush failed: " + ex.Message);
             }
         }
 
@@ -232,7 +264,7 @@ namespace GnollHackM
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("GHAvaloniaPreferences: flush on exit failed: " + ex.Message);
+                Debug.WriteLine("GHFilePreferences: flush on exit failed: " + ex.Message);
             }
         }
 
@@ -258,9 +290,9 @@ namespace GnollHackM
 
             try
             {
-                byte[] bytes = File.ReadAllBytes(_filePath);
+                byte[] bytes = ReadWithRetry();
                 PreferencesDictionary loaded = JsonSerializer.Deserialize(bytes,
-                    GHAvaloniaPreferencesJsonContext.Default.PreferencesDictionary);
+                    GHFilePreferencesJsonContext.Default.PreferencesDictionary);
                 if (loaded == null)
                     throw new JsonException("The preferences file holds no object.");
 
@@ -284,10 +316,42 @@ namespace GnollHackM
             }
         }
 
+        /* A reader such as a virus scanner may hold the file for a moment */
+        private byte[] ReadWithRetry()
+        {
+            int attempt = 0;
+            while (true)
+            {
+                try
+                {
+                    return File.ReadAllBytes(_filePath);
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is IOException || ex is UnauthorizedAccessException) || attempt >= ReadRetries)
+                        throw;
+                }
+                attempt++;
+                Thread.Sleep(ReadRetryDelayMilliseconds);
+            }
+        }
+
         private void PreserveCorruptFile(Exception reason)
         {
+            long length = -1;
+            try
+            {
+                length = new FileInfo(_filePath).Length;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("GHFilePreferences: reading the length of the unreadable file failed: " + ex.Message);
+            }
+            LoadFailure = reason.GetType().Name + " (" + length.ToString(CultureInfo.InvariantCulture) + " bytes)";
+            LastLoadFailure = LoadFailure;
+
             string corruptPath = _filePath + ".corrupt";
-            Debug.WriteLine("GHAvaloniaPreferences: " + _filePath + " is unreadable (" + reason.Message
+            Debug.WriteLine("GHFilePreferences: " + _filePath + " is unreadable (" + reason.Message
                 + "); keeping it as " + corruptPath);
             try
             {
@@ -295,7 +359,7 @@ namespace GnollHackM
             }
             catch (Exception ex)
             {
-                Debug.WriteLine("GHAvaloniaPreferences: renaming the unreadable file failed: " + ex.Message);
+                Debug.WriteLine("GHFilePreferences: renaming the unreadable file failed: " + ex.Message);
             }
         }
 
@@ -314,7 +378,8 @@ namespace GnollHackM
 
     [JsonSourceGenerationOptions(WriteIndented = true)]
     [JsonSerializable(typeof(PreferencesDictionary), TypeInfoPropertyName = "PreferencesDictionary")]
-    internal partial class GHAvaloniaPreferencesJsonContext : JsonSerializerContext
+    internal partial class GHFilePreferencesJsonContext : JsonSerializerContext
     {
     }
 }
+#endif
