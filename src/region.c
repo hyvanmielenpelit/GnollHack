@@ -995,6 +995,8 @@ inside_gas_cloud(genericptr_t p1, genericptr_t p2)
     dmg_p = reg->dmg_plus;
     dam = dd(dmg_n, dmg_d, dmg_p);
     dam = (int)((double)dam * expiration_adjustment);
+    if (dam < 0)
+        dam = 0;
 
     if (p2 == (genericptr_t) 0) 
     { /* This means *YOU* Bozo! */
@@ -1074,7 +1076,7 @@ inside_gas_cloud(genericptr_t p1, genericptr_t p2)
 }
 
 NhRegion *
-create_gas_cloud(xchar x, xchar y, enum region_types type, int radius, int dmg_dice, int dmg_diesize, int dmg_plus)
+create_gas_cloud(xchar x, xchar y, enum region_types type, int radius, int dur_dice, int dur_diesize, int dur_plus, int dmg_dice, int dmg_diesize, int dmg_plus)
 {
     NhRegion *cloud;
     int i, nrect;
@@ -1093,7 +1095,10 @@ create_gas_cloud(xchar x, xchar y, enum region_types type, int radius, int dmg_d
         tmprect.ly++;
         tmprect.hy--;
     }
-    cloud->time_to_live = rn1(3, 4);
+    int64_t duration = (dur_dice > 0 && dur_diesize > 0 ? (int64_t)d(dur_dice, dur_diesize) : 0) + dur_plus;
+    if (duration <= 0)
+        duration = (int64_t)d(GAS_CLOUD_DURATION_DICE, GAS_CLOUD_DURATION_DIESIZE) + GAS_CLOUD_DURATION_PLUS;
+    cloud->time_to_live = duration;
     if (!in_mklev && !context.mon_moving)
         set_heros_fault(cloud); /* assume player has created it */
     cloud->arg = zeroany; /* Unused */

@@ -3218,7 +3218,7 @@ E void save_regions(int, int);
 E void rest_regions(int, boolean);
 E void remove_expired_regions(boolean);
 E void region_stats(const char *, char *, int64_t *, size_t *);
-E NhRegion *create_gas_cloud(xchar, xchar, enum region_types, int, int, int, int);
+E NhRegion *create_gas_cloud(xchar, xchar, enum region_types, int, int, int, int, int, int, int);
 E NhRegion* create_simple_permanent_region(xchar, xchar, xchar, xchar, enum region_types);
 E boolean region_danger(void);
 E void region_safety(void);

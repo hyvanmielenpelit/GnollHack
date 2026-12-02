@@ -2372,7 +2372,7 @@ itemdescription_core(struct obj *obj, int otyp, struct item_description_stats *s
 
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
 
-                if ((objects[otyp].oc_flags6 & O6_EFFECT_IS_POLYMORPH) == 0)
+                if ((objects[otyp].oc_flags6 & (O6_EFFECT_IS_POLYMORPH | O6_EFFECT_DURATION_DOES_NOT_STACK)) == 0)
                 {
                     int max_duration = objects[otyp].oc_spell_dur_dice * objects[otyp].oc_spell_dur_diesize + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, applied_plus);
                     Sprintf(buf, "%s max duration:    %s%d turn%s", itemname_hc, itempadding, max_duration, max_duration == 1 ? "" : "s");

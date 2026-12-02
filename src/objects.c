@@ -3499,8 +3499,8 @@ SCROLL("supreme diabolism",       "ALA KA ZAM", "Summons Asmodeus or another arc
     1,  0, 300, 0, 0, 0, 0, 0, 0, 0, 
     S1_NONE, O1_NONE, O2_NONE, O3_NONE, O4_NONE, O5_NONE, O6_NONE, PERMITTED_ALL),
 SCROLL("stinking cloud",         "VELOX NEB", "Creates a stinking cloud at a specified target location.",
-    1,  15, 300, 0, 0, 0, 1, 8, 8, 4, 
-    S1_NONE, O1_NONE, O2_NONE, O3_NONE, O4_NONE, O5_NONE, O6_NONE, PERMITTED_ALL),
+    1,  15, 300, 1, 8, 8, 1, 3, 3, 0, 
+    S1_NONE, O1_NONE, O2_NONE, O3_NONE, O4_NONE, O5_NONE, O6_EFFECT_DURATION_DOES_NOT_STACK, PERMITTED_ALL),
     /* Extra descriptions, shuffled into use at start of new game.
      * Code in win/share/tilemap.c depends on SCR_STINKING_CLOUD preceding
      * these and on how many of them there are.  If a real scroll gets added
@@ -3879,11 +3879,11 @@ SPELL("great Yendorian summoning", "hideous", None, None, "Summons " SP_XSTR(GRE
     9, 150, A_MAX_INT_CHA, 0, 0, 100, 0, 1, NODIR, NODIR_NONE, 0, 0, 0, 0, 0, 0, 0, 
     S1_SPELLBOOK_MUST_BE_READ_TO_IDENTIFY, S2_NONE, ALL_TARGETS, AD_NONE, CLR_MAGENTA, OBJECT_SOUNDSET_SPELLBOOK, 
     O1_NONE, O2_NONE, O3_NONE, O4_VERY_RARE, O5_NONE, O6_NONE),
-SPELL("stinking cloud","peculiar", None, None, "Conjures a stinking cloud",
+SPELL("stinking cloud","peculiar", None, "Creates a cloud of poison gas", "Conjures a lingering cloud of poison gas at a location in your line of sight.\nThe cloud causes creatures inhaling it to become blinded and take poison damage each turn.",
     P_CONJURATION_SPELL,   4,  3, 0, 
-    2, 16, A_MAX_INT_CHA, 0, 0, 100, 0, 1, TARGETED, NODIR_NONE, 0, 0, 0, 0, 0, 0, 0, 
-    S1_NONE, S2_NONE, ALL_TARGETS, AD_NONE, CLR_GREEN, OBJECT_SOUNDSET_SPELLBOOK, 
-    O1_NONE, O2_NONE, O3_NONE, O4_NONE, O5_NONE, O6_NONE),
+    2, 16, A_MAX_INT_CHA, 0, 0, 100, 0, 1, TARGETED, NODIR_NONE, 0, 1, 8, 8, 1, 3, 3, 
+    S1_NONE, S2_NONE, ALL_TARGETS, AD_DRST, CLR_GREEN, OBJECT_SOUNDSET_SPELLBOOK, 
+    O1_NONE, O2_NONE, O3_NONE, O4_NONE, O5_NONE, O6_EFFECT_DURATION_DOES_NOT_STACK),
 SPELL("wish",  "jewel-encrusted", None, "Lets the caster wish for an object", "The caster can wish for an object, at the cost of a longer prayer timeout",
     P_CONJURATION_SPELL, 2, 15, 0,
     10,300, A_MAX_INT_CHA, 0, 0, 100, 0, 1, NODIR, NODIR_NONE, 0, 0, 0, 0, 0, 0, 0, 

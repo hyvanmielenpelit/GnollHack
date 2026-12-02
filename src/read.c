@@ -3457,12 +3457,12 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
         u.dx = cc.x - u.ux;
         update_u_facing(TRUE);
         u.dx = 0;
-        int durdice = objects[otyp].oc_spell_dur_dice;
-        int durdiesize = objects[otyp].oc_spell_dur_diesize;
-        int durplus = objects[otyp].oc_spell_dur_plus;
-        int durbucplus = objects[otyp].oc_spell_dur_buc_plus;
-        (void) create_gas_cloud(cc.x, cc.y, REGION_POISON_GAS, 3 + bcsign(sobj),
-            durdice, durdiesize, durplus + durbucplus * bcsign(sobj));
+        int bcs = bcsign(sobj);
+        (void) create_gas_cloud(cc.x, cc.y, REGION_POISON_GAS, 3 + bcs,
+            objects[otyp].oc_spell_dur_dice, objects[otyp].oc_spell_dur_diesize,
+            objects[otyp].oc_spell_dur_plus + objects[otyp].oc_spell_dur_buc_plus * bcs,
+            objects[otyp].oc_spell_dmg_dice, objects[otyp].oc_spell_dmg_diesize,
+            objects[otyp].oc_spell_dmg_plus + STINKING_CLOUD_BUC_DAMAGE_BONUS * bcs);
         break;
     }
     default:

@@ -27,6 +27,14 @@ typedef boolean (*callback_proc)(genericptr_t, genericptr_t);
 #define set_heros_fault(r) ((r)->player_flags &= ~REG_NOT_HEROS)
 #define clear_heros_fault(r) ((r)->player_flags |= REG_NOT_HEROS)
 
+/* Gas cloud lifetime at full strength, before it starts to thin out, when the caller gives none */
+#define GAS_CLOUD_DURATION_DICE 1
+#define GAS_CLOUD_DURATION_DIESIZE 3
+#define GAS_CLOUD_DURATION_PLUS 3
+
+/* Stinking cloud damage per turn added if blessed, subtracted if cursed */
+#define STINKING_CLOUD_BUC_DAMAGE_BONUS 4
+
 enum region_types {
     REGION_GENERAL = 0, /* Normal region */
     REGION_MESSAGE,

@@ -11284,7 +11284,7 @@ zap_over_floor(xchar x, xchar y, int type, boolean *shopdamage, short exploding_
         break; /* ZT_COLD */
 
     case ZT_POISON_GAS:
-        (void) create_gas_cloud(x, y, REGION_POISON_GAS, 1, 1, 8, 5);
+        (void) create_gas_cloud(x, y, REGION_POISON_GAS, 1, 0, 0, 0, 1, 8, 5);
         break;
 
     case ZT_ACID:

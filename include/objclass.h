@@ -1115,6 +1115,7 @@ struct objclass {
 #define O6_SPECIAL_WISHING_CHANCE      0x00000080UL
 #define O6_EFFECT_IS_POLYMORPH         0x00000100UL
 #define O6_MODRON_ITEM                 0x00000200UL
+#define O6_EFFECT_DURATION_DOES_NOT_STACK 0x00000400UL /* Each use is a separate effect; no maximum duration */
 
 
 /* flag values for CONFERS_POWERS_TO_SPECIFIED_CHARACTERS_ONLY in nonspell_oc7 */
