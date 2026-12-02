@@ -2190,6 +2190,10 @@ count_bags_for_stashing(struct obj *objchn_container, struct obj *objchn, boolea
     return cnt;
 }
 
+/* Turn and hero location of the last pickup sound in pick_obj() */
+static int64_t prev_sound_moves = -1L;
+static xchar prev_sound_x = 0, prev_sound_y = 0;
+
 /*
  * Do the actual work of picking otmp from the floor or monster's interior
  * and putting it in the hero's inventory.  Take care of billing.  Return a
@@ -2206,8 +2210,23 @@ pick_obj(struct obj *otmp)
     /* Play first so the location is still available */
     if (iflags.using_gui_sounds && !ui_has_input())
     {
-        play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_PICK_UP);
-        delay_output_milliseconds(ITEM_PICKUP_DROP_DELAY);
+        /* The first pickup sound never waits; later ones on one spot in one turn are spaced apart,
+           or skipped during a run or travel */
+        if (prev_sound_moves == moves && prev_sound_x == u.ux && prev_sound_y == u.uy)
+        {
+            if (!context.run)
+            {
+                delay_output_milliseconds(ITEM_PICKUP_DROP_DELAY);
+                play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_PICK_UP);
+            }
+        }
+        else
+        {
+            play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_PICK_UP);
+        }
+        prev_sound_moves = moves;
+        prev_sound_x = u.ux;
+        prev_sound_y = u.uy;
     }
 
     debugprint("pick_obj");
@@ -5495,5 +5514,8 @@ reset_pickup(void)
     move_target_container = 0;
     abort_looting = FALSE;
     class_filter = bucx_filter = shop_filter = unidentified_filter = unknown_filter = FALSE;
+    prev_sound_moves = -1;
+    prev_sound_x = 0;
+    prev_sound_y = 0;
 }
 /*pickup.c*/
