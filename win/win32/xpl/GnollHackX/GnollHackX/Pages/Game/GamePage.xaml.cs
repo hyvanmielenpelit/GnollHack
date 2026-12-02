@@ -20922,8 +20922,8 @@ namespace GnollHackX.Pages.Game
             }
             lockTaken = false;
         }
-        /* Light-mode background of the num-items and container item count circles */
-        private readonly SKColor _numItemsBackgroundColor = UIUtils.InventoryLightWornColor.WithAlpha(40);
+        /* Light-mode background of the num-items and container item count circles; over the parchment it looks like SaddleBrown at alpha 40 */
+        private readonly SKColor _numItemsBackgroundColor = new SKColor(191, 149, 102, 100); // new SKColor(183, 136, 89, 80), new SKColor(204, 169, 123, 160)
         private readonly SKColor _numItemsBackgroundColorDarkMode = new SKColor(2, 2, 2);
         private readonly SKColor _hotbarSlotBackgroundColor = new SKColor(0xD4, 0xA0, 0x17, 0x80); /* the Spells radial's gold, half transparent */
         /* Hotbar slot circles show only when the menu is opened from the controller, decided as each menu is shown so

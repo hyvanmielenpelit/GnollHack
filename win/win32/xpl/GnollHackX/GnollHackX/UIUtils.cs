@@ -73,7 +73,7 @@ namespace GnollHackX
                                 0.21f, 0.72f, 0.07f, 0, 0,
                                 0,     0,     0,     1, 0
                             });
-        /* Worn icon tint in the inventory, also the color of the menus' item count circles */
+        /* Worn icon tint in the inventory; the dark one is also the background of a container's item count circle */
         public static readonly SKColor InventoryLightWornColor = SKColors.SaddleBrown.WithAlpha(160);
         public static readonly SKColor InventoryDarkWornColor = SKColors.Gray.WithAlpha(160);
         public static readonly SKColorFilter InventoryLightWornColorFilter = SKColorFilter.CreateBlendMode(InventoryLightWornColor, SKBlendMode.SrcIn);
