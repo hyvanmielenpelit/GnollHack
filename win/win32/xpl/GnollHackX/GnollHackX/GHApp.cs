@@ -560,18 +560,35 @@ namespace GnollHackX
            MainPage starts; holds no file path. */
         public static string PreferencesLoadFailure { get; set; }
 
-        public static void ReportPreferencesLoadFailure()
+        /* Why GnollHack's own preferences could not be installed, or null. Set by the platform before
+           MainPage starts. */
+        public static string PreferencesInstallFailure { get; set; }
+
+        public static void ReportPreferencesStartupProblems()
         {
-            string failure = PreferencesLoadFailure;
-            if (string.IsNullOrEmpty(failure))
-                return;
-            PreferencesLoadFailure = null;
-            MaybeWriteGHLog("Preferences file was unreadable at startup and the preferences were reset: " + failure,
-                true, GHConstants.SentryGnollHackGeneralCategoryName, true);
+            string installFailure = PreferencesInstallFailure;
+            if (!string.IsNullOrEmpty(installFailure))
+            {
+                PreferencesInstallFailure = null;
+                MaybeWriteGHLog("Preferences workaround not installed; MAUI's preferences are in use: " + installFailure,
+                    true, GHConstants.SentryGnollHackGeneralCategoryName, true);
 #if SENTRY
-            SentrySdk.CaptureMessage("Preferences file unreadable at startup",
-                scope => scope.SetExtra("Failure", failure), SentryLevel.Warning);
+                SentrySdk.CaptureMessage("Preferences workaround not installed",
+                    scope => scope.SetExtra("Failure", installFailure), SentryLevel.Warning);
 #endif
+            }
+
+            string loadFailure = PreferencesLoadFailure;
+            if (!string.IsNullOrEmpty(loadFailure))
+            {
+                PreferencesLoadFailure = null;
+                MaybeWriteGHLog("Preferences file was unreadable at startup and the preferences were reset: " + loadFailure,
+                    true, GHConstants.SentryGnollHackGeneralCategoryName, true);
+#if SENTRY
+                SentrySdk.CaptureMessage("Preferences file unreadable at startup",
+                    scope => scope.SetExtra("Failure", loadFailure), SentryLevel.Warning);
+#endif
+            }
         }
 
         public static void ClearTopScores()

@@ -1342,10 +1342,13 @@ in MAUI's source at tag 11.0.10, `src/Essentials/src/Preferences/Preferences.win
 
 **Workaround.** On an unpackaged build, `GHWinUIEssentials.InstallPreferences` installs
 `GHFilePreferences` into the `Preferences` facade with `UnsafeAccessor` before anything reads it, and
-registers it in DI so MAUI's bridge keeps it. It reads and writes the same file in the same format,
-writes through a temporary file and a move, serializes writers, and moves an unreadable file to
-`preferences.dat.corrupt` and reports it. The start-of-life reset no longer deletes player data, so a
-lost preferences file costs settings only.
+registers it in DI, so that DI consumers and MAUI's facade bridge use the same instance. It reads and
+writes the same file in the same format, writes through a temporary file and a move, serializes writers,
+and moves an unparsable file to `preferences.dat.corrupt` and reports it. The start-of-life reset no
+longer deletes player data, so a lost preferences file costs settings only. It relies on MAUI's internal
+`Preferences.SetDefault(IPreferences)`; if installation fails, the app log and Sentry get
+`Preferences workaround not installed`. A file that could not be read is copied to
+`preferences.dat.unread` before it is replaced.
 
 **Verify removal.** Read `Preferences.windows.cs` at the new MAUI tag: `Save` must write through a
 temporary file and replace, and `Load` must not discard an unreadable file silently. If so, remove the

@@ -19,13 +19,14 @@ namespace GnollHackM
        DateTimeOffset as round-trip "O"), keyed by shared name, so either implementation reads the other's file.
        With writeThrough, Set, Remove and Clear return after the file is written; otherwise changes are flushed
        400 ms after the last one, and on process exit. A write goes to a temporary file that then replaces the
-       old one, writers are serialized, and a failed write is retried after 5 s. An unreadable file is kept as
-       <file>.corrupt, and LoadFailure says why. */
+       old one, writers are serialized, and a failed write is retried after 5 s. An unparsable file is kept as
+       <file>.corrupt, and LoadFailure says why. A file that could not be read is left in place and copied to
+       <file>.unread before the first write replaces it. */
     public sealed class GHFilePreferences : IPreferences
     {
         private const int FlushDelayMilliseconds = 400;
         private const int RetryDelayMilliseconds = 5000;
-        private const int ReadRetries = 3;
+        private const int ReadRetries = 10;
         private const int ReadRetryDelayMilliseconds = 50;
 
         /* MAUI's Preferences.SupportedTypes, which is internal */
@@ -48,6 +49,8 @@ namespace GnollHackM
         private readonly bool _writeThrough;
         private readonly System.Threading.Timer _flushTimer;
         private bool _dirty = false;
+        /* Set by Load, cleared by Flush under _flushLock */
+        private bool _unreadFilePending = false;
 
         /* The LoadFailure of the most recently created instance that had one */
         public static string LastLoadFailure { get; private set; } = null;
@@ -222,6 +225,13 @@ namespace GnollHackM
 
                 try
                 {
+                    if (_unreadFilePending)
+                    {
+                        /* Keep the file that could not be read before replacing it */
+                        if (File.Exists(_filePath))
+                            File.Copy(_filePath, _filePath + ".unread", true);
+                        _unreadFilePending = false;
+                    }
                     WriteAtomically(bytes);
                 }
                 catch (Exception ex)
@@ -288,9 +298,25 @@ namespace GnollHackM
             if (!File.Exists(_filePath))
                 return;
 
+            byte[] bytes;
             try
             {
-                byte[] bytes = ReadWithRetry();
+                bytes = ReadWithRetry();
+            }
+            catch (Exception ex)
+            {
+                /* Possibly a valid file that another process holds: leave it in place */
+                RecordLoadFailure(ex);
+                _unreadFilePending = true;
+                Debug.WriteLine("GHFilePreferences: " + _filePath + " could not be read (" + ex.Message
+                    + "); it will be copied to " + _filePath + ".unread before it is replaced");
+                return;
+            }
+            if (bytes == null)
+                return;
+
+            try
+            {
                 PreferencesDictionary loaded = JsonSerializer.Deserialize(bytes,
                     GHFilePreferencesJsonContext.Default.PreferencesDictionary);
                 if (loaded == null)
@@ -316,7 +342,7 @@ namespace GnollHackM
             }
         }
 
-        /* A reader such as a virus scanner may hold the file for a moment */
+        /* A reader such as a virus scanner may hold the file for a moment. Returns null if the file is gone. */
         private byte[] ReadWithRetry()
         {
             int attempt = 0;
@@ -325,6 +351,14 @@ namespace GnollHackM
                 try
                 {
                     return File.ReadAllBytes(_filePath);
+                }
+                catch (FileNotFoundException)
+                {
+                    return null;
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    return null;
                 }
                 catch (Exception ex)
                 {
@@ -336,7 +370,7 @@ namespace GnollHackM
             }
         }
 
-        private void PreserveCorruptFile(Exception reason)
+        private void RecordLoadFailure(Exception reason)
         {
             long length = -1;
             try
@@ -349,6 +383,11 @@ namespace GnollHackM
             }
             LoadFailure = reason.GetType().Name + " (" + length.ToString(CultureInfo.InvariantCulture) + " bytes)";
             LastLoadFailure = LoadFailure;
+        }
+
+        private void PreserveCorruptFile(Exception reason)
+        {
+            RecordLoadFailure(reason);
 
             string corruptPath = _filePath + ".corrupt";
             Debug.WriteLine("GHFilePreferences: " + _filePath + " is unreadable (" + reason.Message
@@ -360,6 +399,14 @@ namespace GnollHackM
             catch (Exception ex)
             {
                 Debug.WriteLine("GHFilePreferences: renaming the unreadable file failed: " + ex.Message);
+                try
+                {
+                    File.Copy(_filePath, corruptPath, true);
+                }
+                catch (Exception ex2)
+                {
+                    Debug.WriteLine("GHFilePreferences: copying the unreadable file failed: " + ex2.Message);
+                }
             }
         }
 

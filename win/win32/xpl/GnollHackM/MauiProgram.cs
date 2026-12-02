@@ -70,6 +70,9 @@ public static class MauiProgram
 #if !ANDROID && !IOS
         GHApp.PreferencesLoadFailure = GHFilePreferences.LastLoadFailure;
 #endif
+#if WINDOWS
+        GHApp.PreferencesInstallFailure = GHWinUIEssentials.InstallFailure;
+#endif
 #if GNH_AVALONIA && (LINUX || MACOS || WINDOWS_AVALONIA) && SENTRY
         GHAvaloniaSentry.Init();
 #endif

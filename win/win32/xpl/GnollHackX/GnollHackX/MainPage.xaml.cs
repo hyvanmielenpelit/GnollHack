@@ -1324,7 +1324,7 @@ namespace GnollHackX
         {
             try
             {
-                GHApp.ReportPreferencesLoadFailure();
+                GHApp.ReportPreferencesStartupProblems();
                 bool resetFiles = Preferences.Get("ResetAtStart", true);
                 if (resetFiles)
                 {
