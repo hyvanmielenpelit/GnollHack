@@ -2131,21 +2131,24 @@ donamelevel(void)
         return 0;
 
     nbuf[0] = '\0';
-#ifdef EDIT_GETLIN
-    if (mptr->custom) {
+    if (mptr->custom)
+    {
         Strncpy(nbuf, mptr->custom, BUFSZ);
         nbuf[BUFSZ - 1] = '\0';
     }
-#else
-    if (mptr->custom) {
+#ifndef EDIT_GETLIN
+    if (mptr->custom)
+    {
         char tmpbuf[BUFSZ];
 
         Sprintf(tmpbuf, "Replace annotation \"%.30s%s\" with?", mptr->custom,
                 (strlen(mptr->custom) > 30) ? "..." : "");
-        getlin(tmpbuf, nbuf);
-    } else
+        getlin_ex(GETLINE_GENERAL_PREFILLED, ATR_NONE, NO_COLOR, tmpbuf, nbuf, (char *) 0, (char *) 0, (char *) 0);
+    }
+    else
 #endif
-        getlin("What do you want to call this dungeon level?", nbuf);
+        getlin_ex(GETLINE_GENERAL_PREFILLED, ATR_NONE, NO_COLOR, "What do you want to call this dungeon level?", nbuf,
+                  (char *) 0, (char *) 0, (char *) 0);
 
     /* empty input or ESC means don't add or change annotation;
        space-only means discard current annotation without adding new one */

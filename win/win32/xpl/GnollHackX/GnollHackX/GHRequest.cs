@@ -200,6 +200,7 @@ namespace GnollHackX
         public string PlaceHolderString { get; set; }
         public string DefValueString { get; set; }
         public string IntroLineString { get; set; }
+        public string InitialTextString { get; set; }
         public string TitleString { get; set; }
         public uint RequestStringAttributes { get; set; }
         public bool RequestBool { get; set; }

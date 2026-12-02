@@ -500,6 +500,7 @@ enum getline_types {
     GETLINE_MONSTER_CLASS,
     GETLINE_TUNE,
     GETLINE_QUESTION,
+    GETLINE_GENERAL_PREFILLED, /* As GETLINE_GENERAL; the input buffer holds the starting text */
 };
 
 #define POPUP_FLAGS_NONE        0x00000000UL

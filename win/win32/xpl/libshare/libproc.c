@@ -880,6 +880,8 @@ void lib_getlin_ex(int style, int attr, int color, const char* question, char* i
         write_text2buf_utf8(_buf2, UTF8BUFSZ, linesuffix);
     if (introline)
         write_text2buf_utf8(_ibuf, UTF8IBUFSZ, introline);
+    if (style == GETLINE_GENERAL_PREFILLED && input && *input)
+        write_text2buf_utf8(_utf8buf, UTF8BUFSZ, input);
 
     int res = lib_callbacks.callback_getlin_ex(style, attr, color, _qbuf, placeholder ? _buf : 0, linesuffix ? _buf2 : 0, introline ? _ibuf : 0, _utf8buf);
     if (res && input)

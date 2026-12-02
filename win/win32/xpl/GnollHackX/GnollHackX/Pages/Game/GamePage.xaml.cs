@@ -3921,7 +3921,7 @@ namespace GnollHackX.Pages.Game
                                 EnqueueTask(ref tasks, HideAskNamePage());
                                 break;
                             case GHRequestType.GetLine:
-                                GetLine(req.RequestString, req.PlaceHolderString, req.DefValueString, req.IntroLineString, req.RequestInt, req.RequestAttr, req.RequestNhColor);
+                                GetLine(req.RequestString, req.PlaceHolderString, req.DefValueString, req.IntroLineString, req.InitialTextString, req.RequestInt, req.RequestAttr, req.RequestNhColor);
                                 break;
                             case GHRequestType.HideGetLine:
                                 HideGetLine();
@@ -4859,7 +4859,8 @@ namespace GnollHackX.Pages.Game
 
         private int _getLineStyle = 0;
         private Regex _getLineRegex = null;
-        private void GetLine(string query, string placeholder, string linesuffix, string introline, int style, int attr, int color)
+        private string _getLineInitialText = null;
+        private void GetLine(string query, string placeholder, string linesuffix, string introline, string initialText, int style, int attr, int color)
         {
 #if GNH_MAUI
             GetLineFrame.Stroke = SolidColorBrush.Black;
@@ -4893,6 +4894,12 @@ namespace GnollHackX.Pages.Game
 
             GetLineEntryText.Text = "";
             GetLineEntryText.MaxLength = GHConstants.BUFSZ - 1;
+            _getLineInitialText = initialText;
+            if (!string.IsNullOrEmpty(initialText))
+            {
+                GetLineEntryText.Text = initialText;
+                GetLineEntryText.CursorPosition = initialText.Length;
+            }
             GetLineQuestionMarkButton.IsVisible = false;
             GetLineMenuButton.IsVisible = false;
             GetLineEntryText.IsEnabled = true;
@@ -5113,6 +5120,11 @@ namespace GnollHackX.Pages.Game
                         res = "nothing";
                     else
                         res = res.Replace("’", "'");
+                    break;
+                case (int)getline_types.GETLINE_GENERAL_PREFILLED:
+                    /* A cleared pre-filled answer removes the old text */
+                    if (res == "" && !string.IsNullOrEmpty(_getLineInitialText))
+                        res = " ";
                     break;
                 default:
                     break;

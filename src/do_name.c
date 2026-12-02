@@ -1782,21 +1782,19 @@ docall(struct obj *obj, const char *introline)
     /* pointer to old name */
     str1 = &(objects[obj->otyp].oc_uname);
     buf[0] = '\0';
-#ifdef EDIT_GETLIN
     /* if there's an existing name, make it be the default answer */
     if (*str1)
     {
         Strncpy(buf, *str1, BUFSZ - 1);
         buf[BUFSZ - 1] = '\0';
     }
-#endif
 #ifdef ANDROID
     if (1) /* was showlog but that was always TRUE */
         and_getlin_log(qbuf, buf);
     else
 #endif
 
-    getlin_ex(GETLINE_GENERAL, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, introline);
+    getlin_ex(GETLINE_GENERAL_PREFILLED, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, introline);
 
     if (!*buf || *buf == '\033')
         return;

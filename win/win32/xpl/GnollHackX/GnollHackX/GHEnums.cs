@@ -1722,6 +1722,7 @@ namespace GnollHackX
         GETLINE_MONSTER_CLASS,
         GETLINE_TUNE,
         GETLINE_QUESTION,
+        GETLINE_GENERAL_PREFILLED,
     }
 
     public enum downloaded_file_check_results

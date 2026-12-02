@@ -3031,8 +3031,14 @@ namespace GnollHackX
             if (query == null)
                 query = "";
 
+            string initialText = null;
+            if (style == (int)getline_types.GETLINE_GENERAL_PREFILLED && out_string_ptr != IntPtr.Zero)
+                initialText = GHUtils.PtrToEngineString(out_string_ptr);
+
             _getLineString = null;
-            RequestQueue.Enqueue(new GHRequest(this, GHRequestType.GetLine, query, placeholder, linesuffix, introline, style, attr, color));
+            GHRequest getLineRequest = new GHRequest(this, GHRequestType.GetLine, query, placeholder, linesuffix, introline, style, attr, color);
+            getLineRequest.InitialTextString = initialText;
+            RequestQueue.Enqueue(getLineRequest);
 
             if (PlayingReplay)
             {
