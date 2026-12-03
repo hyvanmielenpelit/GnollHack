@@ -18,4 +18,6 @@
 -->
 <full-backup-content>
   <exclude domain="sharedpref" path="com.soundmindentertainment.gnollhack.microsoft.maui.essentials.preferences.xml" />
+  <!-- The same file under the GC benchmark build's package -->
+  <exclude domain="sharedpref" path="com.soundmindentertainment.gnollhack.gcbenchmark.microsoft.maui.essentials.preferences.xml" />
 </full-backup-content>

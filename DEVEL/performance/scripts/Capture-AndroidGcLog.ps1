@@ -24,9 +24,11 @@ of the paused times.
 A Release build may ignore the properties; DEVEL\performance\README.md, "Mono GC log
 (Android)", describes the diagnostic-build fallback.
 
--Package defaults to the package attribute of the Android manifest
-(win\win32\xpl\GnollHackM\Platforms\Android\AndroidManifest.xml). A capture stops if
-that package has no running process on the device.
+-Package defaults to the normal build's package, com.soundmindentertainment.gnollhack, from
+the Android manifest (win\win32\xpl\GnollHackM\Platforms\Android\AndroidManifest.xml) and
+its AndroidManifestPlaceholders in GnollHackM.csproj; pass
+-Package com.soundmindentertainment.gnollhack.gcbenchmark for the GC benchmark build. A
+capture stops if that package has no running process on the device.
 
 .EXAMPLE
 .\Capture-AndroidGcLog.ps1 -Enable

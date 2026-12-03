@@ -129,6 +129,59 @@ namespace GnollHackX.Performance
             return value.ToString();
         }
 
+        /* The value FormatGcSettings gives a process that has no GC setting. */
+        public const string DefaultGcSettings = "default";
+
+        private const string GcSettingsSeparator = "; ";
+        private const string MonoGcEnvironmentPrefix = "MONO_GC_";
+        private static readonly string[] GcEnvironmentPrefixes = { "DOTNET_GC", "COMPlus_GC" };
+
+        /* The GC settings of a process: "name=value" entries in ordinal order joined by "; ", or
+           DefaultGcSettings when there is none. From environment it takes every variable whose name
+           starts with DOTNET_GC or COMPlus_GC, ignoring case, and with monoRuntime every one that
+           starts with MONO_GC_; properties are taken as they are. Either may be null, and an entry
+           without a name or a value is left out. */
+        public static string FormatGcSettings(IEnumerable<KeyValuePair<string, string>> environment,
+            bool monoRuntime, IEnumerable<KeyValuePair<string, string>> properties)
+        {
+            List<string> entries = new List<string>();
+            if (environment != null)
+            {
+                foreach (KeyValuePair<string, string> kv in environment)
+                {
+                    if (IsGcEnvironmentVariable(kv.Key, monoRuntime))
+                        AddGcSetting(entries, kv);
+                }
+            }
+            if (properties != null)
+            {
+                foreach (KeyValuePair<string, string> kv in properties)
+                    AddGcSetting(entries, kv);
+            }
+            if (entries.Count == 0)
+                return DefaultGcSettings;
+            entries.Sort(StringComparer.Ordinal);
+            return string.Join(GcSettingsSeparator, entries);
+        }
+
+        private static bool IsGcEnvironmentVariable(string name, bool monoRuntime)
+        {
+            if (string.IsNullOrEmpty(name))
+                return false;
+            for (int i = 0; i < GcEnvironmentPrefixes.Length; i++)
+            {
+                if (name.StartsWith(GcEnvironmentPrefixes[i], StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return monoRuntime && name.StartsWith(MonoGcEnvironmentPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void AddGcSetting(List<string> entries, KeyValuePair<string, string> kv)
+        {
+            if (!string.IsNullOrEmpty(kv.Key) && !string.IsNullOrEmpty(kv.Value))
+                entries.Add(kv.Key + "=" + kv.Value);
+        }
+
         /* The keys that differ between a and b, sorted by category order, then ordinally
            by key. Values compare ordinally. meta.* is never diffed. A one-sided
            component.* key is NotCompared, since assemblies load lazily; any other

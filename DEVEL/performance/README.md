@@ -513,7 +513,7 @@ at the start and end of every batch.
 |----------|------|-------|
 | `meta` | `meta.fingerprintVersion` (`1`), `meta.capturedUtc` | Never diffed |
 | `code` | `code.appVersion`, `code.gitCommit`, `code.buildConfiguration`, `code.portVersion`, `code.portBuild`, `code.renderSubscription`; Windows: `code.assemblyMvid` (the first 12 hex characters of the app assembly's module version id, which changes whenever the compiled code does); Android: `code.mapSurface`, `code.replayCollections` | In-app |
-| `toolchain` | `toolchain.runtime`, `toolchain.framework`, `toolchain.compiler`, `toolchain.sdk` (the build's SDK, assembly metadata `GHBuildSdkVersion`), `toolchain.packaging`; `toolchain.gcGen0` (the gen0 GC settings the process started with: `DOTNET_GCgen0size`, `DOTNET_GCGen0MaxBudget` and `MONO_GC_PARAMS` from the environment and, MAUI only, the `System.GC.Gen0Size` and `System.GC.Gen0MaxBudget` runtime properties, as `name=value` joined by `; `, or `default`); `toolchain.readyToRun` (assembly metadata `GHReadyToRunMode` on Android; elsewhere `Full` or `None` from the PE header of the app assembly in the application folder, absent in a single-file bundle such as the macOS app); MAUI: `toolchain.tieredPGO` and `toolchain.tieredCompilation` (the `System.Runtime.TieredPGO` and `System.Runtime.TieredCompilation` runtime properties, `default` when not set); script: `toolchain.dotnetSdk` (the host's `dotnet --version` in `GnollHackTests`) | |
+| `toolchain` | `toolchain.runtime`, `toolchain.framework`, `toolchain.compiler`, `toolchain.sdk` (the build's SDK, assembly metadata `GHBuildSdkVersion`), `toolchain.packaging`; `toolchain.gcSettings` (the GC settings the process started with, as `name=value` entries in ordinal order joined by `; `, or `default`: every environment variable whose name starts with `DOTNET_GC` or `COMPlus_GC`, ignoring case; on the Mono runtime also those starting with `MONO_GC_`; and, MAUI only, the runtime properties `System.GC.Server`, `System.GC.Concurrent`, `System.GC.RetainVM`, `System.GC.DynamicAdaptationMode`, `System.GC.ConserveMemory`, `System.GC.Gen0Size` and `System.GC.Gen0MaxBudget`); `toolchain.readyToRun` (assembly metadata `GHReadyToRunMode` on Android; elsewhere `Full` or `None` from the PE header of the app assembly in the application folder, absent in a single-file bundle such as the macOS app); MAUI: `toolchain.tieredPGO` and `toolchain.tieredCompilation` (the `System.Runtime.TieredPGO` and `System.Runtime.TieredCompilation` runtime properties, `default` when not set); script: `toolchain.dotnetSdk` (the host's `dotnet --version` in `GnollHackTests`) | |
 | `component` | `component.<assembly name>` for every loaded assembly except those starting with `System`, `mscorlib`, `netstandard`, `Microsoft.CSharp`, `Microsoft.VisualBasic`, `Microsoft.Win32` or `GnollHack`; `component.native.skia`, `component.native.fmod`; Windows: `component.windowsAppSdk`, `component.winui` | In-app; e.g. `component.SkiaSharp`, `component.Microsoft.Maui.Controls` |
 | `os` | `os.platform`, `os.version`, `os.build` (Windows `26200.6584`), `os.displayVersion`, `os.edition`, `os.pendingReboot`; Android: `os.securityPatch`, `os.fingerprint`; script, Windows: `os.latestHotfix` | |
 | `driver` | `driver.gpu<N>.version`, `driver.gpu<N>.date` (Windows, `<N>` 0-based in WMI order); script, Android: `driver.gles` | |
@@ -552,9 +552,11 @@ Metal Rendering setting (`UseMetal`, default from `GHConstants.DefaultUseMetalRe
 and `GL` (OpenGL ES) otherwise. It is likewise chosen per game. `settings.gpuBackend`
 reports the Skia backend of the map canvas independently, as `Metal` or `OpenGL`.
 
-`code.replayCollections` is `skipped` when Android replays skip the collections the game
-forces as an overlay closes (`GHApp.CollectGarbagePlatformDependent`), and `kept` in the
-[GC benchmark build](#gc-benchmark-build-android).
+`code.replayCollections` names the forced collections an Android replay runs: `engine`, the
+default, for those the engine requests at a level change, without the ones the game forces
+as an overlay closes (`GHApp.CollectGarbagePlatformDependent`); `all` for both, as in live
+play; `none` for neither. The `GNOLLHACK_REPLAY_COLLECTIONS` environment variable chooses it
+when the app starts; see [GC benchmark build](#gc-benchmark-build-android).
 
 A suite's starting fingerprint is taken when its first window ends, warm-up or run 1; the
 one written when the suite is created is provisional until then. By that point the game
@@ -1066,9 +1068,9 @@ period differ (protocol rule 10).
 
 The GC benchmark build is an Android Release APK for measuring the .NET garbage collector
 with the suite. The normal build hides most collections from such a measurement: its
-`EnvironmentCoreCLR.txt` gives gen0 a 128 MiB budget, and its replays skip the collection
-the game forces as an overlay closes. Build it from `win\win32\xpl\GnollHackM`, after
-`dotnet restore GnollHackM.csproj`:
+`EnvironmentCoreCLR.txt` gives gen0 a 128 MiB budget. The benchmark build starts with the
+runtime's default GC settings and is otherwise the same code. Build it from
+`win\win32\xpl\GnollHackM`, after `dotnet restore GnollHackM.csproj`:
 
 ```powershell
 dotnet publish GnollHackM.csproj -f net11.0-android -c Release -p:GnhGcBenchmark=true -p:GnhSentryUpload=false -o <folder>
@@ -1083,7 +1085,7 @@ build.
 |-|--------------|--------------------|
 | Package and launcher label | `com.soundmindentertainment.gnollhack`, GnollHack | `com.soundmindentertainment.gnollhack.gcbenchmark`, GnollHack GC |
 | GC environment | `EnvironmentCoreCLR.txt`: `DOTNET_GCgen0size` and `DOTNET_GCGen0MaxBudget` | `EnvironmentGcBenchmark.txt`: no GC variable, the runtime's defaults |
-| Collections forced as an overlay closes, in replays | Skipped (`code.replayCollections` = `skipped`) | Kept, as in live play (`kept`) |
+| Forced collections in replays | `engine` (`code.replayCollections`) | `engine`, unless `EnvironmentGcBenchmark.txt` sets `GNOLLHACK_REPLAY_COLLECTIONS` |
 | Sentry environment | `production-maui-android` | `gcbenchmark-maui-android` |
 | Package format | Android App Bundle | APK, with the banks and tile sets embedded |
 | Intermediate and output directories | `obj\Release\`, `bin\Release\` | `obj\GcBenchmark\Release\`, `bin\GcBenchmark\Release\` |
@@ -1093,12 +1095,38 @@ for `SurfaceView`, off for `TextureView`. It is read when a game page opens and 
 `code.mapSurface`.
 
 The benchmark app's data is separate from the store app's, so replays are imported again
-with **About > Manage Files > Import Replays**. `toolchain.gcGen0` and
-`code.replayCollections` tell the two builds' run records apart, but the default arm label
-is the same for both: give each build its own label in the suite setup when comparing them.
+with **About > Manage Files > Import Replays**. `toolchain.gcSettings` tells the two builds'
+run records apart, but the default arm label is the same for both: give each build its own
+label in the suite setup when comparing them. `Capture-AndroidFrames.ps1` and
+`Capture-AndroidGcLog.ps1` take `-Package com.soundmindentertainment.gnollhack.gcbenchmark`
+for this build.
 
-The build refuses targets other than Android, and the Mono runtime, whose environment file
-keeps its own nursery size.
+The build refuses targets other than Android, configurations other than Release, and the
+Mono runtime, whose environment file keeps its own nursery size.
+
+#### GC settings and forced collections
+
+Both are set in `win\win32\xpl\GnollHackM\Platforms\Android\EnvironmentGcBenchmark.txt`, one
+`NAME=value` line each, and take effect in the next publish. Nothing can be set on the
+device: a Release build ignores the `debug.mono.env` property (see
+[Mono GC log (Android)](#mono-gc-log-android)).
+
+- **GC settings.** Add the runtime's `DOTNET_GC...` variables. Their numbers are hexadecimal
+  and their names are case-sensitive, as `EnvironmentCoreCLR.txt` explains.
+  `toolchain.gcSettings` records every one of them, so two arms that differ in a GC variable
+  have different fingerprints.
+- **Forced collections.** `GNOLLHACK_REPLAY_COLLECTIONS` chooses which of the game's own
+  collections run while a replay plays, and `code.replayCollections` records it:
+
+  | Value | At a level change (the engine's request: full, blocking) | As an overlay closes (gen0) |
+  |-------|-----------------------------------------------------------|------------------------------|
+  | `engine`, or not set | Runs | Skipped |
+  | `all` | Runs | Runs, as in live play |
+  | `none` | Skipped | Skipped |
+
+  Any other value means `engine`. The variable works in every Android build and is read once,
+  when the app starts. Other forced collections are not affected, for example those at the
+  start and end of a game, between a suite's runs, and on a memory warning from the system.
 
 ## Running a batch
 
@@ -1256,7 +1284,7 @@ subsystem.
 |------|------|
 | `scripts/Run-PerformanceSuite.ps1` | Interleaved two-arm batch driver: launches the app, captures presented frames and the background load, collects in-app records, gates on thermal state and a quiet machine, fingerprints the environment at batch start and end, analyzes, compares, appends to history |
 | `scripts/Capture-PresentMon.ps1` | Windows: presentation timing for one process with PresentMon 2.x, QPC timestamps included |
-| `scripts/Capture-AndroidFrames.ps1` | Android: `gfxinfo framestats` polling, optional Perfetto trace and CSV export. The package defaults to the Android manifest's, `com.soundmindentertainment.gnollhack` (not the csproj `ApplicationId`), and the script stops when that process is not running |
+| `scripts/Capture-AndroidFrames.ps1` | Android: `gfxinfo framestats` polling, optional Perfetto trace and CSV export. The package defaults to the normal build's, `com.soundmindentertainment.gnollhack`, from the Android manifest and its `AndroidManifestPlaceholders` (not the csproj `ApplicationId`), and the script stops when that process is not running |
 | `scripts/Capture-AndroidGcLog.ps1` | Android: turns the Mono GC log on (`-Enable`) or off (`-Disable`), or captures it from the running process for `-Seconds` into `gc_log.txt` and tabulates the collections (pause, stop-the-world time, promoted bytes, heap sizes, GC bridge time) in `gc_events.csv` |
 | `scripts/Get-ThermalState.ps1` | Thermal and power facts for the Windows host or an Android device, as JSON, with a one-shot background load reading (top processes, known activities, disk, memory, pending reboot) |
 | `scripts/Get-EnvironmentFingerprint.ps1` | The environment fingerprint of the Windows host or an Android device, as flat JSON in the shared key scheme |

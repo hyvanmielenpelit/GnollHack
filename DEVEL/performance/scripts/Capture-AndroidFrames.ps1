@@ -24,9 +24,11 @@ times and jank types) and perfetto_app_slices.csv (the app's sections with their
 which the analyzer joins to the in-app frame timeline. Frame timeline data needs Android 12
 or later.
 
--Package defaults to the package attribute of the Android manifest
-(win\win32\xpl\GnollHackM\Platforms\Android\AndroidManifest.xml), and the script stops if
-that package has no running process on the device.
+-Package defaults to the normal build's package, com.soundmindentertainment.gnollhack, from
+the Android manifest (win\win32\xpl\GnollHackM\Platforms\Android\AndroidManifest.xml) and
+its AndroidManifestPlaceholders in GnollHackM.csproj; pass
+-Package com.soundmindentertainment.gnollhack.gcbenchmark for the GC benchmark build. The
+script stops if that package has no running process on the device.
 
 .EXAMPLE
 .\Capture-AndroidFrames.ps1 -Seconds 60 -OutDir run1 -Perfetto

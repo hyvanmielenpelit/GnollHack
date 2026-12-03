@@ -3601,19 +3601,23 @@ namespace GnollHackX
             FrameTimeProfiler.MarkGcAfter();
         }
 
-#if GC_BENCHMARK
-        /* Built with GnhGcBenchmark=true: runtime-default GC settings, and replays collect as live play does */
-        public const bool IsGcBenchmarkBuild = true;
-#else
-        public const bool IsGcBenchmarkBuild = false;
-#endif
+        /* Which forced collections an Android replay runs, from GNOLLHACK_REPLAY_COLLECTIONS when the app starts */
+        public static readonly GHReplayCollectionMode ReplayCollectionMode = GHReplayCollectionModes.Parse(
+            System.Environment.GetEnvironmentVariable(GHReplayCollectionModes.EnvironmentVariable));
+
+        /* True when an Android replay leaves out the collections the engine requests */
+        public static bool SkipsEngineReplayCollections
+        {
+            get { return IsAndroid && ReplayCollectionMode == GHReplayCollectionMode.None; }
+        }
 
         public static void CollectGarbagePlatformDependent()
         {
             /* During an Android replay the hide is automatic and the map keeps animating, and every
-               collection also runs a Java collection through the GC bridge, so none is forced there,
-               except in the GC benchmark build */
-            if (IsAndroid && !IsGcBenchmarkBuild && (CurrentGHGame?.PlayingReplay ?? false))
+               collection also runs a Java collection through the GC bridge, so none is forced there
+               unless ReplayCollectionMode is All */
+            if (IsAndroid && ReplayCollectionMode != GHReplayCollectionMode.All
+                && (CurrentGHGame?.PlayingReplay ?? false))
                 return;
 
             /* Full collections seem to be necessary on Windows to reduce stuttering after closing grids; Android full collections are too long; and iOS really does not either, so just collecting the nursery is fine there */

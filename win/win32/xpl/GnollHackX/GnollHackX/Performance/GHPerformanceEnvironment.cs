@@ -200,14 +200,14 @@ namespace GnollHackX.Performance
 #endif
             });
 #if ANDROID
-            AddIfMissing(fp, "code.replayCollections", () => GHApp.IsGcBenchmarkBuild ? "kept" : "skipped");
+            AddIfMissing(fp, "code.replayCollections", () => GHReplayCollectionModes.NameOf(GHApp.ReplayCollectionMode));
 #endif
 #endif
             AddIfMissing(fp, "toolchain.compiler",
                 () => GHApp.IsLLVM ? "LLVM" : GHApp.IsCoreCLR ? "Crossgen2" : GHApp.IsiOS ? "Clang" : GHApp.IsWindows ? "Standard" : "Mono AOT");
             AddIfMissing(fp, "toolchain.sdk", ReadBuildSdkVersion);
             AddIfMissing(fp, "toolchain.readyToRun", ReadReadyToRunMode);
-            AddIfMissing(fp, "toolchain.gcGen0", ReadGcGen0Settings);
+            AddIfMissing(fp, "toolchain.gcSettings", ReadGcSettings);
 #if GNH_MAUI
             AddIfMissing(fp, "toolchain.tieredPGO", () => ReadRuntimeProperty("System.Runtime.TieredPGO"));
             AddIfMissing(fp, "toolchain.tieredCompilation",
@@ -371,31 +371,32 @@ namespace GnollHackX.Performance
         }
 #endif
 
-        private static readonly string[] GcGen0EnvironmentVariables = { "DOTNET_GCgen0size", "DOTNET_GCGen0MaxBudget", "MONO_GC_PARAMS" };
 #if GNH_MAUI
-        private static readonly string[] GcGen0RuntimeProperties = { "System.GC.Gen0Size", "System.GC.Gen0MaxBudget" };
+        /* The System.GC options the .NET SDK writes from MSBuild properties, System.GC.ConserveMemory,
+           and the two gen0 options GnollHackM.csproj sets */
+        private static readonly string[] GcRuntimeProperties =
+        {
+            "System.GC.Server", "System.GC.Concurrent", "System.GC.RetainVM", "System.GC.DynamicAdaptationMode",
+            "System.GC.ConserveMemory", "System.GC.Gen0Size", "System.GC.Gen0MaxBudget"
+        };
 #endif
 
-        /* The gen0 settings this process started with, as name=value joined by "; ", or "default" when none is set */
-        private static string ReadGcGen0Settings()
+        /* The GC settings this process started with: its GC environment variables and, on MAUI, the
+           runtime properties of GcRuntimeProperties */
+        private static string ReadGcSettings()
         {
-            List<string> parts = new List<string>();
-            foreach (string name in GcGen0EnvironmentVariables)
-            {
-                string value = System.Environment.GetEnvironmentVariable(name);
-                if (!string.IsNullOrEmpty(value))
-                    parts.Add(name + "=" + value);
-            }
+            List<KeyValuePair<string, string>> environment = new List<KeyValuePair<string, string>>();
+            foreach (System.Collections.DictionaryEntry entry in System.Environment.GetEnvironmentVariables())
+                environment.Add(new KeyValuePair<string, string>(entry.Key as string, entry.Value as string));
+            List<KeyValuePair<string, string>> properties = new List<KeyValuePair<string, string>>();
 #if GNH_MAUI
-            foreach (string name in GcGen0RuntimeProperties)
+            foreach (string name in GcRuntimeProperties)
             {
                 object value = AppContext.GetData(name);
-                string text = value != null ? value.ToString() : null;
-                if (!string.IsNullOrEmpty(text))
-                    parts.Add(name + "=" + text);
+                properties.Add(new KeyValuePair<string, string>(name, value != null ? value.ToString() : null));
             }
 #endif
-            return parts.Count == 0 ? "default" : string.Join("; ", parts);
+            return GHEnvironmentFingerprint.FormatGcSettings(environment, !GHApp.IsCoreCLR, properties);
         }
 
         /* The key's assembly metadata of the first loaded GnollHack assembly that

@@ -107,9 +107,11 @@ function Get-PerformanceAndroidProcessId {
 }
 
 # Resolves the Android package and, unless -SkipRunningCheck, checks that it is running.
-# An empty -Package takes the package attribute of the Android manifest
-# (win\win32\xpl\GnollHackM\Platforms\Android\AndroidManifest.xml): the installed package
-# name is the manifest's, not the csproj ApplicationId. Logs the package and returns
+# An empty -Package takes the normal build's package: the package attribute of the Android
+# manifest (win\win32\xpl\GnollHackM\Platforms\Android\AndroidManifest.xml) or, when that
+# is a ${name} placeholder, the value GnollHackM.csproj gives it in the
+# AndroidManifestPlaceholders not conditioned on GnhGcBenchmark. The installed package name
+# is the manifest's, not the csproj ApplicationId. Logs the package and returns
 # { Package, ProcessId }; ProcessId is $null with -SkipRunningCheck. The running check
 # needs -Adb.
 function Resolve-PerformanceAndroidPackage {
@@ -128,6 +130,27 @@ function Resolve-PerformanceAndroidPackage {
         $Package = $manifestXml.DocumentElement.GetAttribute('package')
         if (-not $Package) {
             throw "-Package was not given and the root element of '$manifestPath' has no package attribute."
+        }
+        if ($Package -match '^\$\{(\w+)\}$') {
+            $placeholder = $Matches[1]
+            $csprojPath = Join-Path $PSScriptRoot '..\..\..\win\win32\xpl\GnollHackM\GnollHackM.csproj'
+            [xml] $csprojXml = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $csprojPath).ProviderPath)
+            $resolved = $null
+            foreach ($element in $csprojXml.GetElementsByTagName('AndroidManifestPlaceholders')) {
+                $condition = $element.ParentNode.GetAttribute('Condition')
+                if ($condition -match 'GnhGcBenchmark') { continue }
+                foreach ($entry in $element.InnerText.Split(';')) {
+                    $equals = $entry.IndexOf('=')
+                    if ($equals -gt 0 -and $entry.Substring(0, $equals).Trim() -eq $placeholder) {
+                        $resolved = $entry.Substring($equals + 1).Trim()
+                    }
+                }
+                break
+            }
+            if (-not $resolved) {
+                throw "-Package was not given and the manifest's package placeholder $placeholder has no value in '$csprojPath'."
+            }
+            $Package = $resolved
         }
     }
     Write-PerformanceLog ("Package: {0}" -f $Package)

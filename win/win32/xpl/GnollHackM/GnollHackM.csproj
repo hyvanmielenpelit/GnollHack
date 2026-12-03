@@ -159,19 +159,19 @@
   </PropertyGroup>
 
   <!-- GC benchmark build, Android Release only: dotnet publish -f net11.0-android -c Release -p:GnhGcBenchmark=true.
-       Runtime-default GC settings (EnvironmentGcBenchmark.txt), forced collections kept in replays (GC_BENCHMARK),
+       Runtime-default GC settings (EnvironmentGcBenchmark.txt, where GNOLLHACK_REPLAY_COLLECTIONS can also be set),
        and its own package, label, intermediate and output directories, so it installs beside the store app and
        never shares obj with a normal build. See DEVEL/performance/README.md. -->
   <PropertyGroup Condition="'$(GnhGcBenchmark)' == 'true' And $(TargetFramework.Contains('-android'))">
     <AndroidManifestPlaceholders>gnhPackage=com.soundmindentertainment.gnollhack.gcbenchmark;gnhLabel=GnollHack GC</AndroidManifestPlaceholders>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
-    <DefineConstants>$(DefineConstants);GC_BENCHMARK</DefineConstants>
     <IntermediateOutputPath>obj\GcBenchmark\$(Configuration)\</IntermediateOutputPath>
     <OutputPath>bin\GcBenchmark\$(Configuration)\</OutputPath>
   </PropertyGroup>
 
   <Target Name="GnhCheckGcBenchmark" BeforeTargets="BeforeBuild" Condition="'$(GnhGcBenchmark)' == 'true'">
     <Error Condition="!$(TargetFramework.Contains('-android'))" Text="GnhGcBenchmark=true builds Android only: pass -f net11.0-android." />
+    <Error Condition="'$(Configuration)' != 'Release'" Text="GnhGcBenchmark=true builds Release only: pass -c Release." />
     <Error Condition="'$(IsMonoRuntime)' == 'true'" Text="GnhGcBenchmark=true needs CoreCLR: on the Mono runtime the build keeps EnvironmentMono.txt and its nursery size." />
   </Target>
 
@@ -364,6 +364,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHRecordedFunctionCall.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHRecordedGameFile.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHReplayFiles.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHReplayCollectionMode.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHBonesFiles.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHRefList.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHResponse.cs" />
@@ -698,6 +699,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHRecordedFunctionCall.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHRecordedGameFile.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHReplayFiles.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHReplayCollectionMode.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHBonesFiles.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHRefList.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHResponse.cs" />

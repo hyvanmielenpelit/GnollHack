@@ -8,7 +8,8 @@ namespace GnollHackX.UnitTests
     /* Covers GHEnvironmentFingerprint: the category of a key, every change kind of Diff
        including the lazy-component and legacy rules, the attribution label, the
        one-setting check, pooling by common values, the legacy field mapping and its key
-       parity with a new capture, the short hash and the width of the report lines. */
+       parity with a new capture, the short hash, the width of the report lines and the GC
+       settings value. */
     public class GHEnvironmentFingerprintTests
     {
         private static void AssertNoLineExceedsMaxWidth(string report)
@@ -475,6 +476,55 @@ namespace GnollHackX.UnitTests
             Assert.Contains(" -> ", lines[0]);
             Assert.StartsWith("  toolchain.sdk: 1.0 -> bbb", lines[1]);
             Assert.EndsWith(" -> 2.0", lines[2]);
+        }
+
+        private static KeyValuePair<string, string> Setting(string name, string value)
+        {
+            return new KeyValuePair<string, string>(name, value);
+        }
+
+        [Fact]
+        public void FormatGcSettings_NoGcSetting_IsDefault()
+        {
+            KeyValuePair<string, string>[] environment = { Setting("PATH", "/bin"), Setting("DOTNET_TieredPGO", "0") };
+            Assert.Equal("default", GHEnvironmentFingerprint.FormatGcSettings(environment, false, null));
+            Assert.Equal("default", GHEnvironmentFingerprint.FormatGcSettings(null, true, null));
+        }
+
+        [Fact]
+        public void FormatGcSettings_TakesGcVariablesIgnoringCase_InOrdinalOrder()
+        {
+            KeyValuePair<string, string>[] environment =
+            {
+                Setting("DOTNET_gcConcurrent", "0"), Setting("DOTNET_GCgen0size", "0x8000000"),
+                Setting("COMPlus_GCgen1size", "0x100000"), Setting("DOTNET_GCGen0MaxBudget", "0x8000000"),
+                Setting("SENTRY_ENVIRONMENT", "x")
+            };
+            Assert.Equal(
+                "COMPlus_GCgen1size=0x100000; DOTNET_GCGen0MaxBudget=0x8000000; DOTNET_GCgen0size=0x8000000; DOTNET_gcConcurrent=0",
+                GHEnvironmentFingerprint.FormatGcSettings(environment, false, null));
+        }
+
+        [Fact]
+        public void FormatGcSettings_MonoVariablesOnlyOnMono()
+        {
+            KeyValuePair<string, string>[] environment = { Setting("MONO_GC_PARAMS", "major=marksweep-conc") };
+            Assert.Equal("default", GHEnvironmentFingerprint.FormatGcSettings(environment, false, null));
+            Assert.Equal("MONO_GC_PARAMS=major=marksweep-conc",
+                GHEnvironmentFingerprint.FormatGcSettings(environment, true, null));
+        }
+
+        [Fact]
+        public void FormatGcSettings_AddsPropertiesAndSkipsEmptyEntries()
+        {
+            KeyValuePair<string, string>[] environment = { Setting("DOTNET_GCgen0size", ""), Setting(null, "1") };
+            KeyValuePair<string, string>[] properties =
+            {
+                Setting("System.GC.Gen0Size", "32000000"), Setting("System.GC.Server", null),
+                Setting("System.GC.Gen0MaxBudget", "32000000")
+            };
+            Assert.Equal("System.GC.Gen0MaxBudget=32000000; System.GC.Gen0Size=32000000",
+                GHEnvironmentFingerprint.FormatGcSettings(environment, false, properties));
         }
     }
 }

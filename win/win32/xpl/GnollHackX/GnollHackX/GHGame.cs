@@ -3783,12 +3783,14 @@ namespace GnollHackX
                         case 0:
                             GHApp.IsCriticalClearCachesAndMemoryOk = true;
                             GHApp.IsCompleteClearCachesAndMemoryOk = true;
-                            GHApp.CollectGarbage(); /* Collect all, may take a lot of time */
+                            if (!(PlayingReplay && GHApp.SkipsEngineReplayCollections))
+                                GHApp.CollectGarbage(); /* Collect all, may take a lot of time */
                             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.LevelChange);
                             break;
                         case 1:
                             //GC.Collect(cmd_param2); /* Collect only from 0 up to the specified generation, 0 = only nursery */
-                            GHApp.CollectNursery();
+                            if (!(PlayingReplay && GHApp.SkipsEngineReplayCollections))
+                                GHApp.CollectNursery();
                             break;
                     }
                     break;
