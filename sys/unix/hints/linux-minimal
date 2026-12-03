@@ -13,7 +13,7 @@ SHELLDIR=$(PREFIX)/games
 INSTDIR=$(HACKDIR)
 VARDIR=$(HACKDIR)
 
-CFLAGS=-g -I../include
+CFLAGS=-g -I../include -std=gnu17
 
 LINK=$(CC)
 LFLAGS=-no-pie
