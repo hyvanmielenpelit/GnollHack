@@ -172,7 +172,7 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-11-15
+- Last checked: 2026-12-03
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs` (`GHConstants.MaxMetalGPUCacheSize`); `win/win32/xpl/GnollHackX/GnollHackX/Controls/SwitchableCanvasView.xaml.cs` (`SwitchableCanvasView.SetContextResourceCacheLimit`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.ComputeGPUCacheLimits`)
 - Remove when: Skia, through a SkiaSharp release GnollHack adopts, uploads only the drawn subsets of a large raster image regardless of the cache limit, or exposes a way to force that, and Verify removal passes.
 - Related: WA-SKIASHARP-0003
@@ -199,6 +199,7 @@ Then:
 Checks:
 - 2026-10-23 | SkiaSharp 4.153.1 | unverified | No upstream report; Skia's tiling heuristic not re-read.
 - 2026-11-15 | SkiaSharp 4.156.1 | still-needed | Not re-tested on a device. TiledTextureUtils at Skia d1717dc22e (4.156.0) still uploads an image whole when its bytes are below half the cache limit (`bmpSize < cacheSize / 2`); 4.156.1's Skia (712ea09715) leaves the file unchanged.
+- 2026-12-03 | SkiaSharp 4.159.0 | still-needed | Not re-tested on a device. TiledTextureUtils is unchanged between 4.158.0's Skia (b4574ecb9b) and 4.159.0's (b2cfee470d, m159), and still has `bmpSize < cacheSize / 2`.
 
 ## WA-SKIASHARP-0006: ClipRect sometimes malfunctions on iOS SKGLView
 
@@ -317,7 +318,7 @@ Checks:
 - Upstream status when added: reported
 - Upstream status: released
 - Fixed upstream in: HarfBuzzSharp.NativeAssets.Linux 14.4.0.100 (SkiaSharp 4.156.0), https://github.com/mono/SkiaSharp/pull/5352
-- Last checked: 2026-11-27
+- Last checked: 2026-12-03
 - Code: `win/win32/xpl/GnollHackM/Platforms/Avalonia/AvaloniaDesktopProgram.cs` (`AvaloniaDesktopProgram.Main`); `win/win32/xpl/GnollHackM/Platforms/Avalonia/AvaloniaDesktopProgram.cs` (`AvaloniaDesktopProgram.PreloadHarfBuzzSharp`)
 - Remove when: GnollHack uses a SkiaSharp and HarfBuzzSharp release containing PR 5352, and Verify removal passes.
 
@@ -345,6 +346,7 @@ Checks:
 - 2026-11-11 | SkiaSharp.NativeAssets.Linux 4.156.0, HarfBuzzSharp.NativeAssets.Linux 14.2.1.102 | still-needed | v4.156.0 contains PR 5352 (`-Wl,-Bsymbolic-functions` on libHarfBuzzSharp), which ships in HarfBuzzSharp.NativeAssets.Linux 14.4.0.100, not in a SkiaSharp package. GnollHack has no HarfBuzzSharp reference of its own, and Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 brings in 14.2.1.102, which lacks the fix.
 - 2026-11-15 | SkiaSharp.NativeAssets.Linux 4.156.1, HarfBuzzSharp.NativeAssets.Linux 14.2.1.102 | still-needed | HarfBuzzSharp.NativeAssets.Linux 14.4.0.101 (SkiaSharp 4.156.1) also contains the fix. Adopting it needs explicit `HarfBuzzSharp` and `HarfBuzzSharp.NativeAssets.Linux` references under `GnhAvalonia`, then Verify removal.
 - 2026-11-27 | SkiaSharp.NativeAssets.Linux 4.158.0, HarfBuzzSharp.NativeAssets.Linux 14.2.1.102 | still-needed | HarfBuzzSharp.NativeAssets.Linux 15.0.0 (SkiaSharp 4.158.0) keeps `-Wl,-Bsymbolic-functions` in native/linux/build.cake. No SkiaSharp 4.158.0 package depends on HarfBuzzSharp, so Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 still brings in 14.2.1.102.
+- 2026-12-03 | SkiaSharp.NativeAssets.Linux 4.159.0, HarfBuzzSharp.NativeAssets.Linux 14.2.1.102 | still-needed | HarfBuzzSharp.NativeAssets.Linux 15.0.0.100 (SkiaSharp 4.159.0) keeps `-Wl,-Bsymbolic-functions` in native/linux/build.cake, and SkiaSharp.NativeAssets.Linux 4.159.0 still has no HarfBuzzSharp dependency, so Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 still brings in 14.2.1.102.
 
 ## WA-SKIASHARP-0010: Android touch cancel reaches only one pointer
 
@@ -394,7 +396,7 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-11-15
+- Last checked: 2026-12-03
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/Gamepad/GHGamepadFocusGlow.cs` (`GHGamepadFocusGlow.DrawRowGlow`)
 - Remove when: the SkiaSharp release GnollHack uses draws nothing inside the shape with `SKBlurStyle.Outer` on a rounded rectangle, and Verify removal passes.
 
@@ -424,6 +426,7 @@ Checks:
 - 2026-11-09 | SkiaSharp 4.155.0 | still-needed | Verify removal's scratch app on a raster surface: interior alpha non-zero at all four sizes. Skia m155's blur code has only an std::array rewrite.
 - 2026-11-11 | SkiaSharp 4.156.0 | still-needed | Verify removal's scratch app on a raster surface: interior alpha non-zero at all four sizes.
 - 2026-11-15 | SkiaSharp 4.156.1 | still-needed | Same scratch app result with 4.156.1's native library. Its Skia update fixes Ganesh rounded-rectangle geometry only for transformed shapes on GPU surfaces, and leaves the blur code unchanged.
+- 2026-12-03 | SkiaSharp 4.159.0 | still-needed | Verify removal's scratch app on a raster surface with native 159.0: interior alpha non-zero at all four sizes, up to 255. Skia m159's SkRRect tolerance removal and CPU blur opacity fix (SkBlurEngine) do not change it.
 
 ## WA-SKIASHARP-0012: SKSwapChainPanel cannot choose its Direct3D adapter
 
@@ -437,7 +440,7 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-12-01
+- Last checked: 2026-12-03
 - Code: `win/win32/xpl/GnollHackM/Platforms/Windows/GHAngleAdapterSelection.cs` (`GHAngleAdapterSelection`); `win/win32/xpl/GnollHackM/Platforms/Windows/WindowsSKGLViewHandler.cs` (`WindowsSKGLViewHandler.CreatePlatformView`); `win/win32/xpl/GnollHackM/App.xaml.cs` (`App`)
 - Remove when: SkiaSharp.Views.WinUI lets the app choose the adapter of `SKSwapChainPanel`, the developer modes (`GNOLLHACK_WIN_GPU=dedicated` and `integrated`) choose it through that option, and Verify removal passes.
 
@@ -499,3 +502,4 @@ Checks:
 - 2026-11-11 | SkiaSharp.Views.Maui.Core 4.156.0 | still-needed | No adapter option at v4.156.0, and the display attribute lists are unchanged. ANGLE moved to chromium/8118 (d39da9a2ab). Run against 4.156.0's libEGL.dll and libGLESv2.dll, the probe got the display pre-initialized with the LUID of the Intel UHD, the RTX 3050 Ti or WARP back from SkiaSharp's call, on that adapter. 4.155.0's DLLs, as a control, gave the same result.
 - 2026-11-15 | SkiaSharp.Views.Maui.Core 4.156.1 | still-needed | No managed change at v4.156.1. ANGLE is still chromium/8118 (d39da9a2ab), with rebuilt DLLs; the probe gave the same result on all three adapters.
 - 2026-12-01 | SkiaSharp.Views.Maui.Core 4.158.0 | still-needed | Auto mode no longer pre-initializes: forcing the discrete adapter by LUID without Windows' High performance setting dropped frames after the present on a hybrid laptop. The developer modes still use the workaround.
+- 2026-12-03 | SkiaSharp.Views.Maui.Core 4.159.0 | still-needed | No adapter option at v4.159.0; the only managed MAUI view change is SKGLView's Window binding, and GlesContext is unchanged. ANGLE is still chromium/8118 (d39da9a2ab). The probe was not re-run.
