@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="com.soundmindentertainment.gnollhack">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="${gnhPackage}">
+	<!-- package and android:label are AndroidManifestPlaceholders, set in GnollHackM.csproj -->
 	<!-- allowBackup stays on so game settings and progress are backed up. The backup
 	     rules exclude only the secure credential store; see the two files under
 	     Resources/xml for the reasoning. -->
-	<application android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" tools:targetApi="31" android:icon="@mipmap/appicon" android:supportsRtl="true" android:label="GnollHack">
+	<application android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" tools:targetApi="31" android:icon="@mipmap/appicon" android:supportsRtl="true" android:label="${gnhLabel}">
 		<!-- WORKAROUND(WA-SENTRY-0010): Sentry's Android ANR events omit the ApplicationExitInfo description -->
 		<meta-data android:name="io.sentry.anr.attach-thread-dumps" android:value="true" />
 	</application>

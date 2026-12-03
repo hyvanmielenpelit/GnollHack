@@ -199,11 +199,15 @@ namespace GnollHackX.Performance
                 return GHApp.UseSurfaceView ? "SurfaceView" : "TextureView";
 #endif
             });
+#if ANDROID
+            AddIfMissing(fp, "code.replayCollections", () => GHApp.IsGcBenchmarkBuild ? "kept" : "skipped");
+#endif
 #endif
             AddIfMissing(fp, "toolchain.compiler",
                 () => GHApp.IsLLVM ? "LLVM" : GHApp.IsCoreCLR ? "Crossgen2" : GHApp.IsiOS ? "Clang" : GHApp.IsWindows ? "Standard" : "Mono AOT");
             AddIfMissing(fp, "toolchain.sdk", ReadBuildSdkVersion);
             AddIfMissing(fp, "toolchain.readyToRun", ReadReadyToRunMode);
+            AddIfMissing(fp, "toolchain.gcGen0", ReadGcGen0Settings);
 #if GNH_MAUI
             AddIfMissing(fp, "toolchain.tieredPGO", () => ReadRuntimeProperty("System.Runtime.TieredPGO"));
             AddIfMissing(fp, "toolchain.tieredCompilation",
@@ -366,6 +370,33 @@ namespace GnollHackX.Performance
             return string.IsNullOrEmpty(text) ? "default" : text;
         }
 #endif
+
+        private static readonly string[] GcGen0EnvironmentVariables = { "DOTNET_GCgen0size", "DOTNET_GCGen0MaxBudget", "MONO_GC_PARAMS" };
+#if GNH_MAUI
+        private static readonly string[] GcGen0RuntimeProperties = { "System.GC.Gen0Size", "System.GC.Gen0MaxBudget" };
+#endif
+
+        /* The gen0 settings this process started with, as name=value joined by "; ", or "default" when none is set */
+        private static string ReadGcGen0Settings()
+        {
+            List<string> parts = new List<string>();
+            foreach (string name in GcGen0EnvironmentVariables)
+            {
+                string value = System.Environment.GetEnvironmentVariable(name);
+                if (!string.IsNullOrEmpty(value))
+                    parts.Add(name + "=" + value);
+            }
+#if GNH_MAUI
+            foreach (string name in GcGen0RuntimeProperties)
+            {
+                object value = AppContext.GetData(name);
+                string text = value != null ? value.ToString() : null;
+                if (!string.IsNullOrEmpty(text))
+                    parts.Add(name + "=" + text);
+            }
+#endif
+            return parts.Count == 0 ? "default" : string.Join("; ", parts);
+        }
 
         /* The key's assembly metadata of the first loaded GnollHack assembly that
            carries it, or null. */

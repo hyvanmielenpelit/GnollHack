@@ -512,8 +512,8 @@ at the start and end of every batch.
 | Category | Keys | Notes |
 |----------|------|-------|
 | `meta` | `meta.fingerprintVersion` (`1`), `meta.capturedUtc` | Never diffed |
-| `code` | `code.appVersion`, `code.gitCommit`, `code.buildConfiguration`, `code.portVersion`, `code.portBuild`, `code.renderSubscription`; Windows: `code.assemblyMvid` (the first 12 hex characters of the app assembly's module version id, which changes whenever the compiled code does); Android: `code.mapSurface` | In-app |
-| `toolchain` | `toolchain.runtime`, `toolchain.framework`, `toolchain.compiler`, `toolchain.sdk` (the build's SDK, assembly metadata `GHBuildSdkVersion`), `toolchain.packaging`; `toolchain.readyToRun` (assembly metadata `GHReadyToRunMode` on Android; elsewhere `Full` or `None` from the PE header of the app assembly in the application folder, absent in a single-file bundle such as the macOS app); MAUI: `toolchain.tieredPGO` and `toolchain.tieredCompilation` (the `System.Runtime.TieredPGO` and `System.Runtime.TieredCompilation` runtime properties, `default` when not set); script: `toolchain.dotnetSdk` (the host's `dotnet --version` in `GnollHackTests`) | |
+| `code` | `code.appVersion`, `code.gitCommit`, `code.buildConfiguration`, `code.portVersion`, `code.portBuild`, `code.renderSubscription`; Windows: `code.assemblyMvid` (the first 12 hex characters of the app assembly's module version id, which changes whenever the compiled code does); Android: `code.mapSurface`, `code.replayCollections` | In-app |
+| `toolchain` | `toolchain.runtime`, `toolchain.framework`, `toolchain.compiler`, `toolchain.sdk` (the build's SDK, assembly metadata `GHBuildSdkVersion`), `toolchain.packaging`; `toolchain.gcGen0` (the gen0 GC settings the process started with: `DOTNET_GCgen0size`, `DOTNET_GCGen0MaxBudget` and `MONO_GC_PARAMS` from the environment and, MAUI only, the `System.GC.Gen0Size` and `System.GC.Gen0MaxBudget` runtime properties, as `name=value` joined by `; `, or `default`); `toolchain.readyToRun` (assembly metadata `GHReadyToRunMode` on Android; elsewhere `Full` or `None` from the PE header of the app assembly in the application folder, absent in a single-file bundle such as the macOS app); MAUI: `toolchain.tieredPGO` and `toolchain.tieredCompilation` (the `System.Runtime.TieredPGO` and `System.Runtime.TieredCompilation` runtime properties, `default` when not set); script: `toolchain.dotnetSdk` (the host's `dotnet --version` in `GnollHackTests`) | |
 | `component` | `component.<assembly name>` for every loaded assembly except those starting with `System`, `mscorlib`, `netstandard`, `Microsoft.CSharp`, `Microsoft.VisualBasic`, `Microsoft.Win32` or `GnollHack`; `component.native.skia`, `component.native.fmod`; Windows: `component.windowsAppSdk`, `component.winui` | In-app; e.g. `component.SkiaSharp`, `component.Microsoft.Maui.Controls` |
 | `os` | `os.platform`, `os.version`, `os.build` (Windows `26200.6584`), `os.displayVersion`, `os.edition`, `os.pendingReboot`; Android: `os.securityPatch`, `os.fingerprint`; script, Windows: `os.latestHotfix` | |
 | `driver` | `driver.gpu<N>.version`, `driver.gpu<N>.date` (Windows, `<N>` 0-based in WMI order); script, Android: `driver.gles` | |
@@ -551,6 +551,10 @@ On iOS `code.mapSurface` is `Metal` when the running game's canvases were built 
 Metal Rendering setting (`UseMetal`, default from `GHConstants.DefaultUseMetalRendering`),
 and `GL` (OpenGL ES) otherwise. It is likewise chosen per game. `settings.gpuBackend`
 reports the Skia backend of the map canvas independently, as `Metal` or `OpenGL`.
+
+`code.replayCollections` is `skipped` when Android replays skip the collections the game
+forces as an overlay closes (`GHApp.CollectGarbagePlatformDependent`), and `kept` in the
+[GC benchmark build](#gc-benchmark-build-android).
 
 A suite's starting fingerprint is taken when its first window ends, warm-up or run 1; the
 one written when the suite is created is provisional until then. By that point the game
@@ -1057,6 +1061,44 @@ abort stay out through the `excludedReason` of the record's `suite` object, and 
 go through the analyzer's own exclusion rules (`--include-excluded` brings excluded runs in).
 `compare` does not check the comparability key; it refuses runs whose refresh or target
 period differ (protocol rule 10).
+
+### GC benchmark build (Android)
+
+The GC benchmark build is an Android Release APK for measuring the .NET garbage collector
+with the suite. The normal build hides most collections from such a measurement: its
+`EnvironmentCoreCLR.txt` gives gen0 a 128 MiB budget, and its replays skip the collection
+the game forces as an overlay closes. Build it from `win\win32\xpl\GnollHackM`, after
+`dotnet restore GnollHackM.csproj`:
+
+```powershell
+dotnet publish GnollHackM.csproj -f net11.0-android -c Release -p:GnhGcBenchmark=true -p:GnhSentryUpload=false -o <folder>
+```
+
+The APK to install is `<folder>\com.soundmindentertainment.gnollhack.gcbenchmark-Signed.apk`,
+signed with the machine's Android debug key; install it with `adb install -r <apk>`. It
+needs the same native libraries, game data, banks and tile sets as any Android Release
+build.
+
+| | Normal build | GC benchmark build |
+|-|--------------|--------------------|
+| Package and launcher label | `com.soundmindentertainment.gnollhack`, GnollHack | `com.soundmindentertainment.gnollhack.gcbenchmark`, GnollHack GC |
+| GC environment | `EnvironmentCoreCLR.txt`: `DOTNET_GCgen0size` and `DOTNET_GCGen0MaxBudget` | `EnvironmentGcBenchmark.txt`: no GC variable, the runtime's defaults |
+| Collections forced as an overlay closes, in replays | Skipped (`code.replayCollections` = `skipped`) | Kept, as in live play (`kept`) |
+| Sentry environment | `production-maui-android` | `gcbenchmark-maui-android` |
+| Package format | Android App Bundle | APK, with the banks and tile sets embedded |
+| Intermediate and output directories | `obj\Release\`, `bin\Release\` | `obj\GcBenchmark\Release\`, `bin\GcBenchmark\Release\` |
+
+The map surface is still chosen at run time with **Settings > System > Direct GL Draw**: on
+for `SurfaceView`, off for `TextureView`. It is read when a game page opens and recorded as
+`code.mapSurface`.
+
+The benchmark app's data is separate from the store app's, so replays are imported again
+with **About > Manage Files > Import Replays**. `toolchain.gcGen0` and
+`code.replayCollections` tell the two builds' run records apart, but the default arm label
+is the same for both: give each build its own label in the suite setup when comparing them.
+
+The build refuses targets other than Android, and the Mono runtime, whose environment file
+keeps its own nursery size.
 
 ## Running a batch
 

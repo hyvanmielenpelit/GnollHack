@@ -154,7 +154,26 @@
     <!--<AndroidEnableProfiler>true</AndroidEnableProfiler>-->
     <!-- WORKAROUND(WA-BUILD-0007): Visual Studio deploys a stale Android build -->
     <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+    <!-- Fill the manifest's package and android:label -->
+    <AndroidManifestPlaceholders>gnhPackage=com.soundmindentertainment.gnollhack;gnhLabel=GnollHack</AndroidManifestPlaceholders>
   </PropertyGroup>
+
+  <!-- GC benchmark build, Android Release only: dotnet publish -f net11.0-android -c Release -p:GnhGcBenchmark=true.
+       Runtime-default GC settings (EnvironmentGcBenchmark.txt), forced collections kept in replays (GC_BENCHMARK),
+       and its own package, label, intermediate and output directories, so it installs beside the store app and
+       never shares obj with a normal build. See DEVEL/performance/README.md. -->
+  <PropertyGroup Condition="'$(GnhGcBenchmark)' == 'true' And $(TargetFramework.Contains('-android'))">
+    <AndroidManifestPlaceholders>gnhPackage=com.soundmindentertainment.gnollhack.gcbenchmark;gnhLabel=GnollHack GC</AndroidManifestPlaceholders>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <DefineConstants>$(DefineConstants);GC_BENCHMARK</DefineConstants>
+    <IntermediateOutputPath>obj\GcBenchmark\$(Configuration)\</IntermediateOutputPath>
+    <OutputPath>bin\GcBenchmark\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+
+  <Target Name="GnhCheckGcBenchmark" BeforeTargets="BeforeBuild" Condition="'$(GnhGcBenchmark)' == 'true'">
+    <Error Condition="!$(TargetFramework.Contains('-android'))" Text="GnhGcBenchmark=true builds Android only: pass -f net11.0-android." />
+    <Error Condition="'$(IsMonoRuntime)' == 'true'" Text="GnhGcBenchmark=true needs CoreCLR: on the Mono runtime the build keeps EnvironmentMono.txt and its nursery size." />
+  </Target>
 
   <PropertyGroup Condition="$(TargetFramework.Contains('-ios'))">
     <MtouchExtraArgs Condition="'$(IsMonoRuntime)' == 'true'">--setenv=MONO_GC_PARAMS=nursery-size=16m</MtouchExtraArgs>
@@ -563,6 +582,7 @@
     <None Remove="Assets\UI\zoom.png" />
     <None Remove="Platforms\Android\EnvironmentMono.txt" />
     <None Remove="Platforms\Android\EnvironmentCoreCLR.txt" />
+    <None Remove="Platforms\Android\EnvironmentGcBenchmark.txt" />
     <None Remove="Platforms\Android\libs\x86_64\libc++_shared.so" />
     <None Remove="Platforms\Android\libs\x86_64\libfmod.so" />
     <None Remove="Platforms\Android\libs\x86_64\libfmodstudio.so" />
@@ -1253,8 +1273,12 @@
     <AndroidEnvironment Include="Platforms\Android\EnvironmentMono.txt" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(IsMonoRuntime)' != 'true'">
+  <ItemGroup Condition="'$(IsMonoRuntime)' != 'true' And '$(GnhGcBenchmark)' != 'true'">
     <AndroidEnvironment Include="Platforms\Android\EnvironmentCoreCLR.txt" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IsMonoRuntime)' != 'true' And '$(GnhGcBenchmark)' == 'true'">
+    <AndroidEnvironment Include="Platforms\Android\EnvironmentGcBenchmark.txt" />
   </ItemGroup>
 
   <ItemGroup>

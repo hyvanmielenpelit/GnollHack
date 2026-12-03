@@ -1,0 +1,3 @@
+# Environment of the GC benchmark build (GnhGcBenchmark=true). It sets no GC variable, so the
+# runtime's default GC settings apply; compare EnvironmentCoreCLR.txt, which the normal build uses.
+SENTRY_ENVIRONMENT=gcbenchmark-maui-android
