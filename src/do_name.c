@@ -100,12 +100,12 @@ getpos_sethilite(void (*gp_hilitef)(int), int (*gp_getinvalidf)(int, int))
 }
 
 void
-getpos_set_targeting_area(int shape, int radius, int kind, int flags)
+getpos_set_targeting_area(int shape, int radius, int kind, int gpaflags)
 {
     getpos_area_shape = shape;
     getpos_area_radius = radius;
     getpos_area_kind = kind;
-    getpos_area_flags = flags;
+    getpos_area_flags = gpaflags;
 }
 
 static boolean
