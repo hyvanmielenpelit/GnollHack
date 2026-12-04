@@ -1829,6 +1829,53 @@ display_stinking_cloud_positions(int state)
     }
 }
 
+/* Spell whose range get_invalid_targeted_position() checks */
+static int targeted_position_otyp = STRANGE_OBJECT;
+
+void
+set_targeted_position_range(int otyp)
+{
+    targeted_position_otyp = otyp;
+}
+
+int
+get_invalid_targeted_position(int x, int y)
+{
+    return get_valid_targeted_position(x, y, targeted_position_otyp) ? 0 : 1;
+}
+
+void
+display_targeted_positions(int state)
+{
+    if (state == 0)
+    {
+        tmp_at(DISP_BEAM, cmap_to_glyph(S_goodpos));
+    }
+    else if (state == 1)
+    {
+        int x, y, dx, dy;
+        int dist = 0;
+
+        if (targeted_position_otyp > STRANGE_OBJECT && targeted_position_otyp < NUM_OBJECTS)
+            dist = (int)objects[targeted_position_otyp].oc_spell_range;
+
+        for (dx = -dist; dx <= dist; dx++)
+        {
+            for (dy = -dist; dy <= dist; dy++)
+            {
+                x = u.ux + dx;
+                y = u.uy + dy;
+                if (!get_invalid_targeted_position(x, y))
+                    tmp_at(x, y);
+            }
+        }
+    }
+    else
+    {
+        tmp_at(DISP_END, 0);
+    }
+}
+
 /*
  * Parameters:
  *   sobj: scroll, or fake spellbook object for scroll-like spell
@@ -2506,6 +2553,11 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
                 int trycnt = 0;
                 while (trycnt < 10)
                 {
+                    set_targeted_position_range(otyp);
+                    getpos_sethilite(display_targeted_positions, get_invalid_targeted_position);
+                    getpos_set_targeting_area(TARGETING_AREA_SQUARE, bd, TARGETING_AREA_KIND_CHARM,
+                        trycnt >= TARGETING_FALLBACK_TRYCNT ? TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO
+                            : TARGETING_AREA_FLAGS_NONE);
                     if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0)
                     {
                         if (!is_serviced_spell)
@@ -2517,7 +2569,7 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
                     {
                         play_sfx_sound(SFX_GENERAL_NOT_AT_RIGHT_LOCATION);
                         pline_ex(ATR_NONE, CLR_MSG_FAIL, "Not a valid target position.");
-                        if (trycnt > 4)
+                        if (trycnt >= TARGETING_FALLBACK_TRYCNT)
                         {
                             cc.x = u.ux;
                             cc.y = u.uy;
@@ -3233,6 +3285,8 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
                 set_stinking_cloud_target_range(otyp);
                 getpos_sethilite(display_stinking_cloud_positions,
                                  get_invalid_stinking_cloud_pos);
+                getpos_set_targeting_area(TARGETING_AREA_SQUARE, 1, TARGETING_AREA_KIND_HARMFUL,
+                    TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO);
                 if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0)
                 {
                     if (!is_serviced_spell)
@@ -3359,7 +3413,11 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
         int trycnt = 0;
         while (trycnt < 10)
         {
-
+            set_targeted_position_range(otyp);
+            getpos_sethilite(display_targeted_positions, get_invalid_targeted_position);
+            getpos_set_targeting_area(TARGETING_AREA_SQUARE, 1, TARGETING_AREA_KIND_HARMFUL,
+                trycnt >= TARGETING_FALLBACK_TRYCNT ? TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO
+                    : TARGETING_AREA_FLAGS_NONE);
             if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0) 
             {
                 if (!is_serviced_spell)
@@ -3370,7 +3428,7 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
             {
                 play_sfx_sound(SFX_GENERAL_NOT_AT_RIGHT_LOCATION);
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "Not a valid target position.");
-                if (trycnt > 4)
+                if (trycnt >= TARGETING_FALLBACK_TRYCNT)
                 {
                     cc.x = u.ux;
                     cc.y = u.uy;
@@ -3408,7 +3466,11 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
 
         while (trycnt < 10)
         {
-
+            set_targeted_position_range(otyp);
+            getpos_sethilite(display_targeted_positions, get_invalid_targeted_position);
+            getpos_set_targeting_area(TARGETING_AREA_SQUARE, 1, TARGETING_AREA_KIND_HARMFUL,
+                trycnt >= TARGETING_FALLBACK_TRYCNT ? TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO
+                    : TARGETING_AREA_FLAGS_NONE);
             if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0) 
             {
                 if (!is_serviced_spell)
@@ -3419,7 +3481,7 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
             {
                 play_sfx_sound(SFX_GENERAL_NOT_AT_RIGHT_LOCATION);
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "Not a valid target position.");
-                if (trycnt > 4)
+                if (trycnt >= TARGETING_FALLBACK_TRYCNT)
                 {
                     cc.x = u.ux;
                     cc.y = u.uy;
@@ -3457,9 +3519,14 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
               already_known ? "stinking " : "");
         cc.x = u.ux;
         cc.y = u.uy;
+        int bcs = bcsign(sobj);
+        int previewbcs = is_obj_bknown(sobj) ? bcs : 0; /* An unknown status previews as uncursed */
         set_stinking_cloud_target_range(otyp);
         getpos_sethilite(display_stinking_cloud_positions,
                          get_invalid_stinking_cloud_pos);
+        /* create_gas_cloud(..., 3 + bcs, ...) covers |dx| + |dy| <= (3 + bcs) - 1 */
+        getpos_set_targeting_area(TARGETING_AREA_DIAMOND, 2 + previewbcs, TARGETING_AREA_KIND_HARMFUL,
+            TARGETING_AREA_FLAGS_GAS_CLOUD);
         if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0) 
         {
             if (!is_serviced_spell)
@@ -3471,7 +3538,6 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
         u.dx = cc.x - u.ux;
         update_u_facing(TRUE);
         u.dx = 0;
-        int bcs = bcsign(sobj);
         (void) create_gas_cloud(cc.x, cc.y, REGION_POISON_GAS, 3 + bcs,
             objects[otyp].oc_spell_dur_dice, objects[otyp].oc_spell_dur_diesize,
             objects[otyp].oc_spell_dur_plus + objects[otyp].oc_spell_dur_buc_plus * bcs,
@@ -4956,5 +5022,6 @@ reset_read(void)
 {
     memset((genericptr_t)&gremlins, 0, sizeof(gremlins));
     stinking_cloud_target_range = STINKING_CLOUD_DEFAULT_RANGE;
+    targeted_position_otyp = STRANGE_OBJECT;
 }
 /*read.c*/

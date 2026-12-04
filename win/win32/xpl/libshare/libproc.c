@@ -1691,9 +1691,9 @@ lib_display_gui_effect(int style, int subtype, int x, int y, int x2, int y2, uin
 }
 
 void
-lib_update_cursor(int style, int force_paint, int show_on_u)
+lib_update_cursor(int style, int cursor_flags, int show_on_u)
 {
-    lib_callbacks.callback_update_cursor(style, force_paint, show_on_u);
+    lib_callbacks.callback_update_cursor(style, cursor_flags, show_on_u);
 }
 
 int

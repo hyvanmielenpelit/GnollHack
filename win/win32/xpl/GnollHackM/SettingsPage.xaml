@@ -784,6 +784,14 @@
                                 <Switch Grid.Column="1" x:Name="GetPositionArrowsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Hover in Get Position"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="HoverInGetPositionSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Auto-Dig"
                                     FontFamily="Underwood" TextColor="Black"
                                     FontSize="15"

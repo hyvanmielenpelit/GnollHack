@@ -326,6 +326,7 @@ namespace GnollHackX
             AutoUploadReplays = Preferences.Get("AutoUploadReplays", false);
             UseGZipForReplays = Preferences.Get("UseGZipForReplays", GHConstants.GZipIsDefaultReplayCompression);
             OkOnDoubleClick = Preferences.Get("OkOnDoubleClick", IsDesktop);
+            HoverInGetPosition = Preferences.Get("HoverInGetPosition", IsDesktop);
             GetPositionArrows = Preferences.Get("GetPositionArrows", false);
             LastUsedPlayerName = Preferences.Get("LastUsedPlayerName", "");
             LastUsedTournamentPlayerName = Preferences.Get("LastUsedTournamentPlayerName", "");
@@ -8250,6 +8251,7 @@ namespace GnollHackX
 
         private static int _emptyWishIsNothing = 0;
         private static int _okOnDoubleClick = 0;
+        private static int _hoverInGetPosition = 0;
         private static int _getPositionArrows = 0;
         private static int _characterClickAction = 0;
         private static int _diceAsRanges = 0;
@@ -8266,6 +8268,8 @@ namespace GnollHackX
 
         public static bool EmptyWishIsNothing { get { return Interlocked.CompareExchange(ref _emptyWishIsNothing, 0, 0) != 0; } set { Interlocked.Exchange(ref _emptyWishIsNothing, value ? 1 : 0); } }
         public static bool OkOnDoubleClick { get { return Interlocked.CompareExchange(ref _okOnDoubleClick, 0, 0) != 0; } set { Interlocked.Exchange(ref _okOnDoubleClick, value ? 1 : 0); } }
+        /* Area targeting: a hovering mouse moves the getpos() cursor; when off, a first click or tap aims and a second one on the cursor's square picks */
+        public static bool HoverInGetPosition { get { return Interlocked.CompareExchange(ref _hoverInGetPosition, 0, 0) != 0; } set { Interlocked.Exchange(ref _hoverInGetPosition, value ? 1 : 0); } }
         public static bool GetPositionArrows { get { return Interlocked.CompareExchange(ref _getPositionArrows, 0, 0) != 0; } set { Interlocked.Exchange(ref _getPositionArrows, value ? 1 : 0); } }
         public static bool MirroredCharacterClickAction { get { return Interlocked.CompareExchange(ref _characterClickAction, 0, 0) != 0; } set { Interlocked.Exchange(ref _characterClickAction, value ? 1 : 0); } }
         public static bool MirroredDiceAsRanges { get { return Interlocked.CompareExchange(ref _diceAsRanges, 0, 0) != 0; } set { Interlocked.Exchange(ref _diceAsRanges, value ? 1 : 0); } }
@@ -12063,9 +12067,9 @@ namespace GnollHackX
                                             case (int)RecordedFunctionID.UpdateCursor:
                                                 {
                                                     int style = br.ReadInt32();
-                                                    int force_paint = br.ReadInt32();
+                                                    int cursor_flags = br.ReadInt32();
                                                     int show_on_u = br.ReadInt32();
-                                                    game.ClientCallback_UpdateCursor(style, force_paint, show_on_u);
+                                                    game.ClientCallback_UpdateCursor(style, cursor_flags, show_on_u);
                                                 }
                                                 break;
                                             case (int)RecordedFunctionID.PlayImmediateSound:

@@ -232,6 +232,9 @@ namespace GnollHackX
         ClickFire,
         ClickZap,
         ClickPole,
+
+        /* Only getpos() acts on this; not a mouse command choice */
+        ClickMoveCursor = 20,
     }
 
     [Flags]
@@ -312,6 +315,8 @@ namespace GnollHackX
          LFLAGS_L_ENGRAVING =       0x00000004UL,
 
          LFLAGS_V_XRAY_VISION =     0x00000010UL,
+         LFLAGS_V_TARGET_AREA =     0x00000020UL, /* Inside the area of effect being aimed in getpos() */
+         LFLAGS_V_TARGET_AREA_CHARM=0x00000040UL, /* The area being aimed charms instead of harming */
          /* Free bits */
 
          /* Reserved */
@@ -594,6 +599,14 @@ namespace GnollHackX
         CURSOR_STYLE_RESERVED_4,
         CURSOR_STYLE_RESERVED_5,
         MAX_CURSORS
+    }
+
+    [Flags]
+    public enum cursor_flag_types
+    {
+        CURSOR_FLAGS_NONE = 0x00,
+        CURSOR_FLAGS_FORCE_PAINT = 0x01,
+        CURSOR_FLAGS_TARGETING_AREA = 0x02, /* getpos() is aiming an area of effect */
     }
 
     public enum hit_tile_types

@@ -177,6 +177,9 @@ typedef struct mi {
 #define CLICK_POLE          9 /* Use a polearm */
 #define MAX_CLICK_TYPES     10
 
+/* nh_poskey() modifier that only getpos() acts on; not a mouse command choice */
+#define CLICK_MOVE_CURSOR   20 /* Move the getpos() cursor to the square without picking it */
+
 
 /* invalid winid */
 #define WIN_ERR ((winid) -1)

@@ -895,7 +895,7 @@ namespace GnollHackX.Controls
                 if (mousePointer != null)
                 {
                     e.Handled = true;
-                    mousePointer.Invoke(sender, new SKTouchEventArgs(-1, e.ActionType, e.Location, false));
+                    mousePointer.Invoke(sender, new SKTouchEventArgs(-1, e.ActionType, SKMouseButton.Unknown, e.DeviceType, e.Location, false));
                 }
                 break;
             default:

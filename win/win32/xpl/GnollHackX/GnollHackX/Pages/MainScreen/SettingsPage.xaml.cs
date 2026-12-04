@@ -119,6 +119,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Character Click Action", ("Clicking the player performs a context-appropriate action.", "Binds clicking or tapping on the player character to execute an action appropriate to the location (e.g., descending stairs or resting). Mirrors the `self_click_action` option.") },
             { "OK on Double Click", ("Double-clicking a menu item also presses OK.", "Double-clicking a menu item also presses OK button automatically in menus.") },
             { "Traditional Get Position", ("Select locations using a cursor instead of tapping.", "When asked to select a location, the location is selected by moving around a tile-based game cursor using arrow icons or keyboard, rather than clicking a location on the map.") },
+            { "Hover in Get Position", ("Aim area spells by hovering the mouse instead of clicking twice.", "**On:** While aiming an area spell or scroll, moving the mouse moves the targeting cursor and its preview, and a click or tap casts at once. Hovering works on the desktop versions; elsewhere the cursor moves with keys, the controller or the arrows.\n**Off:** The first click or tap moves the cursor and its preview, and a click or tap on the cursor's square casts. Holding does nothing. Other location prompts are not affected.") },
             { "Auto-Dig", ("Automatically dig solid rock if wielding a digging tool.", "Automatically attempts to dig through solid rock or walls when moving into, clicking, or tapping them if wielding a suitable digging tool (like a pick-axe or mattock). Mirrors the `autodig` option.") },
             { "Ignore Stopping", ("Prevent pathfinding from stopping on items or doors.", "Prevents automated pathfinding travel from stopping when your character passes over items, closed doors, or engravings. Mirrors the `ignore_stopping` option.") },
             { "Right Mouse Button", ("Configure the command for right mouse click.", "Configures the game command bound to a right mouse button click. The default \"by role\" setting triggers role-specific default actions. Mirrors the `right_click_command` option.") },
@@ -1040,6 +1041,8 @@ namespace GnollHackX.Pages.MainScreen
 
             GHApp.OkOnDoubleClick = DoubleClickSwitch.IsToggled;
             Preferences.Set("OkOnDoubleClick", DoubleClickSwitch.IsToggled);
+            GHApp.HoverInGetPosition = HoverInGetPositionSwitch.IsToggled;
+            Preferences.Set("HoverInGetPosition", HoverInGetPositionSwitch.IsToggled);
 
             GHApp.PostingGameStatus = PostGameStatusSwitch.IsToggled;
             Preferences.Set("PostingGameStatus", PostGameStatusSwitch.IsToggled);
@@ -1739,6 +1742,7 @@ namespace GnollHackX.Pages.MainScreen
             allowbones = Preferences.Get("AllowBones", true);
             emptywishisnothing = Preferences.Get("EmptyWishIsNothing", true);
             doubleclick = Preferences.Get("OkOnDoubleClick", GHApp.IsDesktop);
+            bool hoveringetposition = Preferences.Get("HoverInGetPosition", GHApp.IsDesktop);
             recordgame = Preferences.Get("RecordGame", false);
             gzip = Preferences.Get("UseGZipForReplays", GHConstants.GZipIsDefaultReplayCompression);
             fixrects = Preferences.Get("FixRects", GHApp.IsFixRectsDefault);
@@ -2218,6 +2222,7 @@ namespace GnollHackX.Pages.MainScreen
             SpellFavoritesInitialAddSwitch.IsToggled = GHApp.SpellFavoritesInitialAdd;
             DoubleClickSwitch.IsToggled = doubleclick;
             GetPositionArrowsSwitch.IsToggled = getpositionarrows;
+            HoverInGetPositionSwitch.IsToggled = hoveringetposition;
 
             if (RightMousePicker.ItemsSource != null)
             {

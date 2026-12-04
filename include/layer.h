@@ -98,6 +98,8 @@ struct layer_info {
 
 /* X-ray */
 #define LFLAGS_V_XRAY_VISION            0x00000010UL
+#define LFLAGS_V_TARGET_AREA            0x00000020UL /* Inside the area of effect being aimed in getpos() */
+#define LFLAGS_V_TARGET_AREA_CHARM      0x00000040UL /* The area being aimed charms instead of harming */
 
 /* Objects */
 /* Reserved */

@@ -186,6 +186,27 @@ enum getpos_retval {
     LOOK_VERBOSE     = 3  /* ':' -- show more info w/o asking */
 };
 
+/* Area of effect aimed in getpos(), set with getpos_set_targeting_area() */
+enum targeting_area_shapes
+{
+    TARGETING_AREA_NONE = 0,
+    TARGETING_AREA_SQUARE,  /* max(|dx|, |dy|) <= radius */
+    TARGETING_AREA_DIAMOND  /* |dx| + |dy| <= radius */
+};
+
+enum targeting_area_kinds
+{
+    TARGETING_AREA_KIND_HARMFUL = 0,
+    TARGETING_AREA_KIND_CHARM
+};
+
+#define TARGETING_AREA_FLAGS_NONE                       0x00
+#define TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO 0x01 /* An invalid pick casts the effect centered on the hero */
+#define TARGETING_AREA_FLAGS_GAS_CLOUD                  0x02 /* Reaches the squares where a poison gas cloud shows */
+
+/* Value of an area spell's targeting trycnt at which an invalid pick casts the effect on the hero */
+#define TARGETING_FALLBACK_TRYCNT 5
+
 /*
  * This is the way the game ends.  If these are rearranged, the arrays
  * in end.c and topten.c will need to be changed.  Some parts of the

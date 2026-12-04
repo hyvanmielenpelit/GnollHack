@@ -1119,7 +1119,7 @@ feel_location(xchar x, xchar y)
 
     /* Environment layer */
     struct nhregion* reg = visible_region_at(x, y);
-    if (reg && (ACCESSIBLE(lev->typ) || (reg->typ == REGION_POISON_GAS && is_pool_or_lava(x, y))))
+    if (reg && region_shown_at((int)reg->typ, x, y))
     {
         if ((x == u.ux && y == u.uy && region_type_definitions[reg->typ].sensed_blind_at_location && iflags.using_gui_tiles) 
             ||((x != u.ux || y == u.uy) && region_type_definitions[reg->typ].sensed_by_touching_around)
@@ -1426,7 +1426,7 @@ newsym_with_extra_info_and_flags(int x, int y, uint64_t disp_flags, uint64_t dis
         /* normal region shown only on accessible positions, but poison clouds
          * also shown above lava, pools and moats.
          */
-        if (reg && (ACCESSIBLE(lev->typ) || (reg->typ == REGION_POISON_GAS && is_pool_or_lava(x, y))))
+        if (reg && region_shown_at((int)reg->typ, x, y))
         {
             show_region(reg, x, y);
             //return; /* Not needed anymore since last */

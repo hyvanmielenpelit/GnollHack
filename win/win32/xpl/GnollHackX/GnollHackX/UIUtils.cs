@@ -65,6 +65,53 @@ namespace GnollHackX
 
         public static readonly SKColorFilter MapHighlightColorFilter = SKColorFilter.CreateLighting(new SKColor(255, 255, 255), new SKColor(10, 10, 10));
         public static readonly SKColorFilter LookHighlightColorFilter = SKColorFilter.CreateLighting(new SKColor(255, 245, 255), new SKColor(10, 0, 10));
+        public static readonly SKColor TargetingAreaHarmfulFillColor = new SKColor(213, 94, 0, 72);
+        public static readonly SKColor TargetingAreaHarmfulEdgeColor = new SKColor(240, 120, 30, 235);
+        public static readonly SKColor TargetingAreaCharmFillColor = new SKColor(86, 180, 233, 64);
+        public static readonly SKColor TargetingAreaCharmEdgeColor = new SKColor(110, 195, 245, 235);
+        public static readonly bool TargetingAreaEdgesShown = false; /* Outline around a targeting area's fill */
+        public static readonly SKColor TargetingWarningBadgeColor = new SKColor(240, 228, 66);
+        public static readonly SKColor TargetingWarningBadgeInkColor = new SKColor(40, 32, 0);
+
+        public const int TargetingPulseSteps = 6;
+        public const int TargetingPulseCycleMs = 1200;
+
+        /* Creatures in a targeting area pulse between two strengths of these tints */
+        public static readonly SKColorFilter[] TargetingHostileColorFilters = CreateTargetingPulseFilters(
+            new SKColor(255, 190, 160), new SKColor(255, 160, 120), new SKColor(70, 20, 0), new SKColor(110, 36, 0));
+        public static readonly SKColorFilter[] TargetingFriendlyColorFilters = CreateTargetingPulseFilters(
+            new SKColor(255, 245, 190), new SKColor(255, 245, 190), new SKColor(80, 70, 0), new SKColor(130, 115, 0));
+        public static readonly SKColorFilter[] TargetingCharmColorFilters = CreateTargetingPulseFilters(
+            new SKColor(200, 225, 255), new SKColor(200, 225, 255), new SKColor(0, 30, 70), new SKColor(0, 50, 110));
+
+        private static SKColorFilter[] CreateTargetingPulseFilters(SKColor mulFrom, SKColor mulTo, SKColor addFrom, SKColor addTo)
+        {
+            SKColorFilter[] filters = new SKColorFilter[TargetingPulseSteps];
+            int i;
+            for (i = 0; i < TargetingPulseSteps; i++)
+            {
+                float t = (float)i / (TargetingPulseSteps - 1);
+                filters[i] = SKColorFilter.CreateLighting(LerpColor(mulFrom, mulTo, t), LerpColor(addFrom, addTo, t));
+            }
+            return filters;
+        }
+
+        private static SKColor LerpColor(SKColor from, SKColor to, float t)
+        {
+            return new SKColor(
+                (byte)(from.Red + (to.Red - from.Red) * t + 0.5f),
+                (byte)(from.Green + (to.Green - from.Green) * t + 0.5f),
+                (byte)(from.Blue + (to.Blue - from.Blue) * t + 0.5f));
+        }
+
+        /* Index into a pulse filter array: rises through all steps and falls back once per TargetingPulseCycleMs */
+        public static int GetTargetingPulseStep(int tickCountMs)
+        {
+            int half = TargetingPulseCycleMs / 2;
+            int phase = (tickCountMs & int.MaxValue) % TargetingPulseCycleMs;
+            int rising = phase < half ? phase : TargetingPulseCycleMs - 1 - phase;
+            return Math.Min(TargetingPulseSteps - 1, rising * TargetingPulseSteps / half);
+        }
         public static readonly SKColorFilter HighlightColorFilter = SKColorFilter.CreateLighting(new SKColor(255, 255, 255), new SKColor(20, 20, 20));
         public static readonly SKColorFilter GrayedColorFilter = SKColorFilter.CreateColorMatrix(new float[]
                             {

@@ -635,6 +635,14 @@ show_region(NhRegion *reg, xchar x, xchar y)
     show_glyph_on_layer(x, y, reg->glyph, LAYER_ENVIRONMENT);
 }
 
+/* Whether a region of type regtyp is drawn at (x, y): on accessible squares, and a poison cloud also
+   over pools, moats and lava */
+boolean
+region_shown_at(int regtyp, int x, int y)
+{
+    return ACCESSIBLE(levl[x][y].typ) || (regtyp == REGION_POISON_GAS && is_pool_or_lava(x, y));
+}
+
 /**
  * save_regions :
  */

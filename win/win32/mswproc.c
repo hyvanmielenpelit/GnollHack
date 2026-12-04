@@ -3975,7 +3975,7 @@ mswin_display_gui_effect(int style, int subtype, int x, int y, int x2, int y2, u
 }
 
 void 
-mswin_update_cursor(int style, int force_paint, int show_on_you)
+mswin_update_cursor(int style, int cursor_flags, int show_on_you)
 {
 
 }

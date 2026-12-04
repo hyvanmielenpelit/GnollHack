@@ -217,7 +217,7 @@ namespace GnollHackX
     public delegate void DisplayGUIEffectCallback(int style, int subtype, int x, int y, int x2, int y2, ulong tflags);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    public delegate void UpdateCursorCallback(int style, int force_paint, int show_on_u);
+    public delegate void UpdateCursorCallback(int style, int cursor_flags, int show_on_u);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     public delegate int OpenSpecialViewCallback(int viewtype, [MarshalAs(GHConstants.GHStringMarshallingType)] string text, [MarshalAs(GHConstants.GHStringMarshallingType)] string title, int attr, int color, long time_stamp);

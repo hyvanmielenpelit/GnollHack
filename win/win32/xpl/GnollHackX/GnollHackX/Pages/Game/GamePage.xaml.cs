@@ -6270,7 +6270,7 @@ namespace GnollHackX.Pages.Game
 #endif
         }
 
-        private void PaintMapUIElements(SKCanvas canvas, GHSkiaFontPaint textPaint, SKPaint paint, SKPathEffect pathEffect, ref MapData currentCell, ref LayerInfo currentLayerInfo, int mapx, int mapy, float width, float height, float offsetX, float offsetY, float usedOffsetX, float usedOffsetY, float base_move_offset_x, float base_move_offset_y, float targetscale, long generalcountervalue, float usedFontSize, float mapFontAscent, int monster_height, bool loc_is_you, bool canspotself, bool usingGL, bool fixRects, bool fixFiltering, bool mapGrid, int gridOpacity, bool hitPointBars, bool playerMark, bool monsterTargeting)
+        private void PaintMapUIElements(SKCanvas canvas, GHSkiaFontPaint textPaint, SKPaint paint, SKPathEffect pathEffect, ref MapData currentCell, ref LayerInfo currentLayerInfo, int mapx, int mapy, float width, float height, float offsetX, float offsetY, float usedOffsetX, float usedOffsetY, float base_move_offset_x, float base_move_offset_y, float targetscale, long generalcountervalue, float usedFontSize, float mapFontAscent, int monster_height, bool loc_is_you, bool canspotself, bool usingGL, bool fixRects, bool fixFiltering, bool mapGrid, int gridOpacity, bool hitPointBars, bool playerMark, bool monsterTargeting, bool targetingAreaShown)
         {
             float scaled_y_height_change = 0;
             //float mapFontAscent = UsedMapFontAscent;
@@ -6482,6 +6482,17 @@ namespace GnollHackX.Pages.Game
                 //canvas.DrawText(currentCell.Symbol, texttx, textty, textPaint);
                 textPaint.DrawTextOnCanvas(canvas, MapData.CodePointToSymbol(currentCell.CodePoint), texttx, textty, SKTextAlign.Center);
                 //textPaint.TextAlign = SKTextAlign.Left;
+            }
+
+            /* Friendly-fire warning: the hero, a pet or a peaceful inside a harmful targeting area */
+            if (targetingAreaShown
+                && (currentLayerInfo.layer_flags & (ulong)(LayerFlags.LFLAGS_V_TARGET_AREA | LayerFlags.LFLAGS_V_TARGET_AREA_CHARM)) == (ulong)LayerFlags.LFLAGS_V_TARGET_AREA
+                && (currentLayerInfo.monster_flags & (ulong)LayerMonsterFlags.LMFLAGS_WORM_TAIL) == 0
+                && (loc_is_you
+                    || ((currentLayerInfo.monster_flags & (ulong)LayerMonsterFlags.LMFLAGS_CANSPOTMON) != 0
+                        && (currentLayerInfo.monster_flags & (ulong)(LayerMonsterFlags.LMFLAGS_PET | LayerMonsterFlags.LMFLAGS_PEACEFUL)) != 0)))
+            {
+                DrawTargetingWarningBadge(canvas, textPaint, tx, ty, width, height);
             }
 
             if (((currentLayerInfo.monster_flags & (ulong)(LayerMonsterFlags.LMFLAGS_YOU | LayerMonsterFlags.LMFLAGS_CANSPOTMON)) != 0 || (currentLayerInfo.layer_flags & (ulong)LayerFlags.LFLAGS_UXUY) != 0)
@@ -6748,6 +6759,107 @@ namespace GnollHackX.Pages.Game
             textPaint.StrokeWidth = oldStrokeWidth;
         }
 
+        /* One square of a targeting area: the fill, and, when shown, the edges whose neighbor is outside the area */
+        private void DrawTargetingAreaCell(SKCanvas canvas, SKPaint paint, SKRect rect, int mapx, int mapy, ulong layerFlags)
+        {
+            bool charm = (layerFlags & (ulong)LayerFlags.LFLAGS_V_TARGET_AREA_CHARM) != 0;
+            SKBlendMode oldBlendMode = paint.BlendMode;
+            SKPaintStyle oldStyle = paint.Style;
+            float oldStrokeWidth = paint.StrokeWidth;
+
+            paint.BlendMode = SKBlendMode.SrcOver;
+            paint.Style = SKPaintStyle.Fill;
+            paint.Color = charm ? UIUtils.TargetingAreaCharmFillColor : UIUtils.TargetingAreaHarmfulFillColor;
+            canvas.DrawRect(rect, paint);
+
+            if (UIUtils.TargetingAreaEdgesShown)
+            {
+                float stroke = Math.Max(2f, rect.Width * 0.07f);
+                float half = stroke / 2;
+                paint.Style = SKPaintStyle.Stroke;
+                paint.StrokeWidth = stroke;
+                paint.Color = charm ? UIUtils.TargetingAreaCharmEdgeColor : UIUtils.TargetingAreaHarmfulEdgeColor;
+                if (!IsTargetingAreaCell(mapx - 1, mapy))
+                    canvas.DrawLine(rect.Left + half, rect.Top, rect.Left + half, rect.Bottom, paint);
+                if (!IsTargetingAreaCell(mapx, mapy - 1))
+                    canvas.DrawLine(rect.Left, rect.Top + half, rect.Right, rect.Top + half, paint);
+                if (!IsTargetingAreaCell(mapx + 1, mapy))
+                    canvas.DrawLine(rect.Right - half, rect.Top, rect.Right - half, rect.Bottom, paint);
+                if (!IsTargetingAreaCell(mapx, mapy + 1))
+                    canvas.DrawLine(rect.Left, rect.Bottom - half, rect.Right, rect.Bottom - half, paint);
+            }
+
+            paint.Style = oldStyle;
+            paint.StrokeWidth = oldStrokeWidth;
+            paint.BlendMode = oldBlendMode;
+        }
+
+        private bool IsTargetingAreaCell(int mapx, int mapy)
+        {
+            if (mapx < 1 || mapx >= GHConstants.MapCols || mapy < 0 || mapy >= GHConstants.MapRows)
+                return false;
+            return (_mapData[mapx, mapy].Layers.layer_flags & (ulong)LayerFlags.LFLAGS_V_TARGET_AREA) != 0;
+        }
+
+        /* Tint filters for a creature on a targeting area square, or null when the area does not affect it */
+        private static SKColorFilter[] GetTargetingTintFilters(ref LayerInfo layerInfo, bool locIsYou)
+        {
+            ulong mflags = layerInfo.monster_flags;
+            bool isYou = locIsYou || (mflags & (ulong)LayerMonsterFlags.LMFLAGS_YOU) != 0;
+            bool isPet = (mflags & (ulong)LayerMonsterFlags.LMFLAGS_PET) != 0;
+            if ((layerInfo.layer_flags & (ulong)LayerFlags.LFLAGS_V_TARGET_AREA_CHARM) != 0)
+                return isYou || isPet ? null : UIUtils.TargetingCharmColorFilters;
+
+            bool isPeaceful = (mflags & (ulong)LayerMonsterFlags.LMFLAGS_PEACEFUL) != 0;
+            return isYou || isPet || isPeaceful ? UIUtils.TargetingFriendlyColorFilters : UIUtils.TargetingHostileColorFilters;
+        }
+
+        /* Unit triangle; the badge scales it to the tile */
+        private static SKPath CreateWarningTrianglePath()
+        {
+#if GNH_MAUI && !SKIASHARP_3119
+            using (SKPathBuilder path = new SKPathBuilder())
+            {
+                path.MoveTo(0.5f, 0f);
+                path.LineTo(1f, 0.9f);
+                path.LineTo(0f, 0.9f);
+                path.Close();
+                return path.Snapshot();
+            }
+#else
+            SKPath path = new SKPath();
+            path.MoveTo(0.5f, 0f);
+            path.LineTo(1f, 0.9f);
+            path.LineTo(0f, 0.9f);
+            path.Close();
+            return path;
+#endif
+        }
+
+        /* Yellow warning triangle with an exclamation mark in the tile's top-left quarter */
+        private void DrawTargetingWarningBadge(SKCanvas canvas, GHSkiaFontPaint textPaint, float tx, float ty, float width, float height)
+        {
+            float size = Math.Min(width, height) * 0.42f;
+            float oldStrokeWidth = textPaint.StrokeWidth;
+
+            canvas.Save();
+            canvas.Translate(tx + width * 0.04f, ty + height * 0.04f);
+            canvas.Scale(size);
+            textPaint.Style = SKPaintStyle.Fill;
+            textPaint.Color = UIUtils.TargetingWarningBadgeColor;
+            canvas.DrawPath(_warningTrianglePath, textPaint.Paint);
+            textPaint.Style = SKPaintStyle.Stroke;
+            textPaint.StrokeWidth = 0.08f;
+            textPaint.Color = UIUtils.TargetingWarningBadgeInkColor;
+            canvas.DrawPath(_warningTrianglePath, textPaint.Paint);
+            textPaint.StrokeWidth = 0.12f;
+            canvas.DrawLine(0.5f, 0.32f, 0.5f, 0.6f, textPaint.Paint);
+            textPaint.Style = SKPaintStyle.Fill;
+            canvas.DrawCircle(0.5f, 0.75f, 0.065f, textPaint.Paint);
+            canvas.Restore();
+            textPaint.StrokeWidth = oldStrokeWidth;
+        }
+
 
         private void PaintMapTile(SKCanvas canvas, bool delayedDraw, GHSkiaFontPaint textPaint, SKPaint paint, ref MapData currentCell, ref LayerInfo currentLayerInfo, int layer_idx, int mapx, int mapy, int draw_map_x, int draw_map_y, int dx, int dy, int ntile, float width, float height, 
             float offsetX, float offsetY, float usedOffsetX, float usedOffsetY, float base_move_offset_x, float base_move_offset_y, float object_move_offset_x, float object_move_offset_y,
@@ -6757,7 +6869,7 @@ namespace GnollHackX.Pages.Game
             bool loc_is_you, bool canspotself, bool tileflag_halfsize, bool tileflag_normalobjmissile, bool tileflag_fullsizeditem, bool tileflag_floortile, bool tileflag_height_is_clipping,
             bool hflip_glyph, bool vflip_glyph,
             ObjectDataItem otmp_round, int autodraw, bool drawwallends, bool breatheanimations, long generalcounterdiff, float canvaswidth, float canvasheight, int enlargement, bool usingGL, bool usingMipMap, bool fixRects, bool fixFiltering,
-            bool pointerIsHoveringOnTile, bool mapLookMode, bool lighterDarkening, bool alternativeLayerDrawing, bool tileBatching, ref ItemSpriteRecord spriteRecord) //, ref float minDrawX, ref float maxDrawX, ref float minDrawY, ref float maxDrawY,
+            bool pointerIsHoveringOnTile, bool mapLookMode, bool lighterDarkening, bool alternativeLayerDrawing, bool tileBatching, bool targetingAreaShown, int targetingPulseStep, ref ItemSpriteRecord spriteRecord) //, ref float minDrawX, ref float maxDrawX, ref float minDrawY, ref float maxDrawY,
             //ref float enlMinDrawX, ref float enlMaxDrawX, ref float enlMinDrawY, ref float enlMaxDrawY)
         {
             if (!GHUtils.isok(draw_map_x, draw_map_y))
@@ -6988,7 +7100,19 @@ namespace GnollHackX.Pages.Game
                 }
             }
 
-            if (pointerIsHoveringOnTile)
+            bool targetingTinted = false;
+            if (targetingAreaShown && layer_idx == (int)layer_types.LAYER_MONSTER
+                && (currentLayerInfo.layer_flags & (ulong)LayerFlags.LFLAGS_V_TARGET_AREA) != 0)
+            {
+                SKColorFilter[] tintFilters = GetTargetingTintFilters(ref currentLayerInfo, loc_is_you);
+                if (tintFilters != null)
+                {
+                    paint.ColorFilter = tintFilters[targetingPulseStep];
+                    targetingTinted = true;
+                }
+            }
+
+            if (pointerIsHoveringOnTile && !targetingTinted)
             {
                 if (mapLookMode && layer_idx > (int)layer_types.LAYER_CARPET && layer_idx < (int)layer_types.LAYER_ZAP)
                     paint.ColorFilter = UIUtils.LookHighlightColorFilter;
@@ -8634,6 +8758,12 @@ namespace GnollHackX.Pages.Game
         private readonly List<SKRect> _localContextMenuRects = new List<SKRect>(10);
         private bool _localIsPointerHovering = false;
         private SKPoint _localPointerHoverLocation = new SKPoint();
+        /* Paint-thread state for an area of effect being aimed */
+        private bool _localPointerHoverIsMouse = false;
+        private bool _localTargetingArea = false;
+        private SKPoint _lastHoverPoint = new SKPoint();
+        private int _lastHoverSquare = -1;
+        private static readonly SKPath _warningTrianglePath = CreateWarningTrianglePath();
 #if WINDOWS || GNH_AVALONIA
         GameCursorType _localCurrentCursorType = GameCursorType.Normal;
 #endif
@@ -9050,12 +9180,13 @@ namespace GnollHackX.Pages.Game
 
             int mapCursorX, mapCursorY;
             game_cursor_types cursorType;
+            bool targetingArea;
             bool force_paint_at_cursor,show_cursor_on_u;
             MapData[,] mapBuffer;
             ObjectData[,] objectBuffer;
             ObjectDataItem uBall, uChain;
             if (curGame.GetMapDataBuffer(out mapBuffer, out objectBuffer, out uBall, out uChain, out u_x, out u_y, out condition_bits, out status_bits, ref _local_u_buff_bits,
-                out mapCursorX, out mapCursorY, out cursorType, out force_paint_at_cursor, out show_cursor_on_u))
+                out mapCursorX, out mapCursorY, out cursorType, out force_paint_at_cursor, out show_cursor_on_u, out targetingArea))
             {
                 _mapData = mapBuffer;
                 _objectData = objectBuffer;
@@ -9068,6 +9199,7 @@ namespace GnollHackX.Pages.Game
                 _localMapCursorX = mapCursorX;
                 _localMapCursorY = mapCursorY;
                 CursorType = cursorType;
+                _localTargetingArea = targetingArea;
                 _force_paint_at_cursor = force_paint_at_cursor;
                 _show_cursor_on_u = show_cursor_on_u;
                 lockTaken = false;
@@ -9266,6 +9398,7 @@ namespace GnollHackX.Pages.Game
                 {
                     _localIsPointerHovering = _isCanvasHovering;
                     _localPointerHoverLocation = _canvasHoverLocation;
+                    _localPointerHoverIsMouse = _canvasHoverIsMouse;
                 }
             }
             finally
@@ -9402,6 +9535,24 @@ namespace GnollHackX.Pages.Game
                         mapFontAscent, showDirections, showNumberPad, zoomMiniMode, mapWalkMode, walkArrows);
                 }
 
+                bool targetingAreaShown = _localTargetingArea && IsGetPosCursor();
+                int targetingPulseStep = UIUtils.GetTargetingPulseStep(Environment.TickCount);
+                int hoverSquare = hasMapHoverLocation ? mapHoverY * GHConstants.MapCols + mapHoverX : -1;
+                if (targetingAreaShown && curGame != null && !PlayingReplay)
+                {
+                    /* A mouse pointer moving onto another map square moves the getpos() cursor there; a map panning under a resting pointer does not */
+                    int cursorSquare = _localMapCursorY * GHConstants.MapCols + _localMapCursorX;
+                    if (hoverSquare >= 0 && hoverSquare != _lastHoverSquare && hoverSquare != cursorSquare
+                        && _localPointerHoverLocation != _lastHoverPoint
+                        && _localPointerHoverIsMouse && GHApp.HoverInGetPosition
+                        && !ShowDirections && !ShowNumberPad && !(MapWalkMode && WalkArrows))
+                    {
+                        curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.Location, mapHoverX, mapHoverY, (int)NhGetPosMods.ClickMoveCursor));
+                    }
+                }
+                _lastHoverPoint = _localPointerHoverLocation;
+                _lastHoverSquare = hoverSquare;
+
                 float tx = 0, ty = 0;
                 float startx = 0, starty = 0;
                 int mapWindowId = 0, messageWindowId = 0, statusWindowId = 0;
@@ -9445,6 +9596,12 @@ namespace GnollHackX.Pages.Game
                                             float aimTx = offsetX + usedOffsetX + width * (float)mapx;
                                             float aimTy = offsetY + usedOffsetY + height * (float)mapy + textPaint.FontMetrics.Ascent;
                                             DrawGamepadAimOutline(canvas, textPaint, new SKRect(aimTx, aimTy, aimTx + width, aimTy + height), false);
+                                        }
+                                        if (targetingAreaShown && (currentCell.Layers.layer_flags & (ulong)LayerFlags.LFLAGS_V_TARGET_AREA) != 0)
+                                        {
+                                            float areaTx = offsetX + usedOffsetX + width * (float)mapx;
+                                            float areaTy = offsetY + usedOffsetY + height * (float)mapy + textPaint.FontMetrics.Ascent;
+                                            DrawTargetingAreaCell(canvas, textPaint.Paint, new SKRect(areaTx, areaTy, areaTx + width, areaTy + height), mapx, mapy, currentCell.Layers.layer_flags);
                                         }
                                         if (currentCell.CodePoint != 0)
                                         {
@@ -9606,7 +9763,7 @@ namespace GnollHackX.Pages.Game
                                                             {
                                                                 if (layer_idx == (int)layer_types.MAX_LAYERS + 1)
                                                                 {
-                                                                    PaintMapUIElements(canvas, textPaint, paint, pathEffect, ref currentCell, ref currentLayerInfo, mapx, mapy, width, height, offsetX, offsetY, usedOffsetX, usedOffsetY, base_move_offset_x, base_move_offset_y, targetscale, generalcountervalue, usedFontSize, mapFontAscent, monster_height, loc_is_you, canspotself, usingGL, fixRects, fixFiltering, mapGrid, gridOpacity, hitPointBars, playerMark, monsterTargeting);
+                                                                    PaintMapUIElements(canvas, textPaint, paint, pathEffect, ref currentCell, ref currentLayerInfo, mapx, mapy, width, height, offsetX, offsetY, usedOffsetX, usedOffsetY, base_move_offset_x, base_move_offset_y, targetscale, generalcountervalue, usedFontSize, mapFontAscent, monster_height, loc_is_you, canspotself, usingGL, fixRects, fixFiltering, mapGrid, gridOpacity, hitPointBars, playerMark, monsterTargeting, targetingAreaShown);
                                                                 }
                                                                 else
                                                                 {
@@ -9685,7 +9842,7 @@ namespace GnollHackX.Pages.Game
                                                                             monster_height, is_monster_like_layer, is_object_like_layer, obj_in_pit, obj_height, is_missile_layer, missile_height,
                                                                             loc_is_you, canspotself, tileflag_halfsize, tileflag_normalobjmissile, tileflag_fullsizeditem, tileflag_floortile, tileflag_height_is_clipping,
                                                                             hflip_glyph, vflip_glyph, otmp_round, autodraw, drawwallends, breatheanimations, generalcounterdiff, canvaswidth, canvasheight, enlargement, usingGL, usingMipMap, fixRects, fixFiltering,
-                                                                            isPointerHoveringOnTile, mapLookMode, lighterDarkening, alternativeLayerDrawing, tileBatching, ref unusedSpriteRecord); //, ref minDrawX, ref maxDrawX, ref minDrawY, ref maxDrawY, ref enlMinDrawX, ref enlMaxDrawX, ref enlMinDrawY, ref enlMaxDrawY);
+                                                                            isPointerHoveringOnTile, mapLookMode, lighterDarkening, alternativeLayerDrawing, tileBatching, targetingAreaShown, targetingPulseStep, ref unusedSpriteRecord); //, ref minDrawX, ref maxDrawX, ref minDrawY, ref maxDrawY, ref enlMinDrawX, ref enlMaxDrawX, ref enlMinDrawY, ref enlMaxDrawY);
                                                                     }
                                                                 }
                                                             }
@@ -9755,7 +9912,7 @@ namespace GnollHackX.Pages.Game
                                                         {
                                                             if (layer_idx == (int)layer_types.MAX_LAYERS + 1)
                                                             {
-                                                                PaintMapUIElements(canvas, textPaint, paint, pathEffect, ref currentCell, ref currentLayerInfo, mapx, mapy, width, height, offsetX, offsetY, usedOffsetX, usedOffsetY, base_move_offset_x, base_move_offset_y, targetscale, generalcountervalue, usedFontSize, mapFontAscent, monster_height, loc_is_you, canspotself, usingGL, fixRects, fixFiltering, mapGrid, gridOpacity, hitPointBars, playerMark, monsterTargeting);
+                                                                PaintMapUIElements(canvas, textPaint, paint, pathEffect, ref currentCell, ref currentLayerInfo, mapx, mapy, width, height, offsetX, offsetY, usedOffsetX, usedOffsetY, base_move_offset_x, base_move_offset_y, targetscale, generalcountervalue, usedFontSize, mapFontAscent, monster_height, loc_is_you, canspotself, usingGL, fixRects, fixFiltering, mapGrid, gridOpacity, hitPointBars, playerMark, monsterTargeting, targetingAreaShown);
                                                             }
                                                             else
                                                             {
@@ -9841,7 +9998,7 @@ namespace GnollHackX.Pages.Game
                                                                             monster_height, is_monster_like_layer, is_object_like_layer, obj_in_pit, obj_height, is_missile_layer, missile_height,
                                                                             loc_is_you, canspotself, tileflag_halfsize, tileflag_normalobjmissile, tileflag_fullsizeditem, tileflag_floortile, tileflag_height_is_clipping,
                                                                             hflip_glyph, vflip_glyph, otmp_round, autodraw, drawwallends, breatheanimations, generalcounterdiff, canvaswidth, canvasheight, enlargement, usingGL, usingMipMap, fixRects, fixFiltering,
-                                                                            isPointerHoveringOnTile, mapLookMode, lighterDarkening, alternativeLayerDrawing, tileBatching, ref spriteRecord); //, ref minDrawX, ref maxDrawX, ref minDrawY, ref maxDrawY, ref _enlBmpMinX, ref _enlBmpMaxX, ref _enlBmpMinY, ref _enlBmpMaxY);
+                                                                            isPointerHoveringOnTile, mapLookMode, lighterDarkening, alternativeLayerDrawing, tileBatching, targetingAreaShown, targetingPulseStep, ref spriteRecord); //, ref minDrawX, ref maxDrawX, ref minDrawY, ref maxDrawY, ref _enlBmpMinX, ref _enlBmpMaxX, ref _enlBmpMinY, ref _enlBmpMaxY);
                                                                     }
                                                                 }
 
@@ -9902,7 +10059,7 @@ namespace GnollHackX.Pages.Game
                                                                 //}
                                                                 if (validpos)
                                                                 {
-                                                                    paint.Color = new SKColor((byte)0, (byte)255, (byte)0, (byte)72);
+                                                                    paint.Color = new SKColor((byte)0, (byte)255, (byte)0, (byte)(targetingAreaShown ? 24 : 72));
                                                                     SKBlendMode old_bm = paint.BlendMode;
                                                                     paint.BlendMode = SKBlendMode.SrcOver;
                                                                     tx = (offsetX + usedOffsetX + width * (float)mapx);
@@ -9927,6 +10084,13 @@ namespace GnollHackX.Pages.Game
                                                                     //enlCanvas.DrawRect(targetrect, paint);
                                                                     StopProfiling(GHProfilingStyle.Rect);
                                                                     paint.BlendMode = old_bm;
+                                                                }
+
+                                                                if (targetingAreaShown && (currentLayerInfo.layer_flags & (ulong)LayerFlags.LFLAGS_V_TARGET_AREA) != 0)
+                                                                {
+                                                                    tx = (offsetX + usedOffsetX + width * (float)mapx);
+                                                                    ty = (offsetY + usedOffsetY + mapFontAscent + height * (float)mapy);
+                                                                    DrawTargetingAreaCell(canvas, paint, new SKRect(tx, ty, tx + width, ty + height), mapx, mapy, currentLayerInfo.layer_flags);
                                                                 }
 
                                                                 if (coloredXRayVision)
@@ -14026,6 +14190,8 @@ namespace GnollHackX.Pages.Game
                     _uiLeftButtonsDeadZoneRect = leftButtonsDeadZoneRect;
                     _uiContextFullColumnsDeadZoneRect = contextFullColumnsDeadZoneRect;
                     _uiContextPartialColumnDeadZoneRect = contextPartialColumnDeadZoneRect;
+                    _uiMapCursorX = _localMapCursorX;
+                    _uiMapCursorY = _localMapCursorY;
                 }
             }
             finally
@@ -17558,6 +17724,8 @@ namespace GnollHackX.Pages.Game
         private SKRect _uiLeftButtonsDeadZoneRect;
         private SKRect _uiContextFullColumnsDeadZoneRect;
         private SKRect _uiContextPartialColumnDeadZoneRect;
+        private int _uiMapCursorX = -1;
+        private int _uiMapCursorY = -1;
         private SKRect _uiMenuDashboardPanelToggleRect;
         private SKRect _uiMenuDashboardLogToggleRect;
 
@@ -17575,6 +17743,8 @@ namespace GnollHackX.Pages.Game
         private SKRect _uiLocalLeftButtonsDeadZoneRect;
         private SKRect _uiLocalContextFullColumnsDeadZoneRect;
         private SKRect _uiLocalContextPartialColumnDeadZoneRect;
+        private int _uiLocalMapCursorX = -1;
+        private int _uiLocalMapCursorY = -1;
         private SKRect _uiLocalMenuDashboardPanelToggleRect;
         private SKRect _uiLocalMenuDashboardLogToggleRect;
         private bool _touchWithinMenuDashboardToggle = false;
@@ -17606,6 +17776,8 @@ namespace GnollHackX.Pages.Game
                         _uiLocalLeftButtonsDeadZoneRect = _uiLeftButtonsDeadZoneRect;
                         _uiLocalContextFullColumnsDeadZoneRect = _uiContextFullColumnsDeadZoneRect;
                         _uiLocalContextPartialColumnDeadZoneRect = _uiContextPartialColumnDeadZoneRect;
+                        _uiLocalMapCursorX = _uiMapCursorX;
+                        _uiLocalMapCursorY = _uiMapCursorY;
                     }
                 }
                 finally
@@ -18464,6 +18636,7 @@ namespace GnollHackX.Pages.Game
         private readonly object _canvasPointerLock = new object();
         private bool _isCanvasHovering = false;
         private SKPoint _canvasHoverLocation = new SKPoint();
+        private bool _canvasHoverIsMouse = false;
 #endif
 
         private void canvasView_MousePointer(object sender, SKTouchEventArgs e)
@@ -18472,6 +18645,7 @@ namespace GnollHackX.Pages.Game
             lock (_canvasPointerLock)
             {
                 _canvasHoverLocation = e.Location;
+                _canvasHoverIsMouse = e.DeviceType == SKTouchDeviceType.Mouse;
                 switch (e.ActionType)
                 {
                     case SKTouchAction.Entered:
@@ -18524,6 +18698,11 @@ namespace GnollHackX.Pages.Game
         {
             if (_savedSender == null || _savedEventArgs == null)
                 return false;
+
+            /* Aiming an area without hovering takes clicks and taps only; holding neither aims nor casts */
+            GHGame curGame = GHApp.CurrentGHGame;
+            if (!GHApp.HoverInGetPosition && curGame != null && curGame.IsTargetingAreaActive && IsGetPosCursor())
+                return true;
 
             IssueNHCommandViaTouch(_savedSender, _savedEventArgs);
             return true; /* Continue until cancelled */
@@ -18623,6 +18802,15 @@ namespace GnollHackX.Pages.Game
                         mod = (int)NhGetPosMods.ClickPrimary;
                     else
                         mod = (int)NhGetPosMods.ClickMove;
+
+                    /* Aiming an area without hovering: a click or tap off the cursor's square only moves the cursor there; one on it casts */
+                    if (!GHApp.HoverInGetPosition
+                        && (mod == (int)NhGetPosMods.ClickPrimary || mod == (int)NhGetPosMods.ClickMove)
+                        && curGame != null && curGame.IsTargetingAreaActive && IsGetPosCursor()
+                        && (x != _uiLocalMapCursorX || y != _uiLocalMapCursorY))
+                    {
+                        mod = (int)NhGetPosMods.ClickMoveCursor;
+                    }
 
                     curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.Location, x, y, mod));
                 }

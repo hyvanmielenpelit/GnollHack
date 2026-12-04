@@ -3303,6 +3303,11 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
         int trycnt = 0;
         while (trycnt < 10)
         {
+            set_targeted_position_range(otyp);
+            getpos_sethilite(display_targeted_positions, get_invalid_targeted_position);
+            getpos_set_targeting_area(TARGETING_AREA_SQUARE, 1, TARGETING_AREA_KIND_HARMFUL,
+                trycnt >= TARGETING_FALLBACK_TRYCNT ? TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO
+                    : TARGETING_AREA_FLAGS_NONE);
             if(getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0)
             {
                 pline1(Never_mind);
@@ -3313,7 +3318,7 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
             {
                 play_sfx_sound(SFX_GENERAL_NOT_AT_RIGHT_LOCATION);
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "Not a valid target position.");
-                if (trycnt > 4)
+                if (trycnt >= TARGETING_FALLBACK_TRYCNT)
                 {
                     cc.x = u.ux;
                     cc.y = u.uy;

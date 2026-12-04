@@ -93,7 +93,7 @@ void lib_display_floating_text(int x, int y, const char* text, int style, int at
 void lib_display_screen_text(const char* text, const char* supertext, const char* subtext, int style, int attr, int color, uint64_t tflags);
 void lib_display_popup_text(const char* text, const char* title, int style, int attr, int color, int glyph, uint64_t tflags);
 void lib_display_gui_effect(int style, int subtype, int x, int y, int x2, int y2, uint64_t tflags);
-void lib_update_cursor(int style, int force_paint, int show_on_u);
+void lib_update_cursor(int style, int cursor_flags, int show_on_u);
 int lib_ui_has_input(void);
 void lib_exit_hack(int status);
 

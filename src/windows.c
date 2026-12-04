@@ -408,7 +408,7 @@ genl_display_gui_effect(int style UNUSED, int subtype UNUSED, int x UNUSED, int 
 }
 
 void
-genl_update_cursor(int style UNUSED, int force_paint UNUSED, int show_on_u UNUSED)
+genl_update_cursor(int style UNUSED, int cursor_flags UNUSED, int show_on_u UNUSED)
 {
     return;
 }

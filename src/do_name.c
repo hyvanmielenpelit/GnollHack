@@ -30,6 +30,9 @@ static int CFDECLSPEC mythicsuffixsortcmp(const void*, const void*);
 static const char* gettitle(short*, const char* const*, int, int, uint64_t, uint64_t);
 static void set_valid_pos_flags(void);
 static void clear_valid_pos_flags(void);
+static boolean targeting_area_contains(int, int, int, int);
+static boolean targeting_area_square_reached(int, int);
+static void update_targeting_area_flags(int, int);
 
 extern const char what_is_an_unknown_object[]; /* from pager.c */
 
@@ -51,6 +54,12 @@ nextmbuf(void)
  */
 static void (*getpos_hilitefunc)(int) = (void (*)(int)) 0;
 static int (*getpos_getinvalid)(int, int) = (int (*)(int, int)) 0;
+
+/* Area of effect being aimed in getpos(), set by getpos_set_targeting_area() */
+static int getpos_area_shape = TARGETING_AREA_NONE;
+static int getpos_area_radius = 0;
+static int getpos_area_kind = TARGETING_AREA_KIND_HARMFUL;
+static int getpos_area_flags = TARGETING_AREA_FLAGS_NONE;
 
 static void
 set_valid_pos_flags(void)
@@ -88,6 +97,92 @@ getpos_sethilite(void (*gp_hilitef)(int), int (*gp_getinvalidf)(int, int))
     getpos_hilitefunc = gp_hilitef;
     getpos_getinvalid = gp_getinvalidf;
     set_valid_pos_flags();
+}
+
+void
+getpos_set_targeting_area(int shape, int radius, int kind, int flags)
+{
+    getpos_area_shape = shape;
+    getpos_area_radius = radius;
+    getpos_area_kind = kind;
+    getpos_area_flags = flags;
+}
+
+static boolean
+targeting_area_contains(int centerx, int centery, int x, int y)
+{
+    int dx = abs(x - centerx);
+    int dy = abs(y - centery);
+
+    if (dx > getpos_area_radius || dy > getpos_area_radius)
+        return FALSE;
+
+    return getpos_area_shape != TARGETING_AREA_DIAMOND || dx + dy <= getpos_area_radius;
+}
+
+/* Whether the area's effect visibly does something at (x, y), a square inside its shape */
+static boolean
+targeting_area_square_reached(int x, int y)
+{
+    struct monst *mtmp;
+
+    if (x == u.ux && y == u.uy)
+        return TRUE;
+    if (!levl[x][y].seenv) /* never seen: the preview does not reveal the map */
+        return FALSE;
+    if ((mtmp = m_at(x, y)) != 0 && canspotmon(mtmp)) /* reached even inside a wall */
+        return TRUE;
+    if ((getpos_area_flags & TARGETING_AREA_FLAGS_GAS_CLOUD) != 0)
+        return region_shown_at(REGION_POISON_GAS, x, y);
+
+    return ZAP_POS(levl[x][y].typ);
+}
+
+/* Marks the squares the area being aimed reaches when centered on the cursor (cx, cy), or on the hero
+   when an invalid pick falls back there; with no area set, unmarks every square */
+static void
+update_targeting_area_flags(int cx, int cy)
+{
+    int x, y;
+    int centerx = 0, centery = 0;
+    boolean has_area = FALSE;
+    uint64_t areaflags = LFLAGS_V_TARGET_AREA;
+    uint64_t allflags = LFLAGS_V_TARGET_AREA | LFLAGS_V_TARGET_AREA_CHARM;
+
+    if (getpos_area_shape != TARGETING_AREA_NONE)
+    {
+        if (isok(cx, cy) && (!getpos_getinvalid || (*getpos_getinvalid)(cx, cy) == 0))
+        {
+            centerx = cx;
+            centery = cy;
+            has_area = TRUE;
+        }
+        else if ((getpos_area_flags & TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO) != 0)
+        {
+            centerx = u.ux;
+            centery = u.uy;
+            has_area = TRUE;
+        }
+    }
+
+    if (getpos_area_kind == TARGETING_AREA_KIND_CHARM)
+        areaflags |= LFLAGS_V_TARGET_AREA_CHARM;
+
+    for (x = 1; x < COLNO; x++)
+    {
+        for (y = 0; y < ROWNO; y++)
+        {
+            if (has_area && targeting_area_contains(centerx, centery, x, y) && targeting_area_square_reached(x, y))
+            {
+                remove_glyph_buffer_layer_flags(x, y, allflags & ~areaflags, 0UL);
+                add_glyph_buffer_layer_flags(x, y, areaflags, 0UL);
+            }
+            else
+            {
+                remove_glyph_buffer_layer_flags(x, y, allflags, 0UL);
+            }
+        }
+    }
 }
 
 static const char *const gloc_descr[NUM_GLOCS][4] = {
@@ -705,11 +800,17 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
     int gcount[NUM_GLOCS] = DUMMY;
     int gidx[NUM_GLOCS] = DUMMY;
     boolean getpos_arrows_at_start = iflags.getpos_arrows;
+#ifdef CLIPPING
+    boolean skip_cliparound = FALSE;
+#endif
 
     flags.show_cursor_on_u = TRUE;
     flags.force_paint_at_cursor = TRUE;
     flags.active_cursor_style = cursor_style;
-    update_cursor(flags.active_cursor_style, flags.show_cursor_on_u, flags.show_cursor_on_u);
+    update_cursor(flags.active_cursor_style,
+                  (flags.show_cursor_on_u ? CURSOR_FLAGS_FORCE_PAINT : CURSOR_FLAGS_NONE)
+                      | (getpos_area_shape != TARGETING_AREA_NONE ? CURSOR_FLAGS_TARGETING_AREA : CURSOR_FLAGS_NONE),
+                  flags.show_cursor_on_u);
     create_context_menu(
         iflags.getloc_travelmode ? CREATE_CONTEXT_MENU_IN_GETPOS_TRAVEL_MODE :
         cursor_style == CURSOR_STYLE_POLEARM_CURSOR || cursor_style == CURSOR_STYLE_PAY_CURSOR ? CREATE_CONTEXT_MENU_IN_GETPOS_MONSTER :
@@ -743,6 +844,7 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
 #if defined(CLIPPING) && !defined(ANDROID)
     cliparound(cx, cy, FALSE);
 #endif
+    update_targeting_area_flags(cx, cy);
     curs(WIN_MAP, cx, cy);
     flush_screen(0);
     if (getpos_arrows_at_start || cursor_style == CURSOR_STYLE_LOOK_CURSOR) //|| cursor_style == CURSOR_STYLE_TRAVEL_CURSOR (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
@@ -757,6 +859,7 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
         if (show_goal_msg) 
         {
             pline("Move cursor to %s:", goal);
+            update_targeting_area_flags(cx, cy);
             curs(WIN_MAP, cx, cy);
             flush_screen(0);
             show_goal_msg = FALSE;
@@ -773,6 +876,8 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
         {
             (*getpos_hilitefunc)(2);
             hilite_state = FALSE;
+            set_valid_pos_flags();
+            update_targeting_area_flags(cx, cy);
             curs(WIN_MAP, cx, cy);
             flush_screen(0);
         }
@@ -791,6 +896,16 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
         {
             if (!isok(tx, ty))
                 continue;
+            if (sidx == CLICK_MOVE_CURSOR)
+            {
+                /* The player points at the square, so it is on screen: move without recentering */
+                cx = tx;
+                cy = ty;
+#ifdef CLIPPING
+                skip_cliparound = TRUE;
+#endif
+                goto nxtc;
+            }
             /* a mouse click event, just assign and return */
             cx = tx;
             cy = ty;
@@ -875,7 +990,10 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
             if (c == Cmd.spkeys[NHKF_GETPOS_HELP])
                 getpos_help(force, goal);
             else /* ^R */
+            {
                 docrt(); /* redraw */
+                set_valid_pos_flags();
+            }
             /* update message window to reflect that we're still targetting */
             show_goal_msg = TRUE;
             msg_given = TRUE;
@@ -1094,8 +1212,11 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
     nxtc:
         ;
 #ifdef CLIPPING
-        cliparound(cx, cy, FALSE);
+        if (!skip_cliparound)
+            cliparound(cx, cy, FALSE);
+        skip_cliparound = FALSE;
 #endif
+        update_targeting_area_flags(cx, cy);
         curs(WIN_MAP, cx, cy);
         flush_screen(0);
     }
@@ -1111,11 +1232,18 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
             free((genericptr_t) garr[i]);
     getpos_hilitefunc = (void (*)(int)) 0;
     getpos_getinvalid = (int (*)(int, int)) 0;
+    if (getpos_area_shape != TARGETING_AREA_NONE)
+    {
+        getpos_set_targeting_area(TARGETING_AREA_NONE, 0, TARGETING_AREA_KIND_HARMFUL, TARGETING_AREA_FLAGS_NONE);
+        update_targeting_area_flags(cx, cy); /* With no area set, this unmarks every square */
+    }
 
     flags.show_cursor_on_u = FALSE;
     flags.force_paint_at_cursor = TRUE;
     flags.active_cursor_style = CURSOR_STYLE_GENERIC_CURSOR;
-    update_cursor(flags.active_cursor_style, flags.force_paint_at_cursor, flags.show_cursor_on_u);
+    update_cursor(flags.active_cursor_style,
+                  flags.force_paint_at_cursor ? CURSOR_FLAGS_FORCE_PAINT : CURSOR_FLAGS_NONE,
+                  flags.show_cursor_on_u);
     if (getpos_arrows_at_start || cursor_style == CURSOR_STYLE_LOOK_CURSOR) //  || cursor_style == CURSOR_STYLE_TRAVEL_CURSOR (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
         issue_simple_gui_command(GUI_CMD_RESTORE_TRAVEL_MODE);
     create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
@@ -4844,6 +4972,10 @@ void
 reset_doname(void)
 {
     via_naming = 0;
+    getpos_area_shape = TARGETING_AREA_NONE;
+    getpos_area_radius = 0;
+    getpos_area_kind = TARGETING_AREA_KIND_HARMFUL;
+    getpos_area_flags = TARGETING_AREA_FLAGS_NONE;
 }
 
 /*do_name.c*/
