@@ -9541,11 +9541,9 @@ namespace GnollHackX.Pages.Game
                 if (targetingAreaShown && curGame != null && !PlayingReplay)
                 {
                     /* A mouse pointer moving onto another map square moves the getpos() cursor there; a map panning under a resting pointer does not */
-                    int cursorSquare = _localMapCursorY * GHConstants.MapCols + _localMapCursorX;
-                    if (hoverSquare >= 0 && hoverSquare != _lastHoverSquare && hoverSquare != cursorSquare
+                    if (hoverSquare >= 0 && hoverSquare != _lastHoverSquare
                         && _localPointerHoverLocation != _lastHoverPoint
-                        && _localPointerHoverIsMouse && GHApp.HoverInGetPosition
-                        && !ShowDirections && !ShowNumberPad && !(MapWalkMode && WalkArrows))
+                        && _localPointerHoverIsMouse && GHApp.HoverInGetPosition)
                     {
                         curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.Location, mapHoverX, mapHoverY, (int)NhGetPosMods.ClickMoveCursor));
                     }
@@ -18805,7 +18803,7 @@ namespace GnollHackX.Pages.Game
 
                     /* Aiming an area without hovering: a click or tap off the cursor's square only moves the cursor there; one on it casts */
                     if (!GHApp.HoverInGetPosition
-                        && (mod == (int)NhGetPosMods.ClickPrimary || mod == (int)NhGetPosMods.ClickMove)
+                        && (mod == (int)NhGetPosMods.ClickPrimary || mod == (int)NhGetPosMods.ClickMove || mod == (int)NhGetPosMods.ClickLook)
                         && curGame != null && curGame.IsTargetingAreaActive && IsGetPosCursor()
                         && (x != _uiLocalMapCursorX || y != _uiLocalMapCursorY))
                     {
