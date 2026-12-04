@@ -4484,11 +4484,11 @@ djinni_from_bottle(struct obj *obj)
         convert_magic_lamp_to_oil_lamp(obj);
         play_monster_special_dialogue_line(mtmp, DJINN_LINE_IT_IS_ABOUT_TIME);
         verbalize_talk1("It is about time!");
+        play_special_effect_at(SPECIAL_EFFECT_PUFF_OF_SMOKE, 0, mtmp->mx, mtmp->my, FALSE);
         play_sfx_sound_at_location(SFX_VANISHES_IN_PUFF_OF_SMOKE, mtmp->mx, mtmp->my);
-        play_sfx_sound(SFX_VANISHES_IN_PUFF_OF_SMOKE);
+        special_effect_wait_until_action(0);
         if (canspotmon(mtmp))
             pline("%s vanishes.", Monnam(mtmp));
-        special_effect_wait_until_action(0);
         mongone(mtmp);
         special_effect_wait_until_end(0);
         break;
