@@ -214,7 +214,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-10-23
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.MapCanvas.cs` (`GamePage.DrawExtendedStatusBar`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.PaintMap.cs` (`GamePage.DrawExtendedStatusBar`)
 - Remove when: ClipRect is shown to work on iOS SKGLView with the SkiaSharp release GnollHack uses, and Verify removal passes.
 
 **Symptom.** On iOS with the OpenGL ES `SKGLView`, the clip rectangle applied to the
