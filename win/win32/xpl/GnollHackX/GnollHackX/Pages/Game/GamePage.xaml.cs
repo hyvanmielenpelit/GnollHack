@@ -287,19 +287,16 @@ namespace GnollHackX.Pages.Game
         private int _forceClearTextCaches = 0;
         public bool ForceClearTextCaches { get { return Interlocked.CompareExchange(ref _forceClearTextCaches, 0, 0) != 0; } set { Interlocked.Exchange(ref _forceClearTextCaches, value ? 1 : 0); } }
 
-        /* Or-ed into _forceClearCaches when the request arrives while the app is suspended */
+        /* The memory pressure level part of _forceClearCaches */
         private const int ClearCacheLevelMask = 0x0ff;
+        /* Or-ed into _forceClearCaches when the request arrives while the app is suspended */
         private const int ClearCachesRequestedWhileSuspended = 0x100;
         private int _forceClearCaches = 0;
-        public int ForceClearCaches
-        {
-            get { return Interlocked.CompareExchange(ref _forceClearCaches, 0, 0); }
-            set { Interlocked.Exchange(ref _forceClearCaches, value); }
-        }
 
         public void RequestClearCaches(int gcLevel)
         {
-            ForceClearCaches = gcLevel | (GHApp.IsSuspended ? ClearCachesRequestedWhileSuspended : 0);
+            int request = gcLevel | (GHApp.IsSuspended ? ClearCachesRequestedWhileSuspended : 0);
+            Interlocked.Exchange(ref _forceClearCaches, request);
             MainCanvasView.RequestResourcePurge();
             MenuCanvas.RequestResourcePurge();
             TextCanvas.RequestResourcePurge();
