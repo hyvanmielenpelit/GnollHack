@@ -651,25 +651,7 @@
                                             FontSize="15"
                                             VerticalOptions="Center"
                                             HorizontalOptions="Start" />
-                                <Picker Grid.Column="1" x:Name="ItemTwinklesPicker"
-                                            Title="Select item twinkles"
-                                            FontFamily="Underwood"
-                                            FontSize="16"
-                                            TextColor="Black"
-                                            TitleColor="Black"
-                                            HorizontalTextAlignment="End"
-                                            WidthRequest="175"
-                                            BackgroundColor="Transparent"
-                                            VerticalOptions="Center"
-                                            HorizontalOptions="End" >
-                                    <Picker.ItemsSource>
-                                        <x:Array Type="{x:Type x:String}">
-                                            <x:String>Off</x:String>
-                                            <x:String>Small Items</x:String>
-                                            <x:String>Small and Medium</x:String>
-                                        </x:Array>
-                                    </Picker.ItemsSource>
-                                </Picker>
+                                <Switch Grid.Column="1" x:Name="ItemTwinklesSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
 
                             <Label Text="Format" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />

@@ -4,8 +4,8 @@ using Xunit;
 
 namespace GnollHackX.UnitTests
 {
-    /* Covers GHItemTwinkle: eligibility by class, material, dknown and hallucination, the size tiers
-       against the measured calibration items, opaque-pixel measurement, the per-key schedule, the
+    /* Covers GHItemTwinkle: eligibility by class, material, dknown and hallucination, the small-size
+       rule against the measured calibration items, opaque-pixel measurement, the per-key schedule, the
        envelope, keys, the star radius, and that the per-frame calls allocate nothing. */
     public class GHItemTwinkleTests
     {
@@ -167,24 +167,24 @@ namespace GnollHackX.UnitTests
         }
 
         [Theory]
-        [InlineData(57f, 28.5f, GHItemTwinkle.TierSmall)]      /* wand */
-        [InlineData(103f, 29f, GHItemTwinkle.TierSmall)]       /* arrow */
-        [InlineData(110f, 30f, GHItemTwinkle.TierSmall)]       /* dart */
-        [InlineData(158f, 19f, GHItemTwinkle.TierSmall)]       /* gem */
-        [InlineData(166f, 21f, GHItemTwinkle.TierSmall)]       /* ring */
-        [InlineData(215f, 25f, GHItemTwinkle.TierSmall)]       /* amulet */
-        [InlineData(245f, 39f, GHItemTwinkle.TierSmall)]       /* dagger */
-        [InlineData(256f, 18f, GHItemTwinkle.TierSmall)]       /* ioun stone */
-        [InlineData(247f, 43f, GHItemTwinkle.TierMedium)]      /* runed dagger */
-        [InlineData(273f, 23f, GHItemTwinkle.TierMedium)]      /* clove of garlic */
-        [InlineData(339f, 40.7f, GHItemTwinkle.TierMedium)]    /* scroll */
-        [InlineData(383f, 28f, GHItemTwinkle.TierMedium)]      /* clear potion */
-        [InlineData(344f, 50f, GHItemTwinkle.TierNone)]        /* short sword */
-        [InlineData(396f, 58f, GHItemTwinkle.TierNone)]        /* long sword */
-        [InlineData(433f, 24f, GHItemTwinkle.TierNone)]        /* helmet */
-        public void GetSizeTier_MatchesCalibration(float nativeArea, float nativeLength, byte expected)
+        [InlineData(57f, 28.5f, true)]       /* wand */
+        [InlineData(103f, 29f, true)]        /* arrow */
+        [InlineData(110f, 30f, true)]        /* dart */
+        [InlineData(158f, 19f, true)]        /* gem */
+        [InlineData(166f, 21f, true)]        /* ring */
+        [InlineData(215f, 25f, true)]        /* amulet */
+        [InlineData(245f, 39f, true)]        /* dagger */
+        [InlineData(256f, 18f, true)]        /* ioun stone */
+        [InlineData(247f, 43f, false)]       /* runed dagger */
+        [InlineData(273f, 23f, false)]       /* clove of garlic */
+        [InlineData(339f, 40.7f, false)]     /* scroll */
+        [InlineData(383f, 28f, false)]       /* clear potion */
+        [InlineData(344f, 50f, false)]       /* short sword */
+        [InlineData(396f, 58f, false)]       /* long sword */
+        [InlineData(433f, 24f, false)]       /* helmet */
+        public void IsSmallSize_MatchesCalibration(float nativeArea, float nativeLength, bool expected)
         {
-            Assert.Equal(expected, GHItemTwinkle.GetSizeTier(nativeArea, nativeLength));
+            Assert.Equal(expected, GHItemTwinkle.IsSmallSize(nativeArea, nativeLength));
         }
 
         private static void SetAlpha(byte[] buffer, int rowBytes, int x, int y, byte alpha)
@@ -284,21 +284,6 @@ namespace GnollHackX.UnitTests
             Assert.Equal(1, res.MinY);
             Assert.Equal(3, res.MaxX);
             Assert.Equal(3, res.MaxY);
-        }
-
-        [Theory]
-        [InlineData(GHItemTwinkle.TierNone, ItemTwinkleMode.Off, false)]
-        [InlineData(GHItemTwinkle.TierNone, ItemTwinkleMode.SmallItems, false)]
-        [InlineData(GHItemTwinkle.TierNone, ItemTwinkleMode.SmallAndMediumItems, false)]
-        [InlineData(GHItemTwinkle.TierSmall, ItemTwinkleMode.Off, false)]
-        [InlineData(GHItemTwinkle.TierSmall, ItemTwinkleMode.SmallItems, true)]
-        [InlineData(GHItemTwinkle.TierSmall, ItemTwinkleMode.SmallAndMediumItems, true)]
-        [InlineData(GHItemTwinkle.TierMedium, ItemTwinkleMode.Off, false)]
-        [InlineData(GHItemTwinkle.TierMedium, ItemTwinkleMode.SmallItems, false)]
-        [InlineData(GHItemTwinkle.TierMedium, ItemTwinkleMode.SmallAndMediumItems, true)]
-        public void IsShown_FollowsModeAndTier(byte tier, ItemTwinkleMode mode, bool expected)
-        {
-            Assert.Equal(expected, GHItemTwinkle.IsShown(tier, (int)mode));
         }
 
         [Theory]
@@ -457,7 +442,8 @@ namespace GnollHackX.UnitTests
                 uint key = (uint)(i + 1);
                 if (GHItemTwinkle.IsEligible((sbyte)obj_class_types.RING_CLASS, (byte)obj_material_types.MAT_GOLD, false, false, false))
                     sink += 1f;
-                sink += GHItemTwinkle.GetSizeTier(i % 500, i % 60);
+                if (GHItemTwinkle.IsSmallSize(i % 500, i % 60))
+                    sink += 1f;
                 if (GHItemTwinkle.TryGetActiveTwinkle(key, i, out long cycle, out int phaseTick))
                     sink += GHItemTwinkle.GetEnvelope(phaseTick);
                 if (GHItemTwinkle.TryGetActiveTwinkle(key, i, true, out long knownCycle, out int knownPhase))

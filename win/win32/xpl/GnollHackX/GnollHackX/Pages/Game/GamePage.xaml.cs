@@ -514,8 +514,8 @@ namespace GnollHackX.Pages.Game
         private int _breatheAnimations = 0;
         public bool BreatheAnimations { get { return Interlocked.CompareExchange(ref _breatheAnimations, 0, 0) != 0; } set { Interlocked.Exchange(ref _breatheAnimations, value ? 1 : 0); } }
 
-        private int _itemTwinkles = GHConstants.DefaultItemTwinkles;
-        public int ItemTwinkles { get { return Interlocked.CompareExchange(ref _itemTwinkles, 0, 0); } set { Interlocked.Exchange(ref _itemTwinkles, value); } }
+        private int _itemTwinkles = GHConstants.DefaultItemTwinkles ? 1 : 0;
+        public bool ItemTwinkles { get { return Interlocked.CompareExchange(ref _itemTwinkles, 0, 0) != 0; } set { Interlocked.Exchange(ref _itemTwinkles, value ? 1 : 0); } }
 
         int _longerMessageHistory = 0;
         public bool LongerMessageHistory
@@ -1091,7 +1091,7 @@ namespace GnollHackX.Pages.Game
         }
 
         private void CollectItemTwinkleCandidate(int mapx, int mapy, ref LayerInfo currentLayerInfo, ObjectData currentObjCell, ref ItemSpriteRecord spriteRecord,
-            int itemTwinkles, bool zoomMiniMode, long twinkleTick, float width)
+            bool itemTwinkles, bool zoomMiniMode, long twinkleTick, float width)
         {
             ulong layerFlags = currentLayerInfo.layer_flags;
             if ((layerFlags & (ulong)LayerFlags.LFLAGS_CAN_SEE) == 0
@@ -1123,7 +1123,7 @@ namespace GnollHackX.Pages.Game
                 return;
             }
 
-            if (itemTwinkles == 0 || zoomMiniMode)
+            if (!itemTwinkles || zoomMiniMode)
                 return;
 
             unsafe
@@ -1183,19 +1183,19 @@ namespace GnollHackX.Pages.Game
             if (dest.Width <= 0 || dest.Height <= 0 || source.Width <= 0 || source.Height <= 0 || width <= 0)
                 return;
 
-            byte tier;
+            bool small;
             SKRect opaque;
             TileOpacity opacity;
             if (!GetTileOpacity(spriteRecord.Sheet, source, out opacity))
             {
-                tier = always || GHItemTwinkle.IsFallbackSmall(top.ObjData.oclass) ? GHItemTwinkle.TierSmall : GHItemTwinkle.TierNone;
+                small = always || GHItemTwinkle.IsFallbackSmall(top.ObjData.oclass);
                 opaque = dest;
             }
             else if (!opacity.Valid)
             {
                 if (!always)
                     return;
-                tier = GHItemTwinkle.TierSmall;
+                small = true;
                 opaque = dest;
             }
             else
@@ -1204,7 +1204,7 @@ namespace GnollHackX.Pages.Game
                 int opaqueW = opacity.MaxX - opacity.MinX + 1;
                 int opaqueH = opacity.MaxY - opacity.MinY + 1;
                 /* Always-twinkle items skip the size rule */
-                tier = always ? GHItemTwinkle.TierSmall : GHItemTwinkle.GetSizeTier(opacity.Area * s * s, Math.Max(opaqueW, opaqueH) * s);
+                small = always || GHItemTwinkle.IsSmallSize(opacity.Area * s * s, Math.Max(opaqueW, opaqueH) * s);
                 float kx = dest.Width / source.Width;
                 float ky = dest.Height / source.Height;
                 float oLeft = spriteRecord.HFlip ? dest.Right - (opacity.MaxX + 1) * kx : dest.Left + opacity.MinX * kx;
@@ -1212,7 +1212,7 @@ namespace GnollHackX.Pages.Game
                 opaque = new SKRect(oLeft, oTop, oLeft + opaqueW * kx, oTop + opaqueH * ky);
             }
 
-            if (!GHItemTwinkle.IsShown(tier, itemTwinkles))
+            if (!small)
                 return;
 
             ref ItemTwinkleCandidate c = ref _itemTwinkleCandidates[_itemTwinkleCandidateCount++];
@@ -1432,7 +1432,7 @@ namespace GnollHackX.Pages.Game
             ColoredXRayVision = Preferences.Get("ColoredXRayVision", GHConstants.DefaultColoredXRayVision);
             DrawWallEnds = Preferences.Get("DrawWallEnds", GHConstants.DefaultDrawWallEnds);
             BreatheAnimations = Preferences.Get("BreatheAnimations", GHConstants.DefaultBreatheAnimations);
-            ItemTwinkles = Preferences.Get("ItemTwinkles", GHConstants.DefaultItemTwinkles);
+            ItemTwinkles = Preferences.Get("ShowItemTwinkles", GHConstants.DefaultItemTwinkles);
             AlternativeLayerDrawing = Preferences.Get("AlternativeLayerDrawing", GHConstants.DefaultAlternativeLayerDrawing);
             Interlocked.Exchange(ref _longerMessageHistory, GHApp.SavedLongerMessageHistory ? 1 : 0); /* Cannot send response command yet, hence using private variable */
 
@@ -8901,7 +8901,7 @@ namespace GnollHackX.Pages.Game
 
             bool drawwallends = DrawWallEnds;
             bool breatheanimations = BreatheAnimations;
-            int itemTwinkles = ItemTwinkles;
+            bool itemTwinkles = ItemTwinkles;
             bool fixRects = GHApp.FixRects;
             bool fixFiltering = false; /* Applies only to menus */ // GHApp.FixFiltering;
             bool tileBatching = GHApp.UseTileBatching;

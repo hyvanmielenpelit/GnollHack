@@ -6,13 +6,6 @@ namespace GnollHackM
 namespace GnollHackX
 #endif
 {
-    public enum ItemTwinkleMode
-    {
-        Off = 0,
-        SmallItems = 1,
-        SmallAndMediumItems = 2
-    }
-
     public struct TileOpacity
     {
         public bool Valid;
@@ -20,7 +13,7 @@ namespace GnollHackX
         public short MinX, MinY, MaxX, MaxY;      /* opaque bounds, relative to that rectangle */
     }
 
-    /* Item twinkle policy: which floor items twinkle, their size tiers measured from the drawn art,
+    /* Item twinkle policy: which floor items twinkle, whether their drawn art is small enough,
        and the per-item schedule and envelope. Free of UI types, so that the unit tests compile it. */
     public static class GHItemTwinkle
     {
@@ -34,10 +27,8 @@ namespace GnollHackX
         public const int MaxTwinklesPerItem = 8;
         public const int MaxActiveTwinkles = 4;      /* backstop; the spacing below already keeps it to one */
         public const int MinStartSpacingTicks = 30;  /* at most two new twinkles a second on screen */
-        public const byte TierNone = 0, TierSmall = 1, TierMedium = 2;
         public const int NativeTileWidth = 64;
         public const int SmallMaxArea = 260, SmallMaxLength = 40;    /* native tile pixels */
-        public const int MediumMaxArea = 400, MediumMaxLength = 45;
         public const byte OpaqueAlpha = 64;
 
         /* True for the classes the engine creates with dknown 0: dknowns[] in src/mkobj.c, and coins,
@@ -182,19 +173,9 @@ namespace GnollHackX
         }
 
         /* Area and longest side of the opaque art, in native tile pixels */
-        public static byte GetSizeTier(float nativeArea, float nativeLength)
+        public static bool IsSmallSize(float nativeArea, float nativeLength)
         {
-            if (nativeArea <= SmallMaxArea && nativeLength <= SmallMaxLength)
-                return TierSmall;
-            if (nativeArea <= MediumMaxArea && nativeLength <= MediumMaxLength)
-                return TierMedium;
-            return TierNone;
-        }
-
-        /* mode is an ItemTwinkleMode value */
-        public static bool IsShown(byte tier, int mode)
-        {
-            return tier != TierNone && tier <= mode;
+            return nativeArea <= SmallMaxArea && nativeLength <= SmallMaxLength;
         }
 
         /* Counts the pixels of a rectangle of a 32-bit pixel buffer whose alpha byte is at offset 3
