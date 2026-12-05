@@ -17,6 +17,7 @@ using GnollHackM;
 #else
 using Xamarin.Essentials;
 using Xamarin.Forms;
+using GnollHackX.Pages.Game;
 #endif
 
 namespace GnollHackX
@@ -2276,6 +2277,50 @@ namespace GnollHackX
             MaybeWriteGHLog("DownloadFileAsync: DownloadToAsync: " + targetPath);
             await WithCloudGrantRetryAsync(container, blobName, GHCloudAccess.Read, granted,
                 c => c.DownloadToAsync(targetPath, cancellationToken), cancellationToken);
+        }
+
+        private static int _isSystemBrowserOpen = 0;
+        public static bool IsSystemBrowserOpen { get { return Interlocked.CompareExchange(ref _isSystemBrowserOpen, 0, 0) != 0; } set { Interlocked.Exchange(ref _isSystemBrowserOpen, value ? 1 : 0); } }
+
+        /* Whether a WebView can show web pages; on Linux it needs WebKitGTK */
+        public static bool IsWebViewAvailable
+        {
+            get
+            {
+#if GNH_AVALONIA
+                return GnollHackM.GHAvaloniaWebView.IsAvailable;
+#else
+                return true;
+#endif
+            }
+        }
+
+        public static async Task OpenBrowser(ContentPage page, string title, Uri uri, ForceBrowserOptions forceBrowser = ForceBrowserOptions.None)
+        {
+            if (!HasInternetAccess)
+            {
+                await AppUtils.DisplayMessageBox(page, "No Internet Connection", "An internet connection is required to open " + title + ".", "OK");
+                return;
+            }
+
+            try
+            {
+                if (forceBrowser == ForceBrowserOptions.WebViewBrowser || (IsDesktop && IsWebViewAvailable && forceBrowser == ForceBrowserOptions.None))
+                {
+                    var wikiPage = new WikiPage(title, uri.ToString());
+                    await Navigation.PushModalAsync(wikiPage);
+                }
+                else /* forceBrowser == ForceBrowserOptions.SystemBrowser || (!IsDesktop || !IsWebViewAvailable || forceBrowser != ForceBrowserOptions.None) */
+                {
+                    IsSystemBrowserOpen = true;
+                    await Browser.OpenAsync(uri, BrowserLaunchMode.SystemPreferred);
+                    IsSystemBrowserOpen = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                await AppUtils.DisplayMessageBox(page, "Cannot Open Web Page", "GnollHack cannot open the webpage at " + uri.OriginalString + ". Error: " + ex.Message, "OK");
+            }
         }
     }
 

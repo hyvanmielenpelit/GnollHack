@@ -57,8 +57,6 @@ using GnollHackX.Performance;
 
 namespace GnollHackX
 {
-    public delegate Task<bool> BackButtonHandler(object sender, EventArgs e);
-
     public static partial class GHApp
     {
         /* The game's core data files: GnollHackService copies them into GHPath, and AppUtils.ClearCoreFiles deletes them */
@@ -487,9 +485,6 @@ namespace GnollHackX
         private static int _doAppExitOnReturn = 0;
         public static bool DoAppExitOnReturn { get { return Interlocked.CompareExchange(ref _doAppExitOnReturn, 0, 0) != 0; } set { Interlocked.Exchange(ref _doAppExitOnReturn, value ? 1 : 0); } }
 
-        private static int _pushingModalPage = 0;
-        public static bool PushingModalPage { get { return Interlocked.CompareExchange(ref _pushingModalPage, 0, 0) != 0; } set { Interlocked.Exchange(ref _pushingModalPage, value ? 1 : 0); } }
-
 
         private static int _usePlatformAnimationLoop = 0;
         public static bool UsePlatformRenderLoop { get { return IsPlatformRenderLoopAvailable && Interlocked.CompareExchange(ref _usePlatformAnimationLoop, 0, 0) != 0; } set { Interlocked.Exchange(ref _usePlatformAnimationLoop, value ? 1 : 0); } }
@@ -538,126 +533,6 @@ namespace GnollHackX
 #endif
             if (!didAwait)
                 await Task.Delay(40);
-        }
-
-        public static INavigation Navigation
-        {
-            get
-            {
-                return App.Current?.
-#if GNH_MAUI
-                    Windows[0]?.
-#else
-                    MainPage?.
-#endif
-                    Navigation;
-            }
-        }
-
-        public static async Task PopModalPageAsync()
-        {
-            try
-            {
-                var page = await Navigation.PopModalAsync();
-                AppUtils.DisconnectIViewHandlers(page);
-                if (page is GamePage gp)
-                {
-                    await gp.CleanupAsync();
-                }
-            }
-            catch (Exception ex)
-            {
-                ReportCaughtException(ex);
-            }
-        }
-
-        public static async Task PushModalPageAsync(Page page)
-        {
-            try
-            {
-                PushingModalPage = true;
-                await Task.Yield();
-                await Navigation.PushModalAsync(page);
-                _platformService?.EnsureWindowFocus();
-            }
-            catch (Exception ex)
-            {
-                ReportCaughtException(ex);
-            }
-            finally
-            {
-                PushingModalPage = false;
-            }
-        }
-
-        /* False when the page could not be presented; the page is then off the modal stack and its handlers are disconnected */
-        public static async Task<bool> TryPushModalPageAsync(Page page)
-        {
-            bool pushed = false;
-            try
-            {
-                PushingModalPage = true;
-                await Task.Yield();
-                await Navigation.PushModalAsync(page);
-                pushed = true;
-            }
-            catch (Exception ex)
-            {
-                ReportCaughtException(ex);
-            }
-            finally
-            {
-                PushingModalPage = false;
-            }
-
-            if (pushed)
-            {
-                try
-                {
-                    _platformService?.EnsureWindowFocus();
-                }
-                catch (Exception ex)
-                {
-                    ReportCaughtException(ex);
-                }
-                return true;
-            }
-
-            await RemoveFailedModalPageAsync(page);
-            return false;
-        }
-
-        /* MAUI keeps a page whose presentation threw on its modal stack */
-        private static async Task RemoveFailedModalPageAsync(Page page)
-        {
-            try
-            {
-                INavigation navigation = Navigation;
-                IReadOnlyList<Page> modalStack = navigation?.ModalStack;
-                if (modalStack != null && modalStack.Count > 0 && modalStack[modalStack.Count - 1] == page)
-                    await navigation.PopModalAsync(false);
-            }
-            catch (Exception ex)
-            {
-                ReportCaughtException(ex);
-            }
-            AppUtils.DisconnectIViewHandlers(page);
-            if (page is GamePage gp)
-                await gp.CleanupAsync();
-        }
-
-        public static async Task PushModalPageAsync(Page page, bool animated)
-        {
-            try
-            {
-                await Task.Yield();
-                await Navigation.PushModalAsync(page, animated);
-                _platformService?.EnsureWindowFocus();
-            }
-            catch (Exception ex)
-            {
-                ReportCaughtException(ex);
-            }
         }
 
         public static bool PressOkOnEntryCompleted
@@ -1586,59 +1461,6 @@ namespace GnollHackX
 #endif
         }
 
-        public static bool PopAllModalRequested = false; /* Always used from MainThread */
-        public static async Task PopAllModalPagesAsync(bool animated)
-        {
-            try
-            {
-                bool popagain = false;
-                do
-                {
-                    /* A page that closed itself while this loop awaited may have emptied the stack already */
-                    if ((Navigation?.ModalStack?.Count ?? 0) == 0)
-                        break;
-                    var page = await Navigation.PopModalAsync(animated);
-                    popagain = !(page is GamePage || page == null);
-                    AppUtils.DisconnectIViewHandlers(page);
-                    if (page is GamePage gp)
-                    {
-                        await gp.CleanupAsync();
-                    }
-                } while (popagain);
-            }
-            catch (Exception ex)
-            {
-                ReportCaughtException(ex);
-            }
-            finally
-            {
-                CurrentGamePage = null;
-            }
-        }
-
-        public static async Task PopAllModalPagesAboveGamePageAsync()
-        {
-            try
-            {
-                Page topPage;
-                while ((topPage = PageFromTopOfModalNavigationStack()) != null && !(topPage is GamePage))
-                {
-                    if (topPage is ICloseablePage)
-                    {
-                        (topPage as ICloseablePage)?.ClosePage();
-                    }
-                    else
-                    {
-                        await PopModalPageAsync();
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MaybeWriteGHLog(ex.Message);
-            }
-        }
-
         public static void OnResume()
         {
             HandleResume(false);
@@ -2296,8 +2118,6 @@ namespace GnollHackX
            a previously refused mute change applicable; retry any pending one. */
         public static bool LoadBanks { get { return Interlocked.CompareExchange(ref _loadBanks, 0, 0) != 0; } set { Interlocked.Exchange(ref _loadBanks, value ? 1 : 0); if (value) RetryMuteStateIfDirty(); } }
 
-        public static event BackButtonHandler BackButtonPressed;
-
         private static IGnollHackService _mainGnollHackService = null;
         public static IGnollHackService GnollHackService { get { return _mainGnollHackService; } }
         private static IFmodService _fmodService = null;
@@ -2494,22 +2314,6 @@ namespace GnollHackX
                 else
                     return GHPlatform.Unknown;
             }
-        }
-
-        public static async Task<bool> OnBackButtonPressed()
-        {
-            var handler = BackButtonPressed;
-            if (handler != null)
-            {
-                var result = await handler.Invoke(App.Current, EventArgs.Empty);
-                return result;
-            }
-            return true;
-        }
-
-        public static async Task<bool> EmptyBackButtonPressed(object sender, EventArgs e)
-        {
-            return await Task.FromResult(false);
         }
 
         public static void SetPlatformResizeAdjustment(bool adjustResize)
@@ -2795,88 +2599,6 @@ namespace GnollHackX
         private static int _useGZipForReplays = GHConstants.GZipIsDefaultReplayCompression ? 1 : 0;
 
         public static bool UseGZipForReplays { get { return Interlocked.CompareExchange(ref _useGZipForReplays, 0, 0) != 0 || TournamentMode; } set { Interlocked.Exchange(ref _useGZipForReplays, value ? 1 : 0); } }
-
-
-
-        private static int _isSystemBrowserOpen = 0;
-        public static bool IsSystemBrowserOpen { get { return Interlocked.CompareExchange(ref _isSystemBrowserOpen, 0, 0) != 0; } set { Interlocked.Exchange(ref _isSystemBrowserOpen, value ? 1 : 0); } }
-
-        /* Whether a WebView can show web pages; on Linux it needs WebKitGTK */
-        public static bool IsWebViewAvailable
-        {
-            get
-            {
-#if GNH_AVALONIA
-                return GnollHackM.GHAvaloniaWebView.IsAvailable;
-#else
-                return true;
-#endif
-            }
-        }
-
-        public static async Task OpenBrowser(ContentPage page, string title, Uri uri, ForceBrowserOptions forceBrowser = ForceBrowserOptions.None)
-        {
-            if (!HasInternetAccess)
-            {
-                await AppUtils.DisplayMessageBox(page, "No Internet Connection", "An internet connection is required to open " + title + ".", "OK");
-                return;
-            }
-
-            try
-            {
-                if (forceBrowser == ForceBrowserOptions.WebViewBrowser || (IsDesktop && IsWebViewAvailable && forceBrowser == ForceBrowserOptions.None))
-                {
-                    var wikiPage = new WikiPage(title, uri.ToString());
-                    await Navigation.PushModalAsync(wikiPage);
-                }
-                else /* forceBrowser == ForceBrowserOptions.SystemBrowser || (!IsDesktop || !IsWebViewAvailable || forceBrowser != ForceBrowserOptions.None) */
-                {
-                    IsSystemBrowserOpen = true;
-                    await Browser.OpenAsync(uri, BrowserLaunchMode.SystemPreferred);
-                    IsSystemBrowserOpen = false;
-                }
-            }
-            catch (Exception ex)
-            {
-                await AppUtils.DisplayMessageBox(page, "Cannot Open Web Page", "GnollHack cannot open the webpage at " + uri.OriginalString + ". Error: " + ex.Message, "OK");
-            }
-        }
-
-        public static bool IsPageOnTopOfModalNavigationStack(Page page)
-        {
-            Page topPage = PageFromTopOfModalNavigationStack();
-            if (topPage == null)
-                return false;
-            return topPage == page;
-        }
-
-        /* The page that takes input: the top modal page, else the game page, else the main page; null before the main
-           page exists */
-        public static Page GetInputTargetPage()
-        {
-            Page top = PageFromTopOfModalNavigationStack();
-            if (top == null)
-                top = CurrentGamePage;
-            if (top == null)
-                top = CurrentMainPage;
-            return top;
-        }
-
-        public static Page PageFromTopOfModalNavigationStack()
-        {
-            Page topPage = null;
-            try
-            {
-                //var stack = Navigation?.ModalStack;
-                //topPage = (stack?.Count ?? 0) <= 0 ? null : stack[stack.Count - 1];
-                topPage = Navigation?.ModalStack?.LastOrDefault(); /* Same using Linq */
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex);
-            }
-            return topPage;
-        }
 
         private static string _lastUsedPlayerName = "";
         private static string _lastUsedTournamentPlayerName = "";
