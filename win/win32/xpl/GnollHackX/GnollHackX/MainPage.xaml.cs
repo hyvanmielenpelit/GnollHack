@@ -1329,7 +1329,7 @@ namespace GnollHackX
                 if (resetFiles)
                 {
                     /* Regenerable files only: empty preferences do not mean an empty data folder */
-                    GHApp.ClearCoreFiles();
+                    AppUtils.ClearCoreFiles();
                     Preferences.Set("ResetAtStart", false);
                     Preferences.Set("ResetExternalFiles", true);
                 }
@@ -1402,7 +1402,7 @@ namespace GnollHackX
         {
             try
             {
-                GHApp.ClearCoreFiles();
+                AppUtils.ClearCoreFiles();
             }
             catch (Exception ex)
             {
@@ -1518,7 +1518,7 @@ namespace GnollHackX
             TryReadSettings();
             await InitializeServices();
 
-            GHApp.ClearAiFiles();
+            AppUtils.ClearAiFiles();
             CleanTransferDirectories();
             TryDeleteFrameLog();
             TryDeleteMessageExports();

@@ -8,8 +8,8 @@ using GnollHackM;
 
 namespace GnollHackX
 {
-    /* App-level helpers with no better home: directories, archives and version strings. Game engine helpers are
-       in GHUtils, and drawing and UI helpers in UIUtils. */
+    /* App-level helpers with no better home: directories and the files in them, archives and version strings. Game
+       engine helpers are in GHUtils, and drawing and UI helpers in UIUtils. */
     public static class AppUtils
     {
         public static string VersionNumberToString(ulong vernum)
@@ -303,6 +303,186 @@ namespace GnollHackX
                 }
             }
             return zipFile;
+        }
+
+        public static void ClearAllFilesInMainDirectory()
+        {
+            string filesdir = GHApp.GHPath;
+            DirectoryInfo di = new DirectoryInfo(filesdir);
+            foreach (FileInfo file in di.GetFiles())
+            {
+                file.Delete();
+            }
+        }
+
+        public static void ClearCoreFiles()
+        {
+            string filesdir = GHApp.GHPath;
+            DirectoryInfo di = new DirectoryInfo(filesdir);
+            foreach (FileInfo file in di.GetFiles())
+            {
+                bool found = false;
+                foreach (string txtfile in GHApp.TxtFilesList)
+                {
+                    if (file.Name == txtfile)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                {
+                    foreach (string binfile in GHApp.BinFilesList)
+                    {
+                        if (file.Name == binfile)
+                        {
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                if (found)
+                {
+                    if (file.Name != "logfile" && file.Name != "xlogfile" && file.Name != "record" && file.Name != "defaults.gnh")
+                        file.Delete();
+                }
+            }
+        }
+
+        public static void ClearTopScores()
+        {
+            string filesdir = GHApp.GHPath;
+            DirectoryInfo di = new DirectoryInfo(filesdir);
+            foreach (FileInfo file in di.GetFiles())
+            {
+                if (file.Name == "logfile" || file.Name == "xlogfile")
+                    file.Delete();
+            }
+        }
+
+        public static void ClearSavedGames()
+        {
+            string filesdir = GHApp.GHPath;
+            string fulldirepath = Path.Combine(filesdir, GHConstants.SaveDirectory);
+            if (Directory.Exists(fulldirepath))
+            {
+                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
+                foreach (FileInfo file in disave.GetFiles())
+                {
+                    file.Delete();
+                }
+            }
+        }
+
+        public static void ClearDumplogs()
+        {
+            string filesdir = GHApp.GHPath;
+            string fulldirepath = Path.Combine(filesdir, GHConstants.DumplogDirectory);
+            if (Directory.Exists(fulldirepath))
+            {
+                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
+                foreach (FileInfo file in disave.GetFiles())
+                {
+                    try
+                    {
+                        file.Delete();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(ex);
+                    }
+                }
+            }
+        }
+
+        public static void ClearSnapshots()
+        {
+            string filesdir = GHApp.GHPath;
+            string fulldirepath = Path.Combine(filesdir, GHConstants.SnapshotDirectory);
+            if (Directory.Exists(fulldirepath))
+            {
+                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
+                foreach (FileInfo file in disave.GetFiles())
+                {
+                    try
+                    {
+                        file.Delete();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(ex);
+                    }
+                }
+            }
+        }
+
+        public static void ClearAiFiles()
+        {
+            string filesdir = GHApp.GHPath;
+            string fulldirepath = Path.Combine(filesdir, GHConstants.AiDirectory);
+            if (Directory.Exists(fulldirepath))
+            {
+                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
+                foreach (FileInfo file in disave.GetFiles())
+                {
+                    try
+                    {
+                        file.Delete();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(ex);
+                    }
+                }
+            }
+        }
+
+        public static void ClearAiFilesFromSnapshot()
+        {
+            string filesdir = GHApp.GHPath;
+            /* AI files that a sysconf pointing at the snapshot directory leaves there; the rest of that directory belongs to SnapshotPage */
+            string snapshotdirpath = Path.Combine(filesdir, GHConstants.SnapshotDirectory);
+            if (Directory.Exists(snapshotdirpath))
+            {
+                DirectoryInfo disnap = new DirectoryInfo(snapshotdirpath);
+                foreach (FileInfo file in disnap.GetFiles())
+                {
+                    if (!file.Name.EndsWith(AiSnapshotHtmlSuffix, StringComparison.OrdinalIgnoreCase)
+                        && !file.Name.EndsWith(AiSnapshotNativeTextSuffix, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    try
+                    {
+                        file.Delete();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(ex);
+                    }
+                }
+            }
+        }
+
+        private const string AiSnapshotHtmlSuffix = ".ai.html";
+        private const string AiSnapshotNativeTextSuffix = ".ai.txt"; /* AIFILE in sysconf */
+
+        public static void ClearBones()
+        {
+            string filesdir = GHApp.GHPath;
+            DirectoryInfo di = new DirectoryInfo(filesdir);
+            foreach (FileInfo file in di.GetFiles())
+            {
+                if (file.Name.Length > 4 && file.Name.Substring(0, 4) == "bon-")
+                {
+                    try
+                    {
+                        file.Delete();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(ex);
+                    }
+                }
+            }
         }
     }
 }

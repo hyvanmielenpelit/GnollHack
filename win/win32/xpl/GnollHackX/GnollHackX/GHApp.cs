@@ -100,6 +100,10 @@ namespace GnollHackX
 
     public static partial class GHApp
     {
+        /* The game's core data files: GnollHackService copies them into GHPath, and AppUtils.ClearCoreFiles deletes them */
+        public readonly static string[] TxtFilesList = { "xcredits", "license", "logfile", "perm", "record", "symbols", "sysconf", "xlogfile", "defaults.gnh" };
+        public readonly static string[] BinFilesList = { "nhdat" };
+
 #if WINDOWS
         public static MauiWinUIApplication WindowsApp = null;
         public static Microsoft.UI.Xaml.Window WindowsXamlWindow = null;
@@ -453,7 +457,7 @@ namespace GnollHackX
             /* Clear AI files from the wrong directory (snapshot) */
             if (!Preferences.Get("GNH430Build19AiSnapshotFix", false))
             {
-                ClearAiFilesFromSnapshot();
+                AppUtils.ClearAiFilesFromSnapshot();
                 Preferences.Set("GNH430Build19AiSnapshotFix", true);
             }
 #endif
@@ -510,53 +514,6 @@ namespace GnollHackX
             }
         }
 
-        public static void ClearAllFilesInMainDirectory()
-        {
-            string filesdir = GHPath;
-            DirectoryInfo di = new DirectoryInfo(filesdir);
-            foreach (FileInfo file in di.GetFiles())
-            {
-                file.Delete();
-            }
-        }
-
-        public readonly static string[] TxtFilesList = { "xcredits", "license", "logfile", "perm", "record", "symbols", "sysconf", "xlogfile", "defaults.gnh" };
-        public readonly static string[] BinFilesList = { "nhdat" };
-
-        public static void ClearCoreFiles()
-        {
-            string filesdir = GHPath;
-            DirectoryInfo di = new DirectoryInfo(filesdir);
-            foreach (FileInfo file in di.GetFiles())
-            {
-                bool found = false;
-                foreach (string txtfile in TxtFilesList)
-                {
-                    if (file.Name == txtfile)
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found)
-                {
-                    foreach (string binfile in BinFilesList)
-                    {
-                        if (file.Name == binfile)
-                        {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-                if (found)
-                {
-                    if (file.Name != "logfile" && file.Name != "xlogfile" && file.Name != "record" && file.Name != "defaults.gnh")
-                        file.Delete();
-                }
-            }
-        }
-
         /* Why the preferences file could not be read at startup, or null. Set by the platform before
            MainPage starts; holds no file path. */
         public static string PreferencesLoadFailure { get; set; }
@@ -591,122 +548,6 @@ namespace GnollHackX
 #endif
             }
         }
-
-        public static void ClearTopScores()
-        {
-            string filesdir = GHPath;
-            DirectoryInfo di = new DirectoryInfo(filesdir);
-            foreach (FileInfo file in di.GetFiles())
-            {
-                if (file.Name == "logfile" || file.Name == "xlogfile")
-                    file.Delete();
-            }
-        }
-
-        public static void ClearSavedGames()
-        {
-            string filesdir = GHPath;
-            string fulldirepath = Path.Combine(filesdir, GHConstants.SaveDirectory);
-            if (Directory.Exists(fulldirepath))
-            {
-                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
-                foreach (FileInfo file in disave.GetFiles())
-                {
-                    file.Delete();
-                }
-            }
-        }
-
-        public static void ClearDumplogs()
-        {
-            string filesdir = GHPath;
-            string fulldirepath = Path.Combine(filesdir, GHConstants.DumplogDirectory);
-            if (Directory.Exists(fulldirepath))
-            {
-                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
-                foreach (FileInfo file in disave.GetFiles())
-                {
-                    try
-                    {
-                        file.Delete();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                }
-            }
-        }
-
-        public static void ClearSnapshots()
-        {
-            string filesdir = GHPath;
-            string fulldirepath = Path.Combine(filesdir, GHConstants.SnapshotDirectory);
-            if (Directory.Exists(fulldirepath))
-            {
-                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
-                foreach (FileInfo file in disave.GetFiles())
-                {
-                    try
-                    {
-                        file.Delete();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                }
-            }
-        }
-
-        public static void ClearAiFiles()
-        {
-            string filesdir = GHPath;
-            string fulldirepath = Path.Combine(filesdir, GHConstants.AiDirectory);
-            if (Directory.Exists(fulldirepath))
-            {
-                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
-                foreach (FileInfo file in disave.GetFiles())
-                {
-                    try
-                    {
-                        file.Delete();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                }
-            }
-        }
-
-        private static void ClearAiFilesFromSnapshot()
-        {
-            string filesdir = GHPath;
-            /* AI files that a sysconf pointing at the snapshot directory leaves there; the rest of that directory belongs to SnapshotPage */
-            string snapshotdirpath = Path.Combine(filesdir, GHConstants.SnapshotDirectory);
-            if (Directory.Exists(snapshotdirpath))
-            {
-                DirectoryInfo disnap = new DirectoryInfo(snapshotdirpath);
-                foreach (FileInfo file in disnap.GetFiles())
-                {
-                    if (!file.Name.EndsWith(AiSnapshotHtmlSuffix, StringComparison.OrdinalIgnoreCase)
-                        && !file.Name.EndsWith(AiSnapshotNativeTextSuffix, StringComparison.OrdinalIgnoreCase))
-                        continue;
-                    try
-                    {
-                        file.Delete();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                }
-            }
-        }
-
-        private const string AiSnapshotHtmlSuffix = ".ai.html";
-        private const string AiSnapshotNativeTextSuffix = ".ai.txt"; /* AIFILE in sysconf */
 
         /// <summary>
         /// Generates an AI snapshot and returns its text with LF line endings.
@@ -745,26 +586,6 @@ namespace GnollHackX
             /* The C runtime writes CRLF on Windows; TruncateSnapshotForLlm() splits on LF */
             string text = File.ReadAllText(textpath).Replace("\r\n", "\n").Replace('\r', '\n');
             return new AiSnapshotResult(text.Trim(), textpath);
-        }
-
-        public static void ClearBones()
-        {
-            string filesdir = GHPath;
-            DirectoryInfo di = new DirectoryInfo(filesdir);
-            foreach (FileInfo file in di.GetFiles())
-            {
-                if (file.Name.Length > 4 && file.Name.Substring(0, 4) == "bon-")
-                {
-                    try
-                    {
-                        file.Delete();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                }
-            }
         }
 
 

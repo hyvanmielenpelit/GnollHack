@@ -581,7 +581,7 @@ namespace GnollHackX.Pages.MainScreen
                 bool answer = await ShowMessagePopupAsync("Delete Saved Games?", "Are you sure to delete all saved games?", "Yes", "No");
                 if (answer)
                 {
-                    GHApp.ClearSavedGames();
+                    AppUtils.ClearSavedGames();
                     btnDeleteSavedGames.Text = "Done";
                     btnDeleteSavedGames.TextColor = GHColors.Red;
                 }
@@ -718,7 +718,7 @@ namespace GnollHackX.Pages.MainScreen
                 bool answer = await ShowMessagePopupAsync("Delete Dumplogs?", "Are you sure to delete all dumplogs?", "Yes", "No");
                 if (answer)
                 {
-                    GHApp.ClearDumplogs();
+                    AppUtils.ClearDumplogs();
                     btnDeleteDumplogs.Text = "Done";
                     btnDeleteDumplogs.TextColor = GHColors.Red;
                 }
@@ -740,7 +740,7 @@ namespace GnollHackX.Pages.MainScreen
                 bool answer = await ShowMessagePopupAsync("Delete Snapshots?", "Are you sure to delete all snapshots?", "Yes", "No");
                 if (answer)
                 {
-                    GHApp.ClearSnapshots();
+                    AppUtils.ClearSnapshots();
                     btnDeleteSnapshots.Text = "Done";
                     btnDeleteSnapshots.TextColor = GHColors.Red;
                 }

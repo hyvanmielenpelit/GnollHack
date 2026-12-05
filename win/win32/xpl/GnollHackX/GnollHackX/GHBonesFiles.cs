@@ -84,7 +84,7 @@ namespace GnollHackX
             if (bytes == null)
                 throw new ArgumentNullException(nameof(bytes));
 
-            // Starts with the bones name, so GHApp.ClearBones also removes one left behind by a killed process
+            // Starts with the bones name, so AppUtils.ClearBones also removes one left behind by a killed process
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
