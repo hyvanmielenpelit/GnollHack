@@ -311,6 +311,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHApp.Tileset.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHApp.Rendering.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHApp.GPU.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHApp.Replay.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHButton.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHCachedImage.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHCaughtExceptionPolicy.cs" />
@@ -660,6 +661,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.Tileset.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.Rendering.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.GPU.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHApp.Replay.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHButton.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHCachedImage.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHCaughtExceptionPolicy.cs" />
