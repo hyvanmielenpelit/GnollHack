@@ -507,6 +507,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.GetLine.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.YnQuestion.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.ItemTwinkles.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.Replay.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\NamePage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\OutRipPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\WikiPage.xaml.cs" />
@@ -877,6 +878,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.GetLine.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.YnQuestion.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.ItemTwinkles.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.Replay.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\NamePage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\OutRipPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\WikiPage.xaml.cs" />
