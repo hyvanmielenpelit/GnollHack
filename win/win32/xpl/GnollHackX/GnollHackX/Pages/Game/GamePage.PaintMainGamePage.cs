@@ -306,7 +306,9 @@ namespace GnollHackX.Pages.Game
                 mainCounter2AnimationMultiplier = 1.0;
 
             GHGame curGame = GHApp.CurrentGHGame;
-            int clearCacheLevel = Interlocked.Exchange(ref _forceClearCaches, 0);
+            int clearCacheRequest = Interlocked.Exchange(ref _forceClearCaches, 0);
+            int clearCacheLevel = clearCacheRequest & ~ClearCachesRequestedWhileSuspended;
+            bool clearCacheRequestedWhileSuspended = (clearCacheRequest & ClearCachesRequestedWhileSuspended) != 0;
             bool clearCaches = clearCacheLevel > 0;
             bool clearDarkeningCaches = Interlocked.Exchange(ref _lighterDarkeningUpdated, 0) == 1;
             bool clearTextCaches = Interlocked.Exchange(ref _forceClearTextCaches, 0) != 0;
@@ -351,17 +353,21 @@ namespace GnollHackX.Pages.Game
                 }
 
                 /* Collected on the thread pool; see GHApp.CollectGarbageForMemoryPressure */
-                switch (clearCacheLevel)
+                /* Not for a request made while suspended: the warning's own collection, if any, ran during the suspension, and one here would walk a heap paged out meanwhile */
+                if (!clearCacheRequestedWhileSuspended)
                 {
-                    default:
-                        break;
-                    case (int)MemoryPressureLevel.Critical:
-                    case (int)MemoryPressureLevel.Background:
-                        GHApp.CollectGarbageForMemoryPressure(false);
-                        break;
-                    case (int)MemoryPressureLevel.Complete:
-                        GHApp.CollectGarbageForMemoryPressure(true);
-                        break;
+                    switch (clearCacheLevel)
+                    {
+                        default:
+                            break;
+                        case (int)MemoryPressureLevel.Critical:
+                        case (int)MemoryPressureLevel.Background:
+                            GHApp.CollectGarbageForMemoryPressure(false);
+                            break;
+                        case (int)MemoryPressureLevel.Complete:
+                            GHApp.CollectGarbageForMemoryPressure(true);
+                            break;
+                    }
                 }
             }
 

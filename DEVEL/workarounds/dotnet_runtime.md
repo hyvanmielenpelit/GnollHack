@@ -165,3 +165,48 @@ on an arm64 device, and confirm that logcat shows Mono's thread dump and the app
 Checks:
 - 2026-10-23 | .NET SDK 10.0.402, workload android 36.1.118 | still-present | dotnet/runtime#129843 merged to main on 2026-06-25; in release/11.0 (tags v11.0.0-preview.7, rc.1, rc.2), not in release/10.0, no backport PR found. No upstream issue exists; the pull request is the only upstream record. One event, Android 15 (Redmi), 3.29+429.
 - 2026-10-23 | .NET SDK 10.0.402, workload android 36.1.118 | still-present | Correction: dotnet/runtime#136356, opened 2026-10-23, asks for a release/10.0 backport of #129843 (open, untriaged); the previous line's "no upstream issue exists" was wrong.
+
+## KI-RUNTIME-0002: CoreCLR GC-bridge weak-reference scan stalls JNI entries on Android
+
+- Status: open
+- Added: 2026-12-05
+- GnollHack version: 3.45 (445)
+- Component: .NET runtime
+- Package: CoreCLR runtime, workload android
+- Defective version: .NET 11.0.0 CoreCLR (SDK 11.0.100)
+- Platforms: Android
+- Impact: hang
+- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC
+- Upstream issue: none (report drafted, not filed)
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-05
+- Resolve when: GnollHack's Android build uses a .NET runtime whose cross-reference processing no longer scans every weak handle once per dead bridge peer, and Verify fix passes.
+- Related: GNOLLHACK-JQ, GNOLLHACK-JR, GNOLLHACK-K5, dotnet/runtime#131370, dotnet/runtime#131952, dotnet/runtime#137546
+
+**Symptom.** An Android thread that enters .NET from Java while a GC-bridge round is running waits
+in libcoreclr, in an untimed `pthread_cond_wait` directly under the JNI entry (`n_onDraw`,
+`n_onDrawFrame`, `n_run`), until the round finishes. Rounds of tens of seconds produce input or
+broadcast ANRs. With the SurfaceView map canvas the waiting thread can be the map's GL thread, and
+the UI thread then blocks in `GLSurfaceView$GLThread.onWindowResize` without entering .NET itself
+(GNOLLHACK-KB).
+
+**Cause.** After a collection, CoreCLR's cross-reference processing
+(`FinishCrossReferenceProcessing` → `Ref_NullBridgeObjectsWeakRefs`) calls
+`NullBridgeObjectWeakRef` for every weak handle once per dead bridge peer, so its cost grows with
+weak handles × dead peers. In the field dumps the scan thread was the only running thread, with
+43,000-47,000 JNI global references, on low-RAM phones with much of the heap in swap.
+
+**Why no workaround.** The scan and the wait are inside libcoreclr, and every collection with bridge
+objects runs one. GnollHack can avoid starting a collection at a bad moment, and does not start one
+on the first map paint after a resume, but it cannot stop the runtime's own collections or shorten
+the scan without changing how many peers and weak handles it holds, which is not yet understood.
+
+**Verify fix.** After GnollHack's Android build moves to a runtime with a fixed scan, run the
+reproduction from the GNOLLHACK-K8 analysis (200,000 weak references and 20,000 dead peers on a
+Pixel 6a Release build) and confirm the bridge wait stays below 100 ms. Then confirm no ANR whose
+dump shows a thread in `NullBridgeObjectWeakRef` is reported from a release built with that runtime
+for 90 days.
+
+Checks:
+- 2026-12-05 | .NET 11.0.0 (SDK 11.0.100), workload android 37.2.29 | still-present | Proven by disassembly in GNOLLHACK-K8 (3.45+445, Galaxy A40, Android 11); second field event GNOLLHACK-KB/KC (3.47+447, Galaxy A03s, Android 13, SurfaceView map) with identical libcoreclr pcs. No upstream issue for the quadratic scan; a dotnet/runtime report is drafted in the plans repository, not filed. Related upstream: #131370 (open, CoreCLR frame drops), #137546 (closed, bridge blocks weak-reference reads), PR #131952 (merged to main 2026-09-28, reduces weak-reference blocking; main only).
