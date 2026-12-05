@@ -4,8 +4,6 @@ using System.Diagnostics;
 using GnollHackX;
 
 #if GNH_MAUI
-using Microsoft.Maui.Controls;
-
 namespace GnollHackM
 #else
 using Xamarin.Forms;

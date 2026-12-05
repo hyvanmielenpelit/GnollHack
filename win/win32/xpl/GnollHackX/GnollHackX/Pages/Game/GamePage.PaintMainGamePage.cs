@@ -1,62 +1,19 @@
 using SkiaSharp;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
-using System.Runtime.InteropServices;
-using System.Reflection;
-using System.IO;
 using System.Diagnostics;
-using System.Collections.ObjectModel;
-using System.Runtime.CompilerServices;
-using System.Text.RegularExpressions;
-using System.Net.Http;
-using Newtonsoft.Json;
-using System.Net.Http.Headers;
-using System.Collections;
-using System.Data;
-using System.Xml.Linq;
 using GnollHackX.Performance;
 
 #if GNH_MAUI
 using GnollHackX;
-using Microsoft.Maui.Controls.PlatformConfiguration;
-using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
-using Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific;
 using SkiaSharp.Views.Maui;
-using SkiaSharp.Views.Maui.Controls;
-using Microsoft.Maui.Controls;
-using System.Security.AccessControl;
-using Microsoft.Maui.Graphics;
-
-//#if IOS || MACCATALYST
-//using CoreAnimation;
-//using CoreGraphics;
-//using UIKit;
-//#endif
-#if WINDOWS
-using Windows.UI.Core;
-using Windows.System;
-using GnollHackM.Platforms.Windows;
-using GnollHackM.WinUI;
-#endif
 
 namespace GnollHackM
 #else
 using Xamarin.Forms;
-using Xamarin.Forms.Xaml;
-using Xamarin.Essentials;
-using GnollHackX.Controls;
-using Xamarin.Forms.PlatformConfiguration;
-using Xamarin.Forms.PlatformConfiguration.iOSSpecific;
-using Xamarin.Forms.PlatformConfiguration.AndroidSpecific;
 using SkiaSharp.Views.Forms;
-using static Xamarin.Essentials.Permissions;
-using Xamarin.Forms.PlatformConfiguration.TizenSpecific;
 
 namespace GnollHackX.Pages.Game
 #endif

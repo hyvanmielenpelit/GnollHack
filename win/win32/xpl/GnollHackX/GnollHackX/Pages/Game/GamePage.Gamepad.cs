@@ -6,11 +6,8 @@ using GnollHackX;
 using SkiaSharp;
 
 #if GNH_MAUI
-using Microsoft.Maui.Controls;
-
 namespace GnollHackM
 #else
-using Xamarin.Essentials;
 using Xamarin.Forms;
 
 namespace GnollHackX.Pages.Game

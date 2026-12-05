@@ -11,7 +11,6 @@ using SkiaSharp.Views.Maui;
 namespace GnollHackM
 #else
 using SkiaSharp.Views.Forms;
-using Xamarin.Essentials;
 
 namespace GnollHackX.Pages.Game
 #endif
