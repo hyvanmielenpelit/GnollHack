@@ -1480,4 +1480,14 @@ namespace GnollHackX
         //    });
         //}
     }
+
+    public class DiscoveredMusic
+    {
+        public int ghsound;
+
+        public DiscoveredMusic(int ghsound)
+        {
+            this.ghsound = ghsound;
+        }
+    }
 }

@@ -2292,4 +2292,22 @@ namespace GnollHackX
             BonesFileName = bonesFileName;
         }
     }
+
+    public class LogPostResponseInfo
+    {
+        public long DatabaseRowId { get; set; }
+        public long TopScoreDisplayIndex { get; set; }
+        public long TopScoreIndex { get; set; }
+        public string TopScorePageUrl { get; set; }
+    }
+
+    public struct SendResult
+    {
+        public bool IsSuccess;
+        public bool IsException;
+        public bool HasHttpStatusCode;
+        public HttpStatusCode StatusCode;
+        public string Message;
+        public LogPostResponseInfo PostResponseInfo;
+    }
 }

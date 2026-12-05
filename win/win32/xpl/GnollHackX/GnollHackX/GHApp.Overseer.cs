@@ -353,4 +353,21 @@ namespace GnollHackX
         public Dictionary<string, double> DoubleData { get; set; } = new Dictionary<string, double>();
         public Dictionary<string, string> StringData { get; set; } = new Dictionary<string, string>();
     }
+
+    /// <summary>
+    /// An AI snapshot produced by GHApp.GenerateAiSnapshotTextAsync().
+    /// </summary>
+    public class AiSnapshotResult
+    {
+        /// <summary>The snapshot text with LF line endings, untruncated.</summary>
+        public string Text { get; private set; }
+        /// <summary>Full path of the snapshot text file.</summary>
+        public string FilePath { get; private set; }
+
+        public AiSnapshotResult(string text, string filePath)
+        {
+            Text = text;
+            FilePath = filePath;
+        }
+    }
 }

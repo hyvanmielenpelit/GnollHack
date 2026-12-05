@@ -6819,51 +6819,6 @@ namespace GnollHackX
 
     }
 
-    public class LogPostResponseInfo
-    {
-        public long DatabaseRowId { get; set; }
-        public long TopScoreDisplayIndex { get; set; }
-        public long TopScoreIndex { get; set; }
-        public string TopScorePageUrl { get; set; }
-    }
-
-    public struct SendResult
-    {
-        public bool IsSuccess;
-        public bool IsException;
-        public bool HasHttpStatusCode;
-        public HttpStatusCode StatusCode;
-        public string Message;
-        public LogPostResponseInfo PostResponseInfo;
-    }
-
-    public class DiscoveredMusic
-    {
-        public int ghsound;
-
-        public DiscoveredMusic(int ghsound)
-        {
-            this.ghsound = ghsound;
-        }
-    }
-
-    /// <summary>
-    /// An AI snapshot produced by GHApp.GenerateAiSnapshotTextAsync().
-    /// </summary>
-    public class AiSnapshotResult
-    {
-        /// <summary>The snapshot text with LF line endings, untruncated.</summary>
-        public string Text { get; private set; }
-        /// <summary>Full path of the snapshot text file.</summary>
-        public string FilePath { get; private set; }
-
-        public AiSnapshotResult(string text, string filePath)
-        {
-            Text = text;
-            FilePath = filePath;
-        }
-    }
-
     public struct CacheUsageInfo
     {
         public int MaxResources;
