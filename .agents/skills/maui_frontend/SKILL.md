@@ -189,7 +189,7 @@ Remember `makedefsdroid.vcxproj` is an MSBuild file: **2-space indentation**.
 The entire game dungeon is rendered using **SkiaSharp** via custom canvas views (check `GnollHackM.csproj` for the current version — note there is a conditional version selection via the `SKIASHARP_3119` preprocessor flag):
 
 * `SwitchableCanvasView` wraps `SKCanvasView` — the primary game rendering surface
-* The `PaintSurface` event handler in `GamePage.xaml.cs` performs all tile/sprite drawing
+* The main canvas's `PaintSurface` handler is in `GamePage.MapCanvas.cs`, and the frame it paints, `PaintMainGamePage`, in `GamePage.PaintMainGamePage.cs`
 * Touch, mouse wheel, and pointer events are handled directly on the canvas
 * Custom controls like `CustomLabel` also use `SKCanvasView` for SkiaSharp-based text rendering
 * SkiaSharp is registered in [MauiProgram.cs](../../../win/win32/xpl/GnollHackM/MauiProgram.cs) via `.UseSkiaSharp()`

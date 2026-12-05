@@ -214,7 +214,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-10-23
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.xaml.cs` (`GamePage.DrawExtendedStatusBar`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.MapCanvas.cs` (`GamePage.DrawExtendedStatusBar`)
 - Remove when: ClipRect is shown to work on iOS SKGLView with the SkiaSharp release GnollHack uses, and Verify removal passes.
 
 **Symptom.** On iOS with the OpenGL ES `SKGLView`, the clip rectangle applied to the
@@ -361,7 +361,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-10-23
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.xaml.cs` (`SKTouchAction.Cancelled` case in the main canvas touch handler)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.MapCanvas.cs` (`SKTouchAction.Cancelled` case in the main canvas touch handler)
 - Remove when: SkiaSharp's Android touch handler raises Cancelled for every pointer of a cancelled gesture, GnollHack adopts that release, and Verify removal passes.
 
 **Symptom.** When Android cancels a multi-touch gesture, only one finger is reported as
