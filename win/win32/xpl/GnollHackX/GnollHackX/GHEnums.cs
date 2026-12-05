@@ -319,6 +319,9 @@ namespace GnollHackX
          LFLAGS_V_TARGET_AREA_CHARM=0x00000040UL, /* The area being aimed charms instead of harming */
          /* Free bits */
 
+         LFLAGS_ENV_HALF_STRENGTH = 0x00000100UL, /* The gas cloud on the environment layer is at half strength */
+         LFLAGS_ENV_QUARTER_STRENGTH=0x00000200UL, /* The gas cloud on the environment layer is at quarter strength */
+
          /* Reserved */
          LFLAGS_O_CHAIN =           0x00002000UL,
          LFLAGS_O_PILE =            0x00004000UL,

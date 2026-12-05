@@ -46,6 +46,8 @@ NhRegion *create_force_field(xchar,xchar,int,int64_t);
 #endif
 
 static void reset_region_mids(NhRegion *);
+static uint64_t region_strength_layer_flags_at(NhRegion *, xchar, xchar);
+static void newsym_region(NhRegion *);
 
 struct region_type_definition region_type_definitions[MAX_REGION_TYPES] =
 {
@@ -383,6 +385,21 @@ remove_region(NhRegion *reg)
     n_regions--;
 }
 
+/* Redraws a visible region's squares that the hero can see, and the hero's own square, where a blind
+   hero senses gas */
+static void
+newsym_region(NhRegion *reg)
+{
+    int x, y;
+
+    if (!reg->visible)
+        return;
+    for (x = reg->bounding_box.lx; x <= reg->bounding_box.hx; x++)
+        for (y = reg->bounding_box.ly; y <= reg->bounding_box.hy; y++)
+            if (isok(x, y) && inside_region(reg, x, y) && (cansee(x, y) || (x == u.ux && y == u.uy)))
+                newsym(x, y);
+}
+
 /*
  * Remove all regions and clear all related data (This must be down
  * when changing level, for instance).
@@ -633,6 +650,27 @@ show_region(NhRegion *reg, xchar x, xchar y)
 {
     show_glyph_ascii(x, y, reg->glyph);
     show_glyph_on_layer(x, y, reg->glyph, LAYER_ENVIRONMENT);
+    add_glyph_buffer_layer_flags(x, y, region_strength_layer_flags_at(reg, x, y), 0UL);
+}
+
+/* Layer flags for how far the gas drawn with reg's glyph at (x, y) has dissipated; the strongest
+   cloud there decides. Regions that do not weaken keep dmg_adjustment at 0 and get no flag. */
+static uint64_t
+region_strength_layer_flags_at(NhRegion *reg, xchar x, xchar y)
+{
+    int i;
+    double strongest = 0.0;
+
+    for (i = 0; i < n_regions; i++)
+    {
+        if (regions[i]->glyph == reg->glyph && regions[i]->visible && regions[i]->time_to_live != -2L
+            && regions[i]->dmg_adjustment > strongest && inside_region(regions[i], x, y))
+            strongest = regions[i]->dmg_adjustment;
+    }
+
+    if (strongest <= 0.0 || strongest > 0.5)
+        return 0UL;
+    return strongest > 0.25 ? LFLAGS_ENV_HALF_STRENGTH : LFLAGS_ENV_QUARTER_STRENGTH;
 }
 
 /* Whether a region of type regtyp is drawn at (x, y): on accessible squares, and a poison cloud also
@@ -978,6 +1016,7 @@ expire_gas_cloud(genericptr_t p1, genericptr_t p2 UNUSED)
     { /* Do it twice */
         reg->dmg_adjustment /= 2.0;
         reg->time_to_live = 2L; /* Here's the trick : reset time_to_live */
+        newsym_region(reg);
         return FALSE;  /* THEN return FALSE, means "still there" */
     }
     return TRUE; /* OK, it's gone, you can free it! */

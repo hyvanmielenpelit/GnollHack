@@ -101,6 +101,10 @@ struct layer_info {
 #define LFLAGS_V_TARGET_AREA            0x00000020UL /* Inside the area of effect being aimed in getpos() */
 #define LFLAGS_V_TARGET_AREA_CHARM      0x00000040UL /* The area being aimed charms instead of harming */
 
+/* Environment */
+#define LFLAGS_ENV_HALF_STRENGTH        0x00000100UL /* The gas cloud on the environment layer is at half strength */
+#define LFLAGS_ENV_QUARTER_STRENGTH     0x00000200UL /* The gas cloud on the environment layer is at quarter strength */
+
 /* Objects */
 /* Reserved */
 #define LFLAGS_O_CHAIN                  0x00002000UL

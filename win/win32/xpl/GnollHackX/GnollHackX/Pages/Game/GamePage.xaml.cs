@@ -7099,6 +7099,13 @@ namespace GnollHackX.Pages.Game
                     opaqueness = opaqueness * ((float)(20L - Math.Min(20L, generalcounterdiff))) / 20;
                 }
             }
+            else if (layer_idx == (int)layer_types.LAYER_ENVIRONMENT)
+            {
+                if ((currentLayerInfo.layer_flags & (ulong)LayerFlags.LFLAGS_ENV_QUARTER_STRENGTH) != 0)
+                    opaqueness = 0.25f;
+                else if ((currentLayerInfo.layer_flags & (ulong)LayerFlags.LFLAGS_ENV_HALF_STRENGTH) != 0)
+                    opaqueness = 0.5f;
+            }
 
             bool targetingTinted = false;
             if (targetingAreaShown && layer_idx == (int)layer_types.LAYER_MONSTER
