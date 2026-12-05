@@ -260,12 +260,12 @@ namespace GnollHackX
         /* Runs a collection requested by a memory warning on the thread pool, so that the UI thread neither
            runs it nor waits for finalizers. While the app is suspended, a full request is reduced to one
            collection without the finalizer wait. One runs at a time; a request made while one runs, or found
-           while a save is under way, is dropped. */
+           while a save is under way, is dropped. Logs only on the thread pool: the map paint calls this. */
         public static void CollectGarbageForMemoryPressure(bool full)
         {
             if (Interlocked.Exchange(ref _memoryPressureCollectionRunning, 1) != 0)
             {
-                MaybeWriteGHLog("Memory pressure collection skipped: another is running", true, GHConstants.SentryGnollHackGeneralCategoryName);
+                Task.Run(() => MaybeWriteGHLog("Memory pressure collection skipped: another is running", true, GHConstants.SentryGnollHackGeneralCategoryName));
                 return;
             }
 
