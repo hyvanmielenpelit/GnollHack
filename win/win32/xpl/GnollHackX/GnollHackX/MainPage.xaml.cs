@@ -3678,6 +3678,22 @@ namespace GnollHackX
                 }
             }
         }
+
+        class SecretsFileSizeComparer : IComparer<SecretsFile>
+        {
+            public SecretsFileSizeComparer()
+            {
+
+            }
+
+            public int Compare(SecretsFile x, SecretsFile y)
+            {
+                if(GHApp.IsDesktop)
+                    return (int)(y.length_desktop - x.length_desktop);
+                else
+                    return (int)(y.length_mobile - x.length_mobile);
+            }
+        }
     }
 }
 

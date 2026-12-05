@@ -2278,4 +2278,18 @@ namespace GnollHackX
                 c => c.DownloadToAsync(targetPath, cancellationToken), cancellationToken);
         }
     }
+
+    public class GHBonesDeletion
+    {
+        public string BonesFileName { get; set; }
+
+        public GHBonesDeletion()
+        {
+        }
+
+        public GHBonesDeletion(string bonesFileName)
+        {
+            BonesFileName = bonesFileName;
+        }
+    }
 }
