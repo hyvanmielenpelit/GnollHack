@@ -61,8 +61,9 @@ using Xamarin.Forms.PlatformConfiguration.TizenSpecific;
 namespace GnollHackX.Pages.Game
 #endif
 {
-    /* Timers: the polling timer, whose ticks run the engine's request queue, and the update timer, with their
-       tick handlers and StopTimers. StartGameFinalTasks creates and starts them. */
+    /* Timers: the polling timer, whose ticks run PollRequestQueue to dispatch the engine's requests (with
+       EnqueueTask and ContentEventOf), and the update timer, with their tick handlers and StopTimers.
+       StartGameFinalTasks creates and starts them. */
     public partial class GamePage
     {
 #if GNH_MAUI
@@ -291,6 +292,367 @@ namespace GnollHackX.Pages.Game
 
                 UpdateReplayHeaderLabel();
             }
+        }
+
+        private void EnqueueTask(ref List<Task> tasks, Task task)
+        {
+            if (tasks == null)
+                tasks = new List<Task>();
+            tasks.Add(task);
+        }
+
+        /* The frame timeline's category for the content a request brings */
+        private static GHContentEvent ContentEventOf(GHRequestType requestType)
+        {
+            switch (requestType)
+            {
+                case GHRequestType.DisplayFloatingText:
+                    return GHContentEvent.FloatingText;
+                case GHRequestType.DisplayScreenText:
+                case GHRequestType.DisplayPopupText:
+                case GHRequestType.HidePopupText:
+                    return GHContentEvent.ScreenText;
+                case GHRequestType.DisplayConditionText:
+                    return GHContentEvent.ConditionText;
+                case GHRequestType.DisplayGUIEffect:
+                    return GHContentEvent.GuiEffect;
+                case GHRequestType.DisplayScreenFilter:
+                case GHRequestType.FadeToBlack:
+                case GHRequestType.FadeFromBlack:
+                case GHRequestType.SetToBlack:
+                    return GHContentEvent.ScreenFilter;
+                case GHRequestType.PrintHistory:
+                case GHRequestType.PrintHistoryItem:
+                case GHRequestType.PrintTopLine:
+                    return GHContentEvent.Message;
+                case GHRequestType.ClipAround:
+                case GHRequestType.ZoomNormal:
+                case GHRequestType.ZoomIn:
+                case GHRequestType.ZoomOut:
+                case GHRequestType.ZoomMini:
+                case GHRequestType.ZoomHalf:
+                case GHRequestType.ZoomToScale:
+                case GHRequestType.ToggleZoomMini:
+                    return GHContentEvent.ViewChange;
+                case GHRequestType.ShowMenuPage:
+                case GHRequestType.HideMenuPage:
+                case GHRequestType.DisplayWindowView:
+                case GHRequestType.DestroyWindowView:
+                case GHRequestType.HideTextWindow:
+                case GHRequestType.UpdateGHWindow:
+                case GHRequestType.UpdateGHWindowVisibility:
+                    return GHContentEvent.Window;
+                default:
+                    return GHContentEvent.OtherRequest;
+            }
+        }
+
+        private List<Task> PollRequestQueue()
+        {
+            List<Task> tasks = null;
+            GHGame curGame = GHApp.CurrentGHGame;
+            if (curGame != null)
+            {
+                GHRequest req;
+                bool timelineOn = GHFrameTimeline.IsEnabled;
+                long requestWorkStart = 0;
+                GHContentEvent requestEvents = GHContentEvent.None;
+                while (curGame.RequestQueue.TryDequeue(out req))
+                {
+                    if (timelineOn)
+                    {
+                        if (requestWorkStart == 0)
+                            requestWorkStart = Stopwatch.GetTimestamp();
+                        requestEvents |= ContentEventOf(req.RequestType);
+                    }
+                    try
+                    {
+                        if (IsRadialMenuOpen && ClosesRadialMenu(req.RequestType))
+                            DismissRadialMenu(GHRadialCloseReason.Superseded);
+                        switch (req.RequestType)
+                        {
+                            case GHRequestType.PrintHistory:
+                                PrintHistory(req.MessageHistory);
+                                break;
+                            case GHRequestType.PrintHistoryItem:
+                                //PrintHistoryItem(req.MessageHistoryItem);
+                                break;
+                            case GHRequestType.PrintTopLine:
+                                PrintTopLine(req.RequestString, req.RequestStringAttributes);
+                                break;
+                            case GHRequestType.ShowYnResponses:
+                                ShowYnResponses(req.RequestInt, req.RequestAttr, req.RequestNhColor, req.RequestGlyph, req.TitleString, req.RequestString, req.Responses, req.ResponseDescriptions, req.IntroLineString, req.RequestFlags, req.RequestDefaultResponse);
+                                break;
+                            case GHRequestType.HideYnResponses:
+                                HideYnResponses();
+                                break;
+                            case GHRequestType.ShowDirections:
+                                _directionPromptVerb = req.RequestString;
+                                _directionPromptObject = req.RequestString2;
+                                DoShowDirections();
+                                OpenGamepadDirectionRadialForPrompt();
+                                break;
+                            case GHRequestType.HideDirections:
+                                DoHideDirections();
+                                if (IsGamepadDirectionRadial(_radialState.Definition))
+                                    DismissRadialMenu(GHRadialCloseReason.Superseded);
+                                break;
+                            case GHRequestType.GetChar:
+                                GetChar();
+                                break;
+                            case GHRequestType.AskName:
+                                EnqueueTask(ref tasks, AskName(req.RequestString, req.RequestString2, req.RequestString3));
+                                break;
+                            case GHRequestType.HideAskNamePage:
+                                EnqueueTask(ref tasks, HideAskNamePage());
+                                break;
+                            case GHRequestType.GetLine:
+                                GetLine(req.RequestString, req.PlaceHolderString, req.DefValueString, req.IntroLineString, req.InitialTextString, req.RequestInt, req.RequestAttr, req.RequestNhColor);
+                                break;
+                            case GHRequestType.HideGetLine:
+                                HideGetLine();
+                                break;
+                            case GHRequestType.EnterGetLineText:
+                                EnterGetLineText(req.RequestString);
+                                break;
+                            case GHRequestType.ReturnToMainMenu:
+                                //IsGameOn = false;
+                                MainGrid.IsEnabled = false;
+                                //ClearMap();
+                                StopCanvasAnimations();
+                                StopTimers();
+                                //CurrentGame = null;
+                                //GHApp.CurrentGHGame = null;
+                                GHApp.GameStarted = false;
+                                GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameEnd);
+                                if (PlayingReplay)
+                                    DeviceDisplay.KeepScreenOn = false;
+                                EnqueueTask(ref tasks, ReturnToMainMenu());
+                                break;
+                            case GHRequestType.RestartGame:
+                                EnqueueTask(ref tasks, RestartGame());
+                                break;
+                            case GHRequestType.RestartReplay:
+                                EnqueueTask(ref tasks, RestartReplay());
+                                break;
+                            case GHRequestType.RestartGameAfterPageDestruction:
+                                EnqueueTask(ref tasks, RestartGameAfterPageDestruction());
+                                break;
+                            case GHRequestType.ShowMenuPage:
+                                EnqueueTask(ref tasks, ShowMenuCanvas(req.RequestMenuInfo != null ? req.RequestMenuInfo : new GHMenuInfo(ghmenu_styles.GHMENU_STYLE_GENERAL), req.RequestingGHWindow));
+                                break;
+                            case GHRequestType.HideMenuPage:
+                                EnqueueTask(ref tasks, DelayedMenuHide());
+                                break;
+                            case GHRequestType.ShowOutRipPage:
+                                EnqueueTask(ref tasks, ShowOutRipPage(req.RequestOutRipInfo != null ? req.RequestOutRipInfo : new GHOutRipInfo("", 0, "", ""), req.RequestingGHWindow));
+                                break;
+                            case GHRequestType.HideOutRipPage:
+                                EnqueueTask(ref tasks, HideOutRipPage());
+                                break;
+                            case GHRequestType.DestroyWindowView:
+                                DestroyWindowView(req.RequestInt);
+                                break;
+                            case GHRequestType.DisplayWindowView:
+                                EnqueueTask(ref tasks, DisplayWindowView(req.RequestInt));
+                                break;
+                            case GHRequestType.HideTextWindow:
+                                EnqueueTask(ref tasks, DelayedTextHide());
+                                break;
+                            case GHRequestType.HideLoadingScreen:
+                                HideLoadingScreen();
+                                break;
+                            case GHRequestType.ClearContextMenu:
+                                //ClearContextMenu();
+                                break;
+                            case GHRequestType.AddContextMenu:
+                                //AddContextMenu(req.ContextMenuData);
+                                break;
+                            case GHRequestType.DisplayFloatingText:
+                                DisplayFloatingText(req.FloatingTextData);
+                                break;
+                            case GHRequestType.DisplayScreenText:
+                                DisplayScreenText(req.ScreenTextData);
+                                break;
+                            case GHRequestType.DisplayPopupText:
+                                DisplayPopupText(req.ScreenTextData);
+                                break;
+                            case GHRequestType.HidePopupText:
+                                HidePopupGrid();
+                                break;
+                            case GHRequestType.DisplayGUIEffect:
+                                DisplayGUIEffect(req.GUIEffectData);
+                                break;
+                            case GHRequestType.ShowSkillButton:
+                                //lSkillButton.IsVisible = true;
+                                break;
+                            case GHRequestType.HideSkillButton:
+                                //lSkillButton.IsVisible = false;
+                                break;
+                            case GHRequestType.FadeToBlack:
+                                EnqueueTask(ref tasks, FadeToBlack((uint)req.RequestInt));
+                                break;
+                            case GHRequestType.FadeFromBlack:
+                                EnqueueTask(ref tasks, FadeFromBlack((uint)req.RequestInt));
+                                break;
+                            case GHRequestType.SetToBlack:
+                                SetToBlack();
+                                break;
+                            case GHRequestType.ShowGUITips:
+                                ShowGUITips(true);
+                                break;
+                            case GHRequestType.CrashReport:
+                                EnqueueTask(ref tasks, ReportCrashDetected());
+                                break;
+                            case GHRequestType.Panic:
+                                EnqueueTask(ref tasks, ReportPanic(req.RequestString));
+                                break;
+                            case GHRequestType.Message:
+                                EnqueueTask(ref tasks, ShowMessage(req.TitleString, req.RequestString));
+                                break;
+                            case GHRequestType.YnConfirmation:
+                                EnqueueTask(ref tasks, YnConfirmation(req.TitleString, req.RequestString, req.RequestString2, req.DefValueString));
+                                break;
+                            case GHRequestType.DisplayConditionText:
+                                DisplayConditionText(req.ConditionTextData);
+                                break;
+                            case GHRequestType.DisplayScreenFilter:
+                                DisplayScreenFilter(req.ScreenFilterData);
+                                break;
+                            case GHRequestType.SaveAndDisableTravelMode:
+                                _savedMapTravelMode = MapTravelMode;
+                                if (MapTravelMode)
+                                    ToggleTravelModeButton_Clicked(ToggleTravelModeButton, EventArgs.Empty);
+                                break;
+                            case GHRequestType.RestoreTravelMode:
+                                if (MapTravelMode != _savedMapTravelMode)
+                                    ToggleTravelModeButton_Clicked(ToggleTravelModeButton, EventArgs.Empty);
+                                break;
+                            case GHRequestType.SaveAndDisableTravelModeOnLevel:
+                                _savedMapTravelModeOnLevel = MapTravelMode;
+                                if (MapTravelMode)
+                                    ToggleTravelModeButton_Clicked(ToggleTravelModeButton, EventArgs.Empty);
+                                break;
+                            case GHRequestType.RestoreTravelModeOnLevel:
+                                if (MapTravelMode != _savedMapTravelModeOnLevel)
+                                    ToggleTravelModeButton_Clicked(ToggleTravelModeButton, EventArgs.Empty);
+                                break;
+                            case GHRequestType.PostDiagnosticData:
+                                _mainPage.EnqueuePost(new GHPost(0, req.RequestType == GHRequestType.PostGameStatus, req.RequestInt, req.RequestInt2, req.RequestString, null, false));
+                                break;
+                            case GHRequestType.PostGameStatus:
+                                _mainPage.EnqueuePost(new GHPost(0, req.RequestType == GHRequestType.PostGameStatus, req.RequestInt, req.RequestInt2, req.RequestString, null, false));
+                                break;
+                            case GHRequestType.PostXlogEntry:
+                                _mainPage.EnqueuePost(new GHPost(1, true, req.RequestInt, req.RequestInt2, req.RequestString, null, false));
+                                break;
+                            case GHRequestType.PostBonesFile:
+                                _mainPage.EnqueuePost(new GHPost(2, true, req.RequestInt, req.RequestInt2, req.RequestString, null, false));
+                                break;
+                            case GHRequestType.PostReplayFile:
+                                _mainPage.EnqueuePost(new GHPost(3, true, req.RequestInt, req.RequestInt2, req.RequestString, null, false));
+                                break;
+                            case GHRequestType.DebugLog:
+                                WriteDebugLog(req.RequestString, req.RequestInt, req.RequestInt2);
+                                break;
+                            case GHRequestType.CloseAllDialogs:
+                                CloseAllDialogs();
+                                break;
+                            case GHRequestType.UseLongerMessageHistory:
+                                LongerMessageHistory = req.RequestBool;
+                                GHApp.SavedLongerMessageHistory = req.RequestBool;
+                                break;
+                            case GHRequestType.UseHideMessageHistory:
+                                HideMessageHistory = req.RequestBool;
+                                GHApp.SavedHideMessageHistory = req.RequestBool;
+                                break;
+                            case GHRequestType.InformRecordingWentOff:
+                                GHApp.RecordGame = false;
+                                try
+                                {
+                                    Preferences.Set("RecordGame", false);
+                                }
+                                catch (Exception ex)
+                                {
+                                    Debug.WriteLine(ex);
+                                }
+                                EnqueueTask(ref tasks, InformRecordingWentOff());
+                                break;
+                            case GHRequestType.ToggleMenuPositionSaving:
+                                ToggleMenuPositionSaving(req.RequestInt, req.RequestInt2);
+                                break;
+                            case GHRequestType.ClipAround:
+                                SetTargetClip(req.RequestInt, req.RequestInt2, req.RequestBool, GHApp.CurrentGHGame?.MainCounterValue ?? 0);
+                                break;
+                            case GHRequestType.GameEnded:
+                                GameEnded = true;
+                                break;
+                            case GHRequestType.ZoomNormal:
+                                SetZoomNormal();
+                                break;
+                            case GHRequestType.ZoomIn:
+                                ZoomIn();
+                                break;
+                            case GHRequestType.ZoomOut:
+                                ZoomOut();
+                                break;
+                            case GHRequestType.ZoomMini:
+                                SetZoomMini();
+                                break;
+                            case GHRequestType.ZoomHalf:
+                                SetZoomHalf();
+                                break;
+                            case GHRequestType.ZoomToScale:
+                                break;
+                            case GHRequestType.SaveZoom:
+                                break;
+                            case GHRequestType.RestoreZoom:
+                                break;
+                            case GHRequestType.ToggleZoomMini:
+                                ToggleZoomMiniButton_Clicked(this, EventArgs.Empty);
+                                break;
+                            case GHRequestType.SaveFileTrackingSave:
+                                EnqueueTask(ref tasks, DoSaveFileTrackingSave(req.RequestLong, req.RequestString, req.RequestLong2, req.RequestString2));
+                                break;
+                            case GHRequestType.SaveFileTrackingLoad:
+                                EnqueueTask(ref tasks, DoSaveFileTrackingLoad(req.RequestLong, req.RequestString, req.RequestLong2, req.RequestString2));
+                                break;
+                            case GHRequestType.ClearPetData:
+                                //ClearPetData();
+                                break;
+                            case GHRequestType.AddPetData:
+                                //AddPetData(req.MonstInfoData);
+                                break;
+                            case GHRequestType.UpdateGHWindow:
+                                UpdateGHWindow(req.RequestInt, req.RequestingGHWindow);
+                                break;
+                            case GHRequestType.UpdateGHWindowVisibility:
+                                UpdateGHWindowVisibility(req.RequestInt, req.RequestBool);
+                                break;
+                            case GHRequestType.KeyboardFocus:
+                                GHApp.DoKeyboardFocus();
+                                break;
+                            case GHRequestType.UpdateShortcutLabels:
+                                DoUpdateButtonShortcutLabels();
+                                break;
+                            case GHRequestType.GameEnteredMoveloop:
+                                GameEnteredMoveloop = true;
+                                break;
+                            case GHRequestType.ProcessPendingAchievements:
+                                GHApp.ProcessPendingAchievements();
+                                break;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        /* Probably we should have a better handling of failed requests, but this is difficult so in order not to get requests that fail continuously, degrading performance */
+                        Debug.WriteLine(ex);
+                    }
+                }
+                if (requestWorkStart != 0)
+                    GHFrameTimeline.AddRequestWork(requestEvents, Stopwatch.GetTimestamp() - requestWorkStart);
+            }
+            return tasks;
         }
     }
 }

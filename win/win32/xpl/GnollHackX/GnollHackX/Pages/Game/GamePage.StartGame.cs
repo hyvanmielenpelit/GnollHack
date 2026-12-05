@@ -62,8 +62,8 @@ namespace GnollHackX.Pages.Game
 #endif
 {
     /* Starting and restarting a game: the StartExistingGame, StartNewGame and StartResetGame entry points,
-       StartGame with its initial and final tasks and tile sheet loading, RestartGame, and the engine threads
-       with their start-failure handling. */
+       StartGame with its initial and final tasks and tile sheet loading, RestartGame, the engine threads with
+       their start-failure handling, and hiding the loading screen with the fade from black at the start. */
     public partial class GamePage
     {
         public void StartExistingGame()
@@ -500,6 +500,87 @@ namespace GnollHackX.Pages.Game
             }
         }
 
+        public void HideLoadingScreen()
+        {
+            GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameStart);
+            DelayedLoadingScreenHide();
+            DelayedFadeFromBlackAtStart();
+            //MainGrid.IsVisible = true;
+            IsMainCanvasOn = true;
+            StartMainCanvasAnimation();
+        }
+
+        public void DelayedLoadingScreenHide()
+        {
+#if GNH_MAUI
+            var timer = Microsoft.Maui.Controls.Application.Current.Dispatcher.CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(UIUtils.GetWindowHideSecs());
+            timer.IsRepeating = false;
+            timer.Tick += (s, e) => { DoHideLoadingScreen(); };
+            timer.Start();
+#else
+            Device.StartTimer(TimeSpan.FromSeconds(UIUtils.GetWindowHideSecs()), () =>
+            {
+                DoHideLoadingScreen();
+                return false;
+            });
+#endif
+        }
+
+        private int _delayedFadeFromBlackAtStartOn = 0;
+        public bool DelayedFadeFromBlackAtStartOn { get { return Interlocked.CompareExchange(ref _delayedFadeFromBlackAtStartOn, 0, 0) != 0; } set { Interlocked.Exchange(ref _delayedFadeFromBlackAtStartOn, value ? 1 : 0); } }
+        public void DelayedFadeFromBlackAtStart()
+        {
+            DelayedFadeFromBlackAtStartOn = true;
+#if GNH_MAUI
+            var timer = Microsoft.Maui.Controls.Application.Current.Dispatcher.CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(UIUtils.GetWindowHideSecs() + GHConstants.FadeFromBlackAtStartExtraDelaySecs);
+            timer.IsRepeating = false;
+            timer.Tick += (s, e) => { DoFadeFromBlackAtStart(); };
+            timer.Start();
+#else
+            Device.StartTimer(TimeSpan.FromSeconds(UIUtils.GetWindowHideSecs() + GHConstants.FadeFromBlackAtStartExtraDelaySecs), () =>
+            {
+                DoFadeFromBlackAtStart();
+                return false;
+            });
+#endif
+        }
+
+        private void DoHideLoadingScreen()
+        {
+            /* Callers are a dispatcher timer tick and the UI thread */
+            LoadingGrid.IsVisible = false;
+        }
+        private void DoFadeFromBlackAtStart()
+        {
+            AppUtils.CollectGarbageAtStart();
+            try
+            {
+                MainThread.BeginInvokeOnMainThread(async () =>
+                {
+                    try
+                    { 
+                        if (Interlocked.CompareExchange(ref _delayedMenuShow, 0, 1) == 1) // If was originally 1, set to 0
+                        {
+                            //_delayedMenuShow = false;
+                            await DoShowMenuCanvas(DelayedMenuShowDoTextHide);
+                        }
+                        await FadeFromBlackAtStart(GHConstants.FadeFromBlackDurationAtStart);
+                        DelayedFadeFromBlackAtStartOn = false;
+                    }
+                    catch (Exception ex)
+                    {
+                        GHApp.ReportCaughtException(ex);
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+        }
+
         /* Called on the engine thread when the engine never started. Waits for StartGame, which may still be
            starting the timers, then shows why and returns to the main menu. */
         private void HandleEngineStartFailure(GHGame game, int startResult)
@@ -637,6 +718,23 @@ namespace GnollHackX.Pages.Game
                     }
                 });
             }
+        }
+
+        public void StartAtBlack()
+        {
+            FadeFrameAtStart.Opacity = 1.0;
+            FadeFrameAtStart.IsVisible = true;
+        }
+
+        public async Task FadeFromBlackAtStart(uint milliseconds)
+        {
+            FadeFrameAtStart.Opacity = 1.0;
+#if GNH_MAUI
+            await FadeFrameAtStart.FadeToAsync(0.0, milliseconds);
+#else
+            await FadeFrameAtStart.FadeTo(0.0, milliseconds);
+#endif
+            FadeFrameAtStart.IsVisible = false;
         }
     }
 }
