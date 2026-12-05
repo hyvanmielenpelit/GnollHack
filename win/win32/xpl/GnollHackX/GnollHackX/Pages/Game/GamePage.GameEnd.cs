@@ -61,10 +61,70 @@ using Xamarin.Forms.PlatformConfiguration.TizenSpecific;
 namespace GnollHackX.Pages.Game
 #endif
 {
-    /* Shutting down: Cleanup and CleanupAsync with the paint guard they wait on, disposing paint resources,
-       stopping canvas animations, shutting down the canvas views, and returning to the main menu. */
+    /* Ending a game: returning to the main menu, Cleanup and CleanupAsync with the paint guard they wait on,
+       disposing paint resources, stopping canvas animations, and shutting down the canvas views. */
     public partial class GamePage
     {
+        private async Task ReturnToMainMenu()
+        {
+            GHApp.AddSentryBreadcrumb("ReturnToMainMenu", GHConstants.SentryGnollHackGeneralCategoryName);
+            try
+            {
+                /* These need to be returned to their non-game default values */
+                GHApp.TournamentMode = Preferences.Get("TournamentMode", false);
+                GHApp.SetMirroredOptionsToDefaults();
+                /* These need to be set also here in the case game over was fast forwarded */
+                Preferences.Set("WentToSleepWithGameOn", false);
+                Preferences.Set("GameSaveResult", 0);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+
+            StopKeyListening();
+            if (MainPageBackgroundNeedsUpdate)
+            {
+                _mainPage.UpdateMainScreenBackgroundStyle();
+                MainPageBackgroundNeedsUpdate = false;
+            }
+            _mainPage.UpdateLayout();
+            _mainPage.ActivateLocalGameButton();
+            GHApp.FmodService.UnloadBanks(sound_bank_loading_type.Music);
+            if (GHApp.GameMuteMode)
+                GHApp.GameMuteMode = false;
+            //GHApp.CurrentGamePage = null;
+            //GHApp.ReportLockDataResults();
+            /* MainPage shows again only when no other modal page lies below this one; under another
+               page the main screen music plays, and the carousel starts when that page closes */
+            var modalStack = GHApp.Navigation?.ModalStack;
+            if (modalStack == null || modalStack.Count == 0 || modalStack[0] == this)
+                _mainPage.PlayMainScreenVideoAndMusic(); /* Just to be doubly sure */
+            else
+                AppUtils.PlayMainScreenMusic();
+            bool fastForward = FastForwardRequested;
+            if (fastForward && GHApp.IsAndroid) /* FragmentManager cannot deal with closing pages when going to sleep; needs to be done with a delay after returning */
+            {
+                GHApp.PopAllModalRequested = true;
+            }
+            else
+            {
+                await GHApp.PopAllModalPagesAsync(!fastForward);
+            }
+            /* After a completed pop, CleanupAsync has already shut the canvases down */
+            ShutDownCanvasViews();
+            GHApp.CurrentGHGame = null;
+            IsGameOn = false;
+            if (GHApp.DoAppExitOnReturn)
+                _mainPage.ForceCloseApp();
+            else
+            {
+                _mainPage.DisplaySaveFailedOnBackgroundInfo();
+                _mainPage.DisplayAchievementsGained();
+            }
+            await _mainPage.StartGeneralTimerAsync(); /* Just to be doubly sure */
+        }
+
         private int _isCleanedUp = 0;
         private const int CleanupPaintWaitIntervalMs = 16;
         private const int CleanupPaintWaitMaxMs = 1000;
@@ -212,66 +272,6 @@ namespace GnollHackX.Pages.Game
             {
                 System.Diagnostics.Debug.WriteLine("GamePage.Cleanup filter error: " + ex.Message);
             }
-        }
-
-        private async Task ReturnToMainMenu()
-        {
-            GHApp.AddSentryBreadcrumb("ReturnToMainMenu", GHConstants.SentryGnollHackGeneralCategoryName);
-            try
-            {
-                /* These need to be returned to their non-game default values */
-                GHApp.TournamentMode = Preferences.Get("TournamentMode", false);
-                GHApp.SetMirroredOptionsToDefaults();
-                /* These need to be set also here in the case game over was fast forwarded */
-                Preferences.Set("WentToSleepWithGameOn", false);
-                Preferences.Set("GameSaveResult", 0);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex);
-            }
-
-            StopKeyListening();
-            if (MainPageBackgroundNeedsUpdate)
-            {
-                _mainPage.UpdateMainScreenBackgroundStyle();
-                MainPageBackgroundNeedsUpdate = false;
-            }
-            _mainPage.UpdateLayout();
-            _mainPage.ActivateLocalGameButton();
-            GHApp.FmodService.UnloadBanks(sound_bank_loading_type.Music);
-            if (GHApp.GameMuteMode)
-                GHApp.GameMuteMode = false;
-            //GHApp.CurrentGamePage = null;
-            //GHApp.ReportLockDataResults();
-            /* MainPage shows again only when no other modal page lies below this one; under another
-               page the main screen music plays, and the carousel starts when that page closes */
-            var modalStack = GHApp.Navigation?.ModalStack;
-            if (modalStack == null || modalStack.Count == 0 || modalStack[0] == this)
-                _mainPage.PlayMainScreenVideoAndMusic(); /* Just to be doubly sure */
-            else
-                AppUtils.PlayMainScreenMusic();
-            bool fastForward = FastForwardRequested;
-            if (fastForward && GHApp.IsAndroid) /* FragmentManager cannot deal with closing pages when going to sleep; needs to be done with a delay after returning */
-            {
-                GHApp.PopAllModalRequested = true;
-            }
-            else
-            {
-                await GHApp.PopAllModalPagesAsync(!fastForward);
-            }
-            /* After a completed pop, CleanupAsync has already shut the canvases down */
-            ShutDownCanvasViews();
-            GHApp.CurrentGHGame = null;
-            IsGameOn = false;
-            if (GHApp.DoAppExitOnReturn)
-                _mainPage.ForceCloseApp();
-            else
-            {
-                _mainPage.DisplaySaveFailedOnBackgroundInfo();
-                _mainPage.DisplayAchievementsGained();
-            }
-            await _mainPage.StartGeneralTimerAsync(); /* Just to be doubly sure */
         }
 
         public void StopCanvasAnimations()
