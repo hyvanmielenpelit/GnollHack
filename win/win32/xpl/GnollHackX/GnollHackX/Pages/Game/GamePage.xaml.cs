@@ -63,6 +63,167 @@ namespace GnollHackX.Pages.Game
 {
     public partial class GamePage : CustomModalPage, IKeyPressHandlingPage, ISpecialKeyPressHandlingPage, IMessagePopupPage
     {
+        private MainPage _mainPage;
+        private readonly IGnollHackService _gnollHackService;
+
+        public GamePage(MainPage mainPage)
+        {
+            InitializeComponent();
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+            UIUtils.SetViewCursorOnHandler(ToggleMessageNumberButton, GameCursorType.Info);
+            SizeChanged += GamePage_SizeChanged;
+            PropertyChanged += GamePage_PropertyChanged;
+            GetLineEntryText.Focused += GetLineEntryText_Focused;
+
+            _mainPage = mainPage;
+            _gnollHackService = GHApp.GnollHackService;
+
+            for (int i = 0; i < GHConstants.NUM_BUFF_BIT_ULONGS; i++)
+                _local_u_buff_bits[i] = 0;
+
+            //lock (_mapDataLock)
+            //{
+            for (int i = 0; i < GHConstants.MapCols; i++)
+                {
+                    for (int j = 0; j < GHConstants.MapRows; j++)
+                    {
+                        _mapData[i, j] = new MapData();
+                        _mapData[i, j].Glyph = GHApp.UnexploredGlyph;
+                        _mapData[i, j].BkGlyph = GHApp.NoGlyph;
+                        _mapData[i, j].NeedsUpdate = true;
+
+                        _objectData[i, j] = new ObjectData();
+                    }
+                }
+            //}
+            SetLayerDrawOrder();
+
+            MapRefreshRate = GHApp.GetMapRefreshFPSPreference();
+            CursorStyle = (TTYCursorStyle)Preferences.Get("CursorStyle", 1);
+            GraphicsStyle = (GHGraphicsStyle)Preferences.Get("GraphicsStyle", 1);
+            ShowFPS = Preferences.Get("ShowFPS", false);
+            ShowBattery = Preferences.Get("ShowBattery", false);
+            WarnLowDiskSpace = Preferences.Get("WarnLowDiskSpace", true);
+            ShowZoom = Preferences.Get("ShowZoom", false);
+            ShowRecording = Preferences.Get("ShowRecording", true);
+            UseMainMipMap = Preferences.Get("UseMainMipMap", GHApp.IsUseMainMipMapDefault);
+            UseMainGLCanvas = Preferences.Get("UseMainGLCanvas", GHApp.IsUseMainGPUDefault);
+            UseAuxiliaryGLCanvas = Preferences.Get("UseAuxiliaryGLCanvas", GHApp.IsUseAuxGPUDefault);
+            bool simpleCmdLayout = Preferences.Get("UseSimpleCmdLayout", GHConstants.DefaultSimpleCmdLayout);
+            UseSimpleCmdLayout = simpleCmdLayout;
+            ShowAltZoomButton = Preferences.Get("ShowAltZoomButton", !simpleCmdLayout);
+            ShowTravelModeButton = Preferences.Get("ShowTravelModeButton", !simpleCmdLayout);
+            ShowAutoDigButton = Preferences.Get("ShowAutoDigButton", false);
+            ShowIgnoreStoppingButton = Preferences.Get("ShowIgnoreStoppingButton", false);
+            ShowMemory = Preferences.Get("ShowMemory", false);
+            MapGrid = Preferences.Get("MapGrid", false);
+            GridOpacity = Preferences.Get("GridOpacity", 0);
+            HitPointBars = Preferences.Get("HitPointBars", false);
+            ClassicStatusBar = Preferences.Get("ClassicStatusBar", GHConstants.IsDefaultStatusBarClassic);
+            DesktopStatusBar = Preferences.Get("DesktopStatusBar", GHApp.IsDesktop);
+            ShowScore = Preferences.Get("ShowScore", GHApp.IsDesktop);
+            ShowXP = Preferences.Get("ShowXP", GHApp.IsDesktop);
+            RightAligned2ndRow = Preferences.Get("RightAligned2ndRow", false);
+            MenuFadeEffects = !GHApp.IsWindows && Preferences.Get("MenuFadeEffects", GHConstants.AreMenuFadeEffectsDefault);
+            MenuHighFilterQuality = Preferences.Get("MenuHighFilterQuality", GHApp.IsMenuHighFilterQualityDefault);
+            MenuHighlightedKeys = Preferences.Get("MenuHighlightedKeys", GHApp.IsMenuHighlightedKeysDefault);
+            ShowOrbs = Preferences.Get("ShowOrbs", true);
+            ShowMaxHealthInOrb = Preferences.Get("ShowMaxHealthInOrb", false);
+            ShowMaxManaInOrb = Preferences.Get("ShowMaxManaInOrb", false);
+            DebugDashboardCollapsed = Preferences.Get("DebugDashboardCollapsed", false);
+            DebugDashboardLogCollapsed = Preferences.Get("DebugDashboardLogCollapsed", false);
+            MenuDashboardCollapsed = Preferences.Get("MenuDashboardCollapsed", false);
+            MenuDashboardLogCollapsed = Preferences.Get("MenuDashboardLogCollapsed", false);
+            ShowPets = Preferences.Get("ShowPets", true);
+            PlayerMark = Preferences.Get("PlayerMark", false);
+            MonsterTargeting = Preferences.Get("MonsterTargeting", false);
+            NumDisplayedMessages = Preferences.Get("NumDisplayedMessages", GHConstants.DefaultMessageRows);
+            NumDisplayedPetRows = Preferences.Get("NumDisplayedPetRows", GHConstants.DefaultPetRows);
+            WalkArrows = Preferences.Get("WalkArrows", true);
+            LighterDarkening = Preferences.Get("LighterDarkening", GHConstants.DefaultLighterDarkening);
+            ColoredXRayVision = Preferences.Get("ColoredXRayVision", GHConstants.DefaultColoredXRayVision);
+            DrawWallEnds = Preferences.Get("DrawWallEnds", GHConstants.DefaultDrawWallEnds);
+            BreatheAnimations = Preferences.Get("BreatheAnimations", GHConstants.DefaultBreatheAnimations);
+            ItemTwinkles = Preferences.Get("ShowItemTwinkles", GHConstants.DefaultItemTwinkles);
+            AlternativeLayerDrawing = Preferences.Get("AlternativeLayerDrawing", GHConstants.DefaultAlternativeLayerDrawing);
+            Interlocked.Exchange(ref _longerMessageHistory, GHApp.SavedLongerMessageHistory ? 1 : 0); /* Cannot send response command yet, hence using private variable */
+
+            float deffontsize = GetDefaultMapFontSize();
+            DefaultMapFontSize = deffontsize;
+            float defaltfontsize = deffontsize * GHConstants.MapFontRelativeAlternateSize;
+            MapFontSize = ClampLoadedFontSize(Preferences.Get("MapFontSize", deffontsize), deffontsize, GHConstants.MinimumMapFontSize, GHConstants.MaximumMapFontSize);
+            MapFontAlternateSize = ClampLoadedFontSize(Preferences.Get("MapFontAlternateSize", defaltfontsize), defaltfontsize, GHConstants.MinimumMapFontSize, GHConstants.MaximumMapFontSize);
+            MapFontMiniRelativeSize = ClampLoadedFontSize(Preferences.Get("MapFontMiniRelativeSize", 1.0f), 1.0f, GHConstants.MinimumMapMiniRelativeFontSize, GHConstants.MaximumMapMiniRelativeFontSize);
+            lock (_mapOffsetLock)
+            {
+                _mapMiniOffsetX = Preferences.Get("MapMiniOffsetX", 0.0f);
+                _mapMiniOffsetY = Preferences.Get("MapMiniOffsetY", 0.0f);
+            }
+            MapNoClipMode = Preferences.Get("DefaultMapNoClipMode", GHConstants.DefaultMapNoClipMode);
+
+            for (int i = 0; i < 6; i++)
+            {
+                string keystr = "SimpleUILayoutCommandButton" + (i + 1);
+                int defCmd = GHApp.DefaultShortcutButton(0, i, true).GHCommand;
+                int savedCmd = Preferences.Get(keystr, defCmd);
+                int listselidx = GHApp.SelectableShortcutButtonIndexInList(savedCmd, defCmd);
+                if (listselidx >= 0)
+                    SetSimpleLayoutCommandButton(i, listselidx);
+            }
+
+            for (int i = 0; i < 13; i++)
+            {
+                string keystr = "FullUILayoutCommandButton" + (i + 1);
+                int defCmd = GHApp.DefaultShortcutButton(0, i, false).GHCommand;
+                int savedCmd = Preferences.Get(keystr, defCmd);
+                int listselidx = GHApp.SelectableShortcutButtonIndexInList(savedCmd, defCmd);
+                if (listselidx >= 0)
+                    SetFullLayoutCommandButton(i, listselidx);
+            }
+
+            ToggleTravelModeButton_Clicked(null, null);
+            ZoomMiniMode = true;
+            ZoomAlternateMode = true;
+            ToggleZoomMiniButton_Clicked(null, null);
+            ToggleZoomAlternateButton_Clicked(null, null);
+            MapNoClipMode = !MapNoClipMode;
+            ToggleAutoCenterModeButton_Clicked(null, null);
+            LoadingDetailsLabel.Text = " "; /* Just make sure it shows up */
+            StartAtBlack();
+            //GHApp.DoKeyboardFocus();
+
+            /* Do this last just in case */
+            DesktopButtons = Preferences.Get("DesktopButtons", GHApp.IsDesktop);
+#if WINDOWS
+            Loaded += async (s, e) => 
+            {
+                try
+                {
+                    UpdateMoreNextPrevButtonVisibility(true, true);
+                    await Task.Delay(50);
+                    CommandCanvas.InvalidateSurface();
+                    await Task.Delay(50);
+                    MenuCanvas.InvalidateSurface();
+                    await Task.Delay(50);
+                    TextCanvas.InvalidateSurface();
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                }
+            };
+#endif
+
+            GHApp.CurrentGamePage = this;
+        }
+
         private int _isGameOn = 0;
         private int _gameEnded = 0;
         private int _gameEnteredMoveloop = 0;
@@ -110,7 +271,6 @@ namespace GnollHackX.Pages.Game
         
         public List<string> ExtendedCommands { get; set; }
 
-        private readonly IGnollHackService _gnollHackService;
         private bool _isFirstAppearance = true;
 
         private MapData[,] _mapData = new MapData[GHConstants.MapCols, GHConstants.MapRows];
@@ -538,8 +698,6 @@ namespace GnollHackX.Pages.Game
         private int _showNumberPad = 0;
         private bool ShowNumberPad { get { return Interlocked.CompareExchange(ref _showNumberPad, 0, 0) != 0; } set { Interlocked.Exchange(ref _showNumberPad, value ? 1 : 0); } }
 
-        private MainPage _mainPage;
-
         private int _enableWizardMode = 0;
         public bool EnableWizardMode { get { return Interlocked.CompareExchange(ref _enableWizardMode, 0, 0) != 0; } set { Interlocked.Exchange(ref _enableWizardMode, value ? 1 : 0); } }
 
@@ -573,164 +731,6 @@ namespace GnollHackX.Pages.Game
         protected override bool OnBackButtonPressed()
         {
             return true;  
-        }
-
-        public GamePage(MainPage mainPage)
-        {
-            InitializeComponent();
-//#if GNH_MAUI
-//            SafeAreaEdges = SafeAreaEdges.All;
-//#else
-//            On<iOS>().SetUseSafeArea(true);
-//#endif
-            //UIUtils.AdjustRootLayout(RootGrid);
-            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
-            UIUtils.SetViewCursorOnHandler(ToggleMessageNumberButton, GameCursorType.Info);
-            SizeChanged += GamePage_SizeChanged;
-            PropertyChanged += GamePage_PropertyChanged;
-            GetLineEntryText.Focused += GetLineEntryText_Focused;
-
-            _mainPage = mainPage;
-            _gnollHackService = GHApp.GnollHackService;
-
-            for (int i = 0; i < GHConstants.NUM_BUFF_BIT_ULONGS; i++)
-                _local_u_buff_bits[i] = 0;
-
-            //lock (_mapDataLock)
-            //{
-            for (int i = 0; i < GHConstants.MapCols; i++)
-                {
-                    for (int j = 0; j < GHConstants.MapRows; j++)
-                    {
-                        _mapData[i, j] = new MapData();
-                        _mapData[i, j].Glyph = GHApp.UnexploredGlyph;
-                        _mapData[i, j].BkGlyph = GHApp.NoGlyph;
-                        _mapData[i, j].NeedsUpdate = true;
-
-                        _objectData[i, j] = new ObjectData();
-                    }
-                }
-            //}
-            SetLayerDrawOrder();
-
-            MapRefreshRate = GHApp.GetMapRefreshFPSPreference();
-            CursorStyle = (TTYCursorStyle)Preferences.Get("CursorStyle", 1);
-            GraphicsStyle = (GHGraphicsStyle)Preferences.Get("GraphicsStyle", 1);
-            ShowFPS = Preferences.Get("ShowFPS", false);
-            ShowBattery = Preferences.Get("ShowBattery", false);
-            WarnLowDiskSpace = Preferences.Get("WarnLowDiskSpace", true);
-            ShowZoom = Preferences.Get("ShowZoom", false);
-            ShowRecording = Preferences.Get("ShowRecording", true);
-            UseMainMipMap = Preferences.Get("UseMainMipMap", GHApp.IsUseMainMipMapDefault);
-            UseMainGLCanvas = Preferences.Get("UseMainGLCanvas", GHApp.IsUseMainGPUDefault);
-            UseAuxiliaryGLCanvas = Preferences.Get("UseAuxiliaryGLCanvas", GHApp.IsUseAuxGPUDefault);
-            bool simpleCmdLayout = Preferences.Get("UseSimpleCmdLayout", GHConstants.DefaultSimpleCmdLayout);
-            UseSimpleCmdLayout = simpleCmdLayout;
-            ShowAltZoomButton = Preferences.Get("ShowAltZoomButton", !simpleCmdLayout);
-            ShowTravelModeButton = Preferences.Get("ShowTravelModeButton", !simpleCmdLayout);
-            ShowAutoDigButton = Preferences.Get("ShowAutoDigButton", false);
-            ShowIgnoreStoppingButton = Preferences.Get("ShowIgnoreStoppingButton", false);
-            ShowMemory = Preferences.Get("ShowMemory", false);
-            MapGrid = Preferences.Get("MapGrid", false);
-            GridOpacity = Preferences.Get("GridOpacity", 0);
-            HitPointBars = Preferences.Get("HitPointBars", false);
-            ClassicStatusBar = Preferences.Get("ClassicStatusBar", GHConstants.IsDefaultStatusBarClassic);
-            DesktopStatusBar = Preferences.Get("DesktopStatusBar", GHApp.IsDesktop);
-            ShowScore = Preferences.Get("ShowScore", GHApp.IsDesktop);
-            ShowXP = Preferences.Get("ShowXP", GHApp.IsDesktop);
-            RightAligned2ndRow = Preferences.Get("RightAligned2ndRow", false);
-            MenuFadeEffects = !GHApp.IsWindows && Preferences.Get("MenuFadeEffects", GHConstants.AreMenuFadeEffectsDefault);
-            MenuHighFilterQuality = Preferences.Get("MenuHighFilterQuality", GHApp.IsMenuHighFilterQualityDefault);
-            MenuHighlightedKeys = Preferences.Get("MenuHighlightedKeys", GHApp.IsMenuHighlightedKeysDefault);
-            ShowOrbs = Preferences.Get("ShowOrbs", true);
-            ShowMaxHealthInOrb = Preferences.Get("ShowMaxHealthInOrb", false);
-            ShowMaxManaInOrb = Preferences.Get("ShowMaxManaInOrb", false);
-            DebugDashboardCollapsed = Preferences.Get("DebugDashboardCollapsed", false);
-            DebugDashboardLogCollapsed = Preferences.Get("DebugDashboardLogCollapsed", false);
-            MenuDashboardCollapsed = Preferences.Get("MenuDashboardCollapsed", false);
-            MenuDashboardLogCollapsed = Preferences.Get("MenuDashboardLogCollapsed", false);
-            ShowPets = Preferences.Get("ShowPets", true);
-            PlayerMark = Preferences.Get("PlayerMark", false);
-            MonsterTargeting = Preferences.Get("MonsterTargeting", false);
-            NumDisplayedMessages = Preferences.Get("NumDisplayedMessages", GHConstants.DefaultMessageRows);
-            NumDisplayedPetRows = Preferences.Get("NumDisplayedPetRows", GHConstants.DefaultPetRows);
-            WalkArrows = Preferences.Get("WalkArrows", true);
-            LighterDarkening = Preferences.Get("LighterDarkening", GHConstants.DefaultLighterDarkening);
-            ColoredXRayVision = Preferences.Get("ColoredXRayVision", GHConstants.DefaultColoredXRayVision);
-            DrawWallEnds = Preferences.Get("DrawWallEnds", GHConstants.DefaultDrawWallEnds);
-            BreatheAnimations = Preferences.Get("BreatheAnimations", GHConstants.DefaultBreatheAnimations);
-            ItemTwinkles = Preferences.Get("ShowItemTwinkles", GHConstants.DefaultItemTwinkles);
-            AlternativeLayerDrawing = Preferences.Get("AlternativeLayerDrawing", GHConstants.DefaultAlternativeLayerDrawing);
-            Interlocked.Exchange(ref _longerMessageHistory, GHApp.SavedLongerMessageHistory ? 1 : 0); /* Cannot send response command yet, hence using private variable */
-
-            float deffontsize = GetDefaultMapFontSize();
-            DefaultMapFontSize = deffontsize;
-            float defaltfontsize = deffontsize * GHConstants.MapFontRelativeAlternateSize;
-            MapFontSize = ClampLoadedFontSize(Preferences.Get("MapFontSize", deffontsize), deffontsize, GHConstants.MinimumMapFontSize, GHConstants.MaximumMapFontSize);
-            MapFontAlternateSize = ClampLoadedFontSize(Preferences.Get("MapFontAlternateSize", defaltfontsize), defaltfontsize, GHConstants.MinimumMapFontSize, GHConstants.MaximumMapFontSize);
-            MapFontMiniRelativeSize = ClampLoadedFontSize(Preferences.Get("MapFontMiniRelativeSize", 1.0f), 1.0f, GHConstants.MinimumMapMiniRelativeFontSize, GHConstants.MaximumMapMiniRelativeFontSize);
-            lock (_mapOffsetLock)
-            {
-                _mapMiniOffsetX = Preferences.Get("MapMiniOffsetX", 0.0f);
-                _mapMiniOffsetY = Preferences.Get("MapMiniOffsetY", 0.0f);
-            }
-            MapNoClipMode = Preferences.Get("DefaultMapNoClipMode", GHConstants.DefaultMapNoClipMode);
-
-            for (int i = 0; i < 6; i++)
-            {
-                string keystr = "SimpleUILayoutCommandButton" + (i + 1);
-                int defCmd = GHApp.DefaultShortcutButton(0, i, true).GHCommand;
-                int savedCmd = Preferences.Get(keystr, defCmd);
-                int listselidx = GHApp.SelectableShortcutButtonIndexInList(savedCmd, defCmd);
-                if (listselidx >= 0)
-                    SetSimpleLayoutCommandButton(i, listselidx);
-            }
-
-            for (int i = 0; i < 13; i++)
-            {
-                string keystr = "FullUILayoutCommandButton" + (i + 1);
-                int defCmd = GHApp.DefaultShortcutButton(0, i, false).GHCommand;
-                int savedCmd = Preferences.Get(keystr, defCmd);
-                int listselidx = GHApp.SelectableShortcutButtonIndexInList(savedCmd, defCmd);
-                if (listselidx >= 0)
-                    SetFullLayoutCommandButton(i, listselidx);
-            }
-
-            ToggleTravelModeButton_Clicked(null, null);
-            ZoomMiniMode = true;
-            ZoomAlternateMode = true;
-            ToggleZoomMiniButton_Clicked(null, null);
-            ToggleZoomAlternateButton_Clicked(null, null);
-            MapNoClipMode = !MapNoClipMode;
-            ToggleAutoCenterModeButton_Clicked(null, null);
-            LoadingDetailsLabel.Text = " "; /* Just make sure it shows up */
-            StartAtBlack();
-            //GHApp.DoKeyboardFocus();
-
-            /* Do this last just in case */
-            DesktopButtons = Preferences.Get("DesktopButtons", GHApp.IsDesktop);
-#if WINDOWS
-            Loaded += async (s, e) => 
-            {
-                try
-                {
-                    UpdateMoreNextPrevButtonVisibility(true, true);
-                    await Task.Delay(50);
-                    CommandCanvas.InvalidateSurface();
-                    await Task.Delay(50);
-                    MenuCanvas.InvalidateSurface();
-                    await Task.Delay(50);
-                    TextCanvas.InvalidateSurface();
-                }
-                catch (Exception ex)
-                {
-                    GHApp.ReportCaughtException(ex);
-                }
-            };
-#endif
-
-            GHApp.CurrentGamePage = this;
         }
 
         private void GamePage_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
