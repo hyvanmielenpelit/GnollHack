@@ -1464,6 +1464,39 @@ namespace GnollHackX
             return usingDesktopButtons ? 9 : 7;
         }
 
+        public static void MaybeFixRects(ref SKRect source, ref SKRect dest, float targetscale, bool usingGL, bool fixRects, bool fixFiltering)
+        {
+            /* Requires only high quality filter to be on; can happen on GL and non-GL */
+            if (fixFiltering && source.Height > 1.02f)
+            {
+                /* Note that many horizontal artifacts in menus may be caused by Improved Menu Images and its high quality filtering that expands beyond the source bitmap */
+                source.Top += 0.51f;
+                source.Bottom -= 0.51f;
+                source.Left += 0.51f;
+                source.Right -= 0.51f;
+            }
+
+            if ((usingGL || GHApp.IsWindows) && fixRects)
+            {
+                //if (targetscale <= 0)
+                //    targetscale = 1.0f;
+
+                if (!fixFiltering && source.Width > 0.02f)
+                {
+                    source.Left += 0.01f;
+                    source.Right -= 0.01f;
+                }
+                if (!fixFiltering && source.Height > 0.02f)
+                {
+                    source.Top += 0.01f;
+                    source.Bottom -= 0.01f;
+                }
+
+                dest.Right += 1.0f;
+                dest.Bottom += 1.0f;
+            }
+        }
+
         public static bool UseTwoButtonRows(double width, double height, double buttonWidth, bool usingDesktopButtons, bool usingSimpleLayout)
         {
             int buttonsPerRow = LandscapeButtonsInRow(usingDesktopButtons, usingSimpleLayout);

@@ -6334,7 +6334,7 @@ namespace GnollHackX.Pages.Game
                 SKRect targetrect = new SKRect(tx, ty, tx + width, ty + height);
                 SKRect sourcerect = new SKRect(tile_x, tile_y, tile_x + GHConstants.TileWidth, tile_y + GHConstants.TileHeight);
                 StartProfiling(GHProfilingStyle.Bitmap);
-                GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                 canvas.DrawImage(TileMap[sheet_idx], sourcerect, targetrect
 #if GNH_MAUI
                 , SKSamplingOptions.Default
@@ -6396,7 +6396,7 @@ namespace GnollHackX.Pages.Game
                 SKRect sourcerect = new SKRect(source_x, source_y, source_x + source_width, source_y + source_height);
                 SKRect targetrect = new SKRect(target_x, target_y, target_x + target_width, target_y + target_height);
                 StartProfiling(GHProfilingStyle.Bitmap);
-                GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                 canvas.DrawImage(TileMap[m_sheet_idx], sourcerect, targetrect
 #if GNH_MAUI
                 , SKSamplingOptions.Default
@@ -6425,7 +6425,7 @@ namespace GnollHackX.Pages.Game
 
                 SKRect targetrect = new SKRect(tx, ty, tx + width, ty + height);
                 SKRect sourcerect = new SKRect(tile_x, tile_y, tile_x + GHConstants.TileWidth, tile_y + GHConstants.TileHeight);
-                GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                 canvas.DrawImage(TileMap[sheet_idx], sourcerect, targetrect
 #if GNH_MAUI
                 , SKSamplingOptions.Default
@@ -6457,7 +6457,7 @@ namespace GnollHackX.Pages.Game
 
                 SKRect targetrect = new SKRect(tx, ty, tx + width, ty + height);
                 SKRect sourcerect = new SKRect(tile_x, tile_y, tile_x + GHConstants.TileWidth, tile_y + GHConstants.TileHeight);
-                GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                 canvas.DrawImage(TileMap[sheet_idx], sourcerect, targetrect
 #if GNH_MAUI
                 , SKSamplingOptions.Default
@@ -6546,7 +6546,7 @@ namespace GnollHackX.Pages.Game
                             target_rt.Top = ty + (int)(y_scaling_factor * (double)unscaled_top);
                             target_rt.Bottom = ty + (int)(y_scaling_factor * (double)unscaled_bottom);
                             StartProfiling(GHProfilingStyle.Bitmap);
-                            GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                            UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                             canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                             , SKSamplingOptions.Default
@@ -6600,7 +6600,7 @@ namespace GnollHackX.Pages.Game
                             target_rt.Top = ty + (int)(y_scaling_factor * (double)unscaled_top);
                             target_rt.Bottom = ty + (int)(y_scaling_factor * (double)unscaled_bottom);
                             StartProfiling(GHProfilingStyle.Bitmap);
-                            GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                            UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                             canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                             , SKSamplingOptions.Default
@@ -6669,7 +6669,7 @@ namespace GnollHackX.Pages.Game
                                 target_rt.Bottom = ty + (int)(y_scaling_factor * (double)unscaled_bottom);
 
                                 StartProfiling(GHProfilingStyle.Bitmap);
-                                GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                                UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                                 canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                                 , SKSamplingOptions.Default
@@ -6696,7 +6696,7 @@ namespace GnollHackX.Pages.Game
 
                 SKRect targetrect = new SKRect(tx, ty, tx + width, ty + height);
                 SKRect sourcerect = new SKRect(tile_x, tile_y, tile_x + GHConstants.TileWidth, tile_y + GHConstants.TileHeight);
-                GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                 canvas.DrawImage(TileMap[sheet_idx], sourcerect, targetrect
 #if GNH_MAUI
                 , SKSamplingOptions.Default
@@ -6716,7 +6716,7 @@ namespace GnollHackX.Pages.Game
 
                 SKRect targetrect = new SKRect(tx, ty, tx + width, ty + height);
                 SKRect sourcerect = new SKRect(tile_x, tile_y, tile_x + GHConstants.TileWidth, tile_y + GHConstants.TileHeight);
-                GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                 canvas.DrawImage(TileMap[sheet_idx], sourcerect, targetrect
 #if GNH_MAUI
                 , SKSamplingOptions.Default
@@ -7534,7 +7534,7 @@ namespace GnollHackX.Pages.Game
                the frame; the rest is drawn now. */
             if (destSplitY <= dest.Top)
             {
-                GHApp.MaybeFixRects(ref source, ref dest, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref source, ref dest, targetscale, usingGL, fixRects, fixFiltering);
                 CountSheetDraw(sheetIdx);
                 canvas.DrawImage(bitmap, source, dest,
 #if GNH_MAUI
@@ -7557,7 +7557,7 @@ namespace GnollHackX.Pages.Game
                 float sourceSplitY = source.Top + (source.Bottom - source.Top) * topDestScale;
                 SKRect enlSource = new SKRect(source.Left, source.Top, source.Right, sourceSplitY);
                 SKRect baseSource = new SKRect(source.Left, sourceSplitY, source.Right, source.Bottom);
-                GHApp.MaybeFixRects(ref baseSource, ref baseDest, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref baseSource, ref baseDest, targetscale, usingGL, fixRects, fixFiltering);
                 CountSheetDraw(sheetIdx);
                 canvas.DrawImage(bitmap, baseSource, baseDest,
 #if GNH_MAUI
@@ -7602,7 +7602,7 @@ namespace GnollHackX.Pages.Game
             {
                 SKRect dcSrcRect = dc.SourceRect;
                 SKRect dcDstRect = dc.DestinationRect;
-                GHApp.MaybeFixRects(ref dcSrcRect, ref dcDstRect, targetscale, usingGL, fixRects, fixFiltering);
+                UIUtils.MaybeFixRects(ref dcSrcRect, ref dcDstRect, targetscale, usingGL, fixRects, fixFiltering);
                 CountSheetDraw(dc.SheetIdx);
                 canvas.DrawImage(dc.SourceBitmap, dcSrcRect, dcDstRect
 #if GNH_MAUI
@@ -10516,7 +10516,7 @@ namespace GnollHackX.Pages.Game
                                             float recttop = ty + search_y * height + rectymargin;
                                             SKRect effRect = new SKRect(rectleft, recttop, rectleft + rectsize, recttop + rectsize);
                                             SKRect sourcerect = new SKRect(0, 0, GHApp._searchBitmap.Width, GHApp._searchBitmap.Height);
-                                            GHApp.MaybeFixRects(ref sourcerect, ref effRect, targetscale, usingGL, fixRects, fixFiltering);
+                                            UIUtils.MaybeFixRects(ref sourcerect, ref effRect, targetscale, usingGL, fixRects, fixFiltering);
                                             canvas.DrawImage(GHApp._searchBitmap, sourcerect, effRect
 #if GNH_MAUI
                                             , SKSamplingOptions.Default
@@ -10534,7 +10534,7 @@ namespace GnollHackX.Pages.Game
                                         float recttop = ty + rectymargin;
                                         SKRect effRect = new SKRect(rectleft, recttop, rectleft + rectsize, recttop + rectsize);
                                         SKRect sourcerect = new SKRect(0, 0, GHApp._waitBitmap.Width, GHApp._waitBitmap.Height);
-                                        GHApp.MaybeFixRects(ref sourcerect, ref effRect, targetscale, usingGL, fixRects, fixFiltering);
+                                        UIUtils.MaybeFixRects(ref sourcerect, ref effRect, targetscale, usingGL, fixRects, fixFiltering);
                                         canvas.DrawImage(GHApp._waitBitmap, effRect
 #if GNH_MAUI
                                         , SKSamplingOptions.Default
@@ -13331,7 +13331,7 @@ namespace GnollHackX.Pages.Game
                                                                 target_rt.Top = cury + (rowheight - marksize) / 2;
                                                                 target_rt.Bottom = target_rt.Top + marksize;
                                                                 StartProfiling(GHProfilingStyle.Bitmap);
-                                                                GHApp.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
+                                                                UIUtils.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
                                                                 canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                                                                 , SKSamplingOptions.Default
@@ -13379,7 +13379,7 @@ namespace GnollHackX.Pages.Game
                                                                 target_rt.Top = cury + (rowheight - marksize) / 2;
                                                                 target_rt.Bottom = target_rt.Top + marksize;
                                                                 StartProfiling(GHProfilingStyle.Bitmap);
-                                                                GHApp.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
+                                                                UIUtils.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
                                                                 canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                                                                 , SKSamplingOptions.Default
@@ -13434,7 +13434,7 @@ namespace GnollHackX.Pages.Game
                                                                     target_rt.Top = cury + (rowheight - marksize) / 2;
                                                                     target_rt.Bottom = target_rt.Top + marksize;
                                                                     StartProfiling(GHProfilingStyle.Bitmap);
-                                                                    GHApp.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
+                                                                    UIUtils.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
                                                                     canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                                                                     , SKSamplingOptions.Default
@@ -14755,7 +14755,7 @@ namespace GnollHackX.Pages.Game
 
                             if (ty <= box_bottom_draw_threshold && ty >= box_top_draw_threshold)
                             {
-                                GHApp.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
+                                UIUtils.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
                                 canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                                 , SKSamplingOptions.Default
@@ -14807,7 +14807,7 @@ namespace GnollHackX.Pages.Game
 
                             if (ty <= box_bottom_draw_threshold && ty >= box_top_draw_threshold)
                             {
-                                GHApp.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
+                                UIUtils.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
                                 canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                                 , SKSamplingOptions.Default
@@ -14871,7 +14871,7 @@ namespace GnollHackX.Pages.Game
 
                                 if (ty <= box_bottom_draw_threshold && ty >= box_top_draw_threshold)
                                 {
-                                    GHApp.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
+                                    UIUtils.MaybeFixRects(ref source_rt, ref target_rt, 1.0f, usingGL, fixRects, fixFiltering);
                                     canvas.DrawImage(TileMap[sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                                     , SKSamplingOptions.Default
@@ -15327,7 +15327,7 @@ namespace GnollHackX.Pages.Game
                                     target_rt.Top = ty + (targetscale * (float)(source_rt.Top - at_y));
                                     target_rt.Bottom = ty + (targetscale * (float)(source_rt.Bottom - at_y));
                                     StartProfiling(GHProfilingStyle.Bitmap);
-                                    GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                                    UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                                     canvas.DrawImage(TileMap[a_sheet_idx], source_rt, target_rt,
 #if GNH_MAUI
                                         new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -15459,7 +15459,7 @@ namespace GnollHackX.Pages.Game
                                 canvas.Translate(target_x + (hflip_seg ? width : 0), target_y + (vflip_seg ? height : 0));
                                 canvas.Scale(hflip_seg ? -1 : 1, vflip_seg ? -1 : 1, 0, 0);
                                 paint.Color = paint.Color.WithAlpha((byte)(0xFF * opaqueness));
-                                GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                                UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                                 canvas.DrawImage(TileMap[sheet_idx], sourcerect, targetrect,
 #if GNH_MAUI
                                     new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -15543,7 +15543,7 @@ namespace GnollHackX.Pages.Game
                                 canvas.Translate(target_x, target_y);
                                 canvas.Scale(1, 1, 0, 0);
                                 paint.Color = paint.Color.WithAlpha((byte)(0xFF * opaqueness));
-                                GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                                UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                                 canvas.DrawImage(TileMap[a_sheet_idx], source_rt, target_rt,
 #if GNH_MAUI
                                     new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -15627,7 +15627,7 @@ namespace GnollHackX.Pages.Game
                             canvas.RotateDegrees(-90);
                             canvas.Translate(-target_width, 0);
                             paint.Color = paint.Color.WithAlpha((byte)(0xFF * opaqueness));
-                            GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                            UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                             canvas.DrawImage(TileMap[a_sheet_idx], source_rt, target_rt,
 #if GNH_MAUI
                                 new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -15702,7 +15702,7 @@ namespace GnollHackX.Pages.Game
                             canvas.Translate(target_x, target_y);
                             canvas.Scale(1, 1, 0, 0);
                             paint.Color = paint.Color.WithAlpha((byte)(0xFF * opaqueness));
-                            GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                            UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                             canvas.DrawImage(TileMap[a_sheet_idx], source_rt, target_rt,
 #if GNH_MAUI
                                 new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -15797,7 +15797,7 @@ namespace GnollHackX.Pages.Game
                             canvas.Translate(target_x, target_y);
                             canvas.Scale(1, 1, 0, 0);
                             paint.Color = paint.Color.WithAlpha((byte)(0xFF * opaqueness));
-                            GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                            UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                             canvas.DrawImage(TileMap[a_sheet_idx], source_rt, target_rt,
 #if GNH_MAUI
                                 new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -15873,7 +15873,7 @@ namespace GnollHackX.Pages.Game
                             {
                                 canvas.Translate(dest_x, dest_y);
                                 paint.Color = paint.Color.WithAlpha((byte)(0xFF * opaqueness));
-                                GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                                UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                                 canvas.DrawImage(TileMap[a_sheet_idx], source_rt, target_rt,
     #if GNH_MAUI
                                     new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -16123,7 +16123,7 @@ namespace GnollHackX.Pages.Game
                             try
                             {
                                 canvas.Translate(dest_x, dest_y);
-                                GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                                UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                                 canvas.DrawImage(TileMap[a2_sheet_idx], source_rt, target_rt,
     #if GNH_MAUI
                                     new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -16441,7 +16441,7 @@ namespace GnollHackX.Pages.Game
                     target_rt.Bottom = target_rt.Top + targetscale * scale * source_rt.Height;
 
                     StartProfiling(GHProfilingStyle.Bitmap);
-                    GHApp.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
+                    UIUtils.MaybeFixRects(ref source_rt, ref target_rt, targetscale, usingGL, fixRects, fixFiltering);
                     canvas.DrawImage(TileMap[a_sheet_idx], source_rt, target_rt
 #if GNH_MAUI
                         , new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest)
@@ -16578,7 +16578,7 @@ namespace GnollHackX.Pages.Game
                                     {
                                         canvas.Translate(target_x + (hflip_link ? target_width : 0), target_y + (vflip_link ? target_height : 0));
                                         canvas.Scale(hflip_link ? -1 : 1, vflip_link ? -1 : 1, 0, 0);
-                                        GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                                        UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                                         canvas.DrawImage(TileMap[a_sheet_idx], sourcerect, targetrect,
 #if GNH_MAUI
                                             new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),
@@ -16696,7 +16696,7 @@ namespace GnollHackX.Pages.Game
                                     {
                                         canvas.Translate(target_x + (hflip_link ? target_width : 0), target_y + (vflip_link ? target_height : 0));
                                         canvas.Scale(hflip_link ? -1 : 1, vflip_link ? -1 : 1, 0, 0);
-                                        GHApp.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
+                                        UIUtils.MaybeFixRects(ref sourcerect, ref targetrect, targetscale, usingGL, fixRects, fixFiltering);
                                         canvas.DrawImage(TileMap[a_sheet_idx], sourcerect, targetrect,
 #if GNH_MAUI
                                             new SKSamplingOptions(highFilterQuality ? SKFilterMode.Linear : SKFilterMode.Nearest),

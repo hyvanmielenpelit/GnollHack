@@ -65,7 +65,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: reported
 - Last checked: 2026-10-23
-- Code: `win/win32/xpl/GnollHackM/Platforms/Windows/RenderingSubscriptionWindows.cs` (`RenderingSubscriptionWindows`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.InitializePlatformRenderLoop`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.StartRawRenderingLivenessCheck`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.ScheduleRawRenderingLivenessCheck`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Windows `OnWindowCreated` liveness-check start)
+- Code: `win/win32/xpl/GnollHackM/Platforms/Windows/RenderingSubscriptionWindows.cs` (`RenderingSubscriptionWindows`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Rendering.cs` (`GHApp.InitializePlatformRenderLoop`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Rendering.cs` (`GHApp.StartRawRenderingLivenessCheck`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Rendering.cs` (`GHApp.ScheduleRawRenderingLivenessCheck`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Windows `OnWindowCreated` liveness-check start)
 - Remove when: GnollHack uses a Windows App SDK release that resolves microsoft-ui-xaml#12112, or a CsWinRT release that resolves CsWinRT#2594, and Verify removal passes.
 - Related: WA-WINUI-0001, WA-WINUI-0003, KI-WINUI-0001
 
@@ -268,7 +268,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: reported
 - Last checked: 2026-10-23
-- Code: `win/win32/xpl/GnollHackM/Platforms/Windows/MainScreenPauseWindows.cs` (`MainScreenPauseWindows`); `win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs` (`GHConstants.PauseMainScreenWhenUnseen`); `win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs` (`GHConstants.PauseGameRenderingWhenUnseen`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.CompositionTarget_Rendering`)
+- Code: `win/win32/xpl/GnollHackM/Platforms/Windows/MainScreenPauseWindows.cs` (`MainScreenPauseWindows`); `win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs` (`GHConstants.PauseMainScreenWhenUnseen`); `win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs` (`GHConstants.PauseGameRenderingWhenUnseen`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Rendering.cs` (`GHApp.CompositionTarget_Rendering`)
 - Remove when: GnollHack uses a Windows App SDK release that fixes microsoft-ui-xaml#12355, and Verify removal passes.
 - Related: GNOLLHACK-E9, GNOLLHACK-HC, GNOLLHACK-HW
 

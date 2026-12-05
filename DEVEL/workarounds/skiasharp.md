@@ -173,7 +173,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-12-03
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs` (`GHConstants.MaxMetalGPUCacheSize`); `win/win32/xpl/GnollHackX/GnollHackX/Controls/SwitchableCanvasView.xaml.cs` (`SwitchableCanvasView.SetContextResourceCacheLimit`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.ComputeGPUCacheLimits`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs` (`GHConstants.MaxMetalGPUCacheSize`); `win/win32/xpl/GnollHackX/GnollHackX/Controls/SwitchableCanvasView.xaml.cs` (`SwitchableCanvasView.SetContextResourceCacheLimit`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.GPU.cs` (`GHApp.ComputeGPUCacheLimits`)
 - Remove when: Skia, through a SkiaSharp release GnollHack adopts, uploads only the drawn subsets of a large raster image regardless of the cache limit, or exposes a way to force that, and Verify removal passes.
 - Related: WA-SKIASHARP-0003
 
