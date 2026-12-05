@@ -324,7 +324,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-11-27
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.ClearSentryCrashContextScope`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Sentry.cs` (`GHApp.ClearSentryCrashContextScope`)
 - Remove when: The Android and Cocoa scope observers remove the native extra when the value is null, GnollHack uses that release, and Verify removal passes.
 
 **Symptom.** Setting a scope extra to null leaves the previous value in the native SDK's
