@@ -1553,40 +1553,6 @@ namespace GnollHackX
 #endif
         }
 
-        //private static void MuteSounds()
-        //{
-        //    try
-        //    {
-        //        FmodService?.ToggleMuteSounds(true);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        Debug.WriteLine(ex.Message);
-        //    }
-        //}
-
-        //private static void UnmuteSounds()
-        //{
-        //    FmodService?.ToggleMuteSounds(false);
-        //    //if (FmodService != null)
-        //    //{
-        //    //    try
-        //    //    {
-        //    //        float generalVolume = Preferences.Get("GeneralVolume", GHConstants.DefaultGeneralVolume);
-        //    //        float musicVolume = Preferences.Get("MusicVolume", GHConstants.DefaultMusicVolume);
-        //    //        float ambientVolume = Preferences.Get("AmbientVolume", GHConstants.DefaultAmbientVolume);
-        //    //        float dialogueVolume = Preferences.Get("DialogueVolume", GHConstants.DefaultDialogueVolume);
-        //    //        float effectsVolume = Preferences.Get("EffectsVolume", GHConstants.DefaultEffectsVolume);
-        //    //        float UIVolume = Preferences.Get("UIVolume", GHConstants.DefaultUIVolume);
-        //    //        FmodService.AdjustVolumes(generalVolume, musicVolume, ambientVolume, dialogueVolume, effectsVolume, UIVolume);
-        //    //    }
-        //    //    catch (Exception ex)
-        //    //    {
-        //    //        Debug.WriteLine(ex.Message);
-        //    //    }
-        //    //}
-        //}
-
         public static void GetDependencyServices()
         {
 #if GNH_MAUI
@@ -1827,7 +1793,6 @@ namespace GnollHackX
         public static readonly string RuntimePlatform = Device.RuntimePlatform;
         public static readonly bool IsPackaged = true;
 #endif
-
 
         public static void CheckForIncompatibleSavedGames()
         {
