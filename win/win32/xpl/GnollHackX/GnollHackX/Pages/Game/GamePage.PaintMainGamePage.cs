@@ -307,7 +307,7 @@ namespace GnollHackX.Pages.Game
 
             GHGame curGame = GHApp.CurrentGHGame;
             int clearCacheRequest = Interlocked.Exchange(ref _forceClearCaches, 0);
-            int clearCacheLevel = clearCacheRequest & ~ClearCachesRequestedWhileSuspended;
+            int clearCacheLevel = clearCacheRequest & ClearCacheLevelMask;
             bool clearCacheRequestedWhileSuspended = (clearCacheRequest & ClearCachesRequestedWhileSuspended) != 0;
             bool clearCaches = clearCacheLevel > 0;
             bool clearDarkeningCaches = Interlocked.Exchange(ref _lighterDarkeningUpdated, 0) == 1;
