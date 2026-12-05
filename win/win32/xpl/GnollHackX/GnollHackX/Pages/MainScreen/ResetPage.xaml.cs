@@ -607,12 +607,12 @@ namespace GnollHackX.Pages.MainScreen
                                 string tempdirpath = Path.Combine(gnhpath, GHConstants.TempDirectory);
                                 if (Directory.Exists(tempdirpath))
                                     Directory.Delete(tempdirpath, true);
-                                GHApp.CheckCreateDirectory(tempdirpath);
+                                AppUtils.CheckCreateDirectory(tempdirpath);
 
                                 string temp2dirpath = Path.Combine(gnhpath, GHConstants.ZipDirectory);
                                 if (Directory.Exists(temp2dirpath))
                                     Directory.Delete(temp2dirpath, true);
-                                GHApp.CheckCreateDirectory(temp2dirpath);
+                                AppUtils.CheckCreateDirectory(temp2dirpath);
 
                                 string ziptargetfilename = file.FileName;
                                 string fulltargetpath = Path.Combine(tempdirpath, ziptargetfilename);
@@ -654,7 +654,7 @@ namespace GnollHackX.Pages.MainScreen
                                             string targetdirname = dirInfo.Name;
                                             string targetdirpath = Path.Combine(gnhpath, targetdirname);
                                             if (!Directory.Exists(targetdirpath))
-                                                GHApp.CheckCreateDirectory(targetdirpath);
+                                                AppUtils.CheckCreateDirectory(targetdirpath);
                                             string sourcedirpath = Path.Combine(temp2dirpath, targetdirname);
                                             if (sourcedirpath == targetdirpath)
                                                 continue;

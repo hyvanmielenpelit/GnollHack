@@ -68,7 +68,7 @@ namespace GnollHackX.Pages.MainScreen
             string archive_file = "";
             try
             {
-                archive_file = await Task.Run(() => GHApp.CreateSavedGamesZipArchive());
+                archive_file = await Task.Run(() => AppUtils.CreateSavedGamesZipArchive());
             }
             catch (Exception ex)
             {
@@ -123,17 +123,17 @@ namespace GnollHackX.Pages.MainScreen
                             if (file.FileName.EndsWith(GHConstants.SavedGameSharedZipFileNameSuffix, StringComparison.OrdinalIgnoreCase))
                             {
                                 string savedirpath = Path.Combine(gnhpath, GHConstants.SaveDirectory);
-                                GHApp.CheckCreateDirectory(savedirpath);
+                                AppUtils.CheckCreateDirectory(savedirpath);
 
                                 string tempdirpath = Path.Combine(gnhpath, GHConstants.SaveDirectory, GHConstants.UnzipTempSubDirectory);
                                 if (Directory.Exists(tempdirpath))
                                     Directory.Delete(tempdirpath, true);
-                                GHApp.CheckCreateDirectory(tempdirpath);
+                                AppUtils.CheckCreateDirectory(tempdirpath);
 
                                 string temp2dirpath = Path.Combine(gnhpath, GHConstants.SaveDirectory, GHConstants.UnzipZipSubDirectory);
                                 if (Directory.Exists(temp2dirpath))
                                     Directory.Delete(temp2dirpath, true);
-                                GHApp.CheckCreateDirectory(temp2dirpath);
+                                AppUtils.CheckCreateDirectory(temp2dirpath);
 
                                 string ziptargetfilename = file.FileName;
                                 string fulltargetpath = Path.Combine(tempdirpath, ziptargetfilename);
@@ -195,7 +195,7 @@ namespace GnollHackX.Pages.MainScreen
                                 {
                                     string targetfilename = file.FileName + ".i";
                                     string savedirpath = Path.Combine(gnhpath, GHConstants.SaveDirectory);
-                                    GHApp.CheckCreateDirectory(savedirpath);
+                                    AppUtils.CheckCreateDirectory(savedirpath);
 
                                     string fulltargetpath = Path.Combine(savedirpath, targetfilename);
                                     if (System.IO.File.Exists(fulltargetpath))
@@ -249,7 +249,7 @@ namespace GnollHackX.Pages.MainScreen
             string archive_file = "";
             try
             {
-                archive_file = await Task.Run(() => GHApp.CreateReplayZipArchive());
+                archive_file = await Task.Run(() => AppUtils.CreateReplayZipArchive());
             }
             catch (Exception ex)
             {
@@ -305,17 +305,17 @@ namespace GnollHackX.Pages.MainScreen
                             if (file.FileName.EndsWith(GHConstants.ReplaySharedZipFileNameSuffix, StringComparison.OrdinalIgnoreCase))
                             {
                                 string savedirpath = Path.Combine(gnhpath, GHConstants.ReplayDirectory);
-                                GHApp.CheckCreateDirectory(savedirpath);
+                                AppUtils.CheckCreateDirectory(savedirpath);
 
                                 string tempdirpath = Path.Combine(gnhpath, GHConstants.ReplayDirectory, GHConstants.UnzipTempSubDirectory);
                                 if (Directory.Exists(tempdirpath))
                                     Directory.Delete(tempdirpath, true);
-                                GHApp.CheckCreateDirectory(tempdirpath);
+                                AppUtils.CheckCreateDirectory(tempdirpath);
 
                                 string temp2dirpath = Path.Combine(gnhpath, GHConstants.ReplayDirectory, GHConstants.UnzipZipSubDirectory);
                                 if (Directory.Exists(temp2dirpath))
                                     Directory.Delete(temp2dirpath, true);
-                                GHApp.CheckCreateDirectory(temp2dirpath);
+                                AppUtils.CheckCreateDirectory(temp2dirpath);
 
                                 string ziptargetfilename = file.FileName;
                                 string fulltargetpath = Path.Combine(tempdirpath, ziptargetfilename);
@@ -440,7 +440,7 @@ namespace GnollHackX.Pages.MainScreen
             string archive_file = "";
             try
             {
-                archive_file = await Task.Run(() => GHApp.CreateDumplogZipArchive());
+                archive_file = await Task.Run(() => AppUtils.CreateDumplogZipArchive());
             }
             catch (Exception ex)
             {

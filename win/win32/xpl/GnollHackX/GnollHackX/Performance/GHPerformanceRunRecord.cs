@@ -161,10 +161,10 @@ namespace GnollHackX.Performance
                 string ghdir = GHApp.GnollHackService.GetGnollHackPath();
                 string archive = Path.Combine(ghdir, GHConstants.ArchiveDirectory);
                 if (!Directory.Exists(archive))
-                    GHApp.CheckCreateDirectory(archive);
+                    AppUtils.CheckCreateDirectory(archive);
                 string performance = Path.Combine(archive, "performance");
                 if (!Directory.Exists(performance))
-                    GHApp.CheckCreateDirectory(performance);
+                    AppUtils.CheckCreateDirectory(performance);
                 return performance;
             }
         }

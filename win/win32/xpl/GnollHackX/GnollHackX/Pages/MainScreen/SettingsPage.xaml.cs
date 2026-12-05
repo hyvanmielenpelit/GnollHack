@@ -3130,7 +3130,7 @@ namespace GnollHackX.Pages.MainScreen
                 case 0:
                 case 1:
                 case 2:
-                    isValid = GHApp.IsValidHttpsURL(res);
+                    isValid = AppUtils.IsValidHttpsURL(res);
                     break;
                 case 3:
                     isValid = true; /* any custom connection string does currently */

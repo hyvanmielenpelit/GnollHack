@@ -183,7 +183,7 @@ namespace GnollHackX.Performance
             {
                 string root = Path.Combine(GHApp.GHPath, GHConstants.PerformanceDirectory);
                 if (!Directory.Exists(root))
-                    GHApp.CheckCreateDirectory(root);
+                    AppUtils.CheckCreateDirectory(root);
                 return root;
             }
         }
@@ -195,7 +195,7 @@ namespace GnollHackX.Performance
             {
                 string dir = Path.Combine(RootDirectory, SuitesFolderName);
                 if (!Directory.Exists(dir))
-                    GHApp.CheckCreateDirectory(dir);
+                    AppUtils.CheckCreateDirectory(dir);
                 return dir;
             }
         }
@@ -244,7 +244,7 @@ namespace GnollHackX.Performance
                 string dir = SuiteDirectory(suiteId);
                 if (dir == null)
                     return null;
-                GHApp.CheckCreateDirectory(dir);
+                AppUtils.CheckCreateDirectory(dir);
 
                 ManifestJson manifest = new ManifestJson();
                 manifest.ManifestVersion = CurrentManifestVersion;
@@ -514,7 +514,7 @@ namespace GnollHackX.Performance
                 lock (_lock)
                 {
                     if (!Directory.Exists(dir))
-                        GHApp.CheckCreateDirectory(dir);
+                        AppUtils.CheckCreateDirectory(dir);
                     GHAtomicFile.WriteAllText(path, text, null);
                 }
                 return path;
@@ -884,7 +884,7 @@ namespace GnollHackX.Performance
             try
             {
                 string archiveDir = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
-                GHApp.CheckCreateDirectory(archiveDir);
+                AppUtils.CheckCreateDirectory(archiveDir);
 
                 GHPerformanceEnvironmentFacts facts = GHPerformanceEnvironment.Capture();
                 string deviceToken = FoldToken(!string.IsNullOrEmpty(facts.DeviceModel) ? facts.DeviceModel : "unknown");
@@ -968,7 +968,7 @@ namespace GnollHackX.Performance
 
             try
             {
-                GHApp.CheckCreateDirectory(archiveRoot);
+                AppUtils.CheckCreateDirectory(archiveRoot);
 
                 Dictionary<string, List<string>> byFolder;
                 List<string> invalidEntries;
@@ -2047,7 +2047,7 @@ namespace GnollHackX.Performance
            parsed, is first kept as baselines.json.bak */
         private static void WriteBaselines(BaselinesJson baselines, bool backupCurrent)
         {
-            GHApp.CheckCreateDirectory(RootDirectory);
+            AppUtils.CheckCreateDirectory(RootDirectory);
             string json = JsonConvert.SerializeObject(baselines, _jsonSettings);
             GHAtomicFile.WriteAllText(BaselinesPath, json, backupCurrent ? BaselinesBackupPath : null);
         }

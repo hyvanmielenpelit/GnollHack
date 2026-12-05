@@ -771,7 +771,7 @@ namespace GnollHackX.Unknown
                 string library = Path.Combine(documents, "..", "Library");
                 string path = Path.Combine(library, "GnollHackData");
                 if (!Directory.Exists(path))
-                    GHApp.CheckCreateDirectory(path);
+                    AppUtils.CheckCreateDirectory(path);
                 return path;
             }
             catch
@@ -809,7 +809,7 @@ namespace GnollHackX.Unknown
                 foreach (string ghdir in ghdirlist)
                 {
                     string fulldirepath = Path.Combine(filesdir, ghdir);
-                    GHApp.CheckCreateDirectory(fulldirepath);
+                    AppUtils.CheckCreateDirectory(fulldirepath);
                 }
 
                 /* Copy missing files from resources */
@@ -970,7 +970,7 @@ namespace GnollHackX.Unknown
                 string fulldirepath = Path.Combine(filesdir, sdir.name);
                 if (!Directory.Exists(fulldirepath))
                 {
-                    GHApp.CheckCreateDirectory(fulldirepath);
+                    AppUtils.CheckCreateDirectory(fulldirepath);
                 }
                 else
                 {

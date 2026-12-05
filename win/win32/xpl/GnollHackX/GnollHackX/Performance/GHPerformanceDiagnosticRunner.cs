@@ -189,10 +189,10 @@ namespace GnollHackX.Performance
                 {
                     string root = Path.Combine(GHApp.GHPath, GHConstants.PerformanceDirectory);
                     if (!Directory.Exists(root))
-                        GHApp.CheckCreateDirectory(root);
+                        AppUtils.CheckCreateDirectory(root);
                     string reportsDirectory = ReportsDirectory;
                     if (!Directory.Exists(reportsDirectory))
-                        GHApp.CheckCreateDirectory(reportsDirectory);
+                        AppUtils.CheckCreateDirectory(reportsDirectory);
 
                     /* Primes rate counters such as the Windows processor performance
                        counter, so the window's first reading covers the settle */

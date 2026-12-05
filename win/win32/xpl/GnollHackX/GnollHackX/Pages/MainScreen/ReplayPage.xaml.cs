@@ -560,7 +560,7 @@ namespace GnollHackX.Pages.MainScreen
                         /* Create zip of all relevant files */
                         string targetpath = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
                         if (!Directory.Exists(targetpath))
-                            GHApp.CheckCreateDirectory(targetpath);
+                            AppUtils.CheckCreateDirectory(targetpath);
 
                         string zipFile = Path.Combine(targetpath, GHConstants.ReplaySharedZipFileNamePrefix + "archive-of-" + noEntries + "-replays" + GHConstants.ReplaySharedZipFileNameSuffix);
                         if (File.Exists(zipFile))
@@ -619,7 +619,7 @@ namespace GnollHackX.Pages.MainScreen
                         /* Create zip of all relevant files */
                         string targetpath = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
                         if (!Directory.Exists(targetpath))
-                            GHApp.CheckCreateDirectory(targetpath);
+                            AppUtils.CheckCreateDirectory(targetpath);
 
                         if (recfile.IsFolder)
                         {

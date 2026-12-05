@@ -332,8 +332,8 @@ namespace GnollHackX.Pages.MainScreen
                                 bool hasInfo = GHApp.GnollHackService.GetSaveFileInfo(file, out version, out compat, out saveFlags, out timeStamp, out glyph, out guiGlyph, out turnCount);
                                 bool isTracked = hasInfo && ((GHSaveFlags)saveFlags & GHSaveFlags.FileTrackValid) != 0 && ((GHSaveFlags)saveFlags & GHSaveFlags.NonTrackingMask) == 0;
 
-                                string verStr = GHApp.VersionNumberToString(version).Replace(" (", " ").Replace(")", "");
-                                string compatStr = GHApp.VersionNumberToString(compat).Replace(" (", " ").Replace(")", "");
+                                string verStr = AppUtils.VersionNumberToString(version).Replace(" (", " ").Replace(")", "");
+                                string compatStr = AppUtils.VersionNumberToString(compat).Replace(" (", " ").Replace(")", "");
 
                                 string charDesc = "", locDesc = "", modeDesc = "";
                                 GHApp.GnollHackService.GetSaveFileDescription(file, out charDesc, out locDesc, out modeDesc);
@@ -415,8 +415,8 @@ namespace GnollHackX.Pages.MainScreen
                             (GHApp.GHVersionNumber > manifest.SaveVersion ? GHApp.GHVersionCompatibility <= manifest.SaveVersion :
                             manifest.SaveVersionCompatibility <= GHApp.GHVersionNumber);
 
-                        string verStr = GHApp.VersionNumberToString(manifest.SaveVersion).Replace(" (", " ").Replace(")", "");
-                        string compatStr = GHApp.VersionNumberToString(manifest.SaveVersionCompatibility).Replace(" (", " ").Replace(")", "");
+                        string verStr = AppUtils.VersionNumberToString(manifest.SaveVersion).Replace(" (", " ").Replace(")", "");
+                        string compatStr = AppUtils.VersionNumberToString(manifest.SaveVersionCompatibility).Replace(" (", " ").Replace(")", "");
 
                         _saves.Add(new GHSaveTransferFile
                         {
@@ -857,7 +857,7 @@ namespace GnollHackX.Pages.MainScreen
                 // Create the per-session upload subdirectory (files-{guid}/)
                 // Guard: if the directory somehow already exists (extremely unlikely), try to delete it;
                 // if that fails, generate a fresh GUID so neither the local dir nor the cloud folder collide.
-                if (!Directory.Exists(uploadDir)) GHApp.CheckCreateDirectory(uploadDir);
+                if (!Directory.Exists(uploadDir)) AppUtils.CheckCreateDirectory(uploadDir);
                 if (Directory.Exists(uploadSessionDir))
                 {
                     try
@@ -872,7 +872,7 @@ namespace GnollHackX.Pages.MainScreen
                         Debug.WriteLine("RunUploadProcessAsync: collision on session dir, regenerated GUID: " + guid);
                     }
                 }
-                GHApp.CheckCreateDirectory(uploadSessionDir);
+                AppUtils.CheckCreateDirectory(uploadSessionDir);
 
                 // 3b. Verify existence and validity of local save file (FIX-U4)
                 PopupStatusLabel.Text = "Validating local save file...";
@@ -1445,7 +1445,7 @@ namespace GnollHackX.Pages.MainScreen
                 // Guard: if the local session dir already exists, try to delete it first;
                 // if that fails, use a fresh local GUID for the directory name only
                 // (cloudFolder and guid are kept unchanged since they identify the cloud blob location).
-                if (!Directory.Exists(downloadDir)) GHApp.CheckCreateDirectory(downloadDir);
+                if (!Directory.Exists(downloadDir)) AppUtils.CheckCreateDirectory(downloadDir);
                 if (Directory.Exists(downloadSessionDir))
                 {
                     try
@@ -1459,7 +1459,7 @@ namespace GnollHackX.Pages.MainScreen
                         Debug.WriteLine("RunDownloadProcessAsync: collision on session dir, using fallback dir: " + downloadSessionDir);
                     }
                 }
-                GHApp.CheckCreateDirectory(downloadSessionDir);
+                AppUtils.CheckCreateDirectory(downloadSessionDir);
 
                 // 5. Create lock file in the session subdirectory
                 PopupStatusLabel.Text = "Creating download lock...";
@@ -1630,7 +1630,7 @@ namespace GnollHackX.Pages.MainScreen
 
                 // 15. Copy to save folder
                 PopupStatusLabel.Text = "Copying files to local save folder...";
-                if (!Directory.Exists(saveDir)) GHApp.CheckCreateDirectory(saveDir);
+                if (!Directory.Exists(saveDir)) AppUtils.CheckCreateDirectory(saveDir);
                 File.Copy(tempSavePath, localSaveFile, true);
                 if (manifest.HasBackupSaveFile)
                 {
@@ -1839,7 +1839,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
 
                     // (Re-)create the directory
-                    GHApp.CheckCreateDirectory(candidate);
+                    AppUtils.CheckCreateDirectory(candidate);
 
                     // Accept this directory only if it is now empty
                     if (Directory.GetFiles(candidate).Length == 0)
@@ -1857,7 +1857,7 @@ namespace GnollHackX.Pages.MainScreen
 
             // Should never reach here, but guarantee a result
             Debug.WriteLine("FindUsableTempDirectory: all candidates failed, falling back to base dir.");
-            GHApp.CheckCreateDirectory(baseName);
+            AppUtils.CheckCreateDirectory(baseName);
             return baseName;
         }
 

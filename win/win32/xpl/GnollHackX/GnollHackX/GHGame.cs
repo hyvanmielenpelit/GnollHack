@@ -4174,7 +4174,7 @@ namespace GnollHackX
                         {
                             string datadir = Path.Combine(GHApp.GHPath, GHConstants.UserDataDirectory);
                             if(!Directory.Exists(datadir))
-                                GHApp.CheckCreateDirectory(datadir);
+                                AppUtils.CheckCreateDirectory(datadir);
                             if(Directory.Exists(datadir))
                             {
                                 string filename = (cmd_id == (int)gui_command_types.GUI_CMD_LIBRARY_MANUAL ? GHConstants.ManualFilePrefix : GHConstants.OracleMajorConsultationFilePrefix) + cmd_param2.ToString() + ".json";
@@ -5202,7 +5202,7 @@ namespace GnollHackX
                 {
                     string dir = Path.Combine(GHApp.GHPath, GHConstants.ReplayDirectory);
                     if (!Directory.Exists(dir))
-                        GHApp.CheckCreateDirectory(dir);
+                        AppUtils.CheckCreateDirectory(dir);
                     if (Directory.Exists(dir))
                     {
                         string configString = ""; /* Used to be player name, but in replays we do not in fact know it in advance before the replay starts */

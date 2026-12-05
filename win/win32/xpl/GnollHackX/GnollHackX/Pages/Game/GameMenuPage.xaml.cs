@@ -502,7 +502,7 @@ namespace GnollHackX.Pages.Game
                 string ghdir = GHApp.GnollHackService.GetGnollHackPath();
                 string targetpath = Path.Combine(ghdir, GHConstants.ArchiveDirectory);
                 if (!Directory.Exists(targetpath))
-                    GHApp.CheckCreateDirectory(targetpath);
+                    AppUtils.CheckCreateDirectory(targetpath);
 
                 ulong vernum = GHApp.GHVersionNumber;
                 ulong majorver = (vernum >> 24) & 0xFFUL;
@@ -567,7 +567,7 @@ namespace GnollHackX.Pages.Game
                 string ghdir = GHApp.GnollHackService.GetGnollHackPath();
                 string targetpath = Path.Combine(ghdir, GHConstants.ArchiveDirectory);
                 if (!Directory.Exists(targetpath))
-                    GHApp.CheckCreateDirectory(targetpath);
+                    AppUtils.CheckCreateDirectory(targetpath);
 
                 string frameLogPath = Path.Combine(targetpath, "framelog.csv");
                 string filepath = Path.Combine(targetpath, "framelog.zip");
@@ -671,7 +671,7 @@ namespace GnollHackX.Pages.Game
                 {
                     string targetpath = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
                     if (!Directory.Exists(targetpath))
-                        GHApp.CheckCreateDirectory(targetpath);
+                        AppUtils.CheckCreateDirectory(targetpath);
                     string filepath = Path.Combine(targetpath, "recent_hitches.txt");
                     File.WriteAllText(filepath, text, new UTF8Encoding(false));
 

@@ -2475,7 +2475,7 @@ namespace GnollHackX
             try
             {
                 string target_dir = Path.Combine(GHApp.GHPath, "windows_resources");
-                CheckCreateDirectory(target_dir);
+                AppUtils.CheckCreateDirectory(target_dir);
 
                 bool useCursor64 = DisplayDensity >= 2.0f;
                 string source_cursor_name = useCursor64 ? "custom-cursor-64.cur" : "custom-cursor-32.cur";
@@ -5376,9 +5376,9 @@ namespace GnollHackX
         public static string GHVersionString { get; set; }
         public static ulong GHVersionNumber { get; set; }
         public static ulong GHVersionCompatibility { get; set; }
-        public static string GHVersionCompatibilityString { get { return VersionNumberToString(GHVersionCompatibility); } }
+        public static string GHVersionCompatibilityString { get { return AppUtils.VersionNumberToString(GHVersionCompatibility); } }
         public static ulong GHReplayCompatibility { get { return GHConstants.ReplayVersionCompatibility; } }
-        public static string GHReplayCompatibilityString { get { return VersionNumberToString(GHReplayCompatibility); } }
+        public static string GHReplayCompatibilityString { get { return AppUtils.VersionNumberToString(GHReplayCompatibility); } }
         public static ulong GHPreviousVersionNumber { get; set; }
         public static bool GHDebug { get; set; }
         public static string SkiaVersionString { get; set; }
@@ -5751,32 +5751,6 @@ namespace GnollHackX
                     Debug.WriteLine(ex.Message);
                 }
             });
-        }
-
-        public static string VersionNumberToString(ulong vernum)
-        {
-            if (vernum == 0UL)
-                return "";
-
-            ulong majorver = (vernum >> 24) & 0xFFUL;
-            ulong minorver = (vernum >> 16) & 0xFFUL;
-            ulong patchver = (vernum >> 8) & 0xFFUL;
-            ulong editver = (vernum) & 0xFFUL;
-            string verstr = majorver + "." + minorver + "." + patchver + (editver > 0 ? (" (Build " + editver + ")") : "");
-            return verstr;
-        }
-
-        public static string VersionNumberToFileNameSuffix(ulong vernum)
-        {
-            if (vernum == 0UL)
-                return "";
-
-            ulong majorver = (vernum >> 24) & 0xFFUL;
-            ulong minorver = (vernum >> 16) & 0xFFUL;
-            ulong patchver = (vernum >> 8) & 0xFFUL;
-            ulong editver = (vernum) & 0xFFUL;
-            string verstr = majorver.ToString() + minorver.ToString() + patchver.ToString() + "-" + editver;
-            return verstr;
         }
 
         // WORKAROUND(WA-MAUI-0022): First use of a custom font sometimes fails on Windows
@@ -7465,215 +7439,6 @@ namespace GnollHackX
             }
         }
 
-        public static string CreateGameZipArchive()
-        {
-            string ghdir = GnollHackService.GetGnollHackPath();
-            string targetpath = Path.Combine(ghdir, GHConstants.ArchiveDirectory);
-
-            CheckCreateDirectory(targetpath);
-
-            string filepath = Path.Combine(targetpath, "crash_report-" + GHApp.VersionNumberToFileNameSuffix(GHApp.GHVersionNumber) + GHConstants.GenericZipFileNameSuffix);
-            if (File.Exists(filepath))
-                File.Delete(filepath);
-
-            string zipFile = filepath;
-            string[] files = Directory.GetFiles(ghdir);
-
-            using (ZipArchive archive = ZipFile.Open(zipFile, ZipArchiveMode.Create))
-            {
-                foreach (var fPath in files)
-                {
-                    archive.CreateEntryFromFile(fPath, Path.GetFileName(fPath));
-                }
-                string[] ghsubdirlist = { GHConstants.SaveDirectory, GHConstants.DumplogDirectory, GHConstants.SnapshotDirectory, GHConstants.AiDirectory, GHConstants.UserDataDirectory,
-                    GHConstants.ForumPostQueueDirectory, GHConstants.XlogPostQueueDirectory, GHConstants.BonesPostQueueDirectory, GHConstants.ReplayPostQueueDirectory,
-                    GHConstants.AppLogDirectory, GHConstants.GeneralTaskQueueDirectory };
-                //These may be too large: GHConstants.ReplayDirectory, GHConstants.ReplayDownloadFromCloudDirectory
-                foreach (string ghsubdir in ghsubdirlist)
-                {
-                    string subdirpath = Path.Combine(ghdir, ghsubdir);
-                    if (Directory.Exists(subdirpath))
-                    {
-                        string[] subfiles = Directory.GetFiles(subdirpath);
-                        if (subfiles != null)
-                        {
-                            foreach (var fPath in subfiles)
-                            {
-                                if (fPath != null)
-                                    archive.CreateEntryFromFile(fPath, Path.Combine(ghsubdir, Path.GetFileName(fPath)));
-                            }
-                        }
-                    }
-                }
-            }
-            return zipFile;
-        }
-
-        public static string CreateDumplogZipArchive()
-        {
-            string ghdir = GnollHackService.GetGnollHackPath();
-            string targetpath = Path.Combine(ghdir, GHConstants.ArchiveDirectory);
-
-            CheckCreateDirectory(targetpath);
-
-            string filepath = Path.Combine(targetpath, "dumplogs-" + VersionNumberToFileNameSuffix(GHVersionNumber) + GHConstants.GenericZipFileNameSuffix);
-            if (File.Exists(filepath))
-                File.Delete(filepath);
-
-            string zipFile = filepath;
-            string[] files = Directory.GetFiles(ghdir);
-
-            using (ZipArchive archive = ZipFile.Open(zipFile, ZipArchiveMode.Create))
-            {
-                string[] ghsubdirlist = { GHConstants.DumplogDirectory };
-                foreach (string ghsubdir in ghsubdirlist)
-                {
-                    string subdirpath = Path.Combine(ghdir, ghsubdir);
-                    string[] subfiles = Directory.GetFiles(subdirpath);
-                    foreach (var fPath in subfiles)
-                    {
-                        archive.CreateEntryFromFile(fPath, Path.GetFileName(fPath));
-                    }
-                }
-
-            }
-            return zipFile;
-        }
-
-        public static string CreateSavedGamesZipArchive()
-        {
-            string ghdir = GnollHackService.GetGnollHackPath();
-            string targetpath = Path.Combine(ghdir, GHConstants.ArchiveDirectory);
-
-            CheckCreateDirectory(targetpath);
-
-            string filepath = Path.Combine(targetpath, "savedgames-" + VersionNumberToFileNameSuffix(GHVersionNumber) + GHConstants.SavedGameSharedZipFileNameSuffix);
-            if (File.Exists(filepath))
-                File.Delete(filepath);
-
-            string zipFile = filepath;
-            string[] files = Directory.GetFiles(ghdir);
-
-            using (ZipArchive archive = ZipFile.Open(zipFile, ZipArchiveMode.Create))
-            {
-                string[] ghsubdirlist = { GHConstants.SaveDirectory };
-                foreach (string ghsubdir in ghsubdirlist)
-                {
-                    string subdirpath = Path.Combine(ghdir, ghsubdir);
-                    string[] subfiles = Directory.GetFiles(subdirpath);
-                    foreach (var fPath in subfiles)
-                    {
-                        archive.CreateEntryFromFile(fPath, Path.GetFileName(fPath));
-                    }
-                }
-
-            }
-            return zipFile;
-        }
-
-        public static string CreateReplayZipArchive()
-        {
-            string ghdir = GnollHackService.GetGnollHackPath();
-            string targetpath = Path.Combine(ghdir, GHConstants.ArchiveDirectory);
-
-            CheckCreateDirectory(targetpath);
-
-            string filepath = Path.Combine(targetpath, GHConstants.ReplayAllSharedZipFileNamePrefix + VersionNumberToFileNameSuffix(GHVersionNumber) + GHConstants.ReplaySharedZipFileNameSuffix);
-            if (File.Exists(filepath))
-                File.Delete(filepath);
-
-            string zipFile = filepath;
-            using (ZipArchive archive = ZipFile.Open(zipFile, ZipArchiveMode.Create))
-            {
-                string[] ghsubdirlist = { GHConstants.ReplayDirectory };
-                foreach (string ghsubdir in ghsubdirlist)
-                {
-                    string subdirpath = Path.Combine(ghdir, ghsubdir);
-                    string[] subfiles = Directory.GetFiles(subdirpath);
-                    foreach (var fPath in subfiles)
-                    {
-                        if (!string.IsNullOrWhiteSpace(fPath))
-                        {
-                            FileInfo fi = new FileInfo(fPath);
-                            if (!string.IsNullOrWhiteSpace(fi.Name))
-                            {
-                                if (!fi.Name.StartsWith(GHConstants.ReplaySharedZipFileNamePrefix))
-                                    archive.CreateEntryFromFile(fPath, Path.GetFileName(fPath));
-                            }
-                        }
-                    }
-                }
-            }
-            return zipFile;
-        }
-
-        public static void CheckCreateDirectory(string targetpath)
-        {
-            if (!Directory.Exists(targetpath))
-                Directory.CreateDirectory(targetpath);
-
-            try
-            {
-                GnollHackService?.Chmod(targetpath, (uint)ChmodPermissions.S_IALL);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-
-            //DirectoryInfo dinfo = new DirectoryInfo(targetpath);
-            bool writesuccessful = false;
-            string testfilepath = Path.Combine(targetpath, "test.txt");
-            try
-            {
-                if (File.Exists(testfilepath))
-                    File.Delete(testfilepath);
-
-                File.WriteAllText(testfilepath, "Hello World!");
-
-                writesuccessful = true;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-
-            try
-            {
-                if (File.Exists(testfilepath))
-                    File.Delete(testfilepath);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-
-            if (!writesuccessful)
-            {
-                try
-                {
-                    if (Directory.Exists(targetpath))
-                    {
-                        foreach (string subfilename in Directory.GetFiles(targetpath))
-                        {
-                            string subfilepath = Path.Combine(targetpath, subfilename);
-                            File.Delete(subfilepath);
-                        }
-                        Directory.Delete(targetpath);
-                    }
-                    if (!Directory.Exists(targetpath))
-                        Directory.CreateDirectory(targetpath);
-
-                    GnollHackService.Chmod(targetpath, (uint)ChmodPermissions.S_IALL);
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex.Message);
-                }
-
-            }
-        }
-
         public static void CheckForIncompatibleSavedGames()
         {
             try
@@ -8713,28 +8478,6 @@ namespace GnollHackX
             }
         }
 
-        public static bool IsValidHttpsURL(string uriString)
-        {
-            try
-            {
-                bool wellformed = Uri.IsWellFormedUriString(uriString, UriKind.Absolute);
-                if (wellformed)
-                {
-                    Uri uri = new Uri(uriString);
-                    if (uri.Scheme == Uri.UriSchemeHttps)
-                        return true;
-                    else
-                        return false;
-                }
-                else
-                    return false;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
-        }
-
         public static bool IsReadToMemoryBank(SecretsFile sf)
         {
             return sf.streaming_asset != 0 && sf.on_demand == 0 && IsAndroid && ReadStreamingBankToMemory;
@@ -9015,7 +8758,7 @@ namespace GnollHackX
             string archive_file = "";
             try
             {
-                archive_file = await Task.Run(() => GHApp.CreateGameZipArchive());
+                archive_file = await Task.Run(() => AppUtils.CreateGameZipArchive());
             }
             catch (Exception ex)
             {
@@ -9701,7 +9444,7 @@ namespace GnollHackX
         {
             string targetpath = Path.Combine(GHPath, GHConstants.XlogPostQueueDirectory);
             if (!Directory.Exists(targetpath))
-                CheckCreateDirectory(targetpath);
+                AppUtils.CheckCreateDirectory(targetpath);
             if (Directory.Exists(targetpath))
             {
                 string targetfilename;
@@ -9904,7 +9647,7 @@ namespace GnollHackX
         {
             string targetpath = Path.Combine(GHPath, GHConstants.ForumPostQueueDirectory);
             if (!Directory.Exists(targetpath))
-                GHApp.CheckCreateDirectory(targetpath);
+                AppUtils.CheckCreateDirectory(targetpath);
             if (Directory.Exists(targetpath))
             {
                 string targetfilename;
@@ -9937,7 +9680,7 @@ namespace GnollHackX
         {
             string targetpath = Path.Combine(GHPath, GHConstants.GeneralTaskQueueDirectory);
             if (!Directory.Exists(targetpath))
-                CheckCreateDirectory(targetpath);
+                AppUtils.CheckCreateDirectory(targetpath);
             if (Directory.Exists(targetpath))
             {
                 string targetfilename;
@@ -10435,7 +10178,7 @@ namespace GnollHackX
         {
             string targetpath = Path.Combine(GHPath, GHConstants.BonesPostQueueDirectory);
             if (!Directory.Exists(targetpath))
-                CheckCreateDirectory(targetpath);
+                AppUtils.CheckCreateDirectory(targetpath);
             if (Directory.Exists(targetpath))
             {
                 string targetfilename;
@@ -10547,7 +10290,7 @@ namespace GnollHackX
         {
             string targetpath = Path.Combine(GHPath, GHConstants.ReplayPostQueueDirectory);
             if (!Directory.Exists(targetpath))
-                CheckCreateDirectory(targetpath);
+                AppUtils.CheckCreateDirectory(targetpath);
             if (Directory.Exists(targetpath))
             {
                 string targetfilename;
@@ -10786,7 +10529,7 @@ namespace GnollHackX
                 string logfullpath = Path.Combine(logdir, GHConstants.AppLogFileName);
                 if (!Directory.Exists(logdir))
                 {
-                    CheckCreateDirectory(logdir);
+                    AppUtils.CheckCreateDirectory(logdir);
                 }
                 lock (_ghlogLock)
                 {
@@ -10891,7 +10634,7 @@ namespace GnollHackX
             return (contNumber > 0 ? GHConstants.ReplayContinuationFileNamePrefix : GHConstants.ReplayFileNamePrefix)
                 + (playerName != null ? playerName + "-" : "")
                 + (firstTurn >= 0 ? "T" + firstTurn + "-" : "")
-                + (newFormat ? VersionNumberToFileNameSuffix(versionCode) : versionCode.ToString())
+                + (newFormat ? AppUtils.VersionNumberToFileNameSuffix(versionCode) : versionCode.ToString())
                 + GHConstants.ReplayFileNameMiddleDivisor + (newFormat ? ((ulong)timeStampInBinary).ToString() : timeStampInBinary.ToString())
                 + (contNumber > 0 ? (GHConstants.ReplayFileContinuationNumberDivisor + contNumber.ToString()) : "")
                 + GHConstants.ReplayFileNameSuffix;
@@ -11095,7 +10838,7 @@ namespace GnollHackX
                 if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
                     return null;
                 return GHReplayFiles.FindNextSessionFile(Directory.GetFiles(directory), playerName,
-                    VersionNumberToFileNameSuffix(versionNumber), compressionSuffix, exitTimeBinary, lastTurn);
+                    AppUtils.VersionNumberToFileNameSuffix(versionNumber), compressionSuffix, exitTimeBinary, lastTurn);
             }
             catch (Exception ex)
             {
@@ -12566,14 +12309,14 @@ namespace GnollHackX
 
             string baseDir = Path.Combine(GHApp.GHPath, GHConstants.ReplayDownloadFromCloudDirectory);
             if (!Directory.Exists(baseDir))
-                GHApp.CheckCreateDirectory(baseDir);
+                AppUtils.CheckCreateDirectory(baseDir);
             string targetDir = baseDir;
             if (!string.IsNullOrWhiteSpace(prefix) && prefix.Length > 0)
             {
                 string modPrefix = prefix[prefix.Length - 1] == GHConstants.AzureBlobStorageDelimiter[0] ? prefix.Substring(0, prefix.Length - 1) : prefix;
                 targetDir = Path.Combine(targetDir, modPrefix);
                 if (!Directory.Exists(targetDir))
-                    GHApp.CheckCreateDirectory(targetDir);
+                    AppUtils.CheckCreateDirectory(targetDir);
             }
             string targetFile;
             if (string.IsNullOrWhiteSpace(prefix) || blobName.Length <= prefix.Length)
@@ -12863,43 +12606,6 @@ namespace GnollHackX
                 Debug.WriteLine(ex);
             }
             return topPage;
-        }
-
-        public static string ParseSkiaSharpVersionString(string fullverid)
-        {
-            if (fullverid == null)
-                return "Null";
-
-            string res;
-
-            int pluspos = fullverid.IndexOf("+");
-            if (pluspos >= 0)
-            {
-                res = fullverid.Substring(0, pluspos);
-#if !WINDOWS
-                int previewpos = fullverid.IndexOf("preview", StringComparison.InvariantCultureIgnoreCase);
-                if (previewpos >= 0)
-                {
-                    int lastdashpos = fullverid.LastIndexOf("-");
-                    int lastdotpos = fullverid.LastIndexOf(".");
-                    if (lastdotpos > lastdashpos && lastdashpos > 0 && lastdashpos < fullverid.Length - 1)
-                    {
-                        int previewLen = lastdotpos - lastdashpos;
-                        if (previewLen > 1) //More than just the dash
-                            res += fullverid.Substring(lastdashpos, previewLen);
-                    }
-                }
-#endif
-            }
-            else
-            {
-                int dashpos = fullverid.IndexOf("-");
-                if (dashpos >= 0)
-                    res = fullverid.Substring(0, dashpos);
-                else
-                    res = fullverid;
-            }
-            return res;
         }
 
         private static string _lastUsedPlayerName = "";
@@ -14098,7 +13804,7 @@ namespace GnollHackX
             try
             {
                 if (!Directory.Exists(dirPath))
-                    CheckCreateDirectory(dirPath);
+                    AppUtils.CheckCreateDirectory(dirPath);
             }
             catch (Exception ex)
             {

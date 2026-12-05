@@ -718,7 +718,7 @@ namespace GnollHackX
 
                 string tempdirpath = Path.Combine(GHApp.GHPath, GHConstants.UploadDirectory);
                 if (!Directory.Exists(tempdirpath))
-                    GHApp.CheckCreateDirectory(tempdirpath);
+                    AppUtils.CheckCreateDirectory(tempdirpath);
                 int number = 0;
                 string temp_string;
                 do
@@ -1615,7 +1615,7 @@ namespace GnollHackX
                     string fullverid = attr[0].InformationalVersion;
                     if (!string.IsNullOrWhiteSpace(fullverid))
                     {
-                        skiasharpverstr = GHApp.ParseSkiaSharpVersionString(fullverid);
+                        skiasharpverstr = AppUtils.ParseSkiaSharpVersionString(fullverid);
                     }
                 }
                 GHApp.ListGPUs();

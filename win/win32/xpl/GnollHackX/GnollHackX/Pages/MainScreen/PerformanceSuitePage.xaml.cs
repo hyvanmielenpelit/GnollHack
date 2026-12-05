@@ -1062,7 +1062,7 @@ namespace GnollHackX.Pages.MainScreen
                 else
                 {
                     string archiveDir = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
-                    GHApp.CheckCreateDirectory(archiveDir);
+                    AppUtils.CheckCreateDirectory(archiveDir);
                     string filePath = Path.Combine(archiveDir, "comparison_" + item.SuiteId + ".txt");
                     GHAtomicFile.WriteAllText(filePath, reportText, null);
 
