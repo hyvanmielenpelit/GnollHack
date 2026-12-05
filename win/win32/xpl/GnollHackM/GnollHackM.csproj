@@ -511,6 +511,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.TipView.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.PopupText.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.AutoDraw.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.StartGame.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\NamePage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\OutRipPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\WikiPage.xaml.cs" />
@@ -885,6 +886,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.TipView.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.PopupText.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.AutoDraw.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.StartGame.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\NamePage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\OutRipPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\WikiPage.xaml.cs" />
