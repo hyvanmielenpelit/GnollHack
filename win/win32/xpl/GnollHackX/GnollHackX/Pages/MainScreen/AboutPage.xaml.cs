@@ -63,7 +63,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenCreditsPage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string fulltargetpath = Path.Combine(GHApp.GHPath, "xcredits");
             var displFilePage = new DisplayFilePage(fulltargetpath, "Credits", 77);
             string errormsg = "";
@@ -81,7 +81,7 @@ namespace GnollHackX.Pages.MainScreen
         //private async void btnCreditsW_Clicked(object sender, EventArgs e)
         //{
         //    AboutGrid.IsEnabled = false;
-        //    GHApp.PlayButtonClickedSound();
+        //    AppUtils.PlayButtonClickedSound();
         //    string fulltargetpath = Path.Combine(GHApp.GHPath, "credits");
         //    var displFilePage = new DisplayFilePage(fulltargetpath, "Credits", 77);
         //    string errormsg = "";
@@ -112,7 +112,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenLicensePage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string fulltargetpath = Path.Combine(GHApp.GHPath, "license");
             var displFilePage = new DisplayFilePage(fulltargetpath, "License", 78);
             string errormsg = "";
@@ -143,7 +143,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenLegalPopup()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.ShowLegalLinksAsync(this, MessagePopup);
             AboutGrid.IsEnabled = true;
         }
@@ -164,7 +164,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenGitHubPage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.OpenBrowser(this, "Source", new Uri(GHConstants.GnollHackGitHubPage));
             AboutGrid.IsEnabled = true;
         }
@@ -185,7 +185,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenWebPage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.OpenBrowser(this, "GnollHack.com", new Uri(GHConstants.GnollHackWebPage));
             AboutGrid.IsEnabled = true;
         }
@@ -206,7 +206,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenWikiPage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.OpenBrowser(this, "Wiki", new Uri(GHConstants.GnollHackWikiPage));
             AboutGrid.IsEnabled = true;
         }
@@ -228,7 +228,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenOverseerPage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             if (!GHApp.HasInternetAccess)
             {
@@ -324,7 +324,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenSponsorPage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.OpenBrowser(this, "Sponsor", new Uri(GHConstants.GnollHackSponsorPage));
             AboutGrid.IsEnabled = true;
         }
@@ -370,7 +370,7 @@ namespace GnollHackX.Pages.MainScreen
             AboutGrid.IsEnabled = false;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             _mainPage?.StartCarouselViewAndEnableButtons();
             await GHApp.PopModalPageAsync();
         }
@@ -420,7 +420,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task DoCrashReport()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await GHApp.DisplayMessageBox(this, "Send Crash Report?", "This will create a zip archive of the files in your game directory and ask it to be shared further.", "Yes", "No");
             if (answer)
             {
@@ -453,7 +453,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenPanicLog()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string fulltargetpath = Path.Combine(GHApp.GHPath, "paniclog");
             var displFilePage = new DisplayFilePage(fulltargetpath, "Panic Log", 0, true);
             string errormsg;
@@ -488,7 +488,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenAppLog()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string fulltargetpath = Path.Combine(GHApp.GHPath, GHConstants.AppLogDirectory, GHConstants.AppLogFileName);
             var displFilePage = new DisplayFilePage(fulltargetpath, "App Log", 0, true, false, true);
             string errormsg;
@@ -539,7 +539,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenVersionPage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var verPage = new VersionPage(null);
             await GHApp.PushModalPageAsync(verPage);
             AboutGrid.IsEnabled = true;
@@ -561,7 +561,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenImportExportPage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             ImportExportPage manageFilesPage = new ImportExportPage();
             await GHApp.PushModalPageAsync(manageFilesPage);
@@ -585,7 +585,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenPerformanceSuitePage()
         {
             AboutGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var suitePage = new PerformanceSuitePage();
             await GHApp.PushModalPageAsync(suitePage);
             AboutGrid.IsEnabled = true;

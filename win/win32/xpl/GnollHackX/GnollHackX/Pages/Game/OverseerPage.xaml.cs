@@ -988,7 +988,7 @@ namespace GnollHackX.Pages.Game
                 return;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             GHGame curGame = GHApp.CurrentGHGame;
             if (curGame != null)
             {
@@ -996,7 +996,7 @@ namespace GnollHackX.Pages.Game
             }
             else
             {
-                GHApp.PlayMainScreenMusic();
+                AppUtils.PlayMainScreenMusic();
                 //GHApp.FmodService.UnloadBanks(sound_bank_loading_type.Music);
             }
             await GHApp.PopModalPageAsync();

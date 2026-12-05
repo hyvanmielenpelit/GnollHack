@@ -21,7 +21,7 @@ public class MainActivity : MauiAppCompatActivity
         CurrentMainActivity = this;
         Platform.Init(this, savedInstanceState);
         IsHardKeyboardConnected = Resources?.Configuration?.HardKeyboardHidden == HardKeyboardHidden.No ? true : false;
-        GHApp.InitializeGC();
+        AppUtils.InitializeGC();
 
         bool edge2edge = GHApp.Edge2Edge; // Microsoft.Maui.Storage.Preferences.Get("Edge2Edge", false);
         if (edge2edge && Window != null)

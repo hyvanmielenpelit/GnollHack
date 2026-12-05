@@ -485,13 +485,13 @@ namespace GnollHackX
                             response.DialogueVolume, response.EffectsVolume, response.GameUIVolume);
                         break;
                     case GHRequestType.PlayButtonClickSound:
-                        GHApp.PlayButtonClickedSoundCore();
+                        AppUtils.PlayButtonClickedSoundCore();
                         break;
                     case GHRequestType.PlayMenuSelectSound:
-                        GHApp.PlayMenuSelectSoundCore();
+                        AppUtils.PlayMenuSelectSoundCore();
                         break;
                     case GHRequestType.PlayRadialTickSound:
-                        GHApp.PlayRadialHighlightSoundCore();
+                        AppUtils.PlayRadialHighlightSoundCore();
                         break;
                     case GHRequestType.PlayMusic:
                         GHApp.FmodService?.PlayMusic(response.ResponseIntValue, response.ResponseStringValue, response.X, response.GeneralVolume, response.MusicVolume);
@@ -3805,13 +3805,13 @@ namespace GnollHackX
                             GHApp.IsCriticalClearCachesAndMemoryOk = true;
                             GHApp.IsCompleteClearCachesAndMemoryOk = true;
                             if (!(PlayingReplay && GHApp.SkipsEngineReplayCollections))
-                                GHApp.CollectGarbage(); /* Collect all, may take a lot of time */
+                                AppUtils.CollectGarbage(); /* Collect all, may take a lot of time */
                             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.LevelChange);
                             break;
                         case 1:
                             //GC.Collect(cmd_param2); /* Collect only from 0 up to the specified generation, 0 = only nursery */
                             if (!(PlayingReplay && GHApp.SkipsEngineReplayCollections))
-                                GHApp.CollectNursery();
+                                AppUtils.CollectNursery();
                             break;
                     }
                     break;

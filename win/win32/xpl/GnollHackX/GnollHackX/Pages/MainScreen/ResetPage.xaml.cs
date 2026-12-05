@@ -68,7 +68,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeleteFiles_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await ShowMessagePopupAsync("Delete GnollHack Core Files?", "Are you sure to delete GnollHack core files?", "Yes", "No");
             if (answer)
             {
@@ -85,7 +85,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 ResetGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 bool answer = await ShowMessagePopupAsync("Delete Saved Games?", "Are you sure to delete all saved games?", "Yes", "No");
                 if (answer)
                 {
@@ -118,7 +118,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeleteDumplogs_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await ShowMessagePopupAsync("Delete Top Scores?", "Are you sure to delete all top scores and associated dumplogs?", "Yes", "No");
             if (answer)
             {
@@ -135,7 +135,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 ResetGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 bool answer = await ShowMessagePopupAsync("Delete Bones Files?", "Are you sure to delete all bones files?", "Yes", "No");
                 if (answer)
                 {
@@ -157,7 +157,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 ResetGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 bool answer = await ShowMessagePopupAsync("Delete All Main Files?", "Are you sure to delete all files in the main directory?", "Yes", "No");
                 if (answer)
                 {
@@ -179,7 +179,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 ResetGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 bool answer = await ShowMessagePopupAsync("Delete Downloaded Files?", "Are you sure to delete all downloaded files on restart?", "Yes", "No");
                 if (answer)
                 {
@@ -212,7 +212,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeletePreferences_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await ShowMessagePopupAsync("Delete App Preferences?", "Are you sure to delete all app preference settings?", "Yes", "No");
             if (answer)
             {
@@ -303,7 +303,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeleteUserData_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await ShowMessagePopupAsync("Delete All User Data?", "Are you sure to delete all files in the " + GHConstants.UserDataDirectory + " directory?", "Yes", "No");
             if (answer)
             {
@@ -373,7 +373,7 @@ namespace GnollHackX.Pages.MainScreen
             ResetGrid.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             _mainPage?.StartCarouselViewAndEnableButtons();
             await GHApp.PopModalPageAsync();
         }
@@ -440,7 +440,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDownloadTestFiles_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 #if DEBUG
             string url = "https://download.gnollhack.com/test-files/test-files2.zip";
             string target_path = GHApp.GHPath;
@@ -587,7 +587,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnImportTestFiles_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 #if DEBUG
             await CheckAndRequestWritePermission();
             await CheckAndRequestReadPermission();
@@ -727,7 +727,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeletePostQueues_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string directory1 = Path.Combine(GHApp.GHPath, GHConstants.ForumPostQueueDirectory);
             string directory2 = Path.Combine(GHApp.GHPath, GHConstants.XlogPostQueueDirectory);
             string directory3 = Path.Combine(GHApp.GHPath, GHConstants.BonesPostQueueDirectory);
@@ -821,7 +821,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeleteAppLog_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await ShowMessagePopupAsync("Delete App Log?", "Are you sure to delete all files in the " + GHConstants.AppLogDirectory + " directory?", "Yes", "No");
             if (answer)
             {
@@ -859,7 +859,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeletePerformanceData_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             if (GHPerformanceSuiteRunner.IsRunning || GHPerformanceDiagnosticRunner.IsRunning
                 || GHPerformanceRunRecord.IsWindowOpen || GHPerformanceRunRecord.IsWindowCommandPending)
             {
@@ -906,7 +906,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeleteTransferFiles_ClickedAsync(object sender, EventArgs e)
         {
             ResetGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await ShowMessagePopupAsync("Delete Save Transfer Logs?", "Are you sure to delete all files in transfer_temp, transfer_upload, and transfer_download directories?", "Yes", "No");
             if (answer)
             {

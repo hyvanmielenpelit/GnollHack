@@ -2,14 +2,17 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Reflection;
 #if GNH_MAUI
 using GnollHackM;
+#else
+using Xamarin.Essentials;
 #endif
 
 namespace GnollHackX
 {
-    /* App-level helpers with no better home: directories and the files in them, archives and version strings. Game
-       engine helpers are in GHUtils, and drawing and UI helpers in UIUtils. */
+    /* App-level helpers with no better home: directories and the files in them, archives, version strings, garbage
+       collection, and UI sounds and music. Game engine helpers are in GHUtils, and drawing and UI helpers in UIUtils. */
     public static class AppUtils
     {
         public static string VersionNumberToString(ulong vernum)
@@ -481,6 +484,231 @@ namespace GnollHackX
                     {
                         System.Diagnostics.Debug.WriteLine(ex);
                     }
+                }
+            }
+        }
+
+        public static void ResetAcquiredFiles()
+        {
+            string ghdir = GHApp.GnollHackService.GetGnollHackPath();
+            bool resetfiles = Preferences.Get("ResetExternalFiles", true);
+            if (resetfiles)
+            {
+                foreach (SecretsFile sf in GHApp.CurrentSettings.files)
+                {
+                    if (resetfiles)
+                    {
+                        string sdir = string.IsNullOrWhiteSpace(sf.target_directory) ? ghdir : Path.Combine(ghdir, sf.target_directory);
+                        string sfile = Path.Combine(sdir, sf.name);
+                        if (File.Exists(sfile))
+                        {
+                            FileInfo file = new FileInfo(sfile);
+                            file.Delete();
+                        }
+                        try
+                        {
+                            if (Preferences.ContainsKey("Verify_" + sf.id + "_Version"))
+                                Preferences.Remove("Verify_" + sf.id + "_Version");
+                            if (Preferences.ContainsKey("Verify_" + sf.id + "_LastWriteTime"))
+                                Preferences.Remove("Verify_" + sf.id + "_LastWriteTime");
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine(ex);
+                        }
+                    }
+                }
+                Preferences.Set("ResetExternalFiles", false);
+            }
+        }
+
+        public static void InitializeGC()
+        {
+            try
+            {
+//#if WINDOWS
+//                System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
+//#endif
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("InitializeGC: " + ex.Message);
+            }
+#if GNH_MAUI
+            /* GC.GetConfigurationVariables requires .NET 8 or newer, so this is MAUI only;
+               the legacy Xamarin.Forms build targets netstandard2.0. */
+            try
+            {
+                /* Log the effective (post-clamp) GC configuration, so that a mis-encoded
+                   nursery setting is visible on device rather than merely intended.
+                   DOTNET_* environment values are parsed as hexadecimal, the System.GC.*
+                   runtimeconfig knobs as decimal. Configurations with a NULL public key,
+                   gen0size among them, are not reported here; see gcconfig.h. */
+                foreach (KeyValuePair<string, object> cfg in GC.GetConfigurationVariables())
+                {
+                    if (cfg.Key.StartsWith("GCGen0") || cfg.Key == "GCHeapHardLimit"
+                        || cfg.Key == "GCSegmentSize")
+                    {
+                        GHApp.MaybeWriteGHLog("GC config: " + cfg.Key + " = " + cfg.Value);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("InitializeGC: " + ex.Message);
+            }
+#endif
+        }
+
+        public static void CollectGarbageAtStart()
+        {
+            GHApp.AddSentryBreadcrumb("CollectGarbageAtStart", GHConstants.SentryGnollHackGeneralCategoryName);
+
+            FrameTimeProfiler.MarkGcBefore();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            FrameTimeProfiler.MarkGcAfter();
+        }
+
+        public static void CollectGarbage()
+        {
+            GHApp.AddSentryBreadcrumb("CollectGarbage", GHConstants.SentryGnollHackGeneralCategoryName);
+
+            FrameTimeProfiler.MarkGcBefore();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            FrameTimeProfiler.MarkGcAfter();
+        }
+
+        public static void CollectNursery()
+        {
+            FrameTimeProfiler.MarkGcBefore();
+            GC.Collect(0);
+            FrameTimeProfiler.MarkGcAfter();
+        }
+
+        public static void CollectGarbageNonBlocking()
+        {
+            FrameTimeProfiler.MarkGcBefore();
+            GC.Collect();
+            FrameTimeProfiler.MarkGcAfter();
+        }
+
+        public static void CollectGarbagePlatformDependent()
+        {
+            /* During an Android replay the hide is automatic and the map keeps animating, and every
+               collection also runs a Java collection through the GC bridge, so none is forced there
+               unless ReplayCollectionMode is All */
+            if (GHApp.IsAndroid && GHApp.ReplayCollectionMode != GHReplayCollectionMode.All
+                && (GHApp.CurrentGHGame?.PlayingReplay ?? false))
+                return;
+
+            /* Full collections seem to be necessary on Windows to reduce stuttering after closing grids; Android full collections are too long; and iOS really does not either, so just collecting the nursery is fine there */
+            //if (IsWindows)
+            //    CollectGarbage();
+            //else
+                CollectNursery();
+        }
+
+        private const string _tapWord = "tap";
+        private const string _TapWord = "Tap";
+        private const string _clickWord = "click";
+        private const string _ClickWord = "Click";
+        public static string GetClickTapWord(bool isCapitalized, bool isIng)
+        {
+            if (GHApp.IsDesktop)
+                return (isCapitalized ? _ClickWord : _clickWord) + (isIng ? "ing" : "");
+            else
+                return (isCapitalized ? _TapWord : _tapWord) + (isIng ? "ping" : "");
+        }
+
+        public static void PlayMainScreenMusic()
+        {
+            try
+            {
+                int res = GHApp.FmodService != null ? GHApp.FmodService.PlayUIMusic(GHConstants.IntroGHSound, GHConstants.IntroEventPath, GHConstants.IntroBankId, GHConstants.IntroMusicVolume, 1.0f) : 1;
+                if (res == 0) /* RESULT.OK; FMOD refuses the call while the mixer is suspended */
+                    GHApp.MainScreenMusicStarted = true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Playing main screen music failed: " + ex.Message);
+            }
+        }
+
+        public static void PlayButtonClickedSound()
+        {
+            var curGame = GHApp.CurrentGHGame;
+            if (curGame != null)
+                curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.PlayButtonClickSound));
+            else
+                PlayButtonClickedSoundCore();
+        }
+
+        public static void PlayButtonClickedSoundCore()
+        {
+            if (GHApp.FmodService != null)
+            {
+                try
+                {
+                    GHApp.FmodService.PlayUISound(GHConstants.ButtonClickGHSound, GHConstants.ButtonClickEventPath, GHConstants.ButtonClickBankId, GHConstants.ButtonClickVolume, 1.0f);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex.Message);
+                }
+
+            }
+        }
+
+        private static Stream GetStreamFromFile(string filename)
+        {
+            var assembly = typeof(App).GetTypeInfo().Assembly;
+            var stream = assembly.GetManifestResourceStream(GHApp.AppResourceName + "." + filename);
+
+            return stream;
+        }
+
+        public static void PlayMenuSelectSound()
+        {
+            var curGame = GHApp.CurrentGHGame;
+            if (curGame != null)
+                curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.PlayMenuSelectSound));
+            else
+                PlayMenuSelectSoundCore();
+        }
+
+        public static void PlayMenuSelectSoundCore()
+        {
+            if (GHApp.FmodService != null)
+            {
+                GHApp.FmodService.PlayUISound(GHConstants.MenuSelectGHSound, GHConstants.MenuSelectEventPath, GHConstants.MenuSelectBankId, GHConstants.MenuSelectVolume, 1.0f);
+            }
+        }
+
+        /* The radial menu's highlight tick: Button Down at a reduced volume */
+        public static void PlayRadialHighlightSound()
+        {
+            var curGame = GHApp.CurrentGHGame;
+            if (curGame != null)
+                curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.PlayRadialTickSound));
+            else
+                PlayRadialHighlightSoundCore();
+        }
+
+        public static void PlayRadialHighlightSoundCore()
+        {
+            if (GHApp.FmodService != null)
+            {
+                try
+                {
+                    GHApp.FmodService.PlayUISound(GHConstants.ButtonClickGHSound, GHConstants.ButtonClickEventPath, GHConstants.ButtonClickBankId, GHConstants.RadialMenuHighlightVolume, 1.0f);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex.Message);
                 }
             }
         }

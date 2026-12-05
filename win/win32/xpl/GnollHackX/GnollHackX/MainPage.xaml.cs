@@ -776,7 +776,7 @@ namespace GnollHackX
             try
             {
                 StartLocalGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
 
                 if (!await GHApp.WaitForGameEngineThreadToEndAsync(GHConstants.GameStartEngineWaitTimeoutMs))
                 {
@@ -1333,7 +1333,7 @@ namespace GnollHackX
                     Preferences.Set("ResetAtStart", false);
                     Preferences.Set("ResetExternalFiles", true);
                 }
-                GHApp.ResetAcquiredFiles();
+                AppUtils.ResetAcquiredFiles();
             }
             catch (Exception ex)
             {
@@ -1734,7 +1734,7 @@ namespace GnollHackX
                 if (GHApp.LoadBanks)
                 {
                     MainScreenMusicAttempted = true;
-                    GHApp.PlayMainScreenMusic();
+                    AppUtils.PlayMainScreenMusic();
                 }
             }
             catch (Exception ex)
@@ -1857,7 +1857,7 @@ namespace GnollHackX
         {
             carouselView.IsVisible = true;
             carouselView.Play();
-            GHApp.PlayMainScreenMusic();
+            AppUtils.PlayMainScreenMusic();
         }
 
         //private readonly object _startUpLock = new object();
@@ -1998,7 +1998,7 @@ namespace GnollHackX
             UpperButtonGrid.IsEnabled = false;
             ExitButton.IsEnabled = false;
             ExitButton.TextColor = GHColors.Red;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             bool hideautoupdatealert = Preferences.Get("HideAutoUpdateAlert", false);
             bool showautoupdatealertupcoming = GHApp.IsSaveGameBreakingNotificationOn ? Preferences.Get("ShowUpcomingVersion" + GHApp.UpcomingSaveGameBreakingVersionShortText + "AutoUpdateAlert", false) : false;
@@ -2215,7 +2215,7 @@ namespace GnollHackX
         private async Task OpenResetPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             carouselView.Stop();
             StopGeneralTimer = true;
             var resetPage = new ResetPage(this);
@@ -2242,7 +2242,7 @@ namespace GnollHackX
         public async Task OpenSettingsPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             carouselView.Stop();
             var settingsPage = new SettingsPage(null, this);
             await GHApp.PushModalPageAsync(settingsPage);
@@ -2266,7 +2266,7 @@ namespace GnollHackX
         public async Task OpenOptionsPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string fulltargetpath = Path.Combine(GHApp.GHPath, "defaults.gnh");
             var editorPage = new EditorPage(this, fulltargetpath, "Default Options File");
             try
@@ -2315,7 +2315,7 @@ namespace GnollHackX
         private async Task OpenAboutPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             carouselView.Stop();
             StopGeneralTimer = true;
             var aboutPage = new AboutPage(this);
@@ -2378,7 +2378,7 @@ namespace GnollHackX
         private async Task OpenVaultPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             carouselView.Stop();
             var vaultPage = new VaultPage(this);
             await GHApp.PushModalPageAsync(vaultPage);
@@ -2460,7 +2460,7 @@ namespace GnollHackX
         {
             PopupOkButton.IsEnabled = false;
             PopupOkButton2.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             PopupGrid.IsVisible = false;
             PopupOkButton.IsVisible = true;
             PopupButtonGrid.IsVisible = false;
@@ -2537,7 +2537,7 @@ namespace GnollHackX
             {
                 carouselView.Play();
                 if (MainScreenMusicAttempted && !GHApp.GameStarted && !GHApp.MainScreenMusicStarted)
-                    GHApp.PlayMainScreenMusic();
+                    AppUtils.PlayMainScreenMusic();
             }
             StopGeneralTimer = false;
             StartGeneralTimer();
@@ -2640,7 +2640,7 @@ namespace GnollHackX
             AlertOkButton.IsEnabled = false;
             AlertOkButton2.IsEnabled = false;
             AlertExitButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             AlertGrid.IsVisible = false;
             switch (_alertGridCloseAppStyle)
             {
@@ -2680,7 +2680,7 @@ namespace GnollHackX
                 AlertOkButton.IsEnabled = false;
                 AlertOkButton2.IsEnabled = false;
                 AlertExitButton.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 await ShowWaitAndCloseApp();
             }
             catch (Exception ex)
@@ -3153,7 +3153,7 @@ namespace GnollHackX
 
         private async Task EventOkButton_ClickedAsync(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             EventButtonGrid.IsEnabled = false;
             EventGrid.IsVisible = false;
             switch (_eventStyle)
@@ -3174,7 +3174,7 @@ namespace GnollHackX
 
         private void EventCancelButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             EventButtonGrid.IsEnabled = false;
             EventGrid.IsVisible = false;
         }
@@ -3361,7 +3361,7 @@ namespace GnollHackX
         private void AchievementOkButton_Clicked(object sender, EventArgs e)
         {
             AchievementOkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             AchievementGrid.IsVisible = false;
             AchievementOkButton.IsEnabled = true;
             AchievementGainedLayout.Children.Clear();
@@ -3402,7 +3402,7 @@ namespace GnollHackX
         private void TierOkButton_Clicked(object sender, EventArgs e)
         {
             TierOkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             TierGrid.IsVisible = false;
             TierOkButton.IsEnabled = true;
         }

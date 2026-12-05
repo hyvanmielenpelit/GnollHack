@@ -100,7 +100,7 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -362,7 +362,7 @@ namespace GnollHackX.Pages.MainScreen
         /* Shows the dumplog of tsi, the HTML one if preferred and present */
         private async Task OpenDumplogAsync(GHTopScoreItem tsi)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             ScoresView.IsEnabled = false;
 
             if (tsi != null)
@@ -442,7 +442,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 ServerButton.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 await GHApp.OpenBrowser(this, "Top Scores", new Uri(GHApp.XlogTopScoreAddress));
                 ServerButton.IsEnabled = true;
             }

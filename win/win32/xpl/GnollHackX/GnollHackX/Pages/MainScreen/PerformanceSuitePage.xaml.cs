@@ -556,7 +556,7 @@ namespace GnollHackX.Pages.MainScreen
 
         private async Task btnRunSuite_ClickedAsync(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             ReplayItem replay = ReplayPicker.SelectedItem as ReplayItem;
             if (replay == null)
@@ -746,7 +746,7 @@ namespace GnollHackX.Pages.MainScreen
 
         private void WaitSkipButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             WaitSkipButton.IsEnabled = false;
             GHPerformanceSuiteRunner.SkipWait();
         }
@@ -755,7 +755,7 @@ namespace GnollHackX.Pages.MainScreen
         {
             try
             {
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 WaitCancelButton.IsEnabled = false;
                 bool cancel = await GHApp.DisplayMessageBox(this, "Cancel Performance Suite",
                     "Cancel the performance suite? Its finished runs are kept.", "Yes", "No");
@@ -956,7 +956,7 @@ namespace GnollHackX.Pages.MainScreen
             if (item == null)
                 return;
             ResultButtonsLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             try
             {
                 string path = GHPerformanceSuiteStore.WriteReport(item.SuiteId);
@@ -1000,7 +1000,7 @@ namespace GnollHackX.Pages.MainScreen
             if (item == null)
                 return;
             ResultButtonsLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             try
             {
                 string error;
@@ -1049,7 +1049,7 @@ namespace GnollHackX.Pages.MainScreen
             if (item == null)
                 return;
             ResultButtonsLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             try
             {
                 GHComparisonResult result;
@@ -1104,7 +1104,7 @@ namespace GnollHackX.Pages.MainScreen
             if (ids.Count == 0)
                 return;
             ResultButtonsLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
             try
@@ -1144,7 +1144,7 @@ namespace GnollHackX.Pages.MainScreen
             List<string> ids = SelectedSuiteIds();
             if (ids.Count == 0)
                 return;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await GHApp.DisplayMessageBox(this, "Delete Performance Results?",
                 "Are you sure you want to delete " + ids.Count + " performance suite" + (ids.Count == 1 ? "" : "s") + "?", "Yes", "No");
             if (!answer)
@@ -1185,7 +1185,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnImportResults_ClickedAsync(object sender, EventArgs e)
         {
             ResultButtonsLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
             try
@@ -1253,7 +1253,7 @@ namespace GnollHackX.Pages.MainScreen
             PerformanceSuiteGrid.IsEnabled = false;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 

@@ -84,7 +84,7 @@ namespace GnollHackX.Pages.MainScreen
             CancelButton.IsEnabled = false;
             ResetButton.IsEnabled = false;
             _backPressed = true;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             if (_textChanged)
             {
                 bool answer = await GHApp.DisplayMessageBox(this, "Save Changes?", "Are you sure to save changes to the options file?", "Yes", "No");
@@ -177,7 +177,7 @@ namespace GnollHackX.Pages.MainScreen
             ResetButton.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             if (_textChanged)
             {
                 bool answer = await GHApp.DisplayMessageBox(this, "Close without Saving?", "Are you sure to close without saving changes?", "Yes", "No");
@@ -252,7 +252,7 @@ namespace GnollHackX.Pages.MainScreen
             CancelButton.IsEnabled = false;
             ResetButton.IsEnabled = false;
             _backPressed = true;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool answer = await GHApp.DisplayMessageBox(this, "Reset Options File?", "Are you sure to reset the options file?", "Yes", "No");
             if(answer)
             {

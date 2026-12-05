@@ -116,9 +116,9 @@ namespace GnollHackX.Pages.Game
         private async Task CloseAndSaveGame()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             FrameTimeProfiler.MarkPauseEvent();
-            GHApp.CollectNursery();
+            AppUtils.CollectNursery();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             //GHApp.AddSentryBreadcrumb(btnSave.Text + " menu button pressed.", GHConstants.SentryGnollHackButtonClickCategoryName);
             _gamePage.GenericButton_Clicked(btnSave, EventArgs.Empty, GHApp.MapCommand(GHUtils.Meta('s')));
@@ -140,9 +140,9 @@ namespace GnollHackX.Pages.Game
         private async Task CloseAndQuitGame()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             FrameTimeProfiler.MarkPauseEvent();
-            GHApp.CollectNursery();
+            AppUtils.CollectNursery();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             //GHApp.AddSentryBreadcrumb(btnQuit.Text + " menu button pressed.", GHConstants.SentryGnollHackButtonClickCategoryName);
             _gamePage.GenericButton_Clicked(btnQuit, EventArgs.Empty, _gamePage.GameEnded ? 'q' : GHApp.MapCommand(GHUtils.Meta('q')));
@@ -188,9 +188,9 @@ namespace GnollHackX.Pages.Game
         {
             MainLayout.IsEnabled = false;
             _backPressed = true;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             FrameTimeProfiler.MarkPauseEvent();
-            GHApp.CollectNursery();
+            AppUtils.CollectNursery();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             await GHApp.PopModalPageAsync();
         }
@@ -211,10 +211,10 @@ namespace GnollHackX.Pages.Game
         {
             MainLayout.IsEnabled = false;
             DeveloperPopupGrid.IsVisible = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             GHApp.DebugWriteRestart("ProfilingStopwatch.Restart: Options");
             FrameTimeProfiler.MarkPauseEvent();
-            GHApp.CollectNursery();
+            AppUtils.CollectNursery();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             _gamePage.GenericButton_Clicked(btnDevOptions, EventArgs.Empty, GHApp.MapCommand('O'));
             await GHApp.PopModalPageAsync();
@@ -235,9 +235,9 @@ namespace GnollHackX.Pages.Game
         private async Task TakeSnapshot()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             FrameTimeProfiler.MarkPauseEvent();
-            GHApp.CollectNursery();
+            AppUtils.CollectNursery();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             _gamePage.GenericButton_Clicked(btnSnapshot, EventArgs.Empty, GHApp.MapCommand(GHUtils.Meta(29)));
             await GHApp.PopModalPageAsync();
@@ -259,7 +259,7 @@ namespace GnollHackX.Pages.Game
         private async Task OpenSettingsPage()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var settingsPage = new SettingsPage(this, null);
             await GHApp.PushModalPageAsync(settingsPage);
             MainLayout.IsEnabled = true;
@@ -281,7 +281,7 @@ namespace GnollHackX.Pages.Game
         private async Task OpenLibraryPage()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var libPage = new LibraryPage();
             libPage.ReadLibrary();
             await GHApp.PushModalPageAsync(libPage);
@@ -304,7 +304,7 @@ namespace GnollHackX.Pages.Game
         private async Task OpenOraclePage()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var oraclePage = new OraclePage();
             oraclePage.ReadConsultations();
             await GHApp.PushModalPageAsync(oraclePage);
@@ -326,7 +326,7 @@ namespace GnollHackX.Pages.Game
                 _backPressed = true;
                 MainLayout.IsEnabled = false;
                 FrameTimeProfiler.MarkPauseEvent();
-                GHApp.CollectNursery();
+                AppUtils.CollectNursery();
                 GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
                 await GHApp.PopModalPageAsync();
             }
@@ -355,7 +355,7 @@ namespace GnollHackX.Pages.Game
 
         private void btnDeveloper_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             /* The frame tools read the Frame Time Profiler's data */
             btnDevDumpFrameLog.IsVisible = GHApp.IsFrameTimeProfilerOn;
             btnDevAnalyzeHitches.IsVisible = GHApp.IsFrameTimeProfilerOn;
@@ -373,7 +373,7 @@ namespace GnollHackX.Pages.Game
 
         private void CloseDeveloperPopup()
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             DeveloperPopupGrid.IsVisible = false;
             _gamepadDevFocus.ClearVisuals();
         }
@@ -404,12 +404,12 @@ namespace GnollHackX.Pages.Game
         private async Task btnGC_ClickedAsync()
         {
             btnDevGC.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             btnDevGC.Text = "Collecting...";
             btnDevGC.TextColor = GHColors.Yellow;
 
             GHApp.DebugWriteRestart("Garbage Collection Start");
-            await Task.Run(() => GHApp.CollectGarbage());
+            await Task.Run(() => AppUtils.CollectGarbage());
             GHApp.DebugWriteProfilingStopwatchTimeAndStop("Garbage Collection End");
 
             btnDevGC.Text = "Done";
@@ -432,11 +432,11 @@ namespace GnollHackX.Pages.Game
         private async Task CloseAndShowGUITips()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             if (_gamePage.ShownTip == -1)
                 _gamePage.ShowGUITips(false);
             FrameTimeProfiler.MarkPauseEvent();
-            GHApp.CollectNursery();
+            AppUtils.CollectNursery();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             await GHApp.PopModalPageAsync();
         }
@@ -471,7 +471,7 @@ namespace GnollHackX.Pages.Game
         private async Task OpenVersionPage()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var verPage = new VersionPage(_gamePage);
             await GHApp.PushModalPageAsync(verPage);
             MainLayout.IsEnabled = true;
@@ -493,7 +493,7 @@ namespace GnollHackX.Pages.Game
         private async Task btnMessages_ClickedAsync(object sender, EventArgs e)
         {
             DeveloperPopupGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
 
@@ -558,7 +558,7 @@ namespace GnollHackX.Pages.Game
         private async Task btnDumpFrameLog_ClickedAsync(object sender, EventArgs e)
         {
             DeveloperPopupGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
 
@@ -657,7 +657,7 @@ namespace GnollHackX.Pages.Game
         private async Task btnAnalyzeHitches_ClickedAsync(object sender, EventArgs e)
         {
             DeveloperPopupGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             try
             {
@@ -708,7 +708,7 @@ namespace GnollHackX.Pages.Game
         private async Task btnTestPerformance_ClickedAsync(object sender, EventArgs e)
         {
             DeveloperPopupGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             /* On confirmation the runner closes this menu; its final message goes to the page then on top */
             try
@@ -739,7 +739,7 @@ namespace GnollHackX.Pages.Game
         private async Task btnAiSnapshot_ClickedAsync(object sender, EventArgs e)
         {
             DeveloperPopupGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
 
@@ -782,7 +782,7 @@ namespace GnollHackX.Pages.Game
         private async Task OpenWikiPage()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             if (!GHApp.HasInternetAccess)
             {
                 await ShowMessagePopupAsync("Internet Connection Required", "Internet access is required to open the wiki.", "OK");
@@ -823,7 +823,7 @@ namespace GnollHackX.Pages.Game
         private async Task OpenOverseerPage()
         {
             MainLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             if (!GHApp.HasInternetAccess)
             {

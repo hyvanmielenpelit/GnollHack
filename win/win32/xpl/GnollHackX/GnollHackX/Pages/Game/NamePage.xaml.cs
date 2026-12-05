@@ -108,7 +108,7 @@ namespace GnollHackX.Pages.Game
         {
             btnOK.IsEnabled = false;
             btnCancel.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             if (string.IsNullOrWhiteSpace(eName.Text))
             {
                 lblError.TextColor = GHColors.Red;
@@ -259,7 +259,7 @@ namespace GnollHackX.Pages.Game
         {
             btnOK.IsEnabled = false;
             btnCancel.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             await GHApp.PopModalPageAsync();
             _currentGame?.ResponseQueue.Enqueue(new GHResponse(_currentGame, GHRequestType.AskName, ""));

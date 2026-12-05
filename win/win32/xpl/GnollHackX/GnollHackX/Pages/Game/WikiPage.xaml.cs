@@ -206,7 +206,7 @@ namespace GnollHackX.Pages.Game
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -238,7 +238,7 @@ namespace GnollHackX.Pages.Game
         {
             if (DisplayWebView.CanGoBack)
             {
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 GoBackInHistory();
             }
         }
@@ -259,7 +259,7 @@ namespace GnollHackX.Pages.Game
         {
             if (DisplayWebView.CanGoForward)
             {
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 GoForwardInHistory();
             }
         }

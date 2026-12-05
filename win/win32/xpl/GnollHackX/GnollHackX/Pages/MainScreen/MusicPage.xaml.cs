@@ -179,11 +179,11 @@ namespace GnollHackX.Pages.MainScreen
             _backPressed = true;
             GHApp.FmodService.StopAllUISounds();
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             try
             {
                 var page = await GHApp.Navigation.PopModalAsync();
-                GHApp.PlayMainScreenMusic();
+                AppUtils.PlayMainScreenMusic();
                 GHApp.FmodService.UnloadBanks(sound_bank_loading_type.Music);
                 GHApp.DisconnectIViewHandlers(page);
             }

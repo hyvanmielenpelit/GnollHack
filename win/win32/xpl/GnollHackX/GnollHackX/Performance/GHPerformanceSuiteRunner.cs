@@ -518,7 +518,7 @@ namespace GnollHackX.Performance
                 await ThermalGateAsync(s, false);
                 await QuietGateAsync(s, false);
 
-                GHApp.CollectGarbage();
+                AppUtils.CollectGarbage();
                 await WaitAsync(s, AfterGarbageCollectionMs, false);
                 ReportStatus(s, "Opening the replay");
                 await OpenGamePageAsync(s);

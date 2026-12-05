@@ -62,7 +62,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task ExportSavedGamesAsync()
         {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
             string archive_file = "";
@@ -106,7 +106,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task ImportSavedGamesAsync()
         {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
             try
@@ -243,7 +243,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task ExportReplaysAsync()
         {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
             string archive_file = "";
@@ -288,7 +288,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task ImportReplaysAsync()
         {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
             try
@@ -434,7 +434,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task ExportDumplogsAsync()
         {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             await GHApp.CheckAndRequestWritePermission(this);
             await GHApp.CheckAndRequestReadPermission(this);
             string archive_file = "";
@@ -479,7 +479,7 @@ namespace GnollHackX.Pages.MainScreen
             ImportExportGrid.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -577,7 +577,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 ImportExportGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 bool answer = await ShowMessagePopupAsync("Delete Saved Games?", "Are you sure to delete all saved games?", "Yes", "No");
                 if (answer)
                 {
@@ -610,7 +610,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnDeleteReplays_ClickedAsync(object sender, EventArgs e)
         {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             bool didDelete = false;
             bool wasSuccess = true;
@@ -714,7 +714,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 ImportExportGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 bool answer = await ShowMessagePopupAsync("Delete Dumplogs?", "Are you sure to delete all dumplogs?", "Yes", "No");
                 if (answer)
                 {
@@ -736,7 +736,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 ImportExportGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 bool answer = await ShowMessagePopupAsync("Delete Snapshots?", "Are you sure to delete all snapshots?", "Yes", "No");
                 if (answer)
                 {
@@ -769,7 +769,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnClearPendingTasks_ClickedAsync(object sender, EventArgs e)
         {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             string directory1 = Path.Combine(GHApp.GHPath, GHConstants.ForumPostQueueDirectory);
             string directory2 = Path.Combine(GHApp.GHPath, GHConstants.XlogPostQueueDirectory);
@@ -871,7 +871,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task btnConvertSavedGames_ClickedAsync(object sender, EventArgs e)
         {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             int conversionsFound = 0;
             int conversionsRequested = 0;
             int conversionsDone = 0;

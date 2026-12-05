@@ -2119,7 +2119,7 @@ namespace GnollHackX.Pages.Game
                 tasks.Clear();
 
                 LoadingDetailsLabel.Text = "Cleaning up memory...";
-                GHApp.CollectGarbage();
+                AppUtils.CollectGarbage();
                 await LoadingProgressBar.ProgressTo(0.98, 40, Easing.Linear);
 
                 if (PlayingReplay)
@@ -2586,7 +2586,7 @@ namespace GnollHackX.Pages.Game
                 GHApp.GnhThread = null;
 
                 /* Collect garbage at this point */
-                GHApp.CollectGarbage();
+                AppUtils.CollectGarbage();
                 await Task.Delay(50);
 
                 Thread t = new Thread(new ThreadStart(GNHThreadProcForRestart));
@@ -2614,7 +2614,7 @@ namespace GnollHackX.Pages.Game
                 GHApp.GnhThread = null;
 
                 /* Collect garbage at this point */
-                GHApp.CollectGarbage();
+                AppUtils.CollectGarbage();
                 await Task.Delay(50);
 
                 Thread t = new Thread(new ThreadStart(GNHThreadProcForReplay));
@@ -3330,7 +3330,7 @@ namespace GnollHackX.Pages.Game
         }
         private void DoFadeFromBlackAtStart()
         {
-            GHApp.CollectGarbageAtStart();
+            AppUtils.CollectGarbageAtStart();
             try
             {
                 MainThread.BeginInvokeOnMainThread(async () =>
@@ -4799,7 +4799,7 @@ namespace GnollHackX.Pages.Game
         private void HideYnResponses()
         {
             YnGrid.IsVisible = false;
-            GHApp.CollectGarbagePlatformDependent();
+            AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseLightSpot(GHDiagnosticsSpotNames.YnAnswer);
         }
         private void DoShowDirections()
@@ -5111,7 +5111,7 @@ namespace GnollHackX.Pages.Game
             GetLineOkButton.IsEnabled = false;
             GetLineCancelButton.IsEnabled = false;
             GetLineQuestionMarkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             string res = GetLineEntryText.Text;
             if (string.IsNullOrEmpty(GetLineEntryText.Text))
@@ -5181,7 +5181,7 @@ namespace GnollHackX.Pages.Game
             GetLineOkButton.IsEnabled = false;
             GetLineCancelButton.IsEnabled = false;
             GetLineQuestionMarkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             string res = "?";
             GHGame curGame = GHApp.CurrentGHGame;
@@ -5196,7 +5196,7 @@ namespace GnollHackX.Pages.Game
             GetLineOkButton.IsEnabled = false;
             GetLineCancelButton.IsEnabled = false;
             GetLineQuestionMarkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             
             GHGame curGame = GHApp.CurrentGHGame;
             curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetLine, '\x1B'.ToString()));
@@ -5247,7 +5247,7 @@ namespace GnollHackX.Pages.Game
             if (modalStack == null || modalStack.Count == 0 || modalStack[0] == this)
                 _mainPage.PlayMainScreenVideoAndMusic(); /* Just to be doubly sure */
             else
-                GHApp.PlayMainScreenMusic();
+                AppUtils.PlayMainScreenMusic();
             bool fastForward = FastForwardRequested;
             if (fastForward && GHApp.IsAndroid) /* FragmentManager cannot deal with closing pages when going to sleep; needs to be done with a delay after returning */
             {
@@ -19639,7 +19639,7 @@ namespace GnollHackX.Pages.Game
         {
             if (PlayingReplay)
                 return;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             TouchDictionary.Clear();
             GenericButton_Clicked(sender, e, GHConstants.CancelChar);
         }
@@ -19653,7 +19653,7 @@ namespace GnollHackX.Pages.Game
         {
             if (_performanceSuiteMode && sender == ToggleAutoCenterModeButton)
                 return;
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             MapNoClipMode = !MapNoClipMode;
             if (MapNoClipMode)
             {
@@ -19679,7 +19679,7 @@ namespace GnollHackX.Pages.Game
 
         private void ToggleTravelModeButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             MapTravelMode = !MapTravelMode;
             if (MapTravelMode)
             {
@@ -19693,7 +19693,7 @@ namespace GnollHackX.Pages.Game
 
         private void LookModeButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             MapLookMode = !MapLookMode;
             if (MapLookMode)
             {
@@ -19711,7 +19711,7 @@ namespace GnollHackX.Pages.Game
         {
             if (_performanceSuiteMode && sender == ToggleZoomMiniButton)
                 return;
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             ZoomMiniMode = !ZoomMiniMode;
             if (ZoomMiniMode)
             {
@@ -19739,7 +19739,7 @@ namespace GnollHackX.Pages.Game
         {
             if (_performanceSuiteMode && sender == ToggleZoomAlternateButton)
                 return;
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             bool newZoomAlternateMode = !ZoomAlternateMode;
             if (newZoomAlternateMode)
             {
@@ -19804,7 +19804,7 @@ namespace GnollHackX.Pages.Game
         {
             GameMenuButton.IsEnabled = false;
             //SimpleGameMenuButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             StopMainCanvasAnimation();
             TouchDictionary.Clear();
@@ -23207,7 +23207,7 @@ namespace GnollHackX.Pages.Game
         {
             MenuOKButton.IsEnabled = false;
             MenuCancelButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _menuCountNumber = -1;
 
             MenuRefresh = false;
@@ -23316,7 +23316,7 @@ namespace GnollHackX.Pages.Game
         {
             MenuOKButton.IsEnabled = false;
             MenuCancelButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _menuCountNumber = -1;
 
             MenuRefresh = false;
@@ -23475,7 +23475,7 @@ namespace GnollHackX.Pages.Game
             StopMenuCanvasAnimation();
             MenuWindowGlyphImage.StopAnimation();
             if (collectGarbage)
-                GHApp.CollectGarbagePlatformDependent();
+                AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseLightSpot(GHDiagnosticsSpotNames.MenuClose);
             RefreshScreen = true;
             StartMainCanvasAnimation();
@@ -23553,7 +23553,7 @@ namespace GnollHackX.Pages.Game
             }
             StopTextCanvasAnimation();
             if (collectGarbage)
-                GHApp.CollectGarbagePlatformDependent();
+                AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseLightSpot(GHDiagnosticsSpotNames.TextClose);
             RefreshScreen = true;
             StartMainCanvasAnimation();
@@ -25052,7 +25052,7 @@ namespace GnollHackX.Pages.Game
             IsMainCanvasOn = true;
             UpdateMoreNextPrevButtonVisibility(true, true);
             StopCommandCanvasAnimation();
-            GHApp.CollectGarbagePlatformDependent();
+            AppUtils.CollectGarbagePlatformDependent();
             RefreshScreen = true;
             StartMainCanvasAnimation();
         }
@@ -25281,7 +25281,7 @@ namespace GnollHackX.Pages.Game
                         PaintTipButton(canvas, textPaint, ToggleAutoDigButton, "This toggles auto-dig on and off.", "Auto-Dig", 1.5f, centerfontsize, fontsize, false, landscape ? -1.5f : -0.15f, landscape ? -0.5f : 0, canvaswidth, canvasheight);
                         break;
                     case 10:
-                        PaintTipButtonByRect(canvas, textPaint, statusBarCenterRect, "You can " + GHApp.GetClickTapWord(false, false) + " the status bar.", "Open status screen", 1.0f, centerfontsize, fontsize, false, -0.15f, 1.0f, canvaswidth, canvasheight, 1.0f, 1.0f);
+                        PaintTipButtonByRect(canvas, textPaint, statusBarCenterRect, "You can " + AppUtils.GetClickTapWord(false, false) + " the status bar.", "Open status screen", 1.0f, centerfontsize, fontsize, false, -0.15f, 1.0f, canvaswidth, canvasheight, 1.0f, 1.0f);
                         break;
                     case 11:
                         PaintTipButton(canvas, textPaint, DesktopButtons ? lRowAbilitiesButton : lAbilitiesButton, DesktopButtons ? "Some commands are specially located." : "Some commands do not have buttons.", "Character status" + 
@@ -25289,18 +25289,18 @@ namespace GnollHackX.Pages.Game
                             1.0f, centerfontsize, fontsize, true, 0.15f, DesktopButtons ? -1.0f : 1.0f, canvaswidth, canvasheight);
                         break;
                     case 12:
-                        PaintTipButton(canvas, textPaint, DesktopButtons ? lRowWornItemsButton : lWornItemsButton, GHApp.GetClickTapWord(true, false) + " here to access worn items.", "Worn Equipment" +
+                        PaintTipButton(canvas, textPaint, DesktopButtons ? lRowWornItemsButton : lWornItemsButton, AppUtils.GetClickTapWord(true, false) + " here to access worn items.", "Worn Equipment" +
                             (GHApp.ShowKeyboardShortcuts ? " (" + GHUtils.ConstructShortcutText(DesktopButtons ? lRowWornItemsButton : lWornItemsButton) + ")" : ""),
                             1.0f, centerfontsize, fontsize, false, landscape ? -2.0f : -0.5f, DesktopButtons ? -2.0f : 2.0f, canvaswidth, canvasheight);
                         break;
                     case 13:
-                        PaintTipButton(canvas, textPaint, ToggleMessageNumberButton, "", GHApp.GetClickTapWord(true, false) + " here to see more messages", 1.0f, centerfontsize, fontsize, true, 0.5f, -1.0f, canvaswidth, canvasheight);
+                        PaintTipButton(canvas, textPaint, ToggleMessageNumberButton, "", AppUtils.GetClickTapWord(true, false) + " here to see more messages", 1.0f, centerfontsize, fontsize, true, 0.5f, -1.0f, canvaswidth, canvasheight);
                         break;
                     case 14:
-                        PaintTipButtonByRect(canvas, textPaint, _tipPaintLocalHealthRect, GHApp.GetClickTapWord(true, true) + " shows your maximum health.", "Health Orb", 1.1f, centerfontsize, fontsize, true, 0.15f, 0.0f, canvaswidth, canvasheight, xscale, yscale);
+                        PaintTipButtonByRect(canvas, textPaint, _tipPaintLocalHealthRect, AppUtils.GetClickTapWord(true, true) + " shows your maximum health.", "Health Orb", 1.1f, centerfontsize, fontsize, true, 0.15f, 0.0f, canvaswidth, canvasheight, xscale, yscale);
                         break;
                     case 15:
-                        PaintTipButtonByRect(canvas, textPaint, _tipPaintLocalManaRect, GHApp.GetClickTapWord(true, true) + " reveals your maximum mana.", "Mana Orb", 1.1f, centerfontsize, fontsize, true, 0.15f, 0.0f, canvaswidth, canvasheight, xscale, yscale);
+                        PaintTipButtonByRect(canvas, textPaint, _tipPaintLocalManaRect, AppUtils.GetClickTapWord(true, true) + " reveals your maximum mana.", "Mana Orb", 1.1f, centerfontsize, fontsize, true, 0.15f, 0.0f, canvaswidth, canvasheight, xscale, yscale);
                         break;
                     case 16:
                         textPaint.TextSize = 36;
@@ -25327,7 +25327,7 @@ namespace GnollHackX.Pages.Game
 
                         textPaint.TextSize = 36;
                         textPaint.Typeface = GHApp.UnderwoodTypeface;
-                        str = GHApp.GetClickTapWord(true, false) + " to start playing";
+                        str = AppUtils.GetClickTapWord(true, false) + " to start playing";
                         textPaint.MeasureText(str, ref bounds);
                         scale_canvas = bounds.Width / Math.Max(1f, Math.Min(canvaswidth, canvasheight)); //Math.Max(bounds.Width / canvaswidth, bounds.Height / canvasheight);
                         target_scale_canvas = 0.8f;
@@ -26538,7 +26538,7 @@ namespace GnollHackX.Pages.Game
                 case (int)getline_types.GETLINE_MONSTER:
                 case (int)getline_types.GETLINE_MONSTER_CLASS:
                     GetLineCaption.IsEnabled = false;
-                    GHApp.PlayButtonClickedSound();
+                    AppUtils.PlayButtonClickedSound();
                     var menuPage = new GameMenuPage(this, true);
                     await GHApp.PushModalPageAsync(menuPage);
                     GetLineCaption.IsEnabled = true;
@@ -26556,7 +26556,7 @@ namespace GnollHackX.Pages.Game
                 if (PlayingReplay)
                     return;
                 GetLineMenuButton.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 var menuPage = new GameMenuPage(this, true);
                 await GHApp.PushModalPageAsync(menuPage);
                 GetLineMenuButton.IsEnabled = true;
@@ -27269,7 +27269,7 @@ namespace GnollHackX.Pages.Game
         {
             if (PlayingReplay)
                 return;
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             bool newMode = !MapAutoDig;
             ToggleMapAutoDigOnMainThread(newMode);
             GHGame curGame = GHApp.CurrentGHGame;
@@ -27301,7 +27301,7 @@ namespace GnollHackX.Pages.Game
 
         private void ToggleIgnoreModeButton_BtnClicked(object sender, EventArgs e)
         {
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             bool newMode = !MapIgnoreMode;
             ToggleMapIgnoreModeOnMainThread(newMode);
             GHGame curGame = GHApp.CurrentGHGame;

@@ -1265,7 +1265,7 @@ namespace GnollHackX.Controls
                 await SnapshotAsync(generation);
             }
             else if (generation != _generation && kind == 'a' && _attached)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
         }
 
         /* A~kind[~x,y,w,h]: t or m starts editing, c, g and s click */
@@ -1284,7 +1284,7 @@ namespace GnollHackX.Controls
             case 'c':
             case 'g':
             case 's':
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 break;
             default:
                 break;
@@ -1365,7 +1365,7 @@ namespace GnollHackX.Controls
             {
                 if (generation == _generation && CanGoForward != null && CanGoForward() && GoForward != null)
                 {
-                    GHApp.PlayButtonClickedSound();
+                    AppUtils.PlayButtonClickedSound();
                     GoForward();
                 }
             }
@@ -1416,7 +1416,7 @@ namespace GnollHackX.Controls
             }
             if (canGoBack && GoBack != null)
             {
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 GoBack();
             }
             else

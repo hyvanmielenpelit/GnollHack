@@ -82,7 +82,7 @@ namespace GnollHackX.Pages.Game
             _radialCanvasShown = true;
             RadialCanvas.IsVisible = true;
             RadialCanvas.InputTransparent = false;
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             InvalidateRadialCanvas();
         }
 
@@ -490,16 +490,16 @@ namespace GnollHackX.Pages.Game
             if (res.Has(GHRadialEffects.Activated))
             {
                 if (res.Item != null && !res.Item.PlaysOwnSound)
-                    GHApp.PlayButtonClickedSound();
+                    AppUtils.PlayButtonClickedSound();
             }
             else if (res.Has(GHRadialEffects.PageChanged))
             {
-                GHApp.PlayMenuSelectSound();
+                AppUtils.PlayMenuSelectSound();
             }
             else if (res.Has(GHRadialEffects.HighlightChanged))
             {
                 if (_radialState.TryClaimHighlightSound(now))
-                    GHApp.PlayRadialHighlightSound();
+                    AppUtils.PlayRadialHighlightSound();
             }
         }
 

@@ -948,20 +948,6 @@ namespace GnollHackX
         private static int _mainScreenMusicStarted = 0;
         public static bool MainScreenMusicStarted { get { return Interlocked.CompareExchange(ref _mainScreenMusicStarted, 0, 0) != 0; } set { Interlocked.Exchange(ref _mainScreenMusicStarted, value ? 1 : 0); } }
 
-        public static void PlayMainScreenMusic()
-        {
-            try
-            {
-                int res = FmodService != null ? FmodService.PlayUIMusic(GHConstants.IntroGHSound, GHConstants.IntroEventPath, GHConstants.IntroBankId, GHConstants.IntroMusicVolume, 1.0f) : 1;
-                if (res == 0) /* RESULT.OK; FMOD refuses the call while the mixer is suspended */
-                    MainScreenMusicStarted = true;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine("Playing main screen music failed: " + ex.Message);
-            }
-        }
-
         private static int _doAppExitOnReturn = 0;
         public static bool DoAppExitOnReturn { get { return Interlocked.CompareExchange(ref _doAppExitOnReturn, 0, 0) != 0; } set { Interlocked.Exchange(ref _doAppExitOnReturn, value ? 1 : 0); } }
 
@@ -2114,44 +2100,6 @@ namespace GnollHackX
                     }
                 }
             }
-        }
-
-        public static void InitializeGC()
-        {
-            try
-            {
-//#if WINDOWS
-//                System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
-//#endif
-            }
-            catch (Exception ex)
-            {
-                MaybeWriteGHLog("InitializeGC: " + ex.Message);
-            }
-#if GNH_MAUI
-            /* GC.GetConfigurationVariables requires .NET 8 or newer, so this is MAUI only;
-               the legacy Xamarin.Forms build targets netstandard2.0. */
-            try
-            {
-                /* Log the effective (post-clamp) GC configuration, so that a mis-encoded
-                   nursery setting is visible on device rather than merely intended.
-                   DOTNET_* environment values are parsed as hexadecimal, the System.GC.*
-                   runtimeconfig knobs as decimal. Configurations with a NULL public key,
-                   gen0size among them, are not reported here; see gcconfig.h. */
-                foreach (KeyValuePair<string, object> cfg in GC.GetConfigurationVariables())
-                {
-                    if (cfg.Key.StartsWith("GCGen0") || cfg.Key == "GCHeapHardLimit"
-                        || cfg.Key == "GCSegmentSize")
-                    {
-                        MaybeWriteGHLog("GC config: " + cfg.Key + " = " + cfg.Value);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                MaybeWriteGHLog("InitializeGC: " + ex.Message);
-            }
-#endif
         }
 
         public static void InitializeBattery()
@@ -3394,35 +3342,6 @@ namespace GnollHackX
             }
         }
 
-        public static void CollectGarbageAtStart()
-        {
-            AddSentryBreadcrumb("CollectGarbageAtStart", GHConstants.SentryGnollHackGeneralCategoryName);
-
-            FrameTimeProfiler.MarkGcBefore();
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-            FrameTimeProfiler.MarkGcAfter();
-        }
-
-        public static void CollectGarbage()
-        {
-            AddSentryBreadcrumb("CollectGarbage", GHConstants.SentryGnollHackGeneralCategoryName);
-
-            FrameTimeProfiler.MarkGcBefore();
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
-            FrameTimeProfiler.MarkGcAfter();
-        }
-
-        public static void CollectNursery()
-        {
-            FrameTimeProfiler.MarkGcBefore();
-            GC.Collect(0);
-            FrameTimeProfiler.MarkGcAfter();
-        }
-
         /* Which forced collections an Android replay runs, from GNOLLHACK_REPLAY_COLLECTIONS when the app starts */
         public static readonly GHReplayCollectionMode ReplayCollectionMode = GHReplayCollectionModes.Parse(
             System.Environment.GetEnvironmentVariable(GHReplayCollectionModes.EnvironmentVariable));
@@ -3431,28 +3350,6 @@ namespace GnollHackX
         public static bool SkipsEngineReplayCollections
         {
             get { return IsAndroid && ReplayCollectionMode == GHReplayCollectionMode.None; }
-        }
-
-        public static void CollectGarbagePlatformDependent()
-        {
-            /* During an Android replay the hide is automatic and the map keeps animating, and every
-               collection also runs a Java collection through the GC bridge, so none is forced there
-               unless ReplayCollectionMode is All */
-            if (IsAndroid && ReplayCollectionMode != GHReplayCollectionMode.All
-                && (CurrentGHGame?.PlayingReplay ?? false))
-                return;
-
-            /* Full collections seem to be necessary on Windows to reduce stuttering after closing grids; Android full collections are too long; and iOS really does not either, so just collecting the nursery is fine there */
-            //if (IsWindows)
-            //    CollectGarbage();
-            //else
-                CollectNursery();
-        }
-        public static void CollectGarbageNonBlocking()
-        {
-            FrameTimeProfiler.MarkGcBefore();
-            GC.Collect();
-            FrameTimeProfiler.MarkGcAfter();
         }
 
         private static int _memoryPressureCollectionRunning = 0;
@@ -3482,9 +3379,9 @@ namespace GnollHackX
                     bool runFull = full && !suspended;
                     long start = Stopwatch.GetTimestamp();
                     if (runFull)
-                        CollectGarbage();
+                        AppUtils.CollectGarbage();
                     else
-                        CollectGarbageNonBlocking();
+                        AppUtils.CollectGarbageNonBlocking();
                     long elapsedMs = (Stopwatch.GetTimestamp() - start) * 1000L / Stopwatch.Frequency;
                     MaybeWriteGHLog("Memory pressure collection (" + (runFull ? "full" : "single") + (suspended ? ", suspended" : "") + ") took " + elapsedMs + " ms", true, GHConstants.SentryGnollHackGeneralCategoryName);
                 }
@@ -3626,7 +3523,7 @@ namespace GnollHackX
             /* Android and iOS are handled in MauiProgram */
             /* On MAUI on Android and iOS, moved saving game to SaveGameOnSleepAsync which is called in earlier events using a background task that should live long enough */
 #endif
-            //CollectGarbageNonBlocking();
+            //AppUtils.CollectGarbageNonBlocking();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.Background);
             MaybeWriteGHLog("GHApp.OnSleep: Finished", true, GHConstants.SentryGnollHackGeneralCategoryName);
         }
@@ -5057,40 +4954,6 @@ namespace GnollHackX
 #endif
         }
 
-        public static void ResetAcquiredFiles()
-        {
-            string ghdir = _mainGnollHackService.GetGnollHackPath();
-            bool resetfiles = Preferences.Get("ResetExternalFiles", true);
-            if (resetfiles)
-            {
-                foreach (SecretsFile sf in CurrentSettings.files)
-                {
-                    if (resetfiles)
-                    {
-                        string sdir = string.IsNullOrWhiteSpace(sf.target_directory) ? ghdir : Path.Combine(ghdir, sf.target_directory);
-                        string sfile = Path.Combine(sdir, sf.name);
-                        if (File.Exists(sfile))
-                        {
-                            FileInfo file = new FileInfo(sfile);
-                            file.Delete();
-                        }
-                        try
-                        {
-                            if (Preferences.ContainsKey("Verify_" + sf.id + "_Version"))
-                                Preferences.Remove("Verify_" + sf.id + "_Version");
-                            if (Preferences.ContainsKey("Verify_" + sf.id + "_LastWriteTime"))
-                                Preferences.Remove("Verify_" + sf.id + "_LastWriteTime");
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.WriteLine(ex);
-                        }
-                    }
-                }
-                Preferences.Set("ResetExternalFiles", false);
-            }
-        }
-
         private static bool _hideNavBar;
         public static bool HideAndroidNavigationBar
         {
@@ -5529,18 +5392,6 @@ namespace GnollHackX
                 else
                     return GHPlatform.Unknown;
             }
-        }
-
-        private const string _tapWord = "tap";
-        private const string _TapWord = "Tap";
-        private const string _clickWord = "click";
-        private const string _ClickWord = "Click";
-        public static string GetClickTapWord(bool isCapitalized, bool isIng)
-        {
-            if (IsDesktop)
-                return (isCapitalized ? _ClickWord : _clickWord) + (isIng ? "ing" : "");
-            else
-                return (isCapitalized ? _TapWord : _tapWord) + (isIng ? "ping" : "");
         }
 
         public static async Task<bool> OnBackButtonPressed()
@@ -7184,81 +7035,6 @@ namespace GnollHackX
             return output;
         }
 
-
-        public static void PlayButtonClickedSound()
-        {
-            var curGame = CurrentGHGame;
-            if (curGame != null)
-                curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.PlayButtonClickSound));
-            else
-                PlayButtonClickedSoundCore();
-        }
-
-        public static void PlayButtonClickedSoundCore()
-        {
-            if (_fmodService != null)
-            {
-                try
-                {
-                    _fmodService.PlayUISound(GHConstants.ButtonClickGHSound, GHConstants.ButtonClickEventPath, GHConstants.ButtonClickBankId, GHConstants.ButtonClickVolume, 1.0f);
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex.Message);
-                }
-
-            }
-        }
-
-        private static Stream GetStreamFromFile(string filename)
-        {
-            var assembly = typeof(App).GetTypeInfo().Assembly;
-            var stream = assembly.GetManifestResourceStream(AppResourceName + "." + filename);
-
-            return stream;
-        }
-
-        public static void PlayMenuSelectSound()
-        {
-            var curGame = CurrentGHGame;
-            if (curGame != null)
-                curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.PlayMenuSelectSound));
-            else
-                PlayMenuSelectSoundCore();
-        }
-
-        public static void PlayMenuSelectSoundCore()
-        {
-            if (_fmodService != null)
-            {
-                _fmodService.PlayUISound(GHConstants.MenuSelectGHSound, GHConstants.MenuSelectEventPath, GHConstants.MenuSelectBankId, GHConstants.MenuSelectVolume, 1.0f);
-            }
-        }
-
-        /* The radial menu's highlight tick: Button Down at a reduced volume */
-        public static void PlayRadialHighlightSound()
-        {
-            var curGame = CurrentGHGame;
-            if (curGame != null)
-                curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.PlayRadialTickSound));
-            else
-                PlayRadialHighlightSoundCore();
-        }
-
-        public static void PlayRadialHighlightSoundCore()
-        {
-            if (_fmodService != null)
-            {
-                try
-                {
-                    _fmodService.PlayUISound(GHConstants.ButtonClickGHSound, GHConstants.ButtonClickEventPath, GHConstants.ButtonClickBankId, GHConstants.RadialMenuHighlightVolume, 1.0f);
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex.Message);
-                }
-            }
-        }
 
         public static void CheckForIncompatibleSavedGames()
         {

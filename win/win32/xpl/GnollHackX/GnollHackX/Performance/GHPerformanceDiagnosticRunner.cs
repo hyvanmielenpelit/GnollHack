@@ -209,7 +209,7 @@ namespace GnollHackX.Performance
 
                     /* As the menu's Back to Game closes it */
                     FrameTimeProfiler.MarkPauseEvent();
-                    GHApp.CollectNursery();
+                    AppUtils.CollectNursery();
                     if (host != gamePage && GHApp.PageFromTopOfModalNavigationStack() == host)
                         await GHApp.PopModalPageAsync();
 

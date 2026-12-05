@@ -101,7 +101,7 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -374,7 +374,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task ShareButton_ClickedAsync(object sender, EventArgs e)
         {
             ShareButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             try
             {
                 await Share.RequestAsync(new ShareFileRequest

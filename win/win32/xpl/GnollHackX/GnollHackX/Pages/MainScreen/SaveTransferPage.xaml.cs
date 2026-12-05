@@ -241,7 +241,7 @@ namespace GnollHackX.Pages.MainScreen
             _backPressed = true;
             ButtonMainStack.IsEnabled = false;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 

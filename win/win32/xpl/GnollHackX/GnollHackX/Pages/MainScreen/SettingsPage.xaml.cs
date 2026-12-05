@@ -1571,7 +1571,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     if (_gamePage == null)
                     {
-                        GHApp.PlayMainScreenMusic();
+                        AppUtils.PlayMainScreenMusic();
                     }
                 }
                 catch (Exception ex)
@@ -2903,7 +2903,7 @@ namespace GnollHackX.Pages.MainScreen
             _backPressed = true;
             _closeCheckFailedView = null;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             SetTournamentModeLabelColors(TournamentSwitch.IsToggled);
             //PostXlogUserNameLabel.TextColor = GHApp.DarkMode ? GHColors.White : GHColors.Black;
             BonesAllowedUsersLabel.TextColor = GHApp.DarkMode ? GHColors.White : GHColors.Black;
@@ -3094,7 +3094,7 @@ namespace GnollHackX.Pages.MainScreen
         private void CustomLinkButton_Clicked(object sender, EventArgs e)
         {
             CustomLinkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _linkButtonClicked = CustomLinkButton;
             _linkLabel = CustomLinkLabel;
             _linkIndex = 0;
@@ -3111,7 +3111,7 @@ namespace GnollHackX.Pages.MainScreen
         {
             TextOkButton.IsEnabled = false;
             TextCancelButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             string res = TextEntry.Text;
             if (string.IsNullOrWhiteSpace(TextEntry.Text))
@@ -3203,7 +3203,7 @@ namespace GnollHackX.Pages.MainScreen
         {
             TextOkButton.IsEnabled = false;
             TextCancelButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             TextGrid.IsVisible = false;
             TextEntry.Text = "";
@@ -3313,7 +3313,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 XlogAccountButton.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 GHApp.XlogReleaseAccount = XlogReleaseAccountSwitch.IsToggled;
                 await GHApp.OpenBrowser(this, "GnollHack Account", new Uri(GHApp.XlogAccountAddress));
                 XlogAccountButton.IsEnabled = true;
@@ -3329,7 +3329,7 @@ namespace GnollHackX.Pages.MainScreen
         private void CustomXlogAccountButton_Clicked(object sender, EventArgs e)
         {
             CustomXlogAccountButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _linkButtonClicked = CustomXlogAccountButton;
             _linkLabel = CustomXlogAccountLinkLabel;
             _linkIndex = 1;
@@ -3346,7 +3346,7 @@ namespace GnollHackX.Pages.MainScreen
         private void CustomXlogPostButton_Clicked(object sender, EventArgs e)
         {
             CustomXlogPostButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _linkButtonClicked = CustomXlogPostButton;
             _linkLabel = CustomXlogPostLinkLabel;
             _linkIndex = 2;
@@ -3375,7 +3375,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task XlogTestButton_ClickedAsync(object sender, EventArgs e)
         {
             XlogTestButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             bool hasNoUserName = string.IsNullOrWhiteSpace(PostXlogUserNameEntry.Text);
             bool hasNoPassword = string.IsNullOrWhiteSpace(PostXlogPasswordEntry.Text);
             if (hasNoUserName || hasNoPassword)
@@ -3470,7 +3470,7 @@ namespace GnollHackX.Pages.MainScreen
         {
             PopupOkButton.IsEnabled = false;
             PopupGrid.IsVisible = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             PopupOkButton.IsEnabled = true;
         }
 
@@ -3580,7 +3580,7 @@ namespace GnollHackX.Pages.MainScreen
         private void CustomCloudStorageButton_Clicked(object sender, EventArgs e)
         {
             CustomCloudStorageButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _linkButtonClicked = CustomCloudStorageButton;
             _linkLabel = CustomCloudStorageLabel;
             _linkIndex = 3;

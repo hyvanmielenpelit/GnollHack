@@ -1915,7 +1915,7 @@ namespace GnollHackX.Pages.Game
             }
             DismissRadialMenu(GHRadialCloseReason.Confirmed);
             SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), key);
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             return true;
         }
 

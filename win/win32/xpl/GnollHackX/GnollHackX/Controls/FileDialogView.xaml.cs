@@ -121,12 +121,12 @@ namespace GnollHackX.Controls
             {
                 if (_enteredPaths.Count > 0)
                     _focusPathAfterRebuild = _enteredPaths.Pop();
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 ObserveAsync(_behavior.GoUpAsync());
             }
             else
             {
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
                 _behavior.Cancel();
             }
         }
@@ -343,7 +343,7 @@ namespace GnollHackX.Controls
             GHFileRow row;
             if (button == null || !_rowsByButton.TryGetValue(button, out row) || !_behavior.CanActivate)
                 return;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             if (row.Kind != GHFileRowKind.File)
                 _enteredPaths.Push(row.Path);
             ObserveAsync(_behavior.ActivateRowAsync(row));
@@ -353,7 +353,7 @@ namespace GnollHackX.Controls
         {
             if (_behavior.IsBusy || !_behavior.CanConfirm)
                 return;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _behavior.Confirm();
         }
 
@@ -364,13 +364,13 @@ namespace GnollHackX.Controls
 
         private void CancelButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _behavior.Cancel();
         }
 
         private void StatusOkButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             _behavior.AcknowledgeStatus();
         }
 

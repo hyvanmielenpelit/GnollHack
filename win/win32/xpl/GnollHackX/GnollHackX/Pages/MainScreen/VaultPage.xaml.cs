@@ -252,7 +252,7 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             _mainPage?.StartCarouselViewAndEnableButtons();
             await GHApp.PopModalPageAsync();
         }
@@ -483,7 +483,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenTopScorePage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string fulltargetpath = Path.Combine(GHApp.GHPath, "xlogfile");
             if (File.Exists(fulltargetpath))
             {
@@ -524,7 +524,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenLibraryPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var libPage = new LibraryPage();
             libPage.ReadLibrary();
             await GHApp.PushModalPageAsync(libPage);
@@ -547,7 +547,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenAchievementsPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var achievementsPage = new AchievementsPage();
             achievementsPage.ReadAchievements();
             await GHApp.PushModalPageAsync(achievementsPage);
@@ -571,7 +571,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenOraclePage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var oraclePage = new OraclePage();
             oraclePage.ReadConsultations();
             await GHApp.PushModalPageAsync(oraclePage);
@@ -594,7 +594,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenMusicPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var musicPage = new MusicPage();
             await GHApp.PushModalPageAsync(musicPage);
             VaultGrid.IsEnabled = true;
@@ -616,7 +616,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenSnapshotPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var snapPage = new SnapshotPage();
             snapPage.LoadSnapshots();
             await GHApp.PushModalPageAsync(snapPage);
@@ -639,7 +639,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenReplayPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             ReplayPage selectFilePage = new ReplayPage(_mainPage);
             await GHApp.PushModalPageAsync(selectFilePage);
             VaultGrid.IsEnabled = true;
@@ -690,7 +690,7 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             }
 
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var transferPage = new SaveTransferPage();
             await GHApp.PushModalPageAsync(transferPage);
             await transferPage.RefreshAsync();

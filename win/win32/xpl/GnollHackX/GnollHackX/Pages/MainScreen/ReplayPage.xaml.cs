@@ -532,7 +532,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task ShareButton_ClickedAsync(object sender, EventArgs e)
         {
             ShareButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             if(IsMultiSelect && ReplayCollectionView.SelectedItems != null && ReplayCollectionView.SelectedItems.Count != 1)
             {
@@ -880,7 +880,7 @@ namespace GnollHackX.Pages.MainScreen
 
             /* Play or Open */
             SelectButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string filePath = null;
             if (rgf != null)
                 filePath = rgf.FilePath;
@@ -948,7 +948,7 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -1338,7 +1338,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task DeleteButton_ClickedAsync(object sender, EventArgs e)
         {
             DeleteButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             if(IsMultiSelect)
             {
@@ -1712,7 +1712,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task UploadButton_ClickedAsync(object sender, EventArgs e)
         {
             UploadButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             if (!GHApp.HasInternetAccess)
             {
@@ -2009,7 +2009,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task DoDownload()
         {
             SelectButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             if (!GHApp.HasInternetAccess)
             {
@@ -2305,7 +2305,7 @@ namespace GnollHackX.Pages.MainScreen
                 return;
 
             MoreButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             /* Hide irrelevant actions based on current tab */
             UploadButton.IsVisible = IsLocal; /* Can only upload from local */

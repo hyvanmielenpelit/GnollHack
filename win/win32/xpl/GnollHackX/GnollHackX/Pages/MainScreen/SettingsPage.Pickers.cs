@@ -133,7 +133,7 @@ namespace GnollHackX.Pages.MainScreen
             PickerListScrollView.HeightRequest = Math.Min(available, Math.Min(count, PickerListMaxVisibleRows) * rowPitch);
             _pickerListLayer.SetInitialFocus(selectedRow);
             PickerListGrid.IsVisible = true;
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             if (selectedRow != null)
                 ScrollPickerListAfterLayout(selectedRow);
         }
@@ -161,7 +161,7 @@ namespace GnollHackX.Pages.MainScreen
         private void ChoosePickerListItem(Picker picker, int index)
         {
             picker.SelectedIndex = index;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             ClosePickerList();
         }
 
@@ -272,7 +272,7 @@ namespace GnollHackX.Pages.MainScreen
             PickerRadialCanvas.IsVisible = true;
             PickerRadialCanvas.InputTransparent = false;
             GHGamepadService.RadialTickPage = this;
-            GHApp.PlayMenuSelectSound();
+            AppUtils.PlayMenuSelectSound();
             PickerRadialCanvas.InvalidateSurface();
         }
 
@@ -486,11 +486,11 @@ namespace GnollHackX.Pages.MainScreen
         private void PlayPickerRadialSounds(GHRadialApplyResult res, long now)
         {
             if (res.Has(GHRadialEffects.Activated))
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             else if (res.Has(GHRadialEffects.PageChanged))
-                GHApp.PlayMenuSelectSound();
+                AppUtils.PlayMenuSelectSound();
             else if (res.Has(GHRadialEffects.HighlightChanged) && _pickerRadialState.TryClaimHighlightSound(now))
-                GHApp.PlayRadialHighlightSound();
+                AppUtils.PlayRadialHighlightSound();
         }
 
         private float GetPickerRadialDipScale(int canvasPixelWidth)

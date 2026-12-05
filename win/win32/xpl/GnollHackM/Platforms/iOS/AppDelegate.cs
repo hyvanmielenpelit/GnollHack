@@ -10,7 +10,7 @@ public class AppDelegate : MauiUIApplicationDelegate
 {
 	public AppDelegate() : base()
 	{
-        GHApp.InitializeGC();
+        AppUtils.InitializeGC();
     }
     protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
 

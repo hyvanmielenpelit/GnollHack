@@ -70,7 +70,7 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -224,7 +224,7 @@ namespace GnollHackX.Pages.MainScreen
         private async Task OpenAchievementDetailsPage(int categoryId)
         {
             AchievementLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var dispAchievementPage = new AchievementsDisplayPage();
             dispAchievementPage.ReadAchievementCategory(categoryId);
             await GHApp.PushModalPageAsync(dispAchievementPage);
@@ -234,7 +234,7 @@ namespace GnollHackX.Pages.MainScreen
         private void TierOkButton_Clicked(object sender, EventArgs e)
         {
             TierOkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             TierGrid.IsVisible = false;
             TierOkButton.IsEnabled = true;
         }
