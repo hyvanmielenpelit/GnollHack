@@ -514,6 +514,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.StartGame.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.End.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.Timers.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.Requests.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\NamePage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\OutRipPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\WikiPage.xaml.cs" />
@@ -891,6 +892,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.StartGame.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.End.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.Timers.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.Requests.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\NamePage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\OutRipPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\WikiPage.xaml.cs" />
