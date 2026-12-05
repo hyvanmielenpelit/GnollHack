@@ -722,7 +722,7 @@ Checks:
 - Upstream status when added: reported
 - Upstream status: reported
 - Last checked: 2026-10-23
-- Code: `win/win32/xpl/GnollHackM/Platforms/Windows/App.xaml.cs` (`App` constructor, `UnhandledException` handler); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, iOS `SetBeforeSend` activation filter); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Windows `SetBeforeSend` activation filter); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`KeyboardHook.ShouldHandleKeys`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.CompleteWindowsResume`)
+- Code: `win/win32/xpl/GnollHackM/Platforms/Windows/App.xaml.cs` (`App` constructor, `UnhandledException` handler); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, iOS `SetBeforeSend` activation filter); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Windows `SetBeforeSend` activation filter); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`KeyboardHook.ShouldHandleKeys`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Platform.cs` (`GHApp.CompleteWindowsResume`)
 - Remove when: dotnet/maui#31315 is fixed in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
 - Related: GNOLLHACK-GK, GNOLLHACK-FA, GNOLLHACK-FB, GNOLLHACK-FD, GNOLLHACK-FP
 
