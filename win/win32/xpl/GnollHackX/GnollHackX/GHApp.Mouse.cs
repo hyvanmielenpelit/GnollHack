@@ -107,4 +107,23 @@ namespace GnollHackX
             new MouseCommandItem("Polearm", (int)NhGetPosMods.ClickPole),
         };
     }
+
+    public class MouseCommandItem
+    {
+        public string DisplayName = "";
+        public int Value = 0;
+        public MouseCommandItem()
+        {
+        }
+        public MouseCommandItem(string displayName, int value)
+        {
+            DisplayName = displayName;
+            Value = value;
+        }
+
+        public override string ToString()
+        {
+            return DisplayName;
+        }
+    }
 }

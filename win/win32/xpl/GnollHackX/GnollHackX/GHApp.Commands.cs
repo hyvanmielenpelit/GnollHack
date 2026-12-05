@@ -451,4 +451,10 @@ namespace GnollHackX
             return 0;
         }
     }
+
+    public struct KeyMap
+    {
+        public int MappedCommand;
+        public IntPtr FunctionPointer;
+    }
 }

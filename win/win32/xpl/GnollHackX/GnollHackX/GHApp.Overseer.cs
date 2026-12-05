@@ -344,4 +344,13 @@ namespace GnollHackX
                 focusFirstLink: true);
         }
     }
+
+    public class OverseerEnvironmentData
+    {
+        public Dictionary<string, bool> BoolData { get; set; } = new Dictionary<string, bool>();
+        public Dictionary<string, int> IntData { get; set; } = new Dictionary<string, int>();
+        public Dictionary<string, long> LongData { get; set; } = new Dictionary<string, long>();
+        public Dictionary<string, double> DoubleData { get; set; } = new Dictionary<string, double>();
+        public Dictionary<string, string> StringData { get; set; } = new Dictionary<string, string>();
+    }
 }
