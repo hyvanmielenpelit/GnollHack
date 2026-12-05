@@ -10,7 +10,7 @@ namespace GnollHackM
 {
     /* IFilePicker for the Avalonia target: GHFileDialogHost's control when the system's dialog cannot be used with a
        controller, else the implementation ACM installed. Results from the control are plain FileResults, so read them
-       with GHApp.OpenPickedFileAsync. */
+       with AppUtils.OpenPickedFileAsync. */
     public sealed class GHAvaloniaFilePicker : IFilePicker
     {
         private const string DefaultTitle = "Choose a File";

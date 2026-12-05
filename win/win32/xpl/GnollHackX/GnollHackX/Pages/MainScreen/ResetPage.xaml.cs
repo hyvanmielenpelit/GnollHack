@@ -597,7 +597,7 @@ namespace GnollHackX.Pages.MainScreen
 
                 if (file != null)
                 {
-                    using (Stream s = await GHApp.OpenPickedFileAsync(file))
+                    using (Stream s = await AppUtils.OpenPickedFileAsync(file))
                     {
                         if (s != null)
                         {

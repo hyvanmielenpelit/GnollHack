@@ -583,7 +583,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        await GHApp.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share " + noEntries + " selected item" + (noEntries != 1 ? "s" : "") + ": " + ex.Message, "OK");
+                        await AppUtils.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share " + noEntries + " selected item" + (noEntries != 1 ? "s" : "") + ": " + ex.Message, "OK");
                     }
                 }
             }
@@ -689,7 +689,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        await GHApp.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share " + filePath + ": " + ex.Message, "OK");
+                        await AppUtils.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share " + filePath + ": " + ex.Message, "OK");
                     }
                 }
             }
@@ -893,7 +893,7 @@ namespace GnollHackX.Pages.MainScreen
                     if (!await GHApp.WaitForGameEngineThreadToEndAsync(GHConstants.GameStartEngineWaitTimeoutMs))
                     {
                         GHApp.ReportRefusedGameStart("StartReplay");
-                        await GHApp.DisplayMessageBox(this, "Game Still Running",
+                        await AppUtils.DisplayMessageBox(this, "Game Still Running",
                             "Your previous game is still running in the background, so a new game cannot start. Please wait a moment and try again. If this keeps happening, close GnollHack and start it again.",
                             "OK");
                     }
@@ -906,14 +906,14 @@ namespace GnollHackX.Pages.MainScreen
                         }
                         else
                         {
-                            await GHApp.DisplayMessageBox(this, "Replay Failed", "The game screen could not be opened.", "OK");
+                            await AppUtils.DisplayMessageBox(this, "Replay Failed", "The game screen could not be opened.", "OK");
                         }
                     }
                 }
                 else
                 {
                     FileInfo fi = new FileInfo(filePath);
-                    bool ans = await GHApp.DisplayMessageBox(this, "Replay Invalid", "Replay " + fi.Name + " is invalid: " + outstr + ". Delete it?", "Yes", "No");
+                    bool ans = await AppUtils.DisplayMessageBox(this, "Replay Invalid", "Replay " + fi.Name + " is invalid: " + outstr + ". Delete it?", "Yes", "No");
                     if(ans)
                     {
                         try
@@ -923,7 +923,7 @@ namespace GnollHackX.Pages.MainScreen
                         }
                         catch (Exception ex)
                         {
-                            await GHApp.DisplayMessageBox(this, "Deletion Failed", "GnollHack failed to delete game recording " + filePath + ": " + ex.Message, "OK");
+                            await AppUtils.DisplayMessageBox(this, "Deletion Failed", "GnollHack failed to delete game recording " + filePath + ": " + ex.Message, "OK");
                         }
                     }
                 }
@@ -1371,7 +1371,7 @@ namespace GnollHackX.Pages.MainScreen
                                areAllFiles ? "replay" + (noEntries != 1 ? "s" : "") : 
                                "replay" + (noFiles != 1 ? "s" : "") + " and folder" + (noFolders != 1 ? "s" : "")) + 
                             "?";
-                    if (await GHApp.DisplayMessageBox(this, "Confirm Deletion", qText, "Yes", "No"))
+                    if (await AppUtils.DisplayMessageBox(this, "Confirm Deletion", qText, "Yes", "No"))
                     {
                         foreach (object selItem in ReplayCollectionView.SelectedItems)
                         {
@@ -1402,7 +1402,7 @@ namespace GnollHackX.Pages.MainScreen
                         }
                         if (noErrors > 0)
                         {
-                            await GHApp.DisplayMessageBox(this, "Deletion Failed",
+                            await AppUtils.DisplayMessageBox(this, "Deletion Failed",
                                 noErrors + " error" + (noErrors != 1 ? "s" : "") + " occurred when trying to delete " + noEntries + " replay" + (noEntries != 1 ? "s" : "") + "."
                                 + (GHApp.DebugLogMessages ? " See App Log for details." : ""),
                                 "OK");
@@ -1426,7 +1426,7 @@ namespace GnollHackX.Pages.MainScreen
 
                 if (filePath != null && recfile != null)
                 {
-                    if (await GHApp.DisplayMessageBox(this, "Confirm Deletion", "Are you sure to delete the " + 
+                    if (await AppUtils.DisplayMessageBox(this, "Confirm Deletion", "Are you sure to delete the " + 
                         (recfile.IsFolder ? "folder" : "game recording") + " " + recfile.FileName + "?", "Yes", "No"))
                     {
                         try
@@ -1439,7 +1439,7 @@ namespace GnollHackX.Pages.MainScreen
                         }
                         catch (Exception ex)
                         {
-                            await GHApp.DisplayMessageBox(this, "Deletion Failed", "GnollHack failed to delete game recording " + filePath + ": " + ex.Message, "OK");
+                            await AppUtils.DisplayMessageBox(this, "Deletion Failed", "GnollHack failed to delete game recording " + filePath + ": " + ex.Message, "OK");
                         }
                     }
                 }
@@ -1716,7 +1716,7 @@ namespace GnollHackX.Pages.MainScreen
 
             if (!GHApp.HasInternetAccess)
             {
-                await GHApp.DisplayMessageBox(this, "No Internet Connection", "Uploading replays requires an internet connection.", "OK");
+                await AppUtils.DisplayMessageBox(this, "No Internet Connection", "Uploading replays requires an internet connection.", "OK");
                 UploadButton.IsEnabled = true;
                 PopupCancelButton_Clicked(sender, e);
                 return;
@@ -1724,7 +1724,7 @@ namespace GnollHackX.Pages.MainScreen
 
             if (!GHApp.CanUploadReplays)
             {
-                await GHApp.DisplayMessageBox(this, "GnollHack Account Needed", "Uploading replays needs a GnollHack account under Settings > Server Posting.", "OK");
+                await AppUtils.DisplayMessageBox(this, "GnollHack Account Needed", "Uploading replays needs a GnollHack account under Settings > Server Posting.", "OK");
                 UploadButton.IsEnabled = true;
                 PopupCancelButton_Clicked(sender, e);
                 return;
@@ -1873,7 +1873,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        await GHApp.DisplayMessageBox(this, "Upload File Failure", "GnollHack failed to upload " + noFiles + " replay" + (noFiles != 1 ? "s" : "") + ": " + GetCloudErrorText(ex), "OK");
+                        await AppUtils.DisplayMessageBox(this, "Upload File Failure", "GnollHack failed to upload " + noFiles + " replay" + (noFiles != 1 ? "s" : "") + ": " + GetCloudErrorText(ex), "OK");
                     }
                 }
             }
@@ -1974,7 +1974,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        await GHApp.DisplayMessageBox(this, "Upload File Failure", "GnollHack failed to upload " + filePath + ": " + GetCloudErrorText(ex), "OK");
+                        await AppUtils.DisplayMessageBox(this, "Upload File Failure", "GnollHack failed to upload " + filePath + ": " + GetCloudErrorText(ex), "OK");
                     }
                 }
             }
@@ -2013,7 +2013,7 @@ namespace GnollHackX.Pages.MainScreen
 
             if (!GHApp.HasInternetAccess)
             {
-                await GHApp.DisplayMessageBox(this, "No Internet Connection", "Downloading replays requires an internet connection.", "OK");
+                await AppUtils.DisplayMessageBox(this, "No Internet Connection", "Downloading replays requires an internet connection.", "OK");
                 SelectButton.IsEnabled = true;
                 PopupCancelButton_Clicked(this, EventArgs.Empty);
                 return;
@@ -2128,7 +2128,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        await GHApp.DisplayMessageBox(this, "Download File Failure", "GnollHack failed to download " + noFiles + " replay" + (noFiles != 1 ? "s" : "") + ": " + GetCloudErrorText(ex), "OK");
+                        await AppUtils.DisplayMessageBox(this, "Download File Failure", "GnollHack failed to download " + noFiles + " replay" + (noFiles != 1 ? "s" : "") + ": " + GetCloudErrorText(ex), "OK");
                     }
                 }
             }
@@ -2197,7 +2197,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        await GHApp.DisplayMessageBox(this, "Download File Failure", "GnollHack failed to download " + filePath + ": " + GetCloudErrorText(ex), "OK");
+                        await AppUtils.DisplayMessageBox(this, "Download File Failure", "GnollHack failed to download " + filePath + ": " + GetCloudErrorText(ex), "OK");
                     }
                 }
             }

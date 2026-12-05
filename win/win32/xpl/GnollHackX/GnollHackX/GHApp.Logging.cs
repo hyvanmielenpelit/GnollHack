@@ -100,9 +100,9 @@ namespace GnollHackX
             {
 #if !GNH_MAUI || ANDROID
                 string output = ReadFileDescriptorsFromStdOut();
-                await DisplayMessageBox(page, "File Descriptors", "GnollHack will now attempt to send critical diagnostic data." + (output != "" ? "The information is as follows:\n\n" + output : ""), "OK");
+                await AppUtils.DisplayMessageBox(page, "File Descriptors", "GnollHack will now attempt to send critical diagnostic data." + (output != "" ? "The information is as follows:\n\n" + output : ""), "OK");
 #else
-                await DisplayMessageBox(page, "Unsupported Function", "ListFileDescriptors is unsupported.", "OK");
+                await AppUtils.DisplayMessageBox(page, "Unsupported Function", "ListFileDescriptors is unsupported.", "OK");
 #endif
             }
         }

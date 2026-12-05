@@ -767,7 +767,7 @@ namespace GnollHackX
                                 }
                                 catch (Exception ex)
                                 {
-                                    tryAgain = await DisplayMessageBox(displayPage, "Save File Tracking Exception", "Exception occurred while sending save file tracking information to the server after saving the game: " + ex.Message + "\n\nTry again?", "Yes", "No");
+                                    tryAgain = await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Exception", "Exception occurred while sending save file tracking information to the server after saving the game: " + ex.Message + "\n\nTry again?", "Yes", "No");
                                     res.IsSuccess = false;
                                     res.IsException = true;
                                     res.Message = ex.Message;
@@ -788,7 +788,7 @@ namespace GnollHackX
                                         catch (Exception ex)
                                         {
                                             Debug.WriteLine(ex.Message);
-                                            writeAgain = await DisplayMessageBox(displayPage, "Tracking File Write Exception", "Could not write the tracking file \'" + fileName + GHConstants.SaveFileTrackingSuffix + "\'. Please check that you have enough disk space available. Exception: " + ex.Message + "\n\nTry again?", "Yes", "No");
+                                            writeAgain = await AppUtils.DisplayMessageBox(displayPage, "Tracking File Write Exception", "Could not write the tracking file \'" + fileName + GHConstants.SaveFileTrackingSuffix + "\'. Please check that you have enough disk space available. Exception: " + ex.Message + "\n\nTry again?", "Yes", "No");
                                             res.IsSuccess = false;
                                             res.IsException = true;
                                             res.Message = ex.Message;
@@ -798,7 +798,7 @@ namespace GnollHackX
                                 else
                                 {
                                     if (res.HasHttpStatusCode && res.StatusCode == HttpStatusCode.NotFound)
-                                        tryAgain = await DisplayMessageBox(displayPage, "Save File Tracking Server Unavailable", "Save file tracking server is not available for recording save file information.\n\nTry again?", "Yes", "No");
+                                        tryAgain = await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Server Unavailable", "Save file tracking server is not available for recording save file information.\n\nTry again?", "Yes", "No");
                                     else
                                     {
                                         if (XlogUserNameVerified && res.HasHttpStatusCode && (res.StatusCode == HttpStatusCode.Forbidden /* 403 */)) // || res.StatusCode == HttpStatusCode.Locked /* 423 */
@@ -813,20 +813,20 @@ namespace GnollHackX
                                                 if (specialConflictMessage != null)
                                                 {
                                                     if (specialConflictMessage != SilentMessageValue) /* Not silent */
-                                                        await DisplayMessageBox(displayPage, specialConflictTitle ?? "Save File Recorded Before", specialConflictMessage, "OK");
+                                                        await AppUtils.DisplayMessageBox(displayPage, specialConflictTitle ?? "Save File Recorded Before", specialConflictMessage, "OK");
                                                 }
                                                 else
                                                 {
-                                                    await DisplayMessageBox(displayPage, "Save File Recorded Before", "Information of this save file has already been recorded on the server before and cannot be recorded more than once. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
+                                                    await AppUtils.DisplayMessageBox(displayPage, "Save File Recorded Before", "Information of this save file has already been recorded on the server before and cannot be recorded more than once. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
                                                 }
                                             }
                                             else
-                                                tryAgain = await DisplayMessageBox(displayPage, "Save File Tracking Error", "Sending save file tracking information to the server failed. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message + "\n\nTry again?", "Yes", "No");
+                                                tryAgain = await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Error", "Sending save file tracking information to the server failed. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message + "\n\nTry again?", "Yes", "No");
                                         }
                                         else if (XlogCredentialsIncorrect)
-                                            await DisplayMessageBox(displayPage, "Save File Tracking Credentials Error", "Sending save file tracking information to the server failed, likely due to incorrect credentials. Please check your user name and password. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
+                                            await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Credentials Error", "Sending save file tracking information to the server failed, likely due to incorrect credentials. Please check your user name and password. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
                                         else
-                                            await DisplayMessageBox(displayPage, "Save File Tracking Error", "Sending save file tracking information to the server failed. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
+                                            await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Error", "Sending save file tracking information to the server failed. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
                                     }
                                 }
                             }
@@ -843,7 +843,7 @@ namespace GnollHackX
                 catch (Exception ex)
                 {
                     Debug.WriteLine(ex.Message);
-                    await DisplayMessageBox(displayPage, "Save File Tracking Exception", "Exception occurred while sending save file tracking information to the server after saving the game: " + ex.Message, "OK");
+                    await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Exception", "Exception occurred while sending save file tracking information to the server after saving the game: " + ex.Message, "OK");
                     res.IsSuccess = false;
                     res.IsException = true;
                     res.Message = ex.Message;
@@ -943,7 +943,7 @@ namespace GnollHackX
                                 }
                                 catch (Exception ex)
                                 {
-                                    tryAgain = await DisplayMessageBox(displayPage, "Save File Tracking Exception", "Exception occurred while sending a save file tracking request upon loading a saved game: " + ex.Message + "\n\nTry again?", "Yes", "No");
+                                    tryAgain = await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Exception", "Exception occurred while sending a save file tracking request upon loading a saved game: " + ex.Message + "\n\nTry again?", "Yes", "No");
                                     res.IsSuccess = false;
                                     res.IsException = true;
                                     res.Message = ex.Message;
@@ -958,7 +958,7 @@ namespace GnollHackX
                                 else
                                 {
                                     if (res.HasHttpStatusCode && res.StatusCode == HttpStatusCode.NotFound)
-                                        tryAgain = await DisplayMessageBox(displayPage, "Save File Tracking Server Unavailable", "Save file tracking server is not available for verifying the save file.\n\nTry again?", "Yes", "No");
+                                        tryAgain = await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Server Unavailable", "Save file tracking server is not available for verifying the save file.\n\nTry again?", "Yes", "No");
                                     else if (res.HasHttpStatusCode && GHSaveFileTrackingResults.IsRejection(res.StatusCode))
                                     {
                                         bool isSilent = specialConflictMessage == SilentMessageValue;
@@ -975,7 +975,7 @@ namespace GnollHackX
                                         switch (outcome)
                                         {
                                             case SaveFileTrackingRejection.SaveFileNotAccepted:
-                                                await DisplayMessageBox(displayPage, "Save File Not Accepted",
+                                                await AppUtils.DisplayMessageBox(displayPage, "Save File Not Accepted",
                                                     "The server did not accept this save file. Your user name and password are correct, but the save file does not match what the server recorded when the game was saved. This happens when the save file was changed or replaced after saving, or when the game was saved while you were signed in with another GnollHack account."
                                                     + "\n\nTo keep this save file tracked, answer No to the next question. You will return to the main menu. If you saved the game with another account, switch to that account in Settings, then load the game again."
                                                     + "\n\nStatus Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
@@ -983,11 +983,11 @@ namespace GnollHackX
                                             case SaveFileTrackingRejection.SaveFileNotAcceptedSilently:
                                                 break;
                                             case SaveFileTrackingRejection.CredentialsRefused:
-                                                await DisplayMessageBox(displayPage, "Credentials Error", "Sending a save file tracking verification request to the server upon loading a saved game failed, likely due to incorrect credentials provided to the server. Please check your user name and password. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
+                                                await AppUtils.DisplayMessageBox(displayPage, "Credentials Error", "Sending a save file tracking verification request to the server upon loading a saved game failed, likely due to incorrect credentials provided to the server. Please check your user name and password. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
                                                 break;
                                             case SaveFileTrackingRejection.CheckFailed:
                                             default:
-                                                tryAgain = await DisplayMessageBox(displayPage, "Save File Tracking Error", "Save file tracking verification failed upon loading a saved game. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message + "\n\nTry again?", "Yes", "No");
+                                                tryAgain = await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Error", "Save file tracking verification failed upon loading a saved game. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message + "\n\nTry again?", "Yes", "No");
                                                 break;
                                         }
                                     }
@@ -1000,18 +1000,18 @@ namespace GnollHackX
                                                 if (specialConflictMessage != null)
                                                 {
                                                     if (specialConflictMessage != "") /* Not silent */
-                                                        await DisplayMessageBox(displayPage, "Save File Loaded Before", specialConflictMessage, "OK");
+                                                        await AppUtils.DisplayMessageBox(displayPage, "Save File Loaded Before", specialConflictMessage, "OK");
                                                 }
                                                 else
                                                 {
-                                                    await DisplayMessageBox(displayPage, "Save File Loaded Before", "This save file has already been loaded before and cannot be loaded more than once. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
+                                                    await AppUtils.DisplayMessageBox(displayPage, "Save File Loaded Before", "This save file has already been loaded before and cannot be loaded more than once. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
                                                 }
                                             }
                                             else
-                                                tryAgain = await DisplayMessageBox(displayPage, "Save File Tracking Error", "Save file tracking verification failed upon loading a saved game. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message + "\n\nTry again?", "Yes", "No");
+                                                tryAgain = await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Error", "Save file tracking verification failed upon loading a saved game. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message + "\n\nTry again?", "Yes", "No");
                                         }
                                         else
-                                            await DisplayMessageBox(displayPage, "Save File Tracking Error", "Save file tracking verification failed upon loading a saved game. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
+                                            await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Error", "Save file tracking verification failed upon loading a saved game. Status Code: " + (int)res.StatusCode + ", Error: " + res.Message, "OK");
                                     }
                                 }
                             }
@@ -1028,7 +1028,7 @@ namespace GnollHackX
                 catch (Exception ex)
                 {
                     Debug.WriteLine(ex.Message);
-                    await DisplayMessageBox(displayPage, "Save File Tracking Exception", "Exception occurred while sending a save file tracking verification request upon loading a saved game: " + ex.Message, "OK");
+                    await AppUtils.DisplayMessageBox(displayPage, "Save File Tracking Exception", "Exception occurred while sending a save file tracking verification request upon loading a saved game: " + ex.Message, "OK");
                     res.IsSuccess = false;
                     res.IsException = true;
                     res.Message = ex.Message;

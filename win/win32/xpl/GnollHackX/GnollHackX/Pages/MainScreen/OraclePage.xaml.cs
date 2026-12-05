@@ -208,7 +208,7 @@ namespace GnollHackX.Pages.MainScreen
                     if (dispfilepage.ReadFile(out errormsg))
                         await GHApp.PushModalPageAsync(dispfilepage);
                     else
-                        await GHApp.DisplayMessageBox(this, "Error Reading Consultation", "Reading the consultation entitled " + sm.Name + " failed: " + errormsg, "OK");
+                        await AppUtils.DisplayMessageBox(this, "Error Reading Consultation", "Reading the consultation entitled " + sm.Name + " failed: " + errormsg, "OK");
                 }
             }
             OracleLayout.IsEnabled = true;

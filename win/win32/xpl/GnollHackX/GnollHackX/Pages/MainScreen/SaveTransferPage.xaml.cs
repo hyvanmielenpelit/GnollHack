@@ -443,7 +443,7 @@ namespace GnollHackX.Pages.MainScreen
                     // Prompt user about any unrecognized manifests
                     foreach (var (blobPath, folder) in unknownManifests)
                     {
-                        bool deleteIt = await GHApp.DisplayMessageBox(this,
+                        bool deleteIt = await AppUtils.DisplayMessageBox(this,
                             "Unrecognized Cloud Save",
                             $"A cloud save file with an unrecognized format was found (path: {blobPath}). " +
                             "This may be from an older version of the app that is no longer compatible. " +
@@ -466,7 +466,7 @@ namespace GnollHackX.Pages.MainScreen
                             }
                             catch (Exception delEx)
                             {
-                                await GHApp.DisplayMessageBox(this, "Deletion Failed",
+                                await AppUtils.DisplayMessageBox(this, "Deletion Failed",
                                     "Could not delete the unrecognized cloud save: " + GetCloudErrorText(delEx), "OK");
                             }
                         }
@@ -684,7 +684,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Deletion Failed", "Error during deletion: " + GetCloudErrorText(ex), "OK");
+                await AppUtils.DisplayMessageBox(this, "Deletion Failed", "Error during deletion: " + GetCloudErrorText(ex), "OK");
             }
             finally
             {
@@ -1276,7 +1276,7 @@ namespace GnollHackX.Pages.MainScreen
             {
                 PopupGrid.IsVisible = false;
                 await CleanUpUploadFailAsync(playerName, uploadSessionDir, isTracked && createdToken, trackedSaveLength, trackedSaveSha256, containerClient, cloudFolder, saveTimeStamp);
-                await GHApp.DisplayMessageBox(this, "Upload Failed", "Error during save file upload: " + GetCloudErrorText(ex), "OK");
+                await AppUtils.DisplayMessageBox(this, "Upload Failed", "Error during save file upload: " + GetCloudErrorText(ex), "OK");
             }
             finally
             {
@@ -1765,7 +1765,7 @@ namespace GnollHackX.Pages.MainScreen
                 await CleanUpDownloadFailAsync(containerClient, cleanupLockPath, tempDir, downloadSessionDir);
                 if (validationFailed)
                 {
-                    bool deleteCloudSave = await GHApp.DisplayMessageBox(
+                    bool deleteCloudSave = await AppUtils.DisplayMessageBox(
                         this,
                         "Validation Failed",
                         "Download succeeded, but the validation of the downloaded save file failed: " + ex.Message + "\n\nDo you want to delete this invalid save game from cloud storage?",
@@ -1779,7 +1779,7 @@ namespace GnollHackX.Pages.MainScreen
                 }
                 else
                 {
-                    await GHApp.DisplayMessageBox(this, "Download Failed", "Error during save file download: " + GetCloudErrorText(ex), "OK");
+                    await AppUtils.DisplayMessageBox(this, "Download Failed", "Error during save file download: " + GetCloudErrorText(ex), "OK");
                 }
             }
             finally

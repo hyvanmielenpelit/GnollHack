@@ -164,7 +164,7 @@ namespace GnollHackX
                         view.Close();
                         root.Children.Remove(view);
 #if GNH_MAUI
-                        GHApp.DisconnectIViewHandlers(view);
+                        AppUtils.DisconnectIViewHandlers(view);
 #endif
                     }
                 }
@@ -203,7 +203,7 @@ namespace GnollHackX
                 _testFired = true;
                 Task popup = Task.CompletedTask;
                 if (page is IMessagePopupPage)
-                    popup = GHApp.DisplayMessageBox(page, "File Dialog Test", "This popup should be above the file dialog.", "OK");
+                    popup = AppUtils.DisplayMessageBox(page, "File Dialog Test", "This popup should be above the file dialog.", "OK");
                 else
                     GHApp.MaybeWriteGHLog("GHFileDialogHost: no popup test on " + page.GetType().Name);
                 Task queued = SaveCopyAsync("Queued Test", behavior.SourcePath, behavior.SuggestedName);

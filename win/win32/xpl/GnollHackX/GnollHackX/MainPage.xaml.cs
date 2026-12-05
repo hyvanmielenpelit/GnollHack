@@ -89,7 +89,7 @@ namespace GnollHackX
                 gamePage.StopCanvasAnimations();
                 gamePage.StopTimers();
                 gamePage.ShutDownCanvasViews();
-                GHApp.DisconnectIViewHandlers(gamePage);
+                AppUtils.DisconnectIViewHandlers(gamePage);
                 gamePage.Cleanup();
                 GHApp.CurrentGamePage = null;
             }
@@ -2742,7 +2742,7 @@ namespace GnollHackX
             });
         }
 
-        /* One-button message box from GHApp.DisplayMessageBox; returns before it is dismissed */
+        /* One-button message box from AppUtils.DisplayMessageBox; returns before it is dismissed */
         public void DisplayMessageBoxAlert(string title, string message, string buttonText)
         {
             DisplayAlertGrid(title, message, buttonText, GHColors.Orange);
@@ -2782,7 +2782,7 @@ namespace GnollHackX
         //private async Task DisplayAlertOrGrid(string title, string message, string buttonText, Color titleColor)
         //{
         //    if (AlertGrid.IsVisible)
-        //        await GHApp.DisplayMessageBox(this, title, message, buttonText);
+        //        await AppUtils.DisplayMessageBox(this, title, message, buttonText);
         //    else
         //        DisplayAlertGrid(title, message, buttonText, titleColor);
         //}

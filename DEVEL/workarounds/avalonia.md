@@ -491,7 +491,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-11-05
-- Code: `win/win32/xpl/GnollHackM/Platforms/Avalonia/Essentials/GHAvaloniaEssentials.cs` (`GHAvaloniaEssentials.InstallEarly`); `win/win32/xpl/GnollHackM/Platforms/Avalonia/Essentials/GHAvaloniaEssentials.cs` (`GHAvaloniaEssentials.InstallAfterBuilder`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MauiProgram.CreateMauiApp`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.CheckAndRequestWritePermission`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.CheckAndRequestReadPermission`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/ResetPage.xaml.cs` (`ResetPage.CheckAndRequestWritePermission`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/ResetPage.xaml.cs` (`ResetPage.CheckAndRequestReadPermission`)
+- Code: `win/win32/xpl/GnollHackM/Platforms/Avalonia/Essentials/GHAvaloniaEssentials.cs` (`GHAvaloniaEssentials.InstallEarly`); `win/win32/xpl/GnollHackM/Platforms/Avalonia/Essentials/GHAvaloniaEssentials.cs` (`GHAvaloniaEssentials.InstallAfterBuilder`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MauiProgram.CreateMauiApp`); `win/win32/xpl/GnollHackX/GnollHackX/AppUtils.cs` (`AppUtils.CheckAndRequestWritePermission`); `win/win32/xpl/GnollHackX/GnollHackX/AppUtils.cs` (`AppUtils.CheckAndRequestReadPermission`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/ResetPage.xaml.cs` (`ResetPage.CheckAndRequestWritePermission`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/ResetPage.xaml.cs` (`ResetPage.CheckAndRequestReadPermission`)
 - Remove when: Avalonia.Controls.Maui.Essentials implements the APIs GnollHack uses in a release GnollHack uses, and Verify removal passes for each one.
 
 **Symptom.** DeviceDisplay, DeviceInfo, Battery, Connectivity, SecureStorage, Browser,
@@ -837,7 +837,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-11-05
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.OpenPickedFileAsync`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/AppUtils.cs` (`AppUtils.OpenPickedFileAsync`)
 - Remove when: `FileResult.OpenReadAsync`, called through a `FileResult` reference, works on the Avalonia flavor in a release GnollHack uses, and Verify removal passes.
 
 **Symptom.** Import Saved Games and Import Replays fail with an error as soon as a file is
@@ -849,10 +849,10 @@ is what `FilePicker.PickAsync` returns, runs the base method, and on portable Es
 throws (`FileSystem.netstandard.cs`). The class's documentation says so. Read in source; the
 failure itself was not run before the workaround.
 
-**Workaround.** `GHApp.OpenPickedFileAsync` opens `FileResult.FullPath` directly on the
+**Workaround.** `AppUtils.OpenPickedFileAsync` opens `FileResult.FullPath` directly on the
 Avalonia flavor, where picked files have local paths.
 
-**Verify removal.** Make `GHApp.OpenPickedFileAsync` call `file.OpenReadAsync()` everywhere.
+**Verify removal.** Make `AppUtils.OpenPickedFileAsync` call `file.OpenReadAsync()` everywhere.
 Build the Avalonia flavor, and import a saved game with the system's dialog. The import must
 succeed.
 

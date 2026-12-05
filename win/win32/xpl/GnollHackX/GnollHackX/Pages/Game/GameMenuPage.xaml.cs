@@ -494,8 +494,8 @@ namespace GnollHackX.Pages.Game
         {
             DeveloperPopupGrid.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
 
             try
             {
@@ -526,17 +526,17 @@ namespace GnollHackX.Pages.Game
 
                 if (File.Exists(filepath))
                 {
-                    await GHApp.ShareFile(this, filepath, "GnollHack Messages");
+                    await AppUtils.ShareFile(this, filepath, "GnollHack Messages");
                 }
                 else
                 {
-                    await GHApp.DisplayMessageBox(this, "Message File Not Found", "GnollHack could not find " + filepath + ".", "OK");
+                    await AppUtils.DisplayMessageBox(this, "Message File Not Found", "GnollHack could not find " + filepath + ".", "OK");
                 }
             }
             catch (Exception ex) 
             {
                 Debug.WriteLine(ex.Message);
-                await GHApp.DisplayMessageBox(this, "Error Creating Message File", "An error occurred while creating the message file: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Error Creating Message File", "An error occurred while creating the message file: " + ex.Message, "OK");
             }
 
             DeveloperPopupGrid.IsEnabled = true;
@@ -559,8 +559,8 @@ namespace GnollHackX.Pages.Game
         {
             DeveloperPopupGrid.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
 
             try
             {
@@ -620,22 +620,22 @@ namespace GnollHackX.Pages.Game
                     /* With the profiler off there is no run record and the legacy log is empty */
                     if (File.Exists(filepath))
                         File.Delete(filepath);
-                    await GHApp.DisplayMessageBox(this, "No Frame Log",
+                    await AppUtils.DisplayMessageBox(this, "No Frame Log",
                         "The frame timeline holds no frames. Enable Settings > Frame Time Profiler first, then play for a while.", "OK");
                 }
                 else if (File.Exists(filepath))
                 {
-                    await GHApp.ShareFile(this, filepath, "GnollHack Frame Log");
+                    await AppUtils.ShareFile(this, filepath, "GnollHack Frame Log");
                 }
                 else
                 {
-                    await GHApp.DisplayMessageBox(this, "Frame Log File Not Found", "GnollHack could not find " + filepath + ".", "OK");
+                    await AppUtils.DisplayMessageBox(this, "Frame Log File Not Found", "GnollHack could not find " + filepath + ".", "OK");
                 }
             }
             catch (Exception ex)
             {
                 Debug.WriteLine(ex.Message);
-                await GHApp.DisplayMessageBox(this, "Error Creating Frame Log", "An error occurred while creating the frame log: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Error Creating Frame Log", "An error occurred while creating the frame log: " + ex.Message, "OK");
             }
 
             DeveloperPopupGrid.IsEnabled = true;
@@ -664,7 +664,7 @@ namespace GnollHackX.Pages.Game
                 string text = GHPerformanceRunRecord.BuildRecentHitchesReport(_openedAtFrameId, 30.0);
                 if (text == null)
                 {
-                    await GHApp.DisplayMessageBox(this, "No Frame Data",
+                    await AppUtils.DisplayMessageBox(this, "No Frame Data",
                         "No frame data. Turn on the Frame Time Profiler and play for a while.", "OK");
                 }
                 else
@@ -678,7 +678,7 @@ namespace GnollHackX.Pages.Game
                     var displFilePage = new DisplayFilePage(filepath, "Recent Hitches", GHPerformanceTextReport.MaxLineWidth, true, false, false);
                     string errormsg;
                     if (!displFilePage.ReadFile(out errormsg))
-                        await GHApp.DisplayMessageBox(this, "Error Opening Report", "GnollHack cannot open the report file: " + errormsg, "OK");
+                        await AppUtils.DisplayMessageBox(this, "Error Opening Report", "GnollHack cannot open the report file: " + errormsg, "OK");
                     else
                         await GHApp.PushModalPageAsync(displFilePage);
                 }
@@ -686,7 +686,7 @@ namespace GnollHackX.Pages.Game
             catch (Exception ex)
             {
                 Debug.WriteLine(ex.Message);
-                await GHApp.DisplayMessageBox(this, "Error Analyzing Frames", "An error occurred while analyzing recent frames: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Error Analyzing Frames", "An error occurred while analyzing recent frames: " + ex.Message, "OK");
             }
 
             DeveloperPopupGrid.IsEnabled = true;
@@ -740,8 +740,8 @@ namespace GnollHackX.Pages.Game
         {
             DeveloperPopupGrid.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
 
             try
             {
@@ -750,17 +750,17 @@ namespace GnollHackX.Pages.Game
                 AiSnapshotResult snapshot = await GHApp.GenerateAiSnapshotTextAsync();
                 if (snapshot == null || snapshot.Text == null || snapshot.FilePath == null)
                 {
-                    await GHApp.DisplayMessageBox(this, "AI Snapshot Failed", "GnollHack could not generate an AI snapshot.", "OK");
+                    await AppUtils.DisplayMessageBox(this, "AI Snapshot Failed", "GnollHack could not generate an AI snapshot.", "OK");
                 }
                 else
                 {
-                    await GHApp.ShareFile(this, snapshot.FilePath, "GnollHack AI Snapshot");
+                    await AppUtils.ShareFile(this, snapshot.FilePath, "GnollHack AI Snapshot");
                 }
             }
             catch (Exception ex)
             {
                 Debug.WriteLine(ex.Message);
-                await GHApp.DisplayMessageBox(this, "Error Creating AI Snapshot", "An error occurred while creating the AI snapshot: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Error Creating AI Snapshot", "An error occurred while creating the AI snapshot: " + ex.Message, "OK");
             }
 
             DeveloperPopupGrid.IsEnabled = true;

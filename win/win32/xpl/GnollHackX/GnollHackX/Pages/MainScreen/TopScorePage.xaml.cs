@@ -335,7 +335,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Cannot Open File", "GnollHack cannot open the file at " + fullPath + " in launcher. Error: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Cannot Open File", "GnollHack cannot open the file at " + fullPath + " in launcher. Error: " + ex.Message, "OK");
                 return false;
             }
         }
@@ -379,7 +379,7 @@ namespace GnollHackX.Pages.MainScreen
                     {
                         bool openhtml = true;
                         if (dumplogexists && htmldumplogexists && !GHApp.UseSingleDumpLog)
-                            openhtml = await GHApp.DisplayMessageBox(this, "Open HTML DumpLog", "There are both text and HTML dumplogs available. Do you want to open the HTML dumplog?", "Yes", "No");
+                            openhtml = await AppUtils.DisplayMessageBox(this, "Open HTML DumpLog", "There are both text and HTML dumplogs available. Do you want to open the HTML dumplog?", "Yes", "No");
                         if (openhtml)
                         {
                             //HTMLDumplogDisplayed = await OpenFileInLauncher(fullhtmltargetpath);
@@ -387,7 +387,7 @@ namespace GnollHackX.Pages.MainScreen
                             string errormsg = "";
                             if (!displFilePage.ReadFile(out errormsg))
                             {
-                                await GHApp.DisplayMessageBox(this, "Error Reading HTML Dumplog File", errormsg, "OK");
+                                await AppUtils.DisplayMessageBox(this, "Error Reading HTML Dumplog File", errormsg, "OK");
                             }
                             else
                             {
@@ -399,7 +399,7 @@ namespace GnollHackX.Pages.MainScreen
                 }
                 catch (Exception ex)
                 {
-                    await GHApp.DisplayMessageBox(this, "Error Reading HTML Dumplog File", "An error occurred when reading HTML dumplog \'" + fullhtmltargetpath + "\' for " + tsi.Name + ": " + ex.Message, "OK");
+                    await AppUtils.DisplayMessageBox(this, "Error Reading HTML Dumplog File", "An error occurred when reading HTML dumplog \'" + fullhtmltargetpath + "\' for " + tsi.Name + ": " + ex.Message, "OK");
                 }
 
                 try
@@ -412,7 +412,7 @@ namespace GnollHackX.Pages.MainScreen
                             string errormsg = "";
                             if (!displFilePage.ReadFile(out errormsg))
                             {
-                                await GHApp.DisplayMessageBox(this, "Error Reading Dumplog File", errormsg, "OK");
+                                await AppUtils.DisplayMessageBox(this, "Error Reading Dumplog File", errormsg, "OK");
                             }
                             else
                             {
@@ -421,18 +421,18 @@ namespace GnollHackX.Pages.MainScreen
                         }
                         else
                         {
-                            await GHApp.DisplayMessageBox(this, "No Dumplog", "Dumplog \'" + fulltargetpath + "\' for " + tsi.Name + " does not exist.", "OK");
+                            await AppUtils.DisplayMessageBox(this, "No Dumplog", "Dumplog \'" + fulltargetpath + "\' for " + tsi.Name + " does not exist.", "OK");
                         }
                     }
                 }
                 catch (Exception ex)
                 {
-                    await GHApp.DisplayMessageBox(this, "Error Reading Dumplog File", "An error occurred when reading dumplog \'" + fulltargetpath + "\' for " + tsi.Name + ": " + ex.Message, "OK");
+                    await AppUtils.DisplayMessageBox(this, "Error Reading Dumplog File", "An error occurred when reading dumplog \'" + fulltargetpath + "\' for " + tsi.Name + ": " + ex.Message, "OK");
                 }
             }
             else
             {
-                await GHApp.DisplayMessageBox(this, "Top Score Info Missing", "Selected top score information does not exist.", "OK");
+                await AppUtils.DisplayMessageBox(this, "Top Score Info Missing", "Selected top score information does not exist.", "OK");
             }
             ScoresView.IsEnabled = true;
         }

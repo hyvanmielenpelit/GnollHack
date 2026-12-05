@@ -971,7 +971,7 @@ namespace GnollHackX.Pages.Game
 
             if (_overseerLoaded)
             {
-                bool confirmed = await GHApp.DisplayMessageBox(
+                bool confirmed = await AppUtils.DisplayMessageBox(
                     this, "Leave Gnoll Overseer",
                     "Are you sure you want to leave Gnoll Overseer?",
                     "Leave", "Cancel");
@@ -1035,7 +1035,7 @@ namespace GnollHackX.Pages.Game
             {
                 if (_overseerLoaded)
                 {
-                    bool confirmed = await GHApp.DisplayMessageBox(
+                    bool confirmed = await AppUtils.DisplayMessageBox(
                         this, "Leave Gnoll Overseer",
                         "Are you sure you want to leave Gnoll Overseer?",
                         "Leave", "Cancel");
@@ -1803,7 +1803,7 @@ namespace GnollHackX.Pages.Game
         /// <summary>
         /// Handles a file share request from the Angular SPA.
         /// Writes the provided text content to a temporary file and invokes
-        /// the native OS share dialog via <see cref="GHApp.ShareFile"/>.
+        /// the native OS share dialog via <see cref="AppUtils.ShareFile"/>.
         /// </summary>
         private void HandleFileShareRequest(string filename, string content)
         {
@@ -1833,7 +1833,7 @@ namespace GnollHackX.Pages.Game
                     File.WriteAllText(tempPath, content);
                     await MainThread.InvokeOnMainThreadAsync(async () =>
                     {
-                        await GHApp.ShareFile(this, tempPath, "Overseer Debug Log");
+                        await AppUtils.ShareFile(this, tempPath, "Overseer Debug Log");
                     });
                 }
                 catch (Exception ex)

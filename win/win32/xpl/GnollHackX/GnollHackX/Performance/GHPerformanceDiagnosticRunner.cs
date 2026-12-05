@@ -163,7 +163,7 @@ namespace GnollHackX.Performance
            or null for none; shows no message itself. */
         private static async Task<string> RunTestAsync(GamePage gamePage, Page host)
         {
-            bool confirmed = await GHApp.DisplayMessageBox(host, MessageTitle, ConfirmText, "Start", "Cancel");
+            bool confirmed = await AppUtils.DisplayMessageBox(host, MessageTitle, ConfirmText, "Start", "Cancel");
             if (!confirmed)
                 return null;
             /* Anything may have changed while the confirmation was shown */
@@ -770,7 +770,7 @@ namespace GnollHackX.Performance
                 return;
             try
             {
-                await GHApp.DisplayMessageBox(page, MessageTitle, message, "OK");
+                await AppUtils.DisplayMessageBox(page, MessageTitle, message, "OK");
             }
             catch (Exception ex)
             {

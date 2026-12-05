@@ -876,7 +876,7 @@ namespace GnollHackX.Performance
            temp, backup and set-aside corrupt files (GHAtomicFile.IsTransientName) and
            every suite that cannot be read. Returns the zip path, or null on failure or
            when no listed suite could be read. The caller shares it through
-           GHApp.ShareFile. */
+           AppUtils.ShareFile. */
         public static string BuildShareZip(IList<string> suiteIds)
         {
             if (suiteIds == null || suiteIds.Count == 0)

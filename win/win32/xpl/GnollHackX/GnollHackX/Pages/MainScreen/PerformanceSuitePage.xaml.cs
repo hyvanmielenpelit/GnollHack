@@ -220,7 +220,7 @@ namespace GnollHackX.Pages.MainScreen
                 string explanation;
                 if (label == null || !_labelExplanations.TryGetValue(label, out explanation))
                     return;
-                await GHApp.DisplayMessageBox(this, label.Text, explanation, "OK");
+                await AppUtils.DisplayMessageBox(this, label.Text, explanation, "OK");
             }
             catch (Exception ex)
             {
@@ -561,55 +561,55 @@ namespace GnollHackX.Pages.MainScreen
             ReplayItem replay = ReplayPicker.SelectedItem as ReplayItem;
             if (replay == null)
             {
-                await GHApp.DisplayMessageBox(this, "No Replay Selected", "Please select a replay to measure.", "OK");
+                await AppUtils.DisplayMessageBox(this, "No Replay Selected", "Please select a replay to measure.", "OK");
                 return;
             }
 
             int startTurn;
             if (!int.TryParse(StartTurnEntry.Text, out startTurn) || startTurn < 1)
             {
-                await GHApp.DisplayMessageBox(this, "Invalid Start Turn", "Start turn must be a number of at least 1.", "OK");
+                await AppUtils.DisplayMessageBox(this, "Invalid Start Turn", "Start turn must be a number of at least 1.", "OK");
                 return;
             }
 
             int warmUpSeconds;
             if (!int.TryParse(WarmUpSecondsEntry.Text, out warmUpSeconds) || warmUpSeconds < 0)
             {
-                await GHApp.DisplayMessageBox(this, "Invalid Warm-up Seconds", "Warm-up seconds must be zero or a positive number.", "OK");
+                await AppUtils.DisplayMessageBox(this, "Invalid Warm-up Seconds", "Warm-up seconds must be zero or a positive number.", "OK");
                 return;
             }
 
             int windowSeconds;
             if (!int.TryParse(WindowSecondsEntry.Text, out windowSeconds) || windowSeconds <= 0)
             {
-                await GHApp.DisplayMessageBox(this, "Invalid Window Seconds", "Window seconds must be a positive number.", "OK");
+                await AppUtils.DisplayMessageBox(this, "Invalid Window Seconds", "Window seconds must be a positive number.", "OK");
                 return;
             }
             string windowRefusal = GHPerformanceSuiteRunner.WindowLengthRefusal(windowSeconds);
             if (windowRefusal != null)
             {
-                await GHApp.DisplayMessageBox(this, "Window Too Long", windowRefusal, "OK");
+                await AppUtils.DisplayMessageBox(this, "Window Too Long", windowRefusal, "OK");
                 return;
             }
 
             int cooldownSeconds;
             if (!int.TryParse(CooldownSecondsEntry.Text, out cooldownSeconds) || cooldownSeconds < 0)
             {
-                await GHApp.DisplayMessageBox(this, "Invalid Cool-down Seconds", "Cool-down seconds must be zero or a positive number.", "OK");
+                await AppUtils.DisplayMessageBox(this, "Invalid Cool-down Seconds", "Cool-down seconds must be zero or a positive number.", "OK");
                 return;
             }
 
             int thermalWaitSeconds;
             if (!int.TryParse(ThermalWaitSecondsEntry.Text, out thermalWaitSeconds) || thermalWaitSeconds < 0)
             {
-                await GHApp.DisplayMessageBox(this, "Invalid Thermal Wait Seconds", "Thermal wait seconds must be zero or a positive number.", "OK");
+                await AppUtils.DisplayMessageBox(this, "Invalid Thermal Wait Seconds", "Thermal wait seconds must be zero or a positive number.", "OK");
                 return;
             }
 
             string label = ArmLabelEntry.Text != null ? ArmLabelEntry.Text.Trim() : "";
             if (string.IsNullOrEmpty(label))
             {
-                await GHApp.DisplayMessageBox(this, "Missing Arm Label", "Please enter an arm label.", "OK");
+                await AppUtils.DisplayMessageBox(this, "Missing Arm Label", "Please enter an arm label.", "OK");
                 return;
             }
 
@@ -619,7 +619,7 @@ namespace GnollHackX.Pages.MainScreen
             NamedValueItem thermalGateItem = ThermalGatePicker.SelectedItem as NamedValueItem;
             if (scenarioItem == null || runsItem == null || pageModeItem == null || thermalGateItem == null)
             {
-                await GHApp.DisplayMessageBox(this, "Incomplete Setup", "Please choose a scenario, a run count, a page mode and a thermal gate.", "OK");
+                await AppUtils.DisplayMessageBox(this, "Incomplete Setup", "Please choose a scenario, a run count, a page mode and a thermal gate.", "OK");
                 return;
             }
 
@@ -641,7 +641,7 @@ namespace GnollHackX.Pages.MainScreen
             int usedRuns = setup.Runs - 1;
             if (!setup.WarmUpRun && usedRuns < GHPerformanceComparison.MinRunsForVerdict)
             {
-                bool proceed = await GHApp.DisplayMessageBox(this, "Too Few Used Runs",
+                bool proceed = await AppUtils.DisplayMessageBox(this, "Too Few Used Runs",
                     "With the warm-up run off, the first run is excluded, which leaves "
                     + usedRuns.ToString(CultureInfo.InvariantCulture) + " used run" + (usedRuns == 1 ? "" : "s")
                     + ". A verdict needs " + GHPerformanceComparison.MinRunsForVerdict.ToString(CultureInfo.InvariantCulture)
@@ -685,10 +685,10 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     WaitPopupGrid.IsVisible = false;
                     if (abortReason == GHPerformanceSuiteRunner.CancelledReason)
-                        await GHApp.DisplayMessageBox(this, "Performance Suite Cancelled",
+                        await AppUtils.DisplayMessageBox(this, "Performance Suite Cancelled",
                             "The performance suite was cancelled. Its finished runs are kept.", "OK");
                     else if (abortReason != null)
-                        await GHApp.DisplayMessageBox(this, "Performance Suite Aborted",
+                        await AppUtils.DisplayMessageBox(this, "Performance Suite Aborted",
                             "The performance suite stopped: " + abortReason + ". Its finished runs are kept.", "OK");
                 },
                 ShowWaitStatus);
@@ -702,7 +702,7 @@ namespace GnollHackX.Pages.MainScreen
 
             if (!string.IsNullOrEmpty(err))
             {
-                await GHApp.DisplayMessageBox(this, "Cannot Start Performance Suite", err, "OK");
+                await AppUtils.DisplayMessageBox(this, "Cannot Start Performance Suite", err, "OK");
             }
         }
 
@@ -757,7 +757,7 @@ namespace GnollHackX.Pages.MainScreen
             {
                 AppUtils.PlayButtonClickedSound();
                 WaitCancelButton.IsEnabled = false;
-                bool cancel = await GHApp.DisplayMessageBox(this, "Cancel Performance Suite",
+                bool cancel = await AppUtils.DisplayMessageBox(this, "Cancel Performance Suite",
                     "Cancel the performance suite? Its finished runs are kept.", "Yes", "No");
                 if (cancel)
                     GHPerformanceSuiteRunner.CancelSuite();
@@ -962,14 +962,14 @@ namespace GnollHackX.Pages.MainScreen
                 string path = GHPerformanceSuiteStore.WriteReport(item.SuiteId);
                 if (string.IsNullOrEmpty(path))
                 {
-                    await GHApp.DisplayMessageBox(this, "Report Failed", "GnollHack could not write a report for this suite.", "OK");
+                    await AppUtils.DisplayMessageBox(this, "Report Failed", "GnollHack could not write a report for this suite.", "OK");
                 }
                 else
                 {
                     var displFilePage = new DisplayFilePage(path, "Performance Report - " + item.LabelText, GHPerformanceTextReport.MaxLineWidth, true);
                     string errormsg;
                     if (!displFilePage.ReadFile(out errormsg))
-                        await GHApp.DisplayMessageBox(this, "Error Opening Report", "GnollHack cannot open the report file: " + errormsg, "OK");
+                        await AppUtils.DisplayMessageBox(this, "Error Opening Report", "GnollHack cannot open the report file: " + errormsg, "OK");
                     else
                         await GHApp.PushModalPageAsync(displFilePage);
                 }
@@ -1008,7 +1008,7 @@ namespace GnollHackX.Pages.MainScreen
                 if (!ok && string.Equals(error, GHPerformanceSuiteStore.BaselinesUnreadableError,
                     StringComparison.Ordinal))
                 {
-                    bool startNew = await GHApp.DisplayMessageBox(this, "Baselines Unreadable",
+                    bool startNew = await AppUtils.DisplayMessageBox(this, "Baselines Unreadable",
                         "baselines.json cannot be read. Start a new one? The unreadable file is kept as "
                         + "baselines.json.corrupt-<yyyyMMddTHHmmssZ>.", "Yes", "No");
                     if (!startNew)
@@ -1019,7 +1019,7 @@ namespace GnollHackX.Pages.MainScreen
                         ok = GHPerformanceSuiteStore.SetBaseline(item.SuiteId, out error);
                 }
                 if (!ok)
-                    await GHApp.DisplayMessageBox(this, "Set Baseline Failed",
+                    await AppUtils.DisplayMessageBox(this, "Set Baseline Failed",
                         string.IsNullOrEmpty(error) ? "GnollHack could not set this suite as the baseline." : error,
                         "OK");
             }
@@ -1057,7 +1057,7 @@ namespace GnollHackX.Pages.MainScreen
                 string refusal;
                 if (!GHPerformanceSuiteStore.TryCompareWithBaseline(item.SuiteId, out result, out reportText, out refusal))
                 {
-                    await GHApp.DisplayMessageBox(this, "Cannot Compare with Baseline", string.IsNullOrEmpty(refusal) ? "The comparison could not be produced." : refusal, "OK");
+                    await AppUtils.DisplayMessageBox(this, "Cannot Compare with Baseline", string.IsNullOrEmpty(refusal) ? "The comparison could not be produced." : refusal, "OK");
                 }
                 else
                 {
@@ -1069,14 +1069,14 @@ namespace GnollHackX.Pages.MainScreen
                     var displFilePage = new DisplayFilePage(filePath, "Comparison - " + item.LabelText, GHPerformanceTextReport.MaxLineWidth, true);
                     string errormsg;
                     if (!displFilePage.ReadFile(out errormsg))
-                        await GHApp.DisplayMessageBox(this, "Error Opening Comparison", "GnollHack cannot open the comparison file: " + errormsg, "OK");
+                        await AppUtils.DisplayMessageBox(this, "Error Opening Comparison", "GnollHack cannot open the comparison file: " + errormsg, "OK");
                     else
                         await GHApp.PushModalPageAsync(displFilePage);
                 }
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Cannot Compare with Baseline", "An error occurred while comparing with the baseline: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Cannot Compare with Baseline", "An error occurred while comparing with the baseline: " + ex.Message, "OK");
             }
             finally
             {
@@ -1105,19 +1105,19 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             ResultButtonsLayout.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             try
             {
                 string zip = GHPerformanceSuiteStore.BuildShareZip(ids);
                 if (string.IsNullOrEmpty(zip))
-                    await GHApp.DisplayMessageBox(this, "Share Failed", "GnollHack could not build a zip archive of the selected performance results.", "OK");
+                    await AppUtils.DisplayMessageBox(this, "Share Failed", "GnollHack could not build a zip archive of the selected performance results.", "OK");
                 else
-                    await GHApp.ShareFile(this, zip, "GnollHack Performance Results");
+                    await AppUtils.ShareFile(this, zip, "GnollHack Performance Results");
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Share Failed", "GnollHack failed to share performance results: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Share Failed", "GnollHack failed to share performance results: " + ex.Message, "OK");
             }
             finally
             {
@@ -1145,7 +1145,7 @@ namespace GnollHackX.Pages.MainScreen
             if (ids.Count == 0)
                 return;
             AppUtils.PlayButtonClickedSound();
-            bool answer = await GHApp.DisplayMessageBox(this, "Delete Performance Results?",
+            bool answer = await AppUtils.DisplayMessageBox(this, "Delete Performance Results?",
                 "Are you sure you want to delete " + ids.Count + " performance suite" + (ids.Count == 1 ? "" : "s") + "?", "Yes", "No");
             if (!answer)
                 return;
@@ -1160,7 +1160,7 @@ namespace GnollHackX.Pages.MainScreen
                         deleted++;
                 }
                 if (deleted < ids.Count)
-                    await GHApp.DisplayMessageBox(this, "Delete Incomplete", "Deleted " + deleted + " of " + ids.Count + " selected suites.", "OK");
+                    await AppUtils.DisplayMessageBox(this, "Delete Incomplete", "Deleted " + deleted + " of " + ids.Count + " selected suites.", "OK");
             }
             finally
             {
@@ -1186,8 +1186,8 @@ namespace GnollHackX.Pages.MainScreen
         {
             ResultButtonsLayout.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             try
             {
                 FileResult file = await FilePicker.PickAsync();
@@ -1197,13 +1197,13 @@ namespace GnollHackX.Pages.MainScreen
                     string message = "Imported " + summary.Imported.Count + ", skipped " + summary.Skipped.Count + " (already present).";
                     if (summary.Errors.Count > 0)
                         message += Environment.NewLine + summary.Errors.Count + " error" + (summary.Errors.Count == 1 ? "" : "s") + ":" + Environment.NewLine + string.Join(Environment.NewLine, summary.Errors);
-                    await GHApp.DisplayMessageBox(this, "Import Results", message, "OK");
+                    await AppUtils.DisplayMessageBox(this, "Import Results", message, "OK");
                     RefreshSuiteList(null);
                 }
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Import Failed", "An error occurred while trying to import performance results: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Import Failed", "An error occurred while trying to import performance results: " + ex.Message, "OK");
             }
             finally
             {

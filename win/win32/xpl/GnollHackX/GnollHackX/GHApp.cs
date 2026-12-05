@@ -559,7 +559,7 @@ namespace GnollHackX
             try
             {
                 var page = await Navigation.PopModalAsync();
-                DisconnectIViewHandlers(page);
+                AppUtils.DisconnectIViewHandlers(page);
                 if (page is GamePage gp)
                 {
                     await gp.CleanupAsync();
@@ -641,7 +641,7 @@ namespace GnollHackX
             {
                 ReportCaughtException(ex);
             }
-            DisconnectIViewHandlers(page);
+            AppUtils.DisconnectIViewHandlers(page);
             if (page is GamePage gp)
                 await gp.CleanupAsync();
         }
@@ -1599,7 +1599,7 @@ namespace GnollHackX
                         break;
                     var page = await Navigation.PopModalAsync(animated);
                     popagain = !(page is GamePage || page == null);
-                    DisconnectIViewHandlers(page);
+                    AppUtils.DisconnectIViewHandlers(page);
                     if (page is GamePage gp)
                     {
                         await gp.CleanupAsync();
@@ -2792,125 +2792,6 @@ namespace GnollHackX
             //}
         }
 
-        public static async Task<bool> ShareFile(Page page, string filename, string title)
-        {
-            if (!File.Exists(filename))
-            {
-                await DisplayMessageBox(page, "File Sharing Failure", "GnollHack cannot find file \'" + filename + "\'", "OK");
-                return false;
-            }
-
-            string sharePath = filename;
-            bool triedAndFailedCopying = false;
-//#if IOS
-//            /* iOS share sheet (NSItemProvider) may crash with a SIGABRT if the
-//             * file is deep inside the app's Library sandbox directory.  Copying
-//             * it to the cache directory first avoids the assertion failure in
-//             * _NSIPCloneURLToTemporaryFolder. */
-//            try
-//            {
-//                string cacheDir = FileSystem.CacheDirectory;
-//                string tempFilename = Path.Combine(cacheDir, Path.GetFileName(filename));
-//                File.Copy(filename, tempFilename, true);
-//                sharePath = tempFilename;
-//            }
-//            catch (Exception ex)
-//            {
-//                Debug.WriteLine($"Failed to copy file to cache directory for sharing: {ex.Message}");
-//                triedAndFailedCopying = true;
-//                sharePath = filename;
-//            }
-//#endif
-
-            try
-            {
-                await Share.RequestAsync(new ShareFileRequest
-                {
-                    Title = title,
-                    File = new ShareFile(sharePath)
-                });
-            }
-            catch (Exception ex)
-            {
-                string suffixText = triedAndFailedCopying ? " after failing to copy the file to cache directory" : "";
-                await DisplayMessageBox(page, "File Sharing Failure", "GnollHack could not share file \'" + sharePath + "\'" + suffixText + ": " + ex.Message, "OK");
-                return false;
-            }
-            return true;
-        }
-
-        /* A stream on a file FilePicker returned */
-        public static Task<Stream> OpenPickedFileAsync(FileResult file)
-        {
-#if GNH_AVALONIA
-            // WORKAROUND(WA-AVALONIA-0022): FileResult.OpenReadAsync throws on portable Essentials
-            return Task.FromResult<Stream>(File.OpenRead(file.FullPath));
-#else
-            return file.OpenReadAsync();
-#endif
-        }
-
-        public static async Task<PermissionStatus> CheckAndRequestWritePermission(Page page)
-        {
-#if GNH_AVALONIA
-            // WORKAROUND(WA-AVALONIA-0013): ACM Essentials leaves most Essentials APIs unimplemented
-            /* Desktop storage needs no runtime permission, and the portable Permissions API throws */
-            return PermissionStatus.Granted;
-#else
-            var status = await Permissions.CheckStatusAsync<Permissions.StorageWrite>();
-
-            if (status == PermissionStatus.Granted)
-                return status;
-
-            if (status == PermissionStatus.Denied && DeviceInfo.Platform == DevicePlatform.iOS)
-            {
-                // Prompt the user to turn on in settings
-                // On iOS once a permission has been denied it may not be requested again from the application
-                await DisplayMessageBox(page, "Permission Needed", "GnollHack needs the file write permission to create a zip file. Please turn it on in Settings.", "OK");
-                return status;
-            }
-
-            if (Permissions.ShouldShowRationale<Permissions.StorageWrite>())
-            {
-                await DisplayMessageBox(page, "Permission Needed", "GnollHack needs the file write permission to create a zip file.", "OK");
-            }
-
-            status = await Permissions.RequestAsync<Permissions.StorageWrite>();
-
-            return status;
-#endif
-        }
-        public static async Task<PermissionStatus> CheckAndRequestReadPermission(Page page)
-        {
-#if GNH_AVALONIA
-            // WORKAROUND(WA-AVALONIA-0013): ACM Essentials leaves most Essentials APIs unimplemented
-            /* Desktop storage needs no runtime permission, and the portable Permissions API throws */
-            return PermissionStatus.Granted;
-#else
-            var status = await Permissions.CheckStatusAsync<Permissions.StorageRead>();
-
-            if (status == PermissionStatus.Granted)
-                return status;
-
-            if (status == PermissionStatus.Denied && DeviceInfo.Platform == DevicePlatform.iOS)
-            {
-                // Prompt the user to turn on in settings
-                // On iOS once a permission has been denied it may not be requested again from the application
-                await DisplayMessageBox(page, "Permission Needed", "GnollHack needs the file read permission to work with a zip file. Please turn it on in Settings.", "OK");
-                return status;
-            }
-
-            if (Permissions.ShouldShowRationale<Permissions.StorageRead>())
-            {
-                await DisplayMessageBox(page, "Permission Needed", "GnollHack needs the file read permission to work with a zip file.", "OK");
-            }
-
-            status = await Permissions.RequestAsync<Permissions.StorageRead>();
-
-            return status;
-#endif
-        }
-
         private static int _useGZipForReplays = GHConstants.GZipIsDefaultReplayCompression ? 1 : 0;
 
         public static bool UseGZipForReplays { get { return Interlocked.CompareExchange(ref _useGZipForReplays, 0, 0) != 0 || TournamentMode; } set { Interlocked.Exchange(ref _useGZipForReplays, value ? 1 : 0); } }
@@ -2937,7 +2818,7 @@ namespace GnollHackX
         {
             if (!HasInternetAccess)
             {
-                await DisplayMessageBox(page, "No Internet Connection", "An internet connection is required to open " + title + ".", "OK");
+                await AppUtils.DisplayMessageBox(page, "No Internet Connection", "An internet connection is required to open " + title + ".", "OK");
                 return;
             }
 
@@ -2957,7 +2838,7 @@ namespace GnollHackX
             }
             catch (Exception ex)
             {
-                await DisplayMessageBox(page, "Cannot Open Web Page", "GnollHack cannot open the webpage at " + uri.OriginalString + ". Error: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(page, "Cannot Open Web Page", "GnollHack cannot open the webpage at " + uri.OriginalString + ". Error: " + ex.Message, "OK");
             }
         }
 
@@ -3094,53 +2975,6 @@ namespace GnollHackX
         //            );
         //}
 
-
-        public static async Task DisplayMessageBox(Page page, string title, string message, string cancel)
-        {
-            if (page == null)
-                return;
-
-            if (page is IMessagePopupPage popupPage)
-            {
-                await popupPage.ShowMessagePopupAsync(title, message, cancel);
-            }
-            else if (page is MainPage mainPage)
-            {
-                mainPage.DisplayMessageBoxAlert(title, message, cancel);
-            }
-            else
-            {
-                IsKeyboardHookEnabled = false;
-#if GNH_MAUI
-                await page.DisplayAlertAsync(title, message, cancel);
-#else
-                await page.DisplayAlert(title, message, cancel);
-#endif
-                IsKeyboardHookEnabled = true;
-            }
-        }
-
-        public static async Task<bool> DisplayMessageBox(Page page, string title, string message, string accept, string cancel)
-        {
-            bool res;
-            if (page is IMessagePopupPage popupPage)
-            {
-                res = await popupPage.ShowMessagePopupAsync(title, message, accept, cancel);
-            }
-            else
-            {
-                IsKeyboardHookEnabled = false;
-#if GNH_MAUI
-                res = await page.DisplayAlertAsync(title, message, accept, cancel);
-#else
-                res = await page.DisplayAlert(title, message, accept, cancel);
-#endif
-                IsKeyboardHookEnabled = true;
-            }
-            return res;
-        }
-
-
 #if WINDOWS || WINDOWS_AVALONIA
         [StructLayout(LayoutKind.Sequential)]
         struct PROCESS_POWER_THROTTLING_STATE
@@ -3213,29 +3047,5 @@ namespace GnollHackX
             }
 #endif
         }
-
-
-#if GNH_MAUI
-        /* Note: var page = await GHApp.Navigation.PopModalAsync(); GHApp.DisconnectIViewHandlers(page); is preferred to await GHApp.Navigation.PopModalAsync(); GHApp.DisconnectIViewHandlers(this); since this ensures that the program does not crash if the wrong page is accidentally popped  */
-        public static void DisconnectIViewHandlers(IView view)
-        {
-#if !WINDOWS
-            try
-            {
-                view?.DisconnectHandlers();
-            }
-            catch (Exception ex)
-            {
-                MaybeWriteGHLog(ex.Message);
-            }
-#endif
-        }
-#else
-        public static void DisconnectIViewHandlers(Page view)
-        {
-            // Nothing
-        }
-#endif
-
     }
 }

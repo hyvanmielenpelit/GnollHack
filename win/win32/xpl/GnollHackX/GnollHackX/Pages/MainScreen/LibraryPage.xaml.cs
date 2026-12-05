@@ -173,7 +173,7 @@ namespace GnollHackX.Pages.MainScreen
                     if (dispfilepage.ReadFile(out errormsg))
                         await GHApp.PushModalPageAsync(dispfilepage);
                     else
-                        await GHApp.DisplayMessageBox(this, "Error Reading Manual", "Reading the manual entitled " + sm.Name + " failed: " + errormsg, "OK");
+                        await AppUtils.DisplayMessageBox(this, "Error Reading Manual", "Reading the manual entitled " + sm.Name + " failed: " + errormsg, "OK");
                 }
             }
             LibraryLayout.IsEnabled = true;

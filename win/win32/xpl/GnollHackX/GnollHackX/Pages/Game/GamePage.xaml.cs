@@ -2205,7 +2205,7 @@ namespace GnollHackX.Pages.Game
 #if SENTRY
                 SentrySdk.CaptureException(ex);
 #endif
-                await GHApp.DisplayMessageBox(this, "Error", "Error occurred when setting up the game: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Error", "Error occurred when setting up the game: " + ex.Message, "OK");
             }
             finally
             {
@@ -3692,7 +3692,7 @@ namespace GnollHackX.Pages.Game
                         await startGameTask;
                     try
                     {
-                        await GHApp.DisplayMessageBox(this, "Cannot Start Game", message, "OK");
+                        await AppUtils.DisplayMessageBox(this, "Cannot Start Game", message, "OK");
                     }
                     catch (Exception ex)
                     {
@@ -3732,7 +3732,7 @@ namespace GnollHackX.Pages.Game
                     try
                     {
                         IsGameOn = false;
-                        await GHApp.DisplayMessageBox(this, "Fatal Error",
+                        await AppUtils.DisplayMessageBox(this, "Fatal Error",
                             "Game engine thread crashed: " + ex.Message, "OK");
                     }
                     catch (Exception displayEx)
@@ -3767,7 +3767,7 @@ namespace GnollHackX.Pages.Game
                     try
                     {
                         IsGameOn = false;
-                        await GHApp.DisplayMessageBox(this, "Fatal Error",
+                        await AppUtils.DisplayMessageBox(this, "Fatal Error",
                             "Game engine thread crashed: " + ex.Message, "OK");
                     }
                     catch (Exception displayEx)
@@ -3798,7 +3798,7 @@ namespace GnollHackX.Pages.Game
                 {
                     try
                     {
-                        await GHApp.DisplayMessageBox(this, "Fatal Error",
+                        await AppUtils.DisplayMessageBox(this, "Fatal Error",
                             "Replay engine crashed: " + ex.Message, "OK");
                     }
                     catch (Exception displayEx)
@@ -4233,7 +4233,7 @@ namespace GnollHackX.Pages.Game
             GHGame curGame = GHApp.CurrentGHGame;
             if (string.IsNullOrEmpty(fileName))
             {
-                await GHApp.DisplayMessageBox(this, "No File Name for Save File Tracking", "The file name for save file tracking is null or empty. Aborting tracking after saving.", "OK");
+                await AppUtils.DisplayMessageBox(this, "No File Name for Save File Tracking", "The file name for save file tracking is null or empty. Aborting tracking after saving.", "OK");
                 curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SaveFileTrackingSave, 10));
                 return;
             }
@@ -4243,7 +4243,7 @@ namespace GnollHackX.Pages.Game
 
             while (!GHApp.HasInternetAccess)
             {
-                bool retry = await GHApp.DisplayMessageBox(this, "No Internet for Save File Tracking",
+                bool retry = await AppUtils.DisplayMessageBox(this, "No Internet for Save File Tracking",
                     "Save file tracking needs an internet connection to register this save on the server. Switch the internet on and select Retry."
                     + "\n\nIf you skip, this save is not registered, and when you load it you will be asked to mark it unsuccessfully tracked.",
                     "Retry", "Skip");
@@ -4264,13 +4264,13 @@ namespace GnollHackX.Pages.Game
             GHGame curGame = GHApp.CurrentGHGame;
             if (string.IsNullOrEmpty(fileName))
             {
-                await GHApp.DisplayMessageBox(this, "No File Name for Save File Tracking", "The file name for save file tracking is null or empty. Aborting tracking after loading.", "OK");
+                await AppUtils.DisplayMessageBox(this, "No File Name for Save File Tracking", "The file name for save file tracking is null or empty. Aborting tracking after loading.", "OK");
                 curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SaveFileTrackingLoad, 10));
                 return;
             }
             if (!File.Exists(fileName + GHConstants.SaveFileTrackingSuffix))
             {
-                await GHApp.DisplayMessageBox(this, "No Tracking File for Save File", "The tracking file for the save file \'" + fileName + "' does not exist. Aborting tracking after loading.", "OK");
+                await AppUtils.DisplayMessageBox(this, "No Tracking File for Save File", "The tracking file for the save file \'" + fileName + "' does not exist. Aborting tracking after loading.", "OK");
                 curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SaveFileTrackingLoad, 11));
                 return;
             }
@@ -4280,7 +4280,7 @@ namespace GnollHackX.Pages.Game
 
             while (!GHApp.HasInternetAccess)
             {
-                bool retry = await GHApp.DisplayMessageBox(this, "No Internet for Save File Tracking",
+                bool retry = await AppUtils.DisplayMessageBox(this, "No Internet for Save File Tracking",
                     "Save file tracking needs an internet connection to verify this save on the server. Switch the internet on and select Retry."
                     + "\n\nIf you cancel, you will be asked whether to mark this save unsuccessfully tracked or return to the main menu.",
                     "Retry", "Cancel");
@@ -4307,7 +4307,7 @@ namespace GnollHackX.Pages.Game
             bool hasNoUserName = string.IsNullOrWhiteSpace(GHApp.XlogUserName);
             bool hasNoPassword = string.IsNullOrWhiteSpace(GHApp.XlogPassword);
             string missing = hasNoUserName && hasNoPassword ? "user name and password are" : hasNoUserName ? "user name is" : "password is";
-            await GHApp.DisplayMessageBox(this, "Save File Tracking Credentials Missing", "Your GnollHack account " + missing + " missing but save file tracking is on. Please go to Settings and either switch save file tracking off or add user name and password under Server Posting section.", "OK");
+            await AppUtils.DisplayMessageBox(this, "Save File Tracking Credentials Missing", "Your GnollHack account " + missing + " missing but save file tracking is on. Please go to Settings and either switch save file tracking off or add user name and password under Server Posting section.", "OK");
             GHApp.MaybeWriteGHLog("Save file tracking skipped: account credentials are not set (" + requestType + ")");
             GHGame curGame = GHApp.CurrentGHGame;
             curGame.ResponseQueue.Enqueue(new GHResponse(curGame, requestType, 12));
@@ -4335,7 +4335,7 @@ namespace GnollHackX.Pages.Game
 
         private async Task InformRecordingWentOff()
         {
-            await GHApp.DisplayMessageBox(this, "Recording Switched Off", "Game recording has been switched off due to critically low disk space.", "OK");
+            await AppUtils.DisplayMessageBox(this, "Recording Switched Off", "Game recording has been switched off due to critically low disk space.", "OK");
         }
 
         private void CloseAllDialogs()
@@ -25737,7 +25737,7 @@ namespace GnollHackX.Pages.Game
         {
             if (!PlayingReplay)
             {
-                bool answer = await GHApp.DisplayMessageBox(this, "Panic", (text != null ? text : "GnollHack has panicked. See the Panic Log.") +
+                bool answer = await AppUtils.DisplayMessageBox(this, "Panic", (text != null ? text : "GnollHack has panicked. See the Panic Log.") +
                     "\nDo you want to report the panic and send a crash report to help the developer fix the cause? This will create a zip archive of the files in your game directory and ask it to be shared further.",
                     "Yes", "No");
 
@@ -25749,7 +25749,7 @@ namespace GnollHackX.Pages.Game
             }
             else
             {
-                await GHApp.DisplayMessageBox(this, "Panic (Replay: Press OK)", (text != null ? text : "GnollHack has panicked. See the Panic Log."), "OK");
+                await AppUtils.DisplayMessageBox(this, "Panic (Replay: Press OK)", (text != null ? text : "GnollHack has panicked. See the Panic Log."), "OK");
             }
 
             GHGame curGame = GHApp.CurrentGHGame;
@@ -25758,7 +25758,7 @@ namespace GnollHackX.Pages.Game
 
         public async Task ShowMessage(string title, string text)
         {
-            await GHApp.DisplayMessageBox(this, title != null ? title : "Message", text != null ? text : "No message.", "OK");
+            await AppUtils.DisplayMessageBox(this, title != null ? title : "Message", text != null ? text : "No message.", "OK");
 
             GHGame curGame = GHApp.CurrentGHGame;
             curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.Message));
@@ -25766,7 +25766,7 @@ namespace GnollHackX.Pages.Game
 
         public async Task YnConfirmation(string title, string text, string accept, string cancel)
         {
-            bool res = await GHApp.DisplayMessageBox(this, title != null ? title : "Confirmation", text != null ? text : "Confirm?",
+            bool res = await AppUtils.DisplayMessageBox(this, title != null ? title : "Confirmation", text != null ? text : "Confirm?",
                 accept != null ? accept : "Yes", cancel != null ? cancel : "No");
 
             GHGame curGame = GHApp.CurrentGHGame;
@@ -25784,7 +25784,7 @@ namespace GnollHackX.Pages.Game
                 if (!GHApp.PostingDiagnosticData)
                 {
                     introDisplayed = true;
-                    answer = await GHApp.DisplayMessageBox(this, "Crash Detected", intro + "Do you want to switch sending diagnostic data on? This will report any panic to the development team and send basic data on your the state of your device upon each such panic." 
+                    answer = await AppUtils.DisplayMessageBox(this, "Crash Detected", intro + "Do you want to switch sending diagnostic data on? This will report any panic to the development team and send basic data on your the state of your device upon each such panic." 
                         //+ (GHApp.IsiOS ? Environment.NewLine + Environment.NewLine + "Further, to enable us to get information on crashes, please make sure that Share With App Developers is switched on in the Settings app under Privacy & Security > Analytics & Improvements." : "") 
                         + (UseMainGLCanvas ? Environment.NewLine + Environment.NewLine + "If the problem persists, try switching GPU Acceleration off in Settings." : ""), "Yes", "No");
                     if (answer)
@@ -25801,7 +25801,7 @@ namespace GnollHackX.Pages.Game
                     }
                 }
 #endif
-                answer = await GHApp.DisplayMessageBox(this, introDisplayed ? "Send Crash Report?" : "Crash Detected", (!introDisplayed ? intro : "")+ "Do you want to create a crash report? This will create a zip archive of the files in your game directory and ask it to be shared further.", "Yes", "No");
+                answer = await AppUtils.DisplayMessageBox(this, introDisplayed ? "Send Crash Report?" : "Crash Detected", (!introDisplayed ? intro : "")+ "Do you want to create a crash report? This will create a zip archive of the files in your game directory and ask it to be shared further.", "Yes", "No");
                 if (answer)
                 {
                     await AppUtils.CreateCrashReport(this);

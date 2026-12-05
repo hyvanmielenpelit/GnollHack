@@ -185,7 +185,7 @@ namespace GnollHackX.Pages.MainScreen
                 var page = await GHApp.Navigation.PopModalAsync();
                 AppUtils.PlayMainScreenMusic();
                 GHApp.FmodService.UnloadBanks(sound_bank_loading_type.Music);
-                GHApp.DisconnectIViewHandlers(page);
+                AppUtils.DisconnectIViewHandlers(page);
             }
             catch (Exception ex)
             {

@@ -754,8 +754,8 @@ namespace GnollHackX
 
         public static async Task<bool> CreateCrashReport(Page page)
         {
-            await GHApp.CheckAndRequestWritePermission(page);
-            await GHApp.CheckAndRequestReadPermission(page);
+            await AppUtils.CheckAndRequestWritePermission(page);
+            await AppUtils.CheckAndRequestReadPermission(page);
             string archive_file = "";
             try
             {
@@ -763,21 +763,207 @@ namespace GnollHackX
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(page, "Archive Creation Failure", "GnollHack failed to create a crash report archive: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(page, "Archive Creation Failure", "GnollHack failed to create a crash report archive: " + ex.Message, "OK");
                 return false;
             }
             try
             {
                 if (archive_file != "")
-                    return await GHApp.ShareFile(page, archive_file, "GnollHack Crash Report");
+                    return await AppUtils.ShareFile(page, archive_file, "GnollHack Crash Report");
                 else
                     return false;
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(page, "Share File Failure", "GnollHack failed to share a crash report archive: " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(page, "Share File Failure", "GnollHack failed to share a crash report archive: " + ex.Message, "OK");
                 return false;
             }
+        }
+
+        public static async Task DisplayMessageBox(Page page, string title, string message, string cancel)
+        {
+            if (page == null)
+                return;
+
+            if (page is IMessagePopupPage popupPage)
+            {
+                await popupPage.ShowMessagePopupAsync(title, message, cancel);
+            }
+            else if (page is MainPage mainPage)
+            {
+                mainPage.DisplayMessageBoxAlert(title, message, cancel);
+            }
+            else
+            {
+                GHApp.IsKeyboardHookEnabled = false;
+#if GNH_MAUI
+                await page.DisplayAlertAsync(title, message, cancel);
+#else
+                await page.DisplayAlert(title, message, cancel);
+#endif
+                GHApp.IsKeyboardHookEnabled = true;
+            }
+        }
+
+        public static async Task<bool> DisplayMessageBox(Page page, string title, string message, string accept, string cancel)
+        {
+            bool res;
+            if (page is IMessagePopupPage popupPage)
+            {
+                res = await popupPage.ShowMessagePopupAsync(title, message, accept, cancel);
+            }
+            else
+            {
+                GHApp.IsKeyboardHookEnabled = false;
+#if GNH_MAUI
+                res = await page.DisplayAlertAsync(title, message, accept, cancel);
+#else
+                res = await page.DisplayAlert(title, message, accept, cancel);
+#endif
+                GHApp.IsKeyboardHookEnabled = true;
+            }
+            return res;
+        }
+
+#if GNH_MAUI
+        /* Note: var page = await GHApp.Navigation.PopModalAsync(); AppUtils.DisconnectIViewHandlers(page); is preferred to await GHApp.Navigation.PopModalAsync(); AppUtils.DisconnectIViewHandlers(this); since this ensures that the program does not crash if the wrong page is accidentally popped  */
+        public static void DisconnectIViewHandlers(IView view)
+        {
+#if !WINDOWS
+            try
+            {
+                view?.DisconnectHandlers();
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog(ex.Message);
+            }
+#endif
+        }
+#else
+        public static void DisconnectIViewHandlers(Page view)
+        {
+            // Nothing
+        }
+#endif
+
+        public static async Task<bool> ShareFile(Page page, string filename, string title)
+        {
+            if (!File.Exists(filename))
+            {
+                await AppUtils.DisplayMessageBox(page, "File Sharing Failure", "GnollHack cannot find file \'" + filename + "\'", "OK");
+                return false;
+            }
+
+            string sharePath = filename;
+            bool triedAndFailedCopying = false;
+//#if IOS
+//            /* iOS share sheet (NSItemProvider) may crash with a SIGABRT if the
+//             * file is deep inside the app's Library sandbox directory.  Copying
+//             * it to the cache directory first avoids the assertion failure in
+//             * _NSIPCloneURLToTemporaryFolder. */
+//            try
+//            {
+//                string cacheDir = FileSystem.CacheDirectory;
+//                string tempFilename = Path.Combine(cacheDir, Path.GetFileName(filename));
+//                File.Copy(filename, tempFilename, true);
+//                sharePath = tempFilename;
+//            }
+//            catch (Exception ex)
+//            {
+//                Debug.WriteLine($"Failed to copy file to cache directory for sharing: {ex.Message}");
+//                triedAndFailedCopying = true;
+//                sharePath = filename;
+//            }
+//#endif
+
+            try
+            {
+                await Share.RequestAsync(new ShareFileRequest
+                {
+                    Title = title,
+                    File = new ShareFile(sharePath)
+                });
+            }
+            catch (Exception ex)
+            {
+                string suffixText = triedAndFailedCopying ? " after failing to copy the file to cache directory" : "";
+                await AppUtils.DisplayMessageBox(page, "File Sharing Failure", "GnollHack could not share file \'" + sharePath + "\'" + suffixText + ": " + ex.Message, "OK");
+                return false;
+            }
+            return true;
+        }
+
+        /* A stream on a file FilePicker returned */
+        public static Task<Stream> OpenPickedFileAsync(FileResult file)
+        {
+#if GNH_AVALONIA
+            // WORKAROUND(WA-AVALONIA-0022): FileResult.OpenReadAsync throws on portable Essentials
+            return Task.FromResult<Stream>(File.OpenRead(file.FullPath));
+#else
+            return file.OpenReadAsync();
+#endif
+        }
+
+        public static async Task<PermissionStatus> CheckAndRequestWritePermission(Page page)
+        {
+#if GNH_AVALONIA
+            // WORKAROUND(WA-AVALONIA-0013): ACM Essentials leaves most Essentials APIs unimplemented
+            /* Desktop storage needs no runtime permission, and the portable Permissions API throws */
+            return PermissionStatus.Granted;
+#else
+            var status = await Permissions.CheckStatusAsync<Permissions.StorageWrite>();
+
+            if (status == PermissionStatus.Granted)
+                return status;
+
+            if (status == PermissionStatus.Denied && DeviceInfo.Platform == DevicePlatform.iOS)
+            {
+                // Prompt the user to turn on in settings
+                // On iOS once a permission has been denied it may not be requested again from the application
+                await AppUtils.DisplayMessageBox(page, "Permission Needed", "GnollHack needs the file write permission to create a zip file. Please turn it on in Settings.", "OK");
+                return status;
+            }
+
+            if (Permissions.ShouldShowRationale<Permissions.StorageWrite>())
+            {
+                await AppUtils.DisplayMessageBox(page, "Permission Needed", "GnollHack needs the file write permission to create a zip file.", "OK");
+            }
+
+            status = await Permissions.RequestAsync<Permissions.StorageWrite>();
+
+            return status;
+#endif
+        }
+        public static async Task<PermissionStatus> CheckAndRequestReadPermission(Page page)
+        {
+#if GNH_AVALONIA
+            // WORKAROUND(WA-AVALONIA-0013): ACM Essentials leaves most Essentials APIs unimplemented
+            /* Desktop storage needs no runtime permission, and the portable Permissions API throws */
+            return PermissionStatus.Granted;
+#else
+            var status = await Permissions.CheckStatusAsync<Permissions.StorageRead>();
+
+            if (status == PermissionStatus.Granted)
+                return status;
+
+            if (status == PermissionStatus.Denied && DeviceInfo.Platform == DevicePlatform.iOS)
+            {
+                // Prompt the user to turn on in settings
+                // On iOS once a permission has been denied it may not be requested again from the application
+                await AppUtils.DisplayMessageBox(page, "Permission Needed", "GnollHack needs the file read permission to work with a zip file. Please turn it on in Settings.", "OK");
+                return status;
+            }
+
+            if (Permissions.ShouldShowRationale<Permissions.StorageRead>())
+            {
+                await AppUtils.DisplayMessageBox(page, "Permission Needed", "GnollHack needs the file read permission to work with a zip file.", "OK");
+            }
+
+            status = await Permissions.RequestAsync<Permissions.StorageRead>();
+
+            return status;
+#endif
         }
     }
 }

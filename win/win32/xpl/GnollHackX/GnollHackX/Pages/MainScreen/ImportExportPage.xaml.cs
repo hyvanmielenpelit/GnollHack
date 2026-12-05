@@ -63,8 +63,8 @@ namespace GnollHackX.Pages.MainScreen
         {
             ImportExportGrid.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             string archive_file = "";
             try
             {
@@ -79,7 +79,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 if (archive_file != "")
-                    await GHApp.ShareFile(this, archive_file, "GnollHack Saved Games");
+                    await AppUtils.ShareFile(this, archive_file, "GnollHack Saved Games");
             }
             catch (Exception ex)
             {
@@ -107,15 +107,15 @@ namespace GnollHackX.Pages.MainScreen
         {
             ImportExportGrid.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             try
             {
                 FileResult file = await FilePicker.PickAsync();
 
                 if (file != null)
                 {
-                    using (Stream s = await GHApp.OpenPickedFileAsync(file))
+                    using (Stream s = await AppUtils.OpenPickedFileAsync(file))
                     {
                         if (s != null)
                         {
@@ -244,8 +244,8 @@ namespace GnollHackX.Pages.MainScreen
         {
             ImportExportGrid.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             string archive_file = "";
             try
             {
@@ -260,7 +260,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 if (archive_file != "")
-                    await GHApp.ShareFile(this, archive_file, "GnollHack Replays");
+                    await AppUtils.ShareFile(this, archive_file, "GnollHack Replays");
             }
             catch (Exception ex)
             {
@@ -289,15 +289,15 @@ namespace GnollHackX.Pages.MainScreen
         {
             ImportExportGrid.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             try
             {
                 FileResult file = await FilePicker.PickAsync();
 
                 if (file != null)
                 {
-                    using (Stream s = await GHApp.OpenPickedFileAsync(file))
+                    using (Stream s = await AppUtils.OpenPickedFileAsync(file))
                     {
                         if (s != null)
                         {
@@ -435,8 +435,8 @@ namespace GnollHackX.Pages.MainScreen
         {
             ImportExportGrid.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             string archive_file = "";
             try
             {
@@ -451,7 +451,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 if (archive_file != "")
-                    await GHApp.ShareFile(this, archive_file, "GnollHack Dumplogs");
+                    await AppUtils.ShareFile(this, archive_file, "GnollHack Dumplogs");
             }
             catch (Exception ex)
             {
