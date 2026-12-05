@@ -154,13 +154,12 @@ namespace GnollHackX
                     if (!Directory.Exists(targetpath))
                         Directory.CreateDirectory(targetpath);
 
-                    GHApp.GnollHackService.Chmod(targetpath, (uint)ChmodPermissions.S_IALL);
+                    GHApp.GnollHackService?.Chmod(targetpath, (uint)ChmodPermissions.S_IALL);
                 }
                 catch (Exception ex)
                 {
                     Debug.WriteLine(ex.Message);
                 }
-
             }
         }
 
