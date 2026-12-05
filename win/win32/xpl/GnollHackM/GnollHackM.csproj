@@ -297,6 +297,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHApp.Achievements.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHApp.Connectivity.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHApp.Sentry.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHApp.Overseer.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHButton.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHCachedImage.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHCaughtExceptionPolicy.cs" />
@@ -632,6 +633,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.Achievements.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.Connectivity.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.Sentry.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHApp.Overseer.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHButton.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHCachedImage.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHCaughtExceptionPolicy.cs" />
