@@ -1067,7 +1067,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-12-02
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.xaml.cs` (`GamePage.SetGetLineInitialSelection`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.GetLine.cs` (`GamePage.SetGetLineInitialSelection`)
 - Remove when: ACM's `EntryHandler` copies the text box's caret and selection into `CursorPosition` and `SelectionLength`, as MAUI's Android, iOS and WinUI handlers do, in a release GnollHack uses, and Verify removal passes.
 
 **Symptom.** Opening the same level annotation twice in a row (`#annotate`, Cancel, `#annotate`)
