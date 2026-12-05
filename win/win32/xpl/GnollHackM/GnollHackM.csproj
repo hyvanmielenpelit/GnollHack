@@ -304,6 +304,8 @@
     <None Remove="..\GnollHackX\GnollHackX\GHApp.Mouse.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHApp.MoreButtons.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHApp.Display.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHApp.Fonts.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHApp.Bitmaps.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHButton.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHCachedImage.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHCaughtExceptionPolicy.cs" />
@@ -646,6 +648,8 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.Mouse.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.MoreButtons.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHApp.Display.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHApp.Fonts.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHApp.Bitmaps.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHButton.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHCachedImage.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHCaughtExceptionPolicy.cs" />

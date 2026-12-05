@@ -845,7 +845,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-10-23
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs` (`GHApp.InitBaseFontsViaGrid`); `win/win32/xpl/GnollHackX/GnollHackX/MainPage.xaml.cs` (`MainPage.StartUpTasks`, `InitBaseFontsViaGrid` call)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Fonts.cs` (`GHApp.InitBaseFontsViaGrid`); `win/win32/xpl/GnollHackX/GnollHackX/MainPage.xaml.cs` (`MainPage.StartUpTasks`, `InitBaseFontsViaGrid` call)
 - Remove when: Custom fonts load on first use on Windows without COM re-entrancy problems in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
 - Related: WA-MAUI-0021
 
