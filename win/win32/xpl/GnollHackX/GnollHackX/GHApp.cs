@@ -535,64 +535,6 @@ namespace GnollHackX
             }
         }
 
-        private static void ProcessEnvironment()
-        {
-            IsPlaytest = false;
-            IsSteam = false;
-            IsNoStore = false;
-            IsAppImage = false;
-            IsMacAppBundle = false;
-            if (IsLinux)
-            {
-                try
-                {
-                    IsAppImage = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE"));
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex.Message);
-                }
-            }
-            else if (IsMacOS)
-            {
-                try
-                {
-                    string baseDirectory = AppDomain.CurrentDomain.BaseDirectory ?? "";
-                    IsMacAppBundle = baseDirectory.IndexOf(".app/Contents/MacOS/", StringComparison.OrdinalIgnoreCase) >= 0;
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex.Message);
-                }
-            }
-#if WINDOWS
-            try
-            {
-                string packstr = AppInfo.PackageName;
-                if (!string.IsNullOrEmpty(packstr))
-                {
-                    if (packstr.EndsWith(".Steam") || packstr.Contains(".Steam."))
-                    {
-                        IsSteam = true;
-                    }
-                    if (packstr.EndsWith(".Playtest"))
-                    {
-                        IsPlaytest = true;
-                        IsSteam = true;
-                    }
-                    if (packstr.EndsWith(".NoStore"))
-                    {
-                        IsNoStore = true;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-#endif
-        }
-
         private static void ProcessCommandLineArguments()
         {
             string[] args = Environment.GetCommandLineArgs();
