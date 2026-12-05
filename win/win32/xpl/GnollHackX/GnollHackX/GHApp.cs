@@ -1007,8 +1007,6 @@ namespace GnollHackX
         public static int SleepFmodSuspendCount { get { return Interlocked.CompareExchange(ref _sleepFmodSuspendCount, 0, 0); } }
         public static bool PlatformAppActive { get { return Interlocked.CompareExchange(ref _platformAppActive, 0, 0) != 0; } set { Interlocked.Exchange(ref _platformAppActive, value ? 1 : 0); } }
 
-
-
         private static readonly object _gameSaveResultLock = new object();
         public static int GameSaveResult
         {
@@ -2077,39 +2075,6 @@ namespace GnollHackX
             }
         }
 
-        //private static readonly ImmutableDictionary<string, SKImage> _specialSymbolMap = new Dictionary<string, SKImage>
-        //{
-        //    { "&success;", _successBitmap },
-        //    { "&mana;", _manaBitmap },
-        //    { "&cool;", _cooldownBitmap },
-
-        //    { "&casts;", _castsBitmap },
-        //    { "&adds;", _addsBitmap },
-        //    { "&food;", _foodBitmap },
-        //    { "&gold;", _goldBitmap },
-
-        //    { "&spabj;", _spellAbjurationBitmap },
-        //    { "&sparc;", _spellArcaneBitmap },
-        //    { "&spcel;", _spellCelestialBitmap },
-        //    { "&spcle;", _spellClericalBitmap },
-        //    { "&spcon;", _spellConjurationBitmap },
-        //    { "&spdiv;", _spellDivinationBitmap },
-        //    { "&spenc;", _spellEnchantmentBitmap },
-        //    { "&sphea;", _spellHealingBitmap },
-        //    { "&spmov;", _spellMovementBitmap },
-        //    { "&spnat;", _spellNatureBitmap },
-        //    { "&spnec;", _spellNecromancyBitmap },
-        //    { "&sptra;", _spellTransmutationBitmap },
-
-        //    { "&damage;", _damageBitmap },
-
-        //    { "&AC;", _statusACBitmap },
-        //    { "&MC;", _statusMCBitmap },
-
-        //    { "&rec;", _recommendedBitmap }
-        //}.ToImmutableDictionary();
-
-
         private static int _postingGameStatus = 0;
         public static bool PostingGameStatus { get { return Interlocked.CompareExchange(ref _postingGameStatus, 0, 0) != 0 || TournamentMode; } set { Interlocked.Exchange(ref _postingGameStatus, value ? 1 : 0); } }
 
@@ -2234,44 +2199,6 @@ namespace GnollHackX
             });
         }
 
-
-        //private static long _lockCount = 0;
-        //private static long _lock5tickCount = 0;
-        //private static long _lock10tickCount = 0;
-        //private static long _lock50tickCount = 0;
-        //private static long _lock100tickCount = 0;
-        //private static long _lock500tickCount = 0;
-        //private static TimeSpan _lockTotalElapsed = new TimeSpan(0);
-
-        //public static void AddLockBlockData(TimeSpan elapsed)
-        //{
-        //    _lockCount++;
-        //    _lockTotalElapsed += elapsed;
-        //    if (elapsed.Ticks >= 500)
-        //        _lock500tickCount++;
-        //    else if (elapsed.Ticks >= 100)
-        //        _lock100tickCount++;
-        //    else if (elapsed.Ticks >= 50)
-        //        _lock50tickCount++;
-        //    else if (elapsed.Ticks >= 10)
-        //        _lock10tickCount++;
-        //    else if (elapsed.Ticks >= 5)
-        //        _lock5tickCount++;
-        //}
-
-        //public static void ReportLockDataResults()
-        //{
-        //    if (_lockCount == 0)
-        //        MaybeWriteGHLog("LockData: #:" + _lockCount);
-        //    else
-        //        MaybeWriteGHLog("LockData: #:" + _lockCount + ", Avg.Ticks:" + _lockTotalElapsed.Ticks / _lockCount 
-        //            + ", 500+:"+ _lock500tickCount
-        //            + ", 100+:" + _lock100tickCount
-        //            + ", 50+:" + _lock50tickCount
-        //            + ", 10+:" + _lock10tickCount
-        //            + ", 5+:" + _lock5tickCount
-        //            );
-        //}
 
 #if WINDOWS || WINDOWS_AVALONIA
         [StructLayout(LayoutKind.Sequential)]
