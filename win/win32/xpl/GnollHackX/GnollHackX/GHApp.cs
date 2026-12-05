@@ -507,30 +507,6 @@ namespace GnollHackX
             AddSentryBreadcrumb("Tile sheets released: " + (released / (1024L * 1024L)) + " MB", GHConstants.SentryGnollHackGeneralCategoryName);
         }
 
-        /* True on Android devices with less than GHConstants.LowMemoryPolicyThresholdBytes of memory, or in Debug
-           builds when the override file is in GHPath */
-        public static bool LowMemoryPolicyActive { get; private set; }
-
-        private static bool ComputeLowMemoryPolicy()
-        {
-            if (!IsAndroid)
-                return false;
-            if (TotalMemory > 0 && TotalMemory < GHConstants.LowMemoryPolicyThresholdBytes)
-                return true;
-            if (IsDebug)
-            {
-                try
-                {
-                    return File.Exists(Path.Combine(GHPath, GHConstants.LowMemoryPolicyOverrideFileName));
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine("ComputeLowMemoryPolicy: " + ex.Message);
-                }
-            }
-            return false;
-        }
-
         private static long _freeDiskSpaceInBytes = 0L;
         public static ulong FreeDiskSpaceInBytes { get { return (ulong)Interlocked.CompareExchange(ref _freeDiskSpaceInBytes, 0L, 0L); } set { Interlocked.Exchange(ref _freeDiskSpaceInBytes, (long)value); } }
         /* Refreshes on the thread pool; no platform's provider needs the UI thread */
@@ -558,34 +534,6 @@ namespace GnollHackX
             }
         }
 
-        private static long _memUsage = 0;
-        public static long MemoryUsageInBytes { get { return Interlocked.CompareExchange(ref _memUsage, 0L, 0L); } set { Interlocked.Exchange(ref _memUsage, value); } }
-
-        /* Refreshes on the thread pool; no platform's provider needs the UI thread */
-        public static void UpdateUsedMemory()
-        {
-            try
-            {
-                Task.Run(() => RefreshUsedMemory());
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-        }
-
-        private static void RefreshUsedMemory()
-        {
-            try
-            {
-                MemoryUsageInBytes = GetUsedMemoryInBytes();
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-        }
-
         /* True while a game or replay runs in the foreground. Diagnostic timers then only mark their jobs due,
            and the jobs run at the GHDiagnosticsScheduler spots. */
         public static bool IsInGameForDiagnostics
@@ -597,130 +545,6 @@ namespace GnollHackX
         public static bool CheckCloseAndSetTrue { get { return Interlocked.Exchange(ref _closingApp, 1) != 0; } }
         public static bool IsAppClosing { get { return Interlocked.CompareExchange(ref _closingApp, 0, 0) != 0; } }
 
-
-        private static int _isCriticalClearCachesAndMemoryOk = 1;
-        public static bool IsCriticalClearCachesAndMemoryOk { get { return Interlocked.CompareExchange(ref _isCriticalClearCachesAndMemoryOk, 0, 0) != 0; } set { Interlocked.Exchange(ref _isCriticalClearCachesAndMemoryOk, value ? 1 : 0); } }
-        private static int _isCompleteClearCachesAndMemoryOk = 1;
-        public static bool IsCompleteClearCachesAndMemoryOk { get { return Interlocked.CompareExchange(ref _isCompleteClearCachesAndMemoryOk, 0, 0) != 0; } set { Interlocked.Exchange(ref _isCompleteClearCachesAndMemoryOk, value ? 1 : 0); } }
-
-        /* Memory warnings received at any level since startup */
-        public static int MemoryPressureEventCount;
-
-        /* Levels are coded (int)MemoryPressureLevel + 1; 0 means none received */
-        private static int _lastMemoryPressureLevel = 0;
-        private static long _lastMemoryPressureUtcTicks = 0L;
-        private static int _highestMemoryPressureLevel = 0;
-        public static int LastMemoryPressureLevel { get { return Interlocked.CompareExchange(ref _lastMemoryPressureLevel, 0, 0); } }
-        public static long LastMemoryPressureUtcTicks { get { return Interlocked.Read(ref _lastMemoryPressureUtcTicks); } }
-        /* Background excluded, since it arrives only after the app has left the foreground */
-        public static int HighestMemoryPressureLevel { get { return Interlocked.CompareExchange(ref _highestMemoryPressureLevel, 0, 0); } }
-        public static event Action<MemoryPressureLevel> MemoryPressureReceived;
-
-        /* Off the UI thread, once per process, from MainPage's first appearance */
-        public static LowMemoryExitNoticeKind CheckPreviousLowMemoryExit()
-        {
-            try
-            {
-                if (!CrashInfoWarnings)
-                    return LowMemoryExitNoticeKind.None;
-                GHPreviousProcessExit exit = PlatformService?.GetPreviousProcessExit();
-                if (exit == null)
-                    return LowMemoryExitNoticeKind.None;
-                if (IsDebug && File.Exists(Path.Combine(GHPath, GHConstants.LowMemoryExitNoticeOverrideFileName)))
-                    exit.Reason = GHLowMemoryExitNotice.ReasonLowMemory;
-                long lastShown = Preferences.Get("LowMemoryExitNoticeTimestamp", 0L);
-                long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                bool firstLaunchOfThisBuild = VersionTracking.IsFirstLaunchForCurrentBuild;
-                LowMemoryExitNoticeKind kind = GHLowMemoryExitNotice.Classify(exit, PreviousSessionEndedSuspended,
-                    firstLaunchOfThisBuild, lastShown, now);
-                /* On a build's first launch the exit is marked seen as well, so that it cannot come back on a
-                   later launch whose own previous process died without an exit record, such as on power loss */
-                if (kind != LowMemoryExitNoticeKind.None || (firstLaunchOfThisBuild && exit.TimestampUnixMs > lastShown))
-                    Preferences.Set("LowMemoryExitNoticeTimestamp", exit.TimestampUnixMs);
-                if (kind != LowMemoryExitNoticeKind.None)
-                    AddSentryBreadcrumb("Previous session ended for lack of memory: " + kind, GHConstants.SentryGnollHackGeneralCategoryName);
-                return kind;
-            }
-            catch (Exception ex)
-            {
-                MaybeWriteGHLog("CheckPreviousLowMemoryExit: " + ex.Message);
-                return LowMemoryExitNoticeKind.None;
-            }
-        }
-
-        private static void HandleMemoryWarning(MemoryPressureLevel level)
-        {
-            Interlocked.Increment(ref MemoryPressureEventCount);
-            int codedLevel = (int)level + 1;
-            Interlocked.Exchange(ref _lastMemoryPressureLevel, codedLevel);
-            Interlocked.Exchange(ref _lastMemoryPressureUtcTicks, DateTime.UtcNow.Ticks);
-            if (level != MemoryPressureLevel.Background)
-            {
-                int highest = Interlocked.CompareExchange(ref _highestMemoryPressureLevel, 0, 0);
-                while (codedLevel > highest)
-                {
-                    int previous = Interlocked.CompareExchange(ref _highestMemoryPressureLevel, codedLevel, highest);
-                    if (previous == highest)
-                        break;
-                    highest = previous;
-                }
-            }
-
-            /* Raised before the collection below starts, so that a listener's work is not queued behind it */
-            Action<MemoryPressureLevel> handler = MemoryPressureReceived;
-            if (handler != null)
-            {
-                try
-                {
-                    handler(level);
-                }
-                catch (Exception ex)
-                {
-                    MaybeWriteGHLog("MemoryPressureReceived: " + ex.Message);
-                }
-            }
-
-            switch (level)
-            {
-                case MemoryPressureLevel.Low:
-                case MemoryPressureLevel.Medium:
-                    break;
-                case MemoryPressureLevel.Critical:
-                    if (!IsAppClosing && Interlocked.Exchange(ref _isCriticalClearCachesAndMemoryOk, 0) == 1)
-                    {
-                        ulong TotalMemInMB = TotalMemory / (1024 * 1024);
-                        long UsedMemInBytes = GetUsedMemoryInBytes();
-                        long UsedMemInMB = UsedMemInBytes == -1 ? -1 : UsedMemInBytes / (1024 * 1024);
-                        AddSentryBreadcrumb("MemoryWarning at " + level.ToString() + " (" + UsedMemInMB + " / " + TotalMemInMB + " MB)", GHConstants.SentryGnollHackGeneralCategoryName);
-                        CurrentGamePage?.RequestClearCaches((int)level);
-                    }
-                    break;
-                case MemoryPressureLevel.Background:
-                    if (!IsAppClosing && Interlocked.Exchange(ref _isCompleteClearCachesAndMemoryOk, 0) == 1)
-                    {
-                        ulong TotalMemInMB = TotalMemory / (1024 * 1024);
-                        long UsedMemInBytes = GetUsedMemoryInBytes();
-                        long UsedMemInMB = UsedMemInBytes == -1 ? -1 : UsedMemInBytes / (1024 * 1024);
-                        /* Written before the collection starts, so that it survives a freeze or a kill during it */
-                        AddSentryBreadcrumb("MemoryWarning at " + level.ToString() + " (" + UsedMemInMB + " / " + TotalMemInMB + " MB)", GHConstants.SentryGnollHackGeneralCategoryName);
-                        CollectGarbageForMemoryPressure(true); /* Due to backgrounding must be done first */
-                        CurrentGamePage?.RequestClearCaches((int)level);
-                    }
-                    break;
-                case MemoryPressureLevel.Complete:
-                    if (!IsAppClosing && Interlocked.Exchange(ref _isCompleteClearCachesAndMemoryOk, 0) == 1)
-                    {
-                        ulong TotalMemInMB = TotalMemory / (1024 * 1024);
-                        long UsedMemInBytes = GetUsedMemoryInBytes();
-                        long UsedMemInMB = UsedMemInBytes == -1 ? -1 : UsedMemInBytes / (1024 * 1024);
-                        /* Written before the collection starts, so that it survives a freeze or a kill during it */
-                        AddSentryBreadcrumb("MemoryWarning at " + level.ToString() + " (" + UsedMemInMB + " / " + TotalMemInMB + " MB)", GHConstants.SentryGnollHackGeneralCategoryName);
-                        CollectGarbageForMemoryPressure(true); /* Do this already here too, as we may not be able to wait until after clearing caches */
-                        CurrentGamePage?.RequestClearCaches((int)level);
-                    }
-                    break;
-            }
-        }
 
         private static int _mainPageConstructorRunNumber = 0;
         public static int MainPageConstructorRunNumber { get { return Interlocked.CompareExchange(ref _mainPageConstructorRunNumber, 0, 0); } set { Interlocked.Exchange(ref _mainPageConstructorRunNumber, value); } }
@@ -995,59 +819,6 @@ namespace GnollHackX
             CompositionTarget_Rendering(null, EventArgs.Empty);
         }
 #endif
-
-        public static long GetUsedManagedMemoryInBytes()
-        {
-            try
-            {
-                return GC.GetTotalMemory(false);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex);
-                return -1;
-            }
-        }
-
-        public static long GetUsedMemoryInBytes()
-        {
-            try
-            {
-#if IOS
-                ulong mem = _platformService?.GetUsedMemoryInBytes() ?? 0;
-                if (mem > 0)
-                    return (long)mem;
-                return -1;
-#else
-                var process = Process.GetCurrentProcess();
-                return process?.WorkingSet64 ?? -1;
-#endif
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex);
-                return -1;
-            }
-        }
-
-        public static void LogMemory(string tag = "")
-        {
-            if (LowLevelLogging)
-            {
-                try
-                {
-                    var managed = GC.GetTotalMemory(false);
-                    var total = GetUsedMemoryInBytes();
-                    MaybeWriteLowLevelGHLog(tag);
-                    MaybeWriteLowLevelGHLog((total >= 0 ? $"Total: {total / (1024 * 1024)} MB, " : "") +
-                                      $"Managed: {managed / (1024 * 1024)} MB");
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex.Message);
-                }
-            }
-        }
 
         public static void SetWindowFocus()
         {
@@ -1891,7 +1662,6 @@ namespace GnollHackX
         private static int _autoUploadReplays = 0;
         public static bool AutoUploadReplays { get { return Interlocked.CompareExchange(ref _autoUploadReplays, 0, 0) != 0 || TournamentMode; } set { Interlocked.Exchange(ref _autoUploadReplays, value ? 1 : 0); } }
 
-        public static ulong TotalMemory { get; private set; }
         public static bool DefaultStreamingBankToMemory
         {
             get
@@ -2722,50 +2492,6 @@ namespace GnollHackX
         public static bool SkipsEngineReplayCollections
         {
             get { return IsAndroid && ReplayCollectionMode == GHReplayCollectionMode.None; }
-        }
-
-        private static int _memoryPressureCollectionRunning = 0;
-
-        /* Runs a collection requested by a memory warning on the thread pool, so that the UI thread neither
-           runs it nor waits for finalizers. While the app is suspended, a full request is reduced to one
-           collection without the finalizer wait. One runs at a time; a request made while one runs, or found
-           while a save is under way, is dropped. */
-        public static void CollectGarbageForMemoryPressure(bool full)
-        {
-            if (Interlocked.Exchange(ref _memoryPressureCollectionRunning, 1) != 0)
-            {
-                MaybeWriteGHLog("Memory pressure collection skipped: another is running", true, GHConstants.SentryGnollHackGeneralCategoryName);
-                return;
-            }
-
-            Task.Run(() =>
-            {
-                try
-                {
-                    if (SavingGame)
-                    {
-                        MaybeWriteGHLog("Memory pressure collection skipped: saving", true, GHConstants.SentryGnollHackGeneralCategoryName);
-                        return;
-                    }
-                    bool suspended = IsSuspended;
-                    bool runFull = full && !suspended;
-                    long start = Stopwatch.GetTimestamp();
-                    if (runFull)
-                        AppUtils.CollectGarbage();
-                    else
-                        AppUtils.CollectGarbageNonBlocking();
-                    long elapsedMs = (Stopwatch.GetTimestamp() - start) * 1000L / Stopwatch.Frequency;
-                    MaybeWriteGHLog("Memory pressure collection (" + (runFull ? "full" : "single") + (suspended ? ", suspended" : "") + ") took " + elapsedMs + " ms", true, GHConstants.SentryGnollHackGeneralCategoryName);
-                }
-                catch (Exception ex)
-                {
-                    ReportCaughtException(ex);
-                }
-                finally
-                {
-                    Interlocked.Exchange(ref _memoryPressureCollectionRunning, 0);
-                }
-            });
         }
 
         public static bool IsAutoSaveUponSwitchingAppsOn
@@ -7091,139 +6817,6 @@ namespace GnollHackX
         }
 #endif
 
-#if ANDROID
-        class TrimCallbacks : Java.Lang.Object, IComponentCallbacks2
-        {
-            public void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
-            {
-            }
-
-            public void OnLowMemory()
-            {
-                HandleMemoryWarning(MemoryPressureLevel.Complete);
-            }
-
-            public void OnTrimMemory(TrimMemory level)
-            {
-                var mapped = level switch
-                {
-                    >= TrimMemory.Complete => MemoryPressureLevel.Complete,
-                    >= TrimMemory.Background => MemoryPressureLevel.Background,
-                    >= TrimMemory.UiHidden => MemoryPressureLevel.Low,
-                    >= TrimMemory.RunningCritical => MemoryPressureLevel.Critical,
-                    >= TrimMemory.RunningLow => MemoryPressureLevel.Medium,
-                    >= TrimMemory.RunningModerate => MemoryPressureLevel.Low,
-                    _ => MemoryPressureLevel.Low
-                };
-
-                HandleMemoryWarning(mapped);
-            }
-        }
-
-        static TrimCallbacks _memoryWarningCallbacks = null;
-#elif IOS
-        static NSObject _memoryObserver = null;
-#endif
-
-        static void InitializeMemoryWarnings()
-        {
-            try
-            {
-#if ANDROID
-                var app = Android.App.Application.Context as Android.App.Application;
-                _memoryWarningCallbacks = new TrimCallbacks();
-                app?.RegisterComponentCallbacks(_memoryWarningCallbacks);
-#elif IOS
-                _memoryObserver = NSNotificationCenter.DefaultCenter.AddObserver(
-                    UIKit.UIApplication.DidReceiveMemoryWarningNotification,
-                    _ => HandleMemoryWarning(MemoryPressureLevel.Complete));
-#elif WINDOWS
-                //Does not seem to be supported
-                //MemoryManager.AppMemoryUsageIncreased += OnMemoryUsageIncreased;
-#endif
-
-                MaybeWriteGHLog("InitializeMemoryWarnings successful");
-            }
-            catch (Exception ex)
-            {
-                MaybeWriteGHLog("InitializeMemoryWarnings failed: " + ex.Message);
-            }
-        }
-
-        public static void ShutDownMemoryWarnings()
-        {
-            try
-            {
-#if ANDROID
-                if (_memoryWarningCallbacks != null)
-                {
-                    var app = Android.App.Application.Context as Android.App.Application;
-                    app?.UnregisterComponentCallbacks(_memoryWarningCallbacks);
-                    _memoryWarningCallbacks = null;
-                }
-#elif IOS
-                if (_memoryObserver != null)
-                {
-                    NSNotificationCenter.DefaultCenter.RemoveObserver(_memoryObserver);
-                    _memoryObserver.Dispose();
-                    _memoryObserver = null;
-                }
-#elif WINDOWS
-                //Does not seem to be supported
-                //MemoryManager.AppMemoryUsageLimitChanging -= OnMemoryUsageIncreased;
-#endif
-
-                MaybeWriteGHLog("ShutDownMemoryWarnings successful");
-            }
-            catch (Exception ex)
-            {
-                MaybeWriteGHLog("ShutDownMemoryWarnings failed: " + ex.Message);
-            }
-        }
-
-#if WINDOWS
-        private static void OnMemoryUsageIncreased(object sender, object e)
-        {
-            var level = MemoryManager.AppMemoryUsageLevel switch
-            {
-                AppMemoryUsageLevel.Low => MemoryPressureLevel.Low,
-                AppMemoryUsageLevel.Medium => MemoryPressureLevel.Medium,
-                AppMemoryUsageLevel.High => MemoryPressureLevel.Critical,
-                AppMemoryUsageLevel.OverLimit => MemoryPressureLevel.Complete,
-                _ => MemoryPressureLevel.Low
-            };
-
-            HandleMemoryWarning(level);
-        }
-#endif
-    }
-
-    public enum MemoryPressureLevel
-    {
-        /// <summary>
-        /// Mild pressure – free caches if convenient.
-        /// </summary>
-        Low,
-
-        /// <summary>
-        /// Significant pressure – release non-essential resources.
-        /// </summary>
-        Medium,
-
-        /// <summary>
-        /// Critical – release everything possible immediately
-        /// </summary>
-        Critical,
-
-        /// <summary>
-        /// Background
-        /// </summary>
-        Background,
-
-        /// <summary>
-        /// Imminent termination likely.
-        /// </summary>
-        Complete
     }
 
     public class LogPostResponseInfo
