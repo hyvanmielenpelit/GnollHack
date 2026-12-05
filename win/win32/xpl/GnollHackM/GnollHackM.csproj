@@ -502,6 +502,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.TextCanvas.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.CommandCanvas.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.KeyPress.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.MessagePopup.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\NamePage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\OutRipPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\WikiPage.xaml.cs" />
@@ -867,6 +868,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.TextCanvas.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.CommandCanvas.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.KeyPress.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.MessagePopup.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\NamePage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\OutRipPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\WikiPage.xaml.cs" />
