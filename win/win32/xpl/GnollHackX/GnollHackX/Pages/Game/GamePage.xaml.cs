@@ -1311,12 +1311,6 @@ namespace GnollHackX.Pages.Game
             ToggleZoomMiniButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, buttonStats.Rows, inverseCanvasScale, customScale);
             ToggleZoomAlternateButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, buttonStats.Rows, inverseCanvasScale, customScale);
 
-            //SimpleGameMenuButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale);
-            //SimpleESCButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale);
-            //SimpleToggleAutoCenterModeButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale);
-            //SimpleLookModeButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale);
-            //SimpleToggleZoomMiniButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale);
-
 #if GNH_MAUI
             YnWidthGrid.MaximumWidthRequest = 600 * customScale;
             PopupWidthGrid.MaximumWidthRequest = 600 * customScale;
@@ -1473,33 +1467,6 @@ namespace GnollHackX.Pages.Game
                 SimpleButtonRowStack.Orientation = StackOrientation.Vertical;
             }
 
-            //if (width > height)
-            //{
-            //    /* Landscape */
-            //    ModeLayout.Orientation = StackOrientation.Vertical;
-            //    ModeSubLayout1.Orientation = StackOrientation.Horizontal;
-            //    ModeSubLayout2.Orientation = StackOrientation.Horizontal;
-            //    GameMenuLayout.Orientation = StackOrientation.Horizontal;
-
-            //    SimpleModeLayout.Orientation = StackOrientation.Vertical;
-            //    SimpleModeSubLayout1.Orientation = StackOrientation.Horizontal;
-            //    SimpleModeSubLayout2.Orientation = StackOrientation.Horizontal;
-            //    SimpleGameMenuLayout.Orientation = StackOrientation.Horizontal;
-            //}
-            //else
-            //{
-            //    /* Portrait */
-            //    ModeLayout.Orientation = StackOrientation.Vertical;
-            //    ModeSubLayout1.Orientation = StackOrientation.Vertical;
-            //    ModeSubLayout2.Orientation = StackOrientation.Vertical;
-            //    GameMenuLayout.Orientation = StackOrientation.Horizontal;
-
-            //    SimpleModeLayout.Orientation = StackOrientation.Vertical;
-            //    SimpleModeSubLayout1.Orientation = StackOrientation.Vertical;
-            //    SimpleModeSubLayout2.Orientation = StackOrientation.Vertical;
-            //    SimpleGameMenuLayout.Orientation = StackOrientation.Horizontal;
-            //}
-
             RefreshMenuRowCounts = true;
             RefreshMsgHistoryRowCounts = true;
         }
@@ -1602,18 +1569,6 @@ namespace GnollHackX.Pages.Game
             {
                 ToggleTravelModeButton.IsVisible = false;
             }
-            //if (!UseSimpleCmdLayout)
-            //{
-            //    isAltZoomVisible = isTravelModeVisible = true;
-            //    ToggleZoomAlternateButton.IsVisible = true;
-            //    ToggleTravelModeButton.IsVisible = true;
-            //    visibleButtons += 2;
-            //}
-            //else
-            //{
-            //    ToggleZoomAlternateButton.IsVisible = false;
-            //    ToggleTravelModeButton.IsVisible = false;
-            //}
 
             bool isAutoDigVisible = false;
             bool isIgnoreVisible = false;
@@ -1672,158 +1627,6 @@ namespace GnollHackX.Pages.Game
             int lookX = -1, lookY = -1;
             bool dynamicLookPlacement = false;
 
-#if false // Code for placing autocenter button first
-            if (GHConstants.StoneButtonOrderPlaceAutoCenterFirst)
-            {
-                /* Auto center button is always either right or below of ESC button */
-                if (noOfColumns > 2)
-                {
-                    autoCenterX = 2;
-                    autoCenterY = 0;
-                }
-                else
-                {
-                    autoCenterX = 1;
-                    autoCenterY = 1;
-                }
-                Grid.SetColumn(ToggleAutoCenterModeButton, autoCenterX);
-                Grid.SetRow(ToggleAutoCenterModeButton, autoCenterY);
-                populated[autoCenterX, autoCenterY] = true;
-
-                /* Minimap button is either right, below or left of the Auto center button */
-                if (autoCenterY == 0 && autoCenterX < noOfColumns - 1) // Right
-                {
-                    mapMiniX = autoCenterX + 1;
-                    mapMiniY = autoCenterY;
-                }
-                else if (autoCenterY == 0 || (autoCenterX == 0 && autoCenterY < noOfRows - 1) || autoCenterY < noOfRows - 2) // Below
-                {
-                    mapMiniX = autoCenterX;
-                    mapMiniY = autoCenterY + 1;
-                }
-                else  // Left
-                {
-                    mapMiniX = autoCenterX - 1;
-                    mapMiniY = autoCenterY;
-                }
-                Grid.SetColumn(ToggleZoomMiniButton, mapMiniX);
-                Grid.SetRow(ToggleZoomMiniButton, mapMiniY);
-                populated[mapMiniX, mapMiniY] = true;
-
-                /* Alternate map zoom button is either right, below or left of the minimap button, unless there is no button above this location */
-                if (isAltZoomVisible)
-                {
-                    int altZoomX, altZoomY;
-                    if (mapMiniY == 0 && mapMiniX < noOfColumns - 1) // Right of the minimap button
-                    {
-                        altZoomX = mapMiniX + 1;
-                        altZoomY = mapMiniY;
-                        if (mapMiniX < noOfColumns - 2)
-                        {
-                            lookX = mapMiniX + 2;
-                            lookY = mapMiniY;
-                        }
-                        else
-                        {
-                            lookX = mapMiniX + 1;
-                            lookY = mapMiniY + 1;
-                        }
-                    }
-                    else if (mapMiniX == noOfColumns - 1 && (mapMiniY < noOfRows - 2 || mapMiniY == 0)) // Below the minimap button, there's also space for look button below
-                    {
-                        altZoomX = mapMiniX;
-                        altZoomY = mapMiniY + 1;  /* Below miniMap */
-                        if (mapMiniY < noOfRows - 2) /* Below altZoom */
-                        {
-                            lookX = mapMiniX;
-                            lookY = mapMiniY + 2;
-                        }
-                        else if (altZoomX - 1 >= 0 && !populated[altZoomX - 1, altZoomY]) /* Left of altZoom if not populated */
-                        {
-                            lookX = altZoomX - 1;
-                            lookY = altZoomY;
-                        }
-                        else // Fail safe
-                        {
-                            dynamicallyPlacedList.Add(LookModeButton);
-                            dynamicLookPlacement = true;
-                        }
-                    }
-                    else
-                    {
-                        altZoomX = mapMiniX - 1;
-                        altZoomY = mapMiniY;
-                        if (altZoomX - 1 >= 0 && altZoomY - 1 >= 0 && !populated[altZoomX - 1, altZoomY - 1])  // Top-left of the altZoom button
-                        {
-                            lookX = altZoomX - 1;
-                            lookY = altZoomY - 1;
-                        }
-                        else if (altZoomX - 1 >= 0 && !populated[altZoomX - 1, altZoomY])  // Left of the altZoom button
-                        {
-                            lookX = altZoomX - 1;
-                            lookY = altZoomY;
-                        }
-                        else // Fail safe
-                        {
-                            dynamicallyPlacedList.Add(LookModeButton);
-                            dynamicLookPlacement = true;
-                        }
-                    }
-                    Grid.SetColumn(ToggleZoomAlternateButton, altZoomX);
-                    Grid.SetRow(ToggleZoomAlternateButton, altZoomY);
-                    populated[altZoomX, altZoomY] = true;
-                    if (!dynamicLookPlacement)
-                    {
-                        Grid.SetColumn(LookModeButton, lookX);
-                        Grid.SetRow(LookModeButton, lookY);
-                        populated[lookX, lookY] = true;
-                    }
-                }
-                else
-                {
-                    if (mapMiniY == 0 && mapMiniX < noOfColumns - 1) // Right of the minimap button
-                    {
-                        lookX = mapMiniX + 1;
-                        lookY = mapMiniY;
-                    }
-                    else if (mapMiniY < noOfRows - 1) // Below the minimap button
-                    {
-                        if (mapMiniX == noOfColumns - 1)
-                        {
-                            lookX = mapMiniX;
-                            lookY = mapMiniY + 1;
-                        }
-                        else if (autoCenterY + 1 < noOfRows && !populated[autoCenterX, autoCenterY + 1])
-                        {
-                            lookX = autoCenterX;
-                            lookY = autoCenterY + 1;
-                        }
-                        else // Fail safe
-                        {
-                            dynamicallyPlacedList.Add(LookModeButton);
-                            dynamicLookPlacement = true;
-                        }
-                    }
-                    else if (mapMiniX - 1 >= 0)
-                    {
-                        lookX = mapMiniX - 1;
-                        lookY = mapMiniY;
-                    }
-                    else // Fail safe
-                    {
-                        dynamicallyPlacedList.Add(LookModeButton);
-                        dynamicLookPlacement = true;
-                    }
-                    if (!dynamicLookPlacement)
-                    {
-                        Grid.SetColumn(LookModeButton, lookX);
-                        Grid.SetRow(LookModeButton, lookY);
-                        populated[lookX, lookY] = true;
-                    }
-                }
-            }
-            else
-#endif
             {
                 bool autoCenterPlaced = false;
                 /* Minimap is place all the way to the right, and topmost row if there are only two rows, otherwise second topmost row */
@@ -1885,16 +1688,6 @@ namespace GnollHackX.Pages.Game
                         Grid.SetRow(ToggleAutoCenterModeButton, autoCenterY);
                         populated[autoCenterX, autoCenterY] = true;
                     }
-                    //if (autoCenterPlaced && mapMiniX >= 2 && !populated[mapMiniX - 2, mapMiniY])
-                    //{
-                    //    lookPlaced = true;
-                    //    dynamicLookPlacement = true; /* Prevent travel mode being placed relative to LookModeButton */
-                    //    lookX = mapMiniX - 2;
-                    //    lookY = mapMiniY;
-                    //    Grid.SetColumn(LookModeButton, lookX);
-                    //    Grid.SetRow(LookModeButton, lookY);
-                    //    populated[lookX, lookY] = true;
-                    //}
                 }
 
                 /* Alternate map zoom button is either right, below or left of the minimap button, unless there is no button above this location */
@@ -1991,32 +1784,7 @@ namespace GnollHackX.Pages.Game
             {
                 int i = 0;
                 bool allPlaced = false;
-#if false
-                if (isLandscape)
-                {
-                    for (int y = 0; y < noOfRows; y++)
-                    {
-                        for (int x = noOfColumns - 1; x >= 0; x--)
-                        {
-                            if (!populated[x, y])
-                            {
-                                Grid.SetColumn(dynamicallyPlacedList[i], x);
-                                Grid.SetRow(dynamicallyPlacedList[i], y);
-                                populated[x, y] = true;
-                                i++;
-                                if (i >= dynamicallyPlacedList.Count)
-                                {
-                                    allPlaced = true;
-                                    break;
-                                }
-                            }
-                        }
-                        if (allPlaced)
-                            break;
-                    }
-                }
-                else
-#endif
+
                 {
                     for (int x = noOfColumns - 1; x >= 0; x--)
                     {
@@ -2057,97 +1825,6 @@ namespace GnollHackX.Pages.Game
             return new ButtonGridStats(noOfColumns, noOfRows, visibleButtons);
         }
 
-        //public float GetStatusBarSkiaHeight()
-        //{
-        //    float statusbarheight;
-        //    using (GHSkiaFontPaint textPaint = new GHSkiaFontPaint())
-        //    {
-        //        textPaint.Typeface = GHApp.LatoRegular;
-        //        textPaint.TextSize = _statusbar_basefontsize * GetTextScale();
-        //        float rowheight = textPaint.FontSpacing;
-        //        statusbarheight = rowheight * 2 + _statusbar_vmargin * 2 + _statusbar_rowmargin;
-        //    }
-        //    return statusbarheight;
-        //}
-
-        //public float GetStatusBarSkiaHeightEx(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout)
-        //{
-        //    float textScale = GetTextScaleEx(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout);
-        //    return GetStatusBarSkiaHeightEx(textScale);
-        //}
-
-        //public float GetStatusBarSkiaHeightEx(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, float inverseCanvasScale, float customScale)
-        //{
-        //    float textScale = GetTextScaleEx(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale);
-        //    return GetStatusBarSkiaHeightEx(textScale);
-        //}
-
-        //public float GetStatusBarSkiaHeightEx2(float inverseCanvasScale, float customScale)
-        //{
-        //    float textScale = UIUtils.CalculateTextScale(inverseCanvasScale, customScale);
-        //    return GetStatusBarSkiaHeightEx(textScale);
-        //}
-
-        //public float GetStatusBarSkiaHeightEx2()
-        //{
-        //    float textScale = UIUtils.CalculateTextScale(GHApp.DisplayDensity, GHApp.CustomScreenScale);
-        //    return GetStatusBarSkiaHeightEx(textScale);
-        //}
-
-        //public float GetStatusBarSkiaHeightEx(float textScale)
-        //{
-        //    float statusbarheight;
-        //    using (GHSkiaFontPaint textPaint = new GHSkiaFontPaint())
-        //    {
-        //        textPaint.Typeface = GHApp.LatoRegular;
-        //        textPaint.TextSize = GHConstants.StatusBarBaseFontSize * textScale;
-        //        float rowheight = textPaint.FontSpacing;
-        //        statusbarheight = rowheight * 2 + GHConstants.StatusBarRowMargin * 2 + GHConstants.StatusBarVerticalMargin;
-        //    }
-        //    return statusbarheight;
-        //}
-
-        //public double GetCanvasScale()
-        //{
-        //    return 1.0 / GHApp.DisplayDensity;
-        //    //if (MainCanvasView.CanvasSize.Width <= 0 || MainCanvasView.CanvasSize.Height <= 0)
-        //    //    return 1.0;
-        //    //return Math.Sqrt(MainCanvasView.Width / (double)MainCanvasView.CanvasSize.Width * MainCanvasView.Height / (double)MainCanvasView.CanvasSize.Height);
-        //}
-
-        //public float GetInverseCanvasScale()
-        //{
-        //    return GHApp.DisplayDensity;
-        //    //return (float)(1.0 / GetCanvasScale());
-        //}
-
-        //public double GetStatusBarHeight()
-        //{
-        //    double sb_xheight;
-        //    float statusbarheight = GetStatusBarSkiaHeight();
-        //    double scale = GetCanvasScale();
-        //    sb_xheight = scale * (double)statusbarheight;
-        //    return sb_xheight;
-        //}
-
-        //public double GetStatusBarHeightEx(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout)
-        //{
-        //    return GetStatusBarHeightEx(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, GHApp.DisplayDensity, GHApp.CustomScreenScale);
-        //}
-
-        //public double GetStatusBarHeightEx(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, float inverseCanvasScale, float customScale)
-        //{
-        //    if(inverseCanvasScale == 0.0f) 
-        //        inverseCanvasScale = 1.0f;
-        //    float statusbarheight = GetStatusBarSkiaHeightEx(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale);
-        //    return (double)statusbarheight / (double)inverseCanvasScale;
-        //}
-
-        //public double GetStatusBarHeightEx2()
-        //{
-        //    return GetStatusBarHeightEx2(GHApp.DisplayDensity, GHApp.CustomScreenScale);
-        //}
-
         public double GetStatusBarHeightEx2(float inverseCanvasScale, float customScale, double canvasViewWidth, double canvasViewHeight)
         {
             if (inverseCanvasScale == 0.0f)
@@ -2168,26 +1845,6 @@ namespace GnollHackX.Pages.Game
                 lAbilitiesButton.IsVisible = _showUI;
             }
         }
-
-        /// <summary>
-        /// Hides overlays that could render on top of external UI (e.g. Steam overlay).
-        /// Called when the window loses focus.
-        /// </summary>
-        //public void HideOverlaysForSteam()
-        //{
-        //    CloseMoreCommands();
-        //    DismissTipView();
-        //}
-
-        //private void DismissTipView()
-        //{
-        //    if (TipView.IsVisible)
-        //    {
-        //        /* Skip to the end of the tip sequence and fire a release event to dismiss it cleanly */
-        //        ShownTip = 100;
-        //        TipView_Touch(this, new SKTouchEventArgs(0L, SKTouchAction.Released, new SKPoint(0, 0), true));
-        //    }
-        //}
 
         public void PressCharForSaving()
         {
