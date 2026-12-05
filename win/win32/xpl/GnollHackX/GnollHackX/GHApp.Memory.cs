@@ -14,6 +14,8 @@ using Foundation;
 #endif
 #else
 using Xamarin.Essentials;
+using Xamarin.Forms;
+using GnollHackX.Pages.Game;
 #endif
 
 namespace GnollHackX
@@ -402,6 +404,84 @@ namespace GnollHackX
             HandleMemoryWarning(level);
         }
 #endif
+
+        private static long _freeDiskSpaceInBytes = 0L;
+        public static ulong FreeDiskSpaceInBytes { get { return (ulong)Interlocked.CompareExchange(ref _freeDiskSpaceInBytes, 0L, 0L); } set { Interlocked.Exchange(ref _freeDiskSpaceInBytes, (long)value); } }
+        /* Refreshes on the thread pool; no platform's provider needs the UI thread */
+        public static void UpdateFreeDiskSpace()
+        {
+            try
+            {
+                Task.Run(() => RefreshFreeDiskSpace());
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+        }
+
+        private static void RefreshFreeDiskSpace()
+        {
+            try
+            {
+                FreeDiskSpaceInBytes = PlatformService?.GetDeviceFreeDiskSpaceInBytes() ?? 0;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+        }
+
+        private static int _resourceWarningPending = 0;
+
+        /* Any thread; the notice stays pending until a page can show it */
+        public static void ShowResourceWarningNotice()
+        {
+            Interlocked.Exchange(ref _resourceWarningPending, 1);
+            TryShowPendingResourceWarning();
+        }
+
+        /* Any thread. Shows a pending notice on the main page, or on the game page outside a game or at a heavy
+           diagnostics spot, while that page is on top. */
+        public static void TryShowPendingResourceWarning(bool atGoodSpot = false)
+        {
+            if (Interlocked.CompareExchange(ref _resourceWarningPending, 0, 0) == 0)
+                return;
+            try
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    try
+                    {
+                        if (Interlocked.CompareExchange(ref _resourceWarningPending, 0, 0) == 0)
+                            return;
+                        Page topPage = PageFromTopOfModalNavigationStack();
+                        GamePage gamePage = CurrentGamePage;
+                        MainPage mainPage = CurrentMainPage;
+                        bool shown = false;
+                        if (gamePage != null)
+                        {
+                            if (ReferenceEquals(topPage, gamePage) && (atGoodSpot || !IsInGameForDiagnostics))
+                                shown = gamePage.ShowResourceWarningPopup();
+                        }
+                        else if (topPage == null && mainPage != null)
+                        {
+                            shown = mainPage.ShowResourceWarningPopup();
+                        }
+                        if (shown)
+                            Interlocked.Exchange(ref _resourceWarningPending, 0);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine(ex);
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+        }
     }
 
     public enum MemoryPressureLevel

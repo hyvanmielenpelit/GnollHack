@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Newtonsoft.Json;
 #if GNH_MAUI
@@ -1479,6 +1480,73 @@ namespace GnollHackX
         //        }
         //    });
         //}
+
+        public static ulong FoundManuals { get; set; }
+
+        public static void PopulateManuals(Dictionary<int, StoredManual> manuals)
+        {
+            PopulateHints(manuals, GHConstants.ManualFilePrefix);
+        }
+
+        public static void PopulateHints(Dictionary<int, StoredManual> manuals, string hintPrefix)
+        {
+            if (manuals == null)
+                return;
+            manuals.Clear();
+            if (string.IsNullOrEmpty(hintPrefix))
+                return;
+
+            string datadir = Path.Combine(GHApp.GHPath, GHConstants.UserDataDirectory);
+            if (Directory.Exists(datadir))
+            {
+                string[] files = Directory.GetFiles(datadir);
+                foreach (string file in files)
+                {
+                    bool fileexists = File.Exists(file);
+                    FileInfo fileinfo = new FileInfo(file);
+                    if (fileinfo.Name.Length > hintPrefix.Length &&
+                        fileinfo.Name.Substring(0, hintPrefix.Length) == hintPrefix &&
+                        fileexists)
+                    {
+                        StoredManual sm = null;
+                        try
+                        {
+                            using (FileStream fs = File.OpenRead(file))
+                            {
+                                using (StreamReader sr = new StreamReader(fs))
+                                {
+                                    string json = sr.ReadToEnd();
+                                    sm = JsonConvert.DeserializeObject<StoredManual>(json);
+                                }
+                            }
+                        }
+                        catch
+                        {
+
+                        }
+                        if (sm != null)
+                            manuals.Add(sm.Id, sm);
+                    }
+                }
+            }
+        }
+
+        public static void CalculateFoundManuals()
+        {
+            Dictionary<int, StoredManual> manuals = new Dictionary<int, StoredManual>();
+            PopulateManuals(manuals);
+            ulong manualBits = 0UL;
+            List<StoredManual> manuallist = manuals.Values.ToList();
+            if (manuallist.Count > 0)
+            {
+                foreach (StoredManual sm in manuallist)
+                {
+                    ulong bit = 1UL << sm.Id;
+                    manualBits |= bit;
+                }
+            }
+            FoundManuals = manualBits;
+        }
     }
 
     public class DiscoveredMusic

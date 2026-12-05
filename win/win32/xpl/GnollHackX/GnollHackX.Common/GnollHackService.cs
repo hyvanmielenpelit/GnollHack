@@ -874,7 +874,7 @@ namespace GnollHackX.Unknown
                 {
                     string versionId = GetVersionId();
                     if (!string.IsNullOrEmpty(versionId))
-                        versionKey = versionId + "|" + GHApp.GetPortVersionString() + "|" + GHApp.GetPortBuildString();
+                        versionKey = versionId + "|" + AppUtils.GetPortVersionString() + "|" + AppUtils.GetPortBuildString();
                 }
                 catch (Exception ex)
                 {

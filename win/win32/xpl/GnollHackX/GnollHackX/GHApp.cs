@@ -439,33 +439,6 @@ namespace GnollHackX
         public static string UpcomingSaveGameBreakingVersionText => _saveGameBreakingChangeVersionLongText;
         public static string UpcomingSaveGameBreakingDescriptionText => _saveGameBreakingChangeVersionDescription;
 
-        private static long _freeDiskSpaceInBytes = 0L;
-        public static ulong FreeDiskSpaceInBytes { get { return (ulong)Interlocked.CompareExchange(ref _freeDiskSpaceInBytes, 0L, 0L); } set { Interlocked.Exchange(ref _freeDiskSpaceInBytes, (long)value); } }
-        /* Refreshes on the thread pool; no platform's provider needs the UI thread */
-        public static void UpdateFreeDiskSpace()
-        {
-            try
-            {
-                Task.Run(() => RefreshFreeDiskSpace());
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-        }
-
-        private static void RefreshFreeDiskSpace()
-        {
-            try
-            {
-                FreeDiskSpaceInBytes = PlatformService?.GetDeviceFreeDiskSpaceInBytes() ?? 0;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-        }
-
         /* True while a game or replay runs in the foreground. Diagnostic timers then only mark their jobs due,
            and the jobs run at the GHDiagnosticsScheduler spots. */
         public static bool IsInGameForDiagnostics
@@ -517,16 +490,6 @@ namespace GnollHackX
         private static int _pushingModalPage = 0;
         public static bool PushingModalPage { get { return Interlocked.CompareExchange(ref _pushingModalPage, 0, 0) != 0; } set { Interlocked.Exchange(ref _pushingModalPage, value ? 1 : 0); } }
 
-
-        public static void SetWindowFocus()
-        {
-#if WINDOWS
-            if (Microsoft.Maui.Controls.Application.Current?.Windows?.Count > 0)
-            {
-                WindowFocused = WindowFocusHelper.IsAppWindowFocused(Microsoft.Maui.Controls.Application.Current?.Windows[0]);
-            }
-#endif
-        }
 
         private static int _usePlatformAnimationLoop = 0;
         public static bool UsePlatformRenderLoop { get { return IsPlatformRenderLoopAvailable && Interlocked.CompareExchange(ref _usePlatformAnimationLoop, 0, 0) != 0; } set { Interlocked.Exchange(ref _usePlatformAnimationLoop, value ? 1 : 0); } }
@@ -825,33 +788,6 @@ namespace GnollHackX
             }
         }
 
-        public static string GetPortVersionString()
-        {
-            string str;
-#if GNH_MAUI
-            Version ver = AppInfo.Current.Version;
-            str = (ver?.Major.ToString() ?? "?") + "." + (ver?.Minor.ToString() ?? "?");
-#else
-            str = VersionTracking.CurrentVersion;
-#endif
-            return str != null ? str : "?";
-        }
-
-        public static string GetPortBuildString()
-        {
-            string str;
-#if GNH_MAUI
-#if WINDOWS
-            str = AppInfo.Current.Version.Build.ToString();
-#else
-            str = AppInfo.Current.BuildString;
-#endif
-#else
-            str = VersionTracking.CurrentBuild;
-#endif
-            return str != null ? str : "?";
-        }
-
         public static void SetMirroredOptionsToDefaults()
         {
             MirroredCharacterClickAction = Preferences.Get("CharacterClickAction", GHConstants.DefaultCharacterClickAction);
@@ -1096,72 +1032,6 @@ namespace GnollHackX
 
         public static bool SavedLongerMessageHistory { get; set; }
         public static bool SavedHideMessageHistory { get; set; }
-        public static ulong FoundManuals { get; set; }
-
-        public static void PopulateManuals(Dictionary<int, StoredManual> manuals)
-        {
-            PopulateHints(manuals, GHConstants.ManualFilePrefix);
-        }
-
-        public static void PopulateHints(Dictionary<int, StoredManual> manuals, string hintPrefix)
-        {
-            if (manuals == null)
-                return;
-            manuals.Clear();
-            if (string.IsNullOrEmpty(hintPrefix))
-                return;
-
-            string datadir = Path.Combine(GHApp.GHPath, GHConstants.UserDataDirectory);
-            if (Directory.Exists(datadir))
-            {
-                string[] files = Directory.GetFiles(datadir);
-                foreach (string file in files)
-                {
-                    bool fileexists = File.Exists(file);
-                    FileInfo fileinfo = new FileInfo(file);
-                    if (fileinfo.Name.Length > hintPrefix.Length &&
-                        fileinfo.Name.Substring(0, hintPrefix.Length) == hintPrefix &&
-                        fileexists)
-                    {
-                        StoredManual sm = null;
-                        try
-                        {
-                            using (FileStream fs = File.OpenRead(file))
-                            {
-                                using (StreamReader sr = new StreamReader(fs))
-                                {
-                                    string json = sr.ReadToEnd();
-                                    sm = JsonConvert.DeserializeObject<StoredManual>(json);
-                                }
-                            }
-                        }
-                        catch
-                        {
-
-                        }
-                        if (sm != null)
-                            manuals.Add(sm.Id, sm);
-                    }
-                }
-            }
-        }
-
-        public static void CalculateFoundManuals()
-        {
-            Dictionary<int, StoredManual> manuals = new Dictionary<int, StoredManual>();
-            PopulateManuals(manuals);
-            ulong manualBits = 0UL;
-            List<StoredManual> manuallist = manuals.Values.ToList();
-            if (manuallist.Count > 0)
-            {
-                foreach (StoredManual sm in manuallist)
-                {
-                    ulong bit = 1UL << sm.Id;
-                    manualBits |= bit;
-                }
-            }
-            FoundManuals = manualBits;
-        }
 
         public static bool InformAboutSlowSounds
         {
@@ -1281,23 +1151,6 @@ namespace GnollHackX
             get
             {
                 return IsDesktop;
-            }
-        }
-
-        public static void InitFileDescriptors()
-        {
-#if DEBUG
-            int limitbefore = GnollHackService.GetFileDescriptorLimit(false);
-#endif
-            if (!GnollHackService.IncreaseFileDescriptorLimitToAtLeast(GHConstants.MinimumFileDescriptorLimit))
-                Debug.WriteLine("Failed to set file descriptor limits.");
-            else
-            {
-#if DEBUG
-                int limitafter = GnollHackService.GetFileDescriptorLimit(false);
-                int hardlimit = GnollHackService.GetFileDescriptorLimit(true);
-                Debug.WriteLine("File descriptor limit changed from " + limitbefore + " to " + limitafter + " (hard limit: " + hardlimit + ").");
-#endif
             }
         }
 
@@ -1484,57 +1337,6 @@ namespace GnollHackX
         public static bool OperatingSystemKillsAppsOnBackground
         {
             get { return !IsDesktop; }
-        }
-
-        private static int _resourceWarningPending = 0;
-
-        /* Any thread; the notice stays pending until a page can show it */
-        public static void ShowResourceWarningNotice()
-        {
-            Interlocked.Exchange(ref _resourceWarningPending, 1);
-            TryShowPendingResourceWarning();
-        }
-
-        /* Any thread. Shows a pending notice on the main page, or on the game page outside a game or at a heavy
-           diagnostics spot, while that page is on top. */
-        public static void TryShowPendingResourceWarning(bool atGoodSpot = false)
-        {
-            if (Interlocked.CompareExchange(ref _resourceWarningPending, 0, 0) == 0)
-                return;
-            try
-            {
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    try
-                    {
-                        if (Interlocked.CompareExchange(ref _resourceWarningPending, 0, 0) == 0)
-                            return;
-                        Page topPage = PageFromTopOfModalNavigationStack();
-                        GamePage gamePage = CurrentGamePage;
-                        MainPage mainPage = CurrentMainPage;
-                        bool shown = false;
-                        if (gamePage != null)
-                        {
-                            if (ReferenceEquals(topPage, gamePage) && (atGoodSpot || !IsInGameForDiagnostics))
-                                shown = gamePage.ShowResourceWarningPopup();
-                        }
-                        else if (topPage == null && mainPage != null)
-                        {
-                            shown = mainPage.ShowResourceWarningPopup();
-                        }
-                        if (shown)
-                            Interlocked.Exchange(ref _resourceWarningPending, 0);
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine(ex);
-                    }
-                });
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex);
-            }
         }
 
         public static void OnFocus()
@@ -3117,34 +2919,6 @@ namespace GnollHackX
 
             return status;
 #endif
-        }
-
-        public static async Task<bool> CreateCrashReport(Page page)
-        {
-            await CheckAndRequestWritePermission(page);
-            await CheckAndRequestReadPermission(page);
-            string archive_file = "";
-            try
-            {
-                archive_file = await Task.Run(() => AppUtils.CreateGameZipArchive());
-            }
-            catch (Exception ex)
-            {
-                await DisplayMessageBox(page, "Archive Creation Failure", "GnollHack failed to create a crash report archive: " + ex.Message, "OK");
-                return false;
-            }
-            try
-            {
-                if (archive_file != "")
-                    return await ShareFile(page, archive_file, "GnollHack Crash Report");
-                else
-                    return false;
-            }
-            catch (Exception ex)
-            {
-                await DisplayMessageBox(page, "Share File Failure", "GnollHack failed to share a crash report archive: " + ex.Message, "OK");
-                return false;
-            }
         }
 
         static Dictionary<ulong, ulong> _soundSourceIdDictionary = new Dictionary<ulong, ulong>();

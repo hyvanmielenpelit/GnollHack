@@ -250,7 +250,7 @@ namespace GnollHackX
                         var now = DateTime.Now;
                         File.AppendAllText(logfullpath, now.ToString("yyyy-MM-dd HH:mm:ss zzz") + ": "
                             + loggedText
-                            + " [" + GetPortVersionString() + "]"
+                            + " [" + AppUtils.GetPortVersionString() + "]"
                             + Environment.NewLine);
                     }
                 }
@@ -258,6 +258,23 @@ namespace GnollHackX
             catch (Exception ex)
             {
                 Debug.WriteLine(ex.Message);
+            }
+        }
+
+        public static void InitFileDescriptors()
+        {
+#if DEBUG
+            int limitbefore = GnollHackService.GetFileDescriptorLimit(false);
+#endif
+            if (!GnollHackService.IncreaseFileDescriptorLimitToAtLeast(GHConstants.MinimumFileDescriptorLimit))
+                Debug.WriteLine("Failed to set file descriptor limits.");
+            else
+            {
+#if DEBUG
+                int limitafter = GnollHackService.GetFileDescriptorLimit(false);
+                int hardlimit = GnollHackService.GetFileDescriptorLimit(true);
+                Debug.WriteLine("File descriptor limit changed from " + limitbefore + " to " + limitafter + " (hard limit: " + hardlimit + ").");
+#endif
             }
         }
     }

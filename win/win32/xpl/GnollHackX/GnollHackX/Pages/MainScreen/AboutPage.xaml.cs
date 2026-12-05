@@ -427,7 +427,7 @@ namespace GnollHackX.Pages.MainScreen
                 _creatingCrashReport = true;
                 try
                 {
-                    await GHApp.CreateCrashReport(this);
+                    await AppUtils.CreateCrashReport(this);
                 }
                 finally
                 {

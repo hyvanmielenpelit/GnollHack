@@ -3,10 +3,12 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Threading.Tasks;
 #if GNH_MAUI
 using GnollHackM;
 #else
 using Xamarin.Essentials;
+using Xamarin.Forms;
 #endif
 
 namespace GnollHackX
@@ -710,6 +712,71 @@ namespace GnollHackX
                 {
                     Debug.WriteLine(ex.Message);
                 }
+            }
+        }
+
+        public static void SetWindowFocus()
+        {
+#if WINDOWS
+            if (Microsoft.Maui.Controls.Application.Current?.Windows?.Count > 0)
+            {
+                GHApp.WindowFocused = WindowFocusHelper.IsAppWindowFocused(Microsoft.Maui.Controls.Application.Current?.Windows[0]);
+            }
+#endif
+        }
+
+        public static string GetPortVersionString()
+        {
+            string str;
+#if GNH_MAUI
+            Version ver = AppInfo.Current.Version;
+            str = (ver?.Major.ToString() ?? "?") + "." + (ver?.Minor.ToString() ?? "?");
+#else
+            str = VersionTracking.CurrentVersion;
+#endif
+            return str != null ? str : "?";
+        }
+
+        public static string GetPortBuildString()
+        {
+            string str;
+#if GNH_MAUI
+#if WINDOWS
+            str = AppInfo.Current.Version.Build.ToString();
+#else
+            str = AppInfo.Current.BuildString;
+#endif
+#else
+            str = VersionTracking.CurrentBuild;
+#endif
+            return str != null ? str : "?";
+        }
+
+        public static async Task<bool> CreateCrashReport(Page page)
+        {
+            await GHApp.CheckAndRequestWritePermission(page);
+            await GHApp.CheckAndRequestReadPermission(page);
+            string archive_file = "";
+            try
+            {
+                archive_file = await Task.Run(() => AppUtils.CreateGameZipArchive());
+            }
+            catch (Exception ex)
+            {
+                await GHApp.DisplayMessageBox(page, "Archive Creation Failure", "GnollHack failed to create a crash report archive: " + ex.Message, "OK");
+                return false;
+            }
+            try
+            {
+                if (archive_file != "")
+                    return await GHApp.ShareFile(page, archive_file, "GnollHack Crash Report");
+                else
+                    return false;
+            }
+            catch (Exception ex)
+            {
+                await GHApp.DisplayMessageBox(page, "Share File Failure", "GnollHack failed to share a crash report archive: " + ex.Message, "OK");
+                return false;
             }
         }
     }

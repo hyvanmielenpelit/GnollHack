@@ -181,8 +181,8 @@ namespace GnollHackX.Performance
             fp[GHEnvironmentFingerprint.MetaCapturedUtcKey] = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
 
             AddIfMissing(fp, GHPerformanceSuiteLogic.CodeAssemblyMvidKey, ReadAssemblyMvid);
-            AddIfMissing(fp, "code.portVersion", () => GHApp.GetPortVersionString());
-            AddIfMissing(fp, "code.portBuild", () => GHApp.GetPortBuildString());
+            AddIfMissing(fp, "code.portVersion", () => AppUtils.GetPortVersionString());
+            AddIfMissing(fp, "code.portBuild", () => AppUtils.GetPortBuildString());
             AddIfMissing(fp, "code.renderSubscription", () => GHApp.RenderSubscriptionName);
 #if ANDROID || IOS
             AddIfMissing(fp, "code.mapSurface", () =>

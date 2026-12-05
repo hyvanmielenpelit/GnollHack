@@ -293,8 +293,8 @@ namespace GnollHackX.Pages.MainScreen
                 GPUWindowsSettingRowDefinition.Height = 0;
             }
 
-            PortVersionLabel.Text = GHApp.GetPortVersionString();
-            PortBuildLabel.Text = GHApp.GetPortBuildString();
+            PortVersionLabel.Text = AppUtils.GetPortVersionString();
+            PortBuildLabel.Text = AppUtils.GetPortBuildString();
 #if GNH_AVALONIA
             PortVersionTitleLabel.Text = GHApp.PlatformDisplayName + " Version:";
             PortBuildTitleLabel.Text = GHApp.PlatformDisplayName + " Build:";

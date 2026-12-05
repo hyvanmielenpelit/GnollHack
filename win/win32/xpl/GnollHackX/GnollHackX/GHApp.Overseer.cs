@@ -57,8 +57,8 @@ namespace GnollHackX
             data.StringData["GHVersion"] = GHApp.GHVersionString;
             data.StringData["GHVersionId"] = GHApp.GHVersionId;
             data.StringData["GHConfiguration"] = GHApp.GHDebug ? "Debug" : "Release";
-            data.StringData["PortVersion"] = GHApp.GetPortVersionString();
-            data.StringData["PortBuild"] = GHApp.GetPortBuildString();
+            data.StringData["PortVersion"] = AppUtils.GetPortVersionString();
+            data.StringData["PortBuild"] = AppUtils.GetPortBuildString();
             data.StringData["PortConfiguration"] = GHApp.IsDebug ? "Debug" : "Release";
             data.StringData["PackagingModel"] = GHApp.IsPackaged ? "Packaged" : "Unpackaged";
             data.StringData["Culture"] = System.Globalization.CultureInfo.CurrentCulture?.EnglishName ?? "";

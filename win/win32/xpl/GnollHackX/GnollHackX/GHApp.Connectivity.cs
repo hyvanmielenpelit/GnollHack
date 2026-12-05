@@ -538,8 +538,8 @@ namespace GnollHackX
                                     + "\tplatform=" + DeviceInfo.Platform.ToString()?.ToLower()
                                     + "\tplatformversion=" + DeviceInfo.VersionString?.ToLower()
                                     + "\tport=" + GHConstants.PortName?.ToLower()
-                                    + "\tportversion=" + GetPortVersionString()?.ToLower()
-                                    + "\tportbuild=" + GetPortBuildString()?.ToLower()
+                                    + "\tportversion=" + AppUtils.GetPortVersionString()?.ToLower()
+                                    + "\tportbuild=" + AppUtils.GetPortBuildString()?.ToLower()
                                     + "\tportseclvl=" + GetPortSecurityLevel()
                                     + "\tstore=" + GetStoreString()
                                     + Environment.NewLine;
@@ -1508,19 +1508,19 @@ namespace GnollHackX
                         multicontent.Add(contentE3);
                         Debug.WriteLine("Port: " + GHConstants.PortName);
 
-                        StringContent contentE4 = new StringContent(GetPortVersionString(), Encoding.UTF8, "text/plain");
+                        StringContent contentE4 = new StringContent(AppUtils.GetPortVersionString(), Encoding.UTF8, "text/plain");
                         ContentDispositionHeaderValue cdhve4 = new ContentDispositionHeaderValue("form-data");
                         cdhve4.Name = "PortVersion";
                         contentE4.Headers.ContentDisposition = cdhve4;
                         multicontent.Add(contentE4);
-                        Debug.WriteLine("PortVersion: " + GetPortVersionString());
+                        Debug.WriteLine("PortVersion: " + AppUtils.GetPortVersionString());
 
-                        StringContent contentE5 = new StringContent(GetPortBuildString(), Encoding.UTF8, "text/plain");
+                        StringContent contentE5 = new StringContent(AppUtils.GetPortBuildString(), Encoding.UTF8, "text/plain");
                         ContentDispositionHeaderValue cdhve5 = new ContentDispositionHeaderValue("form-data");
                         cdhve5.Name = "PortBuild";
                         contentE5.Headers.ContentDisposition = cdhve5;
                         multicontent.Add(contentE5);
-                        Debug.WriteLine("PortBuild: " + GetPortBuildString());
+                        Debug.WriteLine("PortBuild: " + AppUtils.GetPortBuildString());
 
                         StringContent contentE6 = new StringContent(GHApp.GHVersionNumber.ToString(), Encoding.UTF8, "text/plain");
                         ContentDispositionHeaderValue cdhve6 = new ContentDispositionHeaderValue("form-data");
@@ -1804,19 +1804,19 @@ namespace GnollHackX
                             multicontent.Add(contentE3);
                             Debug.WriteLine("Port: " + GHConstants.PortName);
 
-                            StringContent contentE4 = new StringContent(GetPortVersionString(), Encoding.UTF8, "text/plain");
+                            StringContent contentE4 = new StringContent(AppUtils.GetPortVersionString(), Encoding.UTF8, "text/plain");
                             ContentDispositionHeaderValue cdhve4 = new ContentDispositionHeaderValue("form-data");
                             cdhve4.Name = "PortVersion";
                             contentE4.Headers.ContentDisposition = cdhve4;
                             multicontent.Add(contentE4);
-                            Debug.WriteLine("PortVersion: " + GetPortVersionString());
+                            Debug.WriteLine("PortVersion: " + AppUtils.GetPortVersionString());
 
-                            StringContent contentE5 = new StringContent(GetPortBuildString(), Encoding.UTF8, "text/plain");
+                            StringContent contentE5 = new StringContent(AppUtils.GetPortBuildString(), Encoding.UTF8, "text/plain");
                             ContentDispositionHeaderValue cdhve5 = new ContentDispositionHeaderValue("form-data");
                             cdhve5.Name = "PortBuild";
                             contentE5.Headers.ContentDisposition = cdhve5;
                             multicontent.Add(contentE5);
-                            Debug.WriteLine("PortBuild: " + GetPortBuildString());
+                            Debug.WriteLine("PortBuild: " + AppUtils.GetPortBuildString());
 
                             StringContent contentE6 = new StringContent(GHApp.GHVersionNumber.ToString(), Encoding.UTF8, "text/plain");
                             ContentDispositionHeaderValue cdhve6 = new ContentDispositionHeaderValue("form-data");
@@ -2047,7 +2047,7 @@ namespace GnollHackX
             if (PostingXlogEntries && !string.IsNullOrWhiteSpace(username) && XlogUserNameVerified)
                 message = message + (isCustomXlogServerLink ? " {" : " [") + username + (isCustomXlogServerLink ? "}" : "]");
 
-            string portver = GetPortVersionString();
+            string portver = AppUtils.GetPortVersionString();
             DevicePlatform platform = DeviceInfo.Platform;
             string platstr = platform.ToString();
             if (platstr == null)
@@ -2108,7 +2108,7 @@ namespace GnollHackX
             if (info_str == null)
                 info_str = "";
 
-            string ver = GHApp.GHVersionString + " / " + GetPortVersionString() + " / " + GetPortBuildString();
+            string ver = GHApp.GHVersionString + " / " + AppUtils.GetPortVersionString() + " / " + AppUtils.GetPortBuildString();
             string manufacturer = DeviceInfo.Manufacturer;
             if (manufacturer.Length > 0)
                 manufacturer = manufacturer.Substring(0, 1).ToUpper() + manufacturer.Substring(1);

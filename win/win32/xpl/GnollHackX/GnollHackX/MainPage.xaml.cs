@@ -977,7 +977,7 @@ namespace GnollHackX
                                       true, GHConstants.SentryGnollHackGeneralCategoryName);
                 _firsttime = false;
                 await _startUpBitmapsTask;
-                GHApp.SetWindowFocus();
+                AppUtils.SetWindowFocus();
                 GnollHackLabel.Text = "GnollHack";
                 FinishedLogoFadeIn = true;
                 StartLogoImage.Opacity = 0.0; /* To make sure */
@@ -1048,7 +1048,7 @@ namespace GnollHackX
                 GHApp.DebugWriteProfilingStopwatchTimeAndRestart("MainPage First Time");
                 GHApp.InitializeConnectivity();
                 GHApp.InitializeBattery();
-                GHApp.SetWindowFocus();
+                AppUtils.SetWindowFocus();
 
                 if (GHApp.IsAndroid && !GHApp.UsePlatformRenderLoop && GHApp.PlatformService != null)
                 {

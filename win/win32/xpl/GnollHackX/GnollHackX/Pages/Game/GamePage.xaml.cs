@@ -25743,7 +25743,7 @@ namespace GnollHackX.Pages.Game
 
                 if (answer)
                 {
-                    await GHApp.CreateCrashReport(this);
+                    await AppUtils.CreateCrashReport(this);
                 }
                 _mainPage.EnqueuePost(new GHPost(0, false, (int)diagnostic_data_types.DIAGNOSTIC_DATA_PANIC, 0, text, null, answer));
             }
@@ -25804,7 +25804,7 @@ namespace GnollHackX.Pages.Game
                 answer = await GHApp.DisplayMessageBox(this, introDisplayed ? "Send Crash Report?" : "Crash Detected", (!introDisplayed ? intro : "")+ "Do you want to create a crash report? This will create a zip archive of the files in your game directory and ask it to be shared further.", "Yes", "No");
                 if (answer)
                 {
-                    await GHApp.CreateCrashReport(this);
+                    await AppUtils.CreateCrashReport(this);
                 }
             }
 
