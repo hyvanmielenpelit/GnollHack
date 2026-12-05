@@ -59,9 +59,7 @@ public static class MauiProgram
 #if LINUX
         GHCefEngine.Decide();
 #endif
-        GHAvaloniaControlTheming.Register();
-        GHAvaloniaPickerTheming.Register();
-        GHAvaloniaAlignment.Register();
+        GHAvaloniaHandlerMappings.Register();
         GHAvaloniaWebView.Register();
         GHAvaloniaSteamKeyboard.Register();
         GHAvaloniaGamepadScroll.Register();

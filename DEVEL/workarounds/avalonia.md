@@ -293,7 +293,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-11-06
-- Code: `win/win32/xpl/GnollHackM/Platforms/Avalonia/GHAvaloniaControlTheming.cs` (`GHAvaloniaControlTheming.MapButtonDisabledBackground`)
+- Code: `win/win32/xpl/GnollHackM/Platforms/Avalonia/GHAvaloniaHandlerMappings.cs` (`GHAvaloniaHandlerMappings.MapButtonDisabledBackground`)
 - Remove when: ACM sets `ButtonBackgroundDisabled` from the button's background in a release GnollHack uses, and Verify removal passes.
 
 **Symptom.** A disabled transparent button, such as the one inside every
@@ -308,7 +308,7 @@ the dark theme and 20 % black in the light theme) instead of the button's backgr
 **Workaround.** An appended mapping sets the `ButtonBackgroundDisabled` resource from the
 button's background, as MAUI's WinUI handler shows it.
 
-**Verify removal.** Remove the mapping in `GHAvaloniaControlTheming.Register`. Build the
+**Verify removal.** Remove the button mapping in `GHAvaloniaHandlerMappings.Register`. Build the
 Avalonia flavor and run it in the dark theme (the Steam Deck, or Windows in dark mode);
 disabled buttons, including the main menu's upper buttons after pressing Exit, must look
 as on WinUI.
