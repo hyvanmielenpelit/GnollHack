@@ -1245,9 +1245,9 @@ namespace GnollHackX.Pages.Game
             else if (layer_idx == (int)layer_types.LAYER_ENVIRONMENT)
             {
                 if ((currentLayerInfo.layer_flags & (ulong)LayerFlags.LFLAGS_ENV_QUARTER_STRENGTH) != 0)
-                    opaqueness = 0.25f;
+                    opaqueness = 0.45f;
                 else if ((currentLayerInfo.layer_flags & (ulong)LayerFlags.LFLAGS_ENV_HALF_STRENGTH) != 0)
-                    opaqueness = 0.5f;
+                    opaqueness = 0.65f;
             }
 
             bool targetingTinted = false;
