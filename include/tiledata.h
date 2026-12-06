@@ -90,6 +90,7 @@ enum game_cursor_types
 #define CURSOR_FLAGS_NONE               0x00
 #define CURSOR_FLAGS_FORCE_PAINT        0x01 /* flags.force_paint_at_cursor */
 #define CURSOR_FLAGS_TARGETING_AREA     0x02 /* getpos() is aiming an area of effect */
+#define CURSOR_FLAGS_HOVER_ENABLED      0x04 /* getpos() accepts cursor moves from a hovering pointer */
 
 struct game_cursor_definition {
     const char* name;

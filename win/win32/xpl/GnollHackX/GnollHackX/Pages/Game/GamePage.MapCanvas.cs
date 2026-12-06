@@ -878,42 +878,47 @@ namespace GnollHackX.Pages.Game
         private int _uiLocalMapCursorX = -1;
         private int _uiLocalMapCursorY = -1;
 
+        /* UI thread: refreshes the _uiLocal* copies of the rectangles the paint thread publishes; keeps the previous copies when the lock is busy */
+        private void CopyUIRectsToLocal()
+        {
+            bool lockTaken = false;
+            //lock (_uiRectLock)
+            try
+            {
+                Monitor.TryEnter(_uiRectLock, ref lockTaken);
+                if (lockTaken)
+                {
+                    _uiLocalStatusBarRect = _uiStatusBarRect;
+                    _uiLocalHealthRect = _uiHealthRect;
+                    _uiLocalManaRect = _uiManaRect;
+                    _uiLocalSkillRect = _uiSkillRect;
+                    _uiLocalPoleRect = _uiPoleRect;
+                    _uiLocalPrevWepRect = _uiPrevWepRect;
+                    _uiLocalMonsterRect = _uiMonsterRect;
+                    _uiLocalEffectsRect = _uiEffectsRect;
+                    _uiLocalYouRect = _uiYouRect;
+                    _uiLocalDashboardPanelToggleRect = _uiDashboardPanelToggleRect;
+                    _uiLocalDashboardLogToggleRect = _uiDashboardLogToggleRect;
+                    _uiLocalLeftButtonsDeadZoneRect = _uiLeftButtonsDeadZoneRect;
+                    _uiLocalContextFullColumnsDeadZoneRect = _uiContextFullColumnsDeadZoneRect;
+                    _uiLocalContextPartialColumnDeadZoneRect = _uiContextPartialColumnDeadZoneRect;
+                    _uiLocalMapCursorX = _uiMapCursorX;
+                    _uiLocalMapCursorY = _uiMapCursorY;
+                }
+            }
+            finally
+            {
+                if (lockTaken)
+                    Monitor.Exit(_uiRectLock);
+            }
+        }
+
         private void canvasView_Touch_MainPage(object sender, SKTouchEventArgs e)
         {
             GHGame curGame = GHApp.CurrentGHGame;
             if (curGame != null)
             {
-                bool lockTaken = false;
-                //lock (_uiRectLock)
-                try
-                {
-                    Monitor.TryEnter(_uiRectLock, ref lockTaken);
-                    if (lockTaken)
-                    {
-                        _uiLocalStatusBarRect = _uiStatusBarRect;
-                        _uiLocalHealthRect = _uiHealthRect;
-                        _uiLocalManaRect = _uiManaRect;
-                        _uiLocalSkillRect = _uiSkillRect;
-                        _uiLocalPoleRect = _uiPoleRect;
-                        _uiLocalPrevWepRect = _uiPrevWepRect;
-                        _uiLocalMonsterRect = _uiMonsterRect;
-                        _uiLocalEffectsRect = _uiEffectsRect;
-                        _uiLocalYouRect = _uiYouRect;
-                        _uiLocalDashboardPanelToggleRect = _uiDashboardPanelToggleRect;
-                        _uiLocalDashboardLogToggleRect = _uiDashboardLogToggleRect;
-                        _uiLocalLeftButtonsDeadZoneRect = _uiLeftButtonsDeadZoneRect;
-                        _uiLocalContextFullColumnsDeadZoneRect = _uiContextFullColumnsDeadZoneRect;
-                        _uiLocalContextPartialColumnDeadZoneRect = _uiContextPartialColumnDeadZoneRect;
-                        _uiLocalMapCursorX = _uiMapCursorX;
-                        _uiLocalMapCursorY = _uiMapCursorY;
-                    }
-                }
-                finally
-                {
-                    if (lockTaken)
-                        Monitor.Exit(_uiRectLock);
-                }
-                lockTaken = false;
+                CopyUIRectsToLocal();
 
                 switch (e?.ActionType)
                 {
@@ -1737,16 +1742,41 @@ namespace GnollHackX.Pages.Game
         private readonly object _canvasPointerLock = new object();
         private bool _isCanvasHovering = false;
         private SKPoint _canvasHoverLocation = new SKPoint();
-        private bool _canvasHoverIsMouse = false;
+        private bool _canvasHoverInContact = false;
+        private bool _canvasHoverOverMapUI = false;
+
+        /* UI thread: whether a point is on the map canvas's own UI or its dead zones, as a press there would be; mirrors the press tests in canvasView_Touch_MainPage */
+        private bool IsPointWithinMapUIElement(SKPoint p)
+        {
+            if (ForceAllMessages || ShowExtendedStatusBar)
+                return true;
+            CopyUIRectsToLocal();
+            if (_uiLocalDashboardPanelToggleRect.Contains(p) || _uiLocalDashboardLogToggleRect.Contains(p)
+                || _uiLocalSkillRect.Contains(p) || _uiLocalPoleRect.Contains(p) || _uiLocalPrevWepRect.Contains(p)
+                || _uiLocalMonsterRect.Contains(p) || _uiLocalEffectsRect.Contains(p)
+                || _uiLocalHealthRect.Contains(p) || _uiLocalManaRect.Contains(p) || _uiLocalStatusBarRect.Contains(p))
+                return true;
+            if (PointWithinContextMenuButton(p) != 0)
+                return true;
+            if (ShowDirections || ShowNumberPad)
+                return false;
+            if (ShowPets && PetRectContains(p) != 0)
+                return true;
+            return _uiLocalLeftButtonsDeadZoneRect.Contains(p)
+                || _uiLocalContextFullColumnsDeadZoneRect.Contains(p)
+                || _uiLocalContextPartialColumnDeadZoneRect.Contains(p);
+        }
 #endif
 
         private void canvasView_MousePointer(object sender, SKTouchEventArgs e)
         {
 #if WINDOWS || GNH_AVALONIA
+            bool overMapUI = (e.ActionType == SKTouchAction.Entered || e.ActionType == SKTouchAction.Moved) && IsPointWithinMapUIElement(e.Location);
             lock (_canvasPointerLock)
             {
                 _canvasHoverLocation = e.Location;
-                _canvasHoverIsMouse = e.DeviceType == SKTouchDeviceType.Mouse;
+                _canvasHoverInContact = e.InContact;
+                _canvasHoverOverMapUI = overMapUI;
                 switch (e.ActionType)
                 {
                     case SKTouchAction.Entered:

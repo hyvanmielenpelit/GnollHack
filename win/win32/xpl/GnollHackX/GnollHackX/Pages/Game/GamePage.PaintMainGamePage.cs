@@ -89,9 +89,11 @@ namespace GnollHackX.Pages.Game
         private readonly List<SKRect> _localContextMenuRects = new List<SKRect>(10);
         private bool _localIsPointerHovering = false;
         private SKPoint _localPointerHoverLocation = new SKPoint();
-        /* Paint-thread state for an area of effect being aimed */
-        private bool _localPointerHoverIsMouse = false;
+        /* Paint-thread state for a getpos() cursor that follows a hovering pointer */
+        private bool _localPointerHoverInContact = false;
+        private bool _localPointerHoverOverMapUI = false;
         private bool _localTargetingArea = false;
+        private bool _localHoverEnabled = false;
         private SKPoint _lastHoverPoint = new SKPoint();
         private int _lastHoverSquare = -1;
 
@@ -474,12 +476,13 @@ namespace GnollHackX.Pages.Game
             int mapCursorX, mapCursorY;
             game_cursor_types cursorType;
             bool targetingArea;
+            bool hoverEnabled;
             bool force_paint_at_cursor,show_cursor_on_u;
             MapData[,] mapBuffer;
             ObjectData[,] objectBuffer;
             ObjectDataItem uBall, uChain;
             if (curGame.GetMapDataBuffer(out mapBuffer, out objectBuffer, out uBall, out uChain, out u_x, out u_y, out condition_bits, out status_bits, ref _local_u_buff_bits,
-                out mapCursorX, out mapCursorY, out cursorType, out force_paint_at_cursor, out show_cursor_on_u, out targetingArea))
+                out mapCursorX, out mapCursorY, out cursorType, out force_paint_at_cursor, out show_cursor_on_u, out targetingArea, out hoverEnabled))
             {
                 _mapData = mapBuffer;
                 _objectData = objectBuffer;
@@ -493,6 +496,7 @@ namespace GnollHackX.Pages.Game
                 _localMapCursorY = mapCursorY;
                 CursorType = cursorType;
                 _localTargetingArea = targetingArea;
+                _localHoverEnabled = hoverEnabled;
                 _force_paint_at_cursor = force_paint_at_cursor;
                 _show_cursor_on_u = show_cursor_on_u;
                 lockTaken = false;
@@ -691,7 +695,8 @@ namespace GnollHackX.Pages.Game
                 {
                     _localIsPointerHovering = _isCanvasHovering;
                     _localPointerHoverLocation = _canvasHoverLocation;
-                    _localPointerHoverIsMouse = _canvasHoverIsMouse;
+                    _localPointerHoverInContact = _canvasHoverInContact;
+                    _localPointerHoverOverMapUI = _canvasHoverOverMapUI;
                 }
             }
             finally
@@ -831,18 +836,18 @@ namespace GnollHackX.Pages.Game
                 bool targetingAreaShown = _localTargetingArea && IsGetPosCursor();
                 int targetingPulseStep = UIUtils.GetTargetingPulseStep(Environment.TickCount);
                 int hoverSquare = hasMapHoverLocation ? mapHoverY * GHConstants.MapCols + mapHoverX : -1;
-                if (targetingAreaShown && curGame != null && !PlayingReplay)
+                if ((_localHoverEnabled || _localTargetingArea) && IsGetPosCursor() && curGame != null && !PlayingReplay)
                 {
-                    /* A mouse pointer moving onto another map square moves the getpos() cursor there; a map panning under a resting pointer does not */
+                    /* A pointer hovering, not in contact, onto another map square moves the getpos() cursor there; a map panning under a resting pointer does not; nor does one over the map's own UI */
                     if (hoverSquare >= 0 && hoverSquare != _lastHoverSquare
                         && _localPointerHoverLocation != _lastHoverPoint
-                        && _localPointerHoverIsMouse && GHApp.HoverInGetPosition)
+                        && !_localPointerHoverInContact && !_localPointerHoverOverMapUI && GHApp.HoverInGetPosition)
                     {
                         curGame.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.Location, mapHoverX, mapHoverY, (int)NhGetPosMods.ClickMoveCursor));
                     }
                 }
                 _lastHoverPoint = _localPointerHoverLocation;
-                _lastHoverSquare = hoverSquare;
+                _lastHoverSquare = _localPointerHoverOverMapUI ? -1 : hoverSquare;
 
                 float tx = 0, ty = 0;
                 float startx = 0, starty = 0;

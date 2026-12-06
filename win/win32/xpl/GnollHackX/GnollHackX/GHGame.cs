@@ -164,6 +164,11 @@ namespace GnollHackX
         /* True while getpos() aims an area of effect; set and cleared on the engine thread */
         public bool IsTargetingAreaActive { get { return Interlocked.CompareExchange(ref _targetingAreaActive, 0, 0) != 0; } }
 
+        private int _hoverEnabledActive = 0;
+
+        /* True while getpos() accepts cursor moves from a hovering pointer; set and cleared on the engine thread */
+        public bool IsHoverEnabledActive { get { return Interlocked.CompareExchange(ref _hoverEnabledActive, 0, 0) != 0; } }
+
         private int _lastWindowHandle = 0;
         private GHWindow[] _ghWindows = new GHWindow[GHConstants.MaxGHWindows];
 
@@ -1029,6 +1034,7 @@ namespace GnollHackX
         private bool _force_paint_at_cursor;
         private bool _show_cursor_on_u;
         private bool _targetingAreaInBuffer;
+        private bool _hoverEnabledInBuffer;
 
         private int _ux = 0;
         private int _uy = 0;
@@ -1090,7 +1096,7 @@ namespace GnollHackX
         public long MapDataGeneration { get { return Interlocked.Read(ref _mapDataGeneration); } }
 
         public bool GetMapDataBuffer(out MapData[,] mapBuffer, out ObjectData[,] objectBuffer, out ObjectDataItem uBall, out ObjectDataItem uChain, out int ux, out int uy, out ulong u_condition_bits, out ulong u_status_bits, ref ulong[] u_buff_bits,
-            out int cursx, out int cursy, out game_cursor_types cursorType, out bool force_paint_at_cursor, out bool show_cursor_on_u, out bool targetingArea)
+            out int cursx, out int cursy, out game_cursor_types cursorType, out bool force_paint_at_cursor, out bool show_cursor_on_u, out bool targetingArea, out bool hoverEnabled)
         {
             bool lockTaken = false;
             //lock(_mapDataBufferLock)
@@ -1123,6 +1129,7 @@ namespace GnollHackX
                         force_paint_at_cursor = _force_paint_at_cursor;
                         show_cursor_on_u = _show_cursor_on_u;
                         targetingArea = _targetingAreaInBuffer;
+                        hoverEnabled = _hoverEnabledInBuffer;
 
                         _mapDataCurrentIs2 = !_mapDataCurrentIs2;
                         _mapDataCurrent = _mapDataCurrentIs2 ? _mapDataBuffer2 : _mapDataBuffer1;
@@ -1147,6 +1154,7 @@ namespace GnollHackX
                         force_paint_at_cursor = false;
                         show_cursor_on_u = false;
                         targetingArea = false;
+                        hoverEnabled = false;
                         return false;
                     }
                 }
@@ -1166,6 +1174,7 @@ namespace GnollHackX
                     force_paint_at_cursor = false;
                     show_cursor_on_u = false;
                     targetingArea = false;
+                    hoverEnabled = false;
                     return false;
                 }
             }
@@ -1499,8 +1508,8 @@ namespace GnollHackX
                     if (_touchLocSet)
                     {
                         _touchLocSet = false;
-                        /* A hover belongs to the getpos() that aims an area; one that outlived it is dropped, as the main command loop would take it for a click */
-                        if (_touchLocMod == (int)NhGetPosMods.ClickMoveCursor && !IsTargetingAreaActive)
+                        /* A cursor move belongs to a getpos() that accepts one; one that outlived it is dropped, as the main command loop would take it for a click */
+                        if (_touchLocMod == (int)NhGetPosMods.ClickMoveCursor && !IsHoverEnabledActive && !IsTargetingAreaActive)
                             continue;
                         x = _touchLocX;
                         y = _touchLocY;
@@ -3496,15 +3505,18 @@ namespace GnollHackX
         public void UpdateCursor(int style, int cursor_flags, int show_on_u)
         {
             bool targetingArea = (cursor_flags & (int)cursor_flag_types.CURSOR_FLAGS_TARGETING_AREA) != 0;
+            bool hoverEnabled = (cursor_flags & (int)cursor_flag_types.CURSOR_FLAGS_HOVER_ENABLED) != 0;
             lock (_mapDataBufferLock)
             {
                 _cursorType = (game_cursor_types)style;
                 _force_paint_at_cursor = (cursor_flags & (int)cursor_flag_types.CURSOR_FLAGS_FORCE_PAINT) != 0;
                 _show_cursor_on_u = (show_on_u != 0);
                 _targetingAreaInBuffer = targetingArea;
+                _hoverEnabledInBuffer = hoverEnabled;
             }
             Interlocked.Exchange(ref _cursorTypeNow, style);
             Interlocked.Exchange(ref _targetingAreaActive, targetingArea ? 1 : 0);
+            Interlocked.Exchange(ref _hoverEnabledActive, hoverEnabled ? 1 : 0);
         }
 
         public int ClientCallback_PlayImmediateSound(int ghsound, string eventPath, int bankid, double eventVolume, double soundVolume, string[] parameterNames, float[] parameterValues, int arraysize, int sound_type, int play_group, uint dialogue_mid, uint play_flags)

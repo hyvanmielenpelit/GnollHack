@@ -610,6 +610,7 @@ namespace GnollHackX
         CURSOR_FLAGS_NONE = 0x00,
         CURSOR_FLAGS_FORCE_PAINT = 0x01,
         CURSOR_FLAGS_TARGETING_AREA = 0x02, /* getpos() is aiming an area of effect */
+        CURSOR_FLAGS_HOVER_ENABLED = 0x04, /* getpos() accepts cursor moves from a hovering pointer */
     }
 
     public enum hit_tile_types

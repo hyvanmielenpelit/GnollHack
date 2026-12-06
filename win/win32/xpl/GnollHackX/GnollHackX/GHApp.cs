@@ -1798,7 +1798,7 @@ namespace GnollHackX
 
         public static bool EmptyWishIsNothing { get { return Interlocked.CompareExchange(ref _emptyWishIsNothing, 0, 0) != 0; } set { Interlocked.Exchange(ref _emptyWishIsNothing, value ? 1 : 0); } }
         public static bool OkOnDoubleClick { get { return Interlocked.CompareExchange(ref _okOnDoubleClick, 0, 0) != 0; } set { Interlocked.Exchange(ref _okOnDoubleClick, value ? 1 : 0); } }
-        /* Area targeting: a hovering mouse moves the getpos() cursor; when off, a first click or tap aims and a second one on the cursor's square picks */
+        /* A hovering pointer moves the getpos() cursor; when off, aiming an area takes a first click or tap to aim and a second one on the cursor's square to pick */
         public static bool HoverInGetPosition { get { return Interlocked.CompareExchange(ref _hoverInGetPosition, 0, 0) != 0; } set { Interlocked.Exchange(ref _hoverInGetPosition, value ? 1 : 0); } }
         public static bool GetPositionArrows { get { return Interlocked.CompareExchange(ref _getPositionArrows, 0, 0) != 0; } set { Interlocked.Exchange(ref _getPositionArrows, value ? 1 : 0); } }
         public static bool MirroredCharacterClickAction { get { return Interlocked.CompareExchange(ref _characterClickAction, 0, 0) != 0; } set { Interlocked.Exchange(ref _characterClickAction, value ? 1 : 0); } }

@@ -809,6 +809,7 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
     flags.active_cursor_style = cursor_style;
     update_cursor(flags.active_cursor_style,
                   (flags.show_cursor_on_u ? CURSOR_FLAGS_FORCE_PAINT : CURSOR_FLAGS_NONE)
+                      | CURSOR_FLAGS_HOVER_ENABLED
                       | (getpos_area_shape != TARGETING_AREA_NONE ? CURSOR_FLAGS_TARGETING_AREA : CURSOR_FLAGS_NONE),
                   flags.show_cursor_on_u);
     create_context_menu(
