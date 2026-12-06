@@ -3032,6 +3032,7 @@ namespace GnollHackX.Pages.MainScreen
             await GHApp.PopModalPageAsync();
             GHApp.UpdateFreeDiskSpace();
             GHApp.UpdateUsedMemory();
+            GHApp.PublishGPUDiagnosticTags();
         }
 
         public bool HandleSpecialKeyPress(GHSpecialKey key, bool isCtrl, bool isMeta, bool isShift)

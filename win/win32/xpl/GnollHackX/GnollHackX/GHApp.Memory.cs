@@ -234,6 +234,54 @@ namespace GnollHackX
             }
         }
 
+#if GNH_MAUI && IOS
+        [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.dylib")]
+        private static extern UIntPtr os_proc_available_memory();
+#endif
+
+        /* Bytes the process can still allocate before iOS terminates it; -1 on other platforms or when unknown */
+        public static long GetProcessAvailableMemoryInBytes()
+        {
+#if GNH_MAUI && IOS
+            try
+            {
+                ulong available = os_proc_available_memory().ToUInt64();
+                return available > 0 ? (long)available : -1;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+#endif
+            return -1;
+        }
+
+        private static string FormatMegabytesOrNotAvailable(long bytes)
+        {
+            return bytes >= 0 ? (bytes / (1024L * 1024L)) + " MB" : "n/a";
+        }
+
+        /* Main thread, when the loading screen is told to hide and before the map canvas starts drawing */
+        public static void ReportGameStartMemory()
+        {
+            try
+            {
+                string mapSurface = GetMapSurfaceForDiagnostics();
+                MaybeWriteGHLog("Game start memory: used " + FormatMegabytesOrNotAvailable(GetUsedMemoryInBytes())
+                    + ", available " + FormatMegabytesOrNotAvailable(GetProcessAvailableMemoryInBytes())
+                    + ", tile sheets " + FormatMegabytesOrNotAvailable(TileSheetBytes)
+                    + ", map " + mapSurface
+                    + ", GPU cache " + GetGPUCacheLevelText(PrimaryGPUCacheLimit)
+                    + " (limit " + GetMapGPUCacheLimitText(mapSurface) + "), max texture " + GetMapGPUMaxTextureText(mapSurface),
+                    true, GHConstants.SentryGnollHackGeneralCategoryName);
+                PublishGPUDiagnosticTags();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+        }
+
         public static void LogMemory(string tag = "")
         {
             if (LowLevelLogging)

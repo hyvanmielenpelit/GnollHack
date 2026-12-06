@@ -325,6 +325,21 @@ After retrieval, extract and record the following for each event:
   refreshed every 5 s while Show Memory is on, otherwise at heavy diagnostics
   spots or by the settings page; it can be
   minutes old and is not commit, so it can differ from `private_bytes`.
+- **GPU cache and game-start memory (all platforms)**: tags `gpu.cache_level` (the stored Map GPU
+  Cache setting: `default`, `recommended` or a size), `gpu.cache_limit` (the limit the map canvas's
+  GPU context is given, computed from the settings with the Metal cap applied, so it is known before
+  the context exists; `skia default` when no size is set, `n/a` without a GPU map or under Avalonia)
+  and `gpu.max_texture` (backend and maximum texture side for the map's backend, such as `GL 8192`,
+  once a GPU context of that backend has drawn in this process; `unknown` before that, as in a crash
+  in the first map frame of the first game, when the same device model's other events give it).
+  They are set when the loading screen hides, at every heavy diagnostics spot and when the settings
+  page closes. A `Game start memory: ...` breadcrumb in
+  the `GnollHack Information` category is written when the loading screen hides, before the map
+  draws: used memory (the iOS footprint, elsewhere the working set), on iOS the memory still
+  available to the process before termination (`n/a` elsewhere), the decoded tile-sheet bytes, the
+  map surface, and the same GPU values. Skia uploads a raster image whole when its bytes are below
+  half the cache limit (WA-SKIASHARP-0005), so a limit of 384 MB or more with tile sheets of about
+  190 MB each points at whole-sheet textures.
 - **Diagnostics spots**: while a game runs in the foreground, a diagnostic
   timer only marks its job due (`GHDiagnosticsScheduler`). Heavy spots run
   every due job: a level change, a game-menu close, the loading-screen hide at

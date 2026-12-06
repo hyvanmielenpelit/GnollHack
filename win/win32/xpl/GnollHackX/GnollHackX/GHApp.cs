@@ -72,7 +72,7 @@ namespace GnollHackX
             GHDiagnosticsScheduler.Configure(
                 () => IsInGameForDiagnostics,
                 () => CurrentGHGame?.PlayingReplay ?? false,
-                spot => { RefreshFreeDiskSpace(); RefreshUsedMemory(); },
+                spot => { RefreshFreeDiskSpace(); RefreshUsedMemory(); PublishGPUDiagnosticTags(); },
                 spot => TryShowPendingResourceWarning(true),
                 message => Debug.WriteLine(message));
             _assembly = typeof(App).GetTypeInfo().Assembly;

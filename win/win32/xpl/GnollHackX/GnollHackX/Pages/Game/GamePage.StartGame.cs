@@ -458,6 +458,7 @@ namespace GnollHackX.Pages.Game
 
         public void HideLoadingScreen()
         {
+            GHApp.ReportGameStartMemory();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameStart);
             DelayedLoadingScreenHide();
             DelayedFadeFromBlackAtStart();

@@ -587,6 +587,9 @@ namespace GnollHackX.Controls
 
         private void ApplyResourceCacheLimit(GRContext grContext, SKCanvas canvas)
         {
+#if GNH_MAUI
+            GHApp.RecordGPUMaxTextureSize(canvas?.Context?.MaxTextureSize ?? 0, IsMetal);
+#endif
             /* Set to requested PrimaryCache limits */
             long defaultSize = GHApp.DefaultGPUCacheSize;
             if (CanvasType == CanvasTypes.MainCanvas)

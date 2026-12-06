@@ -254,6 +254,115 @@ namespace GnollHackX
         private static long _currentGPUCacheUsageUtcTicks = 0L;
         public static long CurrentGPUCacheUsageUtcTicks { get { lock (_gPUBackendLock) { return _currentGPUCacheUsageUtcTicks; } } }
 
+        private static int _gpuMaxTextureSize = -1;
+        private static int _gpuMaxTextureSizeIsMetal = 0;
+        /* Largest texture side of the last GPU canvas context that reported one; -1 before any */
+        public static int GPUMaxTextureSize { get { return Interlocked.CompareExchange(ref _gpuMaxTextureSize, 0, 0); } }
+        public static bool GPUMaxTextureSizeIsMetal { get { return Interlocked.CompareExchange(ref _gpuMaxTextureSizeIsMetal, 0, 0) != 0; } }
+
+        /* Called on a paint thread; only stores */
+        public static void RecordGPUMaxTextureSize(int size, bool isMetal)
+        {
+            if (size <= 0)
+                return;
+            Interlocked.Exchange(ref _gpuMaxTextureSizeIsMetal, isMetal ? 1 : 0);
+            Interlocked.Exchange(ref _gpuMaxTextureSize, size);
+        }
+
+        public static string GetGPUCacheLevelText(long level)
+        {
+            if (level == -3)
+                return "default";
+            if (level == -2)
+                return "recommended";
+            if (level > 0)
+                return (level / (1024 * 1024)) + " MB";
+            return "unknown";
+        }
+
+        /* The view the map is drawn on, named as GamePage.MainCanvasViewType names it; with no game page,
+           "Canvas", "Metal" or "GL" for the view a new game page would use */
+        public static string GetMapSurfaceForDiagnostics()
+        {
+            var page = CurrentGamePage;
+            if (page != null)
+                return page.MainCanvasViewType;
+            if (!IsGPUAvailable || !UseGPU)
+                return "Canvas";
+            return UseMetal ? "Metal" : "GL";
+        }
+
+        /* The limit ApplyResourceCacheLimit gives the map canvas's GPU context, computed from the settings,
+           so it is known before the context exists */
+        public static string GetMapGPUCacheLimitText(string mapSurface)
+        {
+#if GNH_AVALONIA
+            /* Every Avalonia GL view shares Avalonia's GRContext, whose limit GnollHack does not set */
+            return "n/a";
+#else
+            if (mapSurface == "Canvas")
+                return "n/a";
+            long level = PrimaryGPUCacheLimit;
+            long limit = -1;
+            if (level > 0)
+                limit = level;
+            else if (level == -2)
+                limit = RecommendedPrimaryGPUCacheSize;
+            else if (level == -3)
+                limit = DefaultGPUCacheSize;
+            /* With no size to set, the context keeps the limit Skia gave it */
+            if (limit <= 0)
+                return "skia default";
+            if (mapSurface == "Metal" && limit > GHConstants.MaxMetalGPUCacheSize)
+                limit = GHConstants.MaxMetalGPUCacheSize;
+            return (limit / (1024 * 1024)) + " MB";
+#endif
+        }
+
+        /* The map backend's maximum texture side, once a GPU context of that backend has reported it in this process */
+        public static string GetMapGPUMaxTextureText(string mapSurface)
+        {
+            if (mapSurface == "Canvas")
+                return "n/a";
+            bool metal = mapSurface == "Metal";
+            int size = GPUMaxTextureSize;
+            if (size <= 0 || GPUMaxTextureSizeIsMetal != metal)
+                return "unknown";
+            return (metal ? "Metal " : "GL ") + size;
+        }
+
+        private static readonly object _gpuDiagnosticTagsLock = new object();
+        private static string _publishedGpuCacheLevel = null;
+        private static string _publishedGpuCacheLimit = null;
+        private static string _publishedGpuMaxTexture = null;
+
+        /* Any thread but a paint thread; sets the GPU tags whose values changed since the last call */
+        public static void PublishGPUDiagnosticTags()
+        {
+            string mapSurface = GetMapSurfaceForDiagnostics();
+            string level = GetGPUCacheLevelText(PrimaryGPUCacheLimit);
+            string limit = GetMapGPUCacheLimitText(mapSurface);
+            string maxTexture = GetMapGPUMaxTextureText(mapSurface);
+            lock (_gpuDiagnosticTagsLock)
+            {
+                if (level != _publishedGpuCacheLevel)
+                {
+                    SetSentryTag(GHConstants.SentryTagGpuCacheLevel, level);
+                    _publishedGpuCacheLevel = level;
+                }
+                if (limit != _publishedGpuCacheLimit)
+                {
+                    SetSentryTag(GHConstants.SentryTagGpuCacheLimit, limit);
+                    _publishedGpuCacheLimit = limit;
+                }
+                if (maxTexture != _publishedGpuMaxTexture)
+                {
+                    SetSentryTag(GHConstants.SentryTagGpuMaxTexture, maxTexture);
+                    _publishedGpuMaxTexture = maxTexture;
+                }
+            }
+        }
+
         public static bool HasInformedAboutGPU
         {
             get

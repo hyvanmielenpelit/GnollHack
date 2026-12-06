@@ -550,6 +550,9 @@ namespace GnollHackX
         public const string SentryTagProcessCommitShare = "process.commit_share";
         public const string SentryTagSystemCommitLoad = "system.commit_load";
         public const string SentryTagGpuBudgetLoad = "gpu.budget_load";
+        public const string SentryTagGpuCacheLevel = "gpu.cache_level";
+        public const string SentryTagGpuCacheLimit = "gpu.cache_limit";
+        public const string SentryTagGpuMaxTexture = "gpu.max_texture";
         public const string SentryTagProcessHandles = "process.handles";
         public const string SentryTagSystemCommitGrowth = "system.commit_growth";
         public const string SentryTagProcessSectionCommitShare = "process.section_commit_share";
