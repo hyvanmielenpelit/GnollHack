@@ -118,8 +118,9 @@ namespace GnollHackX.Pages.MainScreen
             { "Empty Wish is Nothing", ("Receive nothing on blank wish to preserve wishless conduct.", "**Off:** A random item is received if the wish is left blank.\n**On:** Nothing is received. Keep on to preserve wishless conduct.") },
             { "Character Click Action", ("Clicking the player performs a context-appropriate action.", "Binds clicking or tapping on the player character to execute an action appropriate to the location (e.g., descending stairs or resting). Mirrors the `self_click_action` option.") },
             { "OK on Double Click", ("Double-clicking a menu item also presses OK.", "Double-clicking a menu item also presses OK button automatically in menus.") },
-            { "Traditional Get Position", ("Select locations using a cursor instead of tapping.", "When asked to select a location, the location is selected by moving around a tile-based game cursor using arrow icons or keyboard, rather than clicking a location on the map.") },
-            { "Hover in Get Position", ("Aim area spells by hovering the mouse instead of clicking twice.", "**On:** While aiming an area spell or scroll, moving the mouse moves the targeting cursor and its preview, and a click or tap casts at once. Hovering works on the desktop versions; elsewhere the cursor moves with keys, the controller or the arrows.\n**Off:** The first click or tap moves the cursor and its preview, and a click or tap on the cursor's square casts. Holding does nothing. Other location prompts are not affected.") },
+            { "Get Position Arrows", ("Select locations using a cursor instead of tapping.", "When asked to select a location, the location is selected by moving around a tile-based game cursor using arrow icons or keyboard, rather than clicking a location on the map. Looking at the map follows Look Arrows instead.") },
+            { "Look Arrows", ("Look at the map with arrows instead of picking a square at once.", "**On:** When you look at the map, travel mode turns off for the prompt, so with Walk Arrows on, the arrows move the cursor one square at a time and the message line describes each square; the middle picks it. Useful on touch screens, where a tap would pick at once.\n**Off:** A click or tap picks the square to describe, and the prompt comes back for the next one. On the desktop versions, with Hover in Get Position on, moving the pointer moves the cursor and describes each square.") },
+            { "Hover in Get Position", ("Move the location cursor by hovering the mouse.", "**On:** In every location prompt without arrows, moving the mouse or a hovering pen moves the cursor, and a click or tap picks the square under it. Over the game's buttons, orbs and status bar the cursor stays where it is. A prompt that uses arrows (Get Position Arrows, Look Arrows) is moved with the arrows instead. Hovering works on the desktop versions; elsewhere the cursor moves with keys, the controller or the arrows.\n**Off:** Hovering does not move the cursor. While aiming an area spell or scroll, the first click or tap moves the cursor and its preview, and a click or tap on the cursor's square casts; holding does nothing.") },
             { "Auto-Dig", ("Automatically dig solid rock if wielding a digging tool.", "Automatically attempts to dig through solid rock or walls when moving into, clicking, or tapping them if wielding a suitable digging tool (like a pick-axe or mattock). Mirrors the `autodig` option.") },
             { "Ignore Stopping", ("Prevent pathfinding from stopping on items or doors.", "Prevents automated pathfinding travel from stopping when your character passes over items, closed doors, or engravings. Mirrors the `ignore_stopping` option.") },
             { "Right Mouse Button", ("Configure the command for right mouse click.", "Configures the game command bound to a right mouse button click. The default \"by role\" setting triggers role-specific default actions. Mirrors the `right_click_command` option.") },
@@ -929,6 +930,10 @@ namespace GnollHackX.Pages.MainScreen
             Preferences.Set("GetPositionArrows", GetPositionArrowsSwitch.IsToggled);
             if (_gamePage != null)
                 _gamePage.SetGetPositionArrows(GetPositionArrowsSwitch.IsToggled);
+            GHApp.GetPositionLookArrows = GetPositionLookArrowsSwitch.IsToggled;
+            Preferences.Set("GetPositionLookArrows", GetPositionLookArrowsSwitch.IsToggled);
+            if (_gamePage != null)
+                _gamePage.SetGetPositionLookArrows(GetPositionLookArrowsSwitch.IsToggled);
 
             /* This is flags, saved in save file */
             GHApp.MirroredCharacterClickAction = CharacterClickActionSwitch.IsToggled;
@@ -1740,6 +1745,7 @@ namespace GnollHackX.Pages.MainScreen
             emptywishisnothing = Preferences.Get("EmptyWishIsNothing", true);
             doubleclick = Preferences.Get("OkOnDoubleClick", GHApp.IsDesktop);
             bool hoveringetposition = Preferences.Get("HoverInGetPosition", GHApp.IsDesktop);
+            bool getpositionlookarrows;
             recordgame = Preferences.Get("RecordGame", false);
             gzip = Preferences.Get("UseGZipForReplays", GHConstants.GZipIsDefaultReplayCompression);
             fixrects = Preferences.Get("FixRects", GHApp.IsFixRectsDefault);
@@ -1834,6 +1840,7 @@ namespace GnollHackX.Pages.MainScreen
                 longermsghistory = GHApp.SavedLongerMessageHistory; // Preferences.Get("LongerMessageHistory", false);
                 hidemsghistory = GHApp.SavedHideMessageHistory; // Preferences.Get("HideMessageHistory", false);
                 getpositionarrows = Preferences.Get("GetPositionArrows", false);
+                getpositionlookarrows = Preferences.Get("GetPositionLookArrows", !GHApp.IsDesktop);
                 characterclickaction = Preferences.Get("CharacterClickAction", GHConstants.DefaultCharacterClickAction); /* Default value */
                 metricsystem = Preferences.Get("MetricSystem", GHConstants.DefaultMetricSystem); /* Default value */
                 diceasranges = Preferences.Get("DiceAsRanges", GHConstants.DefaultDiceAsRanges); /* Default value */
@@ -1903,6 +1910,7 @@ namespace GnollHackX.Pages.MainScreen
                 longermsghistory = _gamePage.LongerMessageHistory;
                 hidemsghistory = _gamePage.HideMessageHistory;
                 getpositionarrows = GHApp.GetPositionArrows; /* Not mirrored, but there is an iflag */
+                getpositionlookarrows = GHApp.GetPositionLookArrows; /* Not mirrored, but there is an iflag */
                 characterclickaction = GHApp.MirroredCharacterClickAction; // _gamePage.GetCharacterClickAction(); /* Value of the option in the (saved) game */
                 metricsystem = GHApp.MirroredMetricSystem;
                 diceasranges = GHApp.MirroredDiceAsRanges;
@@ -2218,6 +2226,7 @@ namespace GnollHackX.Pages.MainScreen
             SpellFavoritesInitialAddSwitch.IsToggled = GHApp.SpellFavoritesInitialAdd;
             DoubleClickSwitch.IsToggled = doubleclick;
             GetPositionArrowsSwitch.IsToggled = getpositionarrows;
+            GetPositionLookArrowsSwitch.IsToggled = getpositionlookarrows;
             HoverInGetPositionSwitch.IsToggled = hoveringetposition;
 
             if (RightMousePicker.ItemsSource != null)

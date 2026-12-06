@@ -760,6 +760,7 @@ enum gui_command_types {
     GUI_CMD_CALLBACK_WARM_UP_START,
     GUI_CMD_CALLBACK_WARM_UP_END,
     GUI_CMD_REPORT_HERE_WINDOW_SIZE,
+    GUI_CMD_TOGGLE_GETPOS_LOOK_ARROWS,
 };
 
 enum gui_achievement_types

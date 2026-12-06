@@ -442,6 +442,9 @@ namespace GnollHackX
                     case GHRequestType.SetGetPositionArrows:
                         GHApp.GnollHackService?.SetGetPositionArrows(response.ResponseBoolValue);
                         break;
+                    case GHRequestType.SetGetPositionLookArrows:
+                        GHApp.GnollHackService?.SetGetPositionLookArrows(response.ResponseBoolValue);
+                        break;
                     case GHRequestType.SetDiceAsRanges:
                         GHApp.GnollHackService?.SetDiceAsRanges(response.ResponseBoolValue);
                         break;
@@ -1508,7 +1511,7 @@ namespace GnollHackX
                     if (_touchLocSet)
                     {
                         _touchLocSet = false;
-                        /* A cursor move belongs to a getpos() that accepts one; one that outlived it is dropped, as the main command loop would take it for a click */
+                        /* A cursor move belongs to a getpos() that accepts one: a hover while the hover flag is up, a click off the cursor while an area is aimed; one that outlived it is dropped, as the main command loop would take it for a click */
                         if (_touchLocMod == (int)NhGetPosMods.ClickMoveCursor && !IsHoverEnabledActive && !IsTargetingAreaActive)
                             continue;
                         x = _touchLocX;
@@ -4361,6 +4364,9 @@ namespace GnollHackX
                     break;
                 case (int)gui_command_types.GUI_CMD_TOGGLE_GETPOS_ARROWS:
                     GHApp.GetPositionArrows = cmd_param != 0;
+                    break;
+                case (int)gui_command_types.GUI_CMD_TOGGLE_GETPOS_LOOK_ARROWS:
+                    GHApp.GetPositionLookArrows = cmd_param != 0;
                     break;
                 case (int)gui_command_types.GUI_CMD_DELETE_TRACKING_FILE:
                     try

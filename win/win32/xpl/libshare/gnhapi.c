@@ -831,6 +831,18 @@ LibGetGetPositionArrows(void)
 }
 
 DLLEXPORT void
+LibSetGetPositionLookArrows(int new_value)
+{
+    iflags.getpos_look_arrows = new_value != 0;
+}
+
+DLLEXPORT int
+LibGetGetPositionLookArrows(void)
+{
+    return (int)iflags.getpos_look_arrows;
+}
+
+DLLEXPORT void
 LibSetDiceAsRanges(int new_value)
 {
     iflags.show_dice_as_ranges = new_value != 0;
@@ -1112,6 +1124,8 @@ DLLEXPORT int RunGnollHack(char* gnhdir, char* cmdlineargs, char* engrave_quickt
     initial_flags.metric_system_value = (runflags & GHRUNFLAGS_METRIC_SYSTEM) != 0;
     initial_flags.getpos_arrows_set = TRUE;
     initial_flags.getpos_arrows_value = (runflags & GHRUNFLAGS_GETPOS_ARROWS) != 0;
+    initial_flags.getpos_look_arrows_set = TRUE;
+    initial_flags.getpos_look_arrows_value = (runflags & GHRUNFLAGS_GETPOS_LOOK_ARROWS) != 0;
     initial_flags.dice_as_ranges_set = TRUE;
     initial_flags.dice_as_ranges_value = (runflags & GHRUNFLAGS_DICE_AS_RANGES) != 0;
     initial_flags.damage_formula_set = TRUE;

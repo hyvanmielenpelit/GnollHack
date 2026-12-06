@@ -74,6 +74,8 @@ namespace GnollHackX
         void SetMetricSystem(bool newValue);
         bool GetGetPositionArrows();
         void SetGetPositionArrows(bool newValue);
+        bool GetGetPositionLookArrows();
+        void SetGetPositionLookArrows(bool newValue);
         void SetDiceAsRanges(bool newValue);
         void SetDamageFormula(bool newValue);
         void SetWornShowsEquipment(bool newValue);

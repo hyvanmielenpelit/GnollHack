@@ -622,6 +622,7 @@ struct instance_flags {
     boolean show_damage_formula;
     boolean worn_shows_equipment;
     boolean getpos_arrows;
+    boolean getpos_look_arrows; /* like getpos_arrows, but for the look cursor, which getpos_arrows does not cover */
     char engrave_quicktext[PL_ESIZ + 10];
     uchar engrave_quickstyle;
 
@@ -857,6 +858,8 @@ struct startup_flags {
     boolean vi_keys_value;
     boolean getpos_arrows_set;
     boolean getpos_arrows_value;
+    boolean getpos_look_arrows_set;
+    boolean getpos_look_arrows_value;
     boolean save_file_tracking_supported_set;
     boolean save_file_tracking_supported_value;
     boolean save_file_tracking_needed_set;

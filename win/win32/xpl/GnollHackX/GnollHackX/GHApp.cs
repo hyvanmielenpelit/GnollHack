@@ -186,6 +186,7 @@ namespace GnollHackX
             OkOnDoubleClick = Preferences.Get("OkOnDoubleClick", IsDesktop);
             HoverInGetPosition = Preferences.Get("HoverInGetPosition", IsDesktop);
             GetPositionArrows = Preferences.Get("GetPositionArrows", false);
+            GetPositionLookArrows = Preferences.Get("GetPositionLookArrows", !IsDesktop);
             LastUsedPlayerName = Preferences.Get("LastUsedPlayerName", "");
             LastUsedTournamentPlayerName = Preferences.Get("LastUsedTournamentPlayerName", "");
             GUITipsShown = Preferences.Get("GUITipsShown", false);
@@ -1783,6 +1784,7 @@ namespace GnollHackX
         private static int _okOnDoubleClick = 0;
         private static int _hoverInGetPosition = 0;
         private static int _getPositionArrows = 0;
+        private static int _getPositionLookArrows = 0;
         private static int _characterClickAction = 0;
         private static int _diceAsRanges = 0;
         private static int _damageFormula = 0;
@@ -1801,6 +1803,7 @@ namespace GnollHackX
         /* A hovering pointer moves the getpos() cursor; when off, aiming an area takes a first click or tap to aim and a second one on the cursor's square to pick */
         public static bool HoverInGetPosition { get { return Interlocked.CompareExchange(ref _hoverInGetPosition, 0, 0) != 0; } set { Interlocked.Exchange(ref _hoverInGetPosition, value ? 1 : 0); } }
         public static bool GetPositionArrows { get { return Interlocked.CompareExchange(ref _getPositionArrows, 0, 0) != 0; } set { Interlocked.Exchange(ref _getPositionArrows, value ? 1 : 0); } }
+        public static bool GetPositionLookArrows { get { return Interlocked.CompareExchange(ref _getPositionLookArrows, 0, 0) != 0; } set { Interlocked.Exchange(ref _getPositionLookArrows, value ? 1 : 0); } }
         public static bool MirroredCharacterClickAction { get { return Interlocked.CompareExchange(ref _characterClickAction, 0, 0) != 0; } set { Interlocked.Exchange(ref _characterClickAction, value ? 1 : 0); } }
         public static bool MirroredDiceAsRanges { get { return Interlocked.CompareExchange(ref _diceAsRanges, 0, 0) != 0; } set { Interlocked.Exchange(ref _diceAsRanges, value ? 1 : 0); } }
         public static bool MirroredDamageFormula { get { return Interlocked.CompareExchange(ref _damageFormula, 0, 0) != 0; } set { Interlocked.Exchange(ref _damageFormula, value ? 1 : 0); } }

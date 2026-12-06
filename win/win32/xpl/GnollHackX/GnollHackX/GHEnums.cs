@@ -287,6 +287,7 @@ namespace GnollHackX
         DamageFormula =         0x00400000UL, /* Set show_damage_formula to true by default */
         SpellHotbarAutoAdd =    0x00800000UL, /* Newly learned spells go to the first empty spell hotbar slot */
         SpellHotbarAutoAddInitial = 0x01000000UL, /* A new character's starting spells go to the first empty spell hotbar slots */
+        GetPositionLookArrows = 0x02000000UL, /* Show move arrows by default in getpos for the look cursor (i.e., turn travel mode off) */
     }
 
     [Flags]
@@ -1217,6 +1218,7 @@ namespace GnollHackX
         GUI_CMD_CALLBACK_WARM_UP_START,
         GUI_CMD_CALLBACK_WARM_UP_END,
         GUI_CMD_REPORT_HERE_WINDOW_SIZE,
+        GUI_CMD_TOGGLE_GETPOS_LOOK_ARROWS,
     }
 
     public enum gui_achievement_categories

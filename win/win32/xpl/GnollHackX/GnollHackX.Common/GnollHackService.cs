@@ -634,6 +634,10 @@ namespace GnollHackX.Unknown
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSetGetPositionArrows(int new_value);
         [DllImport(PlatformConstants.dll)]
+        public static extern int LibGetGetPositionLookArrows();
+        [DllImport(PlatformConstants.dll)]
+        public static extern void LibSetGetPositionLookArrows(int new_value);
+        [DllImport(PlatformConstants.dll)]
         public static extern int LibGetDiceAsRanges();
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSetDiceAsRanges(int new_value);
@@ -1569,6 +1573,14 @@ namespace GnollHackX.Unknown
         {
             LibSetGetPositionArrows(newValue ? 1 : 0);
         }
+        public bool GetGetPositionLookArrows()
+        {
+            return LibGetGetPositionLookArrows() != 0;
+        }
+        public void SetGetPositionLookArrows(bool newValue)
+        {
+            LibSetGetPositionLookArrows(newValue ? 1 : 0);
+        }
 
         public bool GetDiceAsRanges()
         {
@@ -1691,6 +1703,7 @@ namespace GnollHackX.Unknown
 #endif
             bool allowbones = GHApp.AllowBones;
             bool getposarrows = GHApp.GetPositionArrows;
+            bool getposlookarrows = GHApp.GetPositionLookArrows;
             bool nopet = GHApp.MirroredPetsNotGifted;
             bool characterclickaction = GHApp.MirroredCharacterClickAction;
             bool metricsystem = GHApp.MirroredMetricSystem;
@@ -1718,6 +1731,7 @@ namespace GnollHackX.Unknown
                 (ulong)(GHApp.SaveFileTracking ? RunGnollHackFlags.SaveFileTrackingOn : 0) |
                 (ulong)(GHApp.IsDebug ? RunGnollHackFlags.GUIDebugMode : 0) |
                 (ulong)(getposarrows ? RunGnollHackFlags.GetPositionArrows : 0) | /* Set the iflag to right value */
+                (ulong)(getposlookarrows ? RunGnollHackFlags.GetPositionLookArrows : 0) | /* Set the iflag to right value */
                 (ulong)(characterclickaction ? RunGnollHackFlags.CharacterClickAction : 0) | /* Use the default; GHApp.CharacterClickAction may contain the option value from the last game */
                 (ulong)(metricsystem ? RunGnollHackFlags.MetricSystem : 0) |
                 (ulong)(diceasranges ? RunGnollHackFlags.DiceAsRanges : 0) |

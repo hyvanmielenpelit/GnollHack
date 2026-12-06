@@ -836,7 +836,7 @@ namespace GnollHackX.Pages.Game
                 bool targetingAreaShown = _localTargetingArea && IsGetPosCursor();
                 int targetingPulseStep = UIUtils.GetTargetingPulseStep(Environment.TickCount);
                 int hoverSquare = hasMapHoverLocation ? mapHoverY * GHConstants.MapCols + mapHoverX : -1;
-                if ((_localHoverEnabled || _localTargetingArea) && IsGetPosCursor() && curGame != null && !PlayingReplay)
+                if (_localHoverEnabled && IsGetPosCursor() && curGame != null && !PlayingReplay)
                 {
                     /* A pointer hovering, not in contact, onto another map square moves the getpos() cursor there; a map panning under a resting pointer does not; nor does one over the map's own UI */
                     if (hoverSquare >= 0 && hoverSquare != _lastHoverSquare

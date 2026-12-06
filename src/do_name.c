@@ -800,6 +800,8 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
     int gcount[NUM_GLOCS] = DUMMY;
     int gidx[NUM_GLOCS] = DUMMY;
     boolean getpos_arrows_at_start = iflags.getpos_arrows;
+    boolean look_arrows_at_start = iflags.getpos_look_arrows;
+    boolean arrows_at_start = cursor_style == CURSOR_STYLE_LOOK_CURSOR ? look_arrows_at_start : getpos_arrows_at_start;
 #ifdef CLIPPING
     boolean skip_cliparound = FALSE;
 #endif
@@ -809,7 +811,7 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
     flags.active_cursor_style = cursor_style;
     update_cursor(flags.active_cursor_style,
                   (flags.show_cursor_on_u ? CURSOR_FLAGS_FORCE_PAINT : CURSOR_FLAGS_NONE)
-                      | CURSOR_FLAGS_HOVER_ENABLED
+                      | (arrows_at_start ? CURSOR_FLAGS_NONE : CURSOR_FLAGS_HOVER_ENABLED)
                       | (getpos_area_shape != TARGETING_AREA_NONE ? CURSOR_FLAGS_TARGETING_AREA : CURSOR_FLAGS_NONE),
                   flags.show_cursor_on_u);
     create_context_menu(
@@ -848,7 +850,7 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
     update_targeting_area_flags(cx, cy);
     curs(WIN_MAP, cx, cy);
     flush_screen(0);
-    if (getpos_arrows_at_start || cursor_style == CURSOR_STYLE_LOOK_CURSOR) //|| cursor_style == CURSOR_STYLE_TRAVEL_CURSOR (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
+    if (arrows_at_start) //|| cursor_style == CURSOR_STYLE_TRAVEL_CURSOR (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
         issue_simple_gui_command(GUI_CMD_SAVE_AND_DISABLE_TRAVEL_MODE);
 #if defined(MAC) || defined(ANDROID)
     lock_mouse_cursor(TRUE);
@@ -1245,7 +1247,7 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
     update_cursor(flags.active_cursor_style,
                   flags.force_paint_at_cursor ? CURSOR_FLAGS_FORCE_PAINT : CURSOR_FLAGS_NONE,
                   flags.show_cursor_on_u);
-    if (getpos_arrows_at_start || cursor_style == CURSOR_STYLE_LOOK_CURSOR) //  || cursor_style == CURSOR_STYLE_TRAVEL_CURSOR (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
+    if (arrows_at_start) //  || cursor_style == CURSOR_STYLE_TRAVEL_CURSOR (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
         issue_simple_gui_command(GUI_CMD_RESTORE_TRAVEL_MODE);
     create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
     clear_valid_pos_flags();

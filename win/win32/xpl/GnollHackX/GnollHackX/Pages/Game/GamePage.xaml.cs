@@ -865,6 +865,11 @@ namespace GnollHackX.Pages.Game
             GHGame curGame = GHApp.CurrentGHGame;
             curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SetGetPositionArrows, newValue));
         }
+        public void SetGetPositionLookArrows(bool newValue)
+        {
+            GHGame curGame = GHApp.CurrentGHGame;
+            curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SetGetPositionLookArrows, newValue));
+        }
         public void SetDiceAsRanges(bool newValue)
         {
             GHGame curGame = GHApp.CurrentGHGame;

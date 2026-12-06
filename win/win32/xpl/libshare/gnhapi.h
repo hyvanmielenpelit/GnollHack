@@ -37,6 +37,7 @@ DLLEXPORT int GnollHackStart(char*);
 #define GHRUNFLAGS_DAMAGE_FORMULA           0x00400000UL
 #define GHRUNFLAGS_SPELL_HOTBAR_AUTOADD     0x00800000UL
 #define GHRUNFLAGS_SPELL_HOTBAR_AUTOADD_INITIAL 0x01000000UL
+#define GHRUNFLAGS_GETPOS_LOOK_ARROWS       0x02000000UL
 
 /* RunGnollHack return value: the engine never started, because chdir to gnhdir failed */
 #define RUNGNOLLHACK_ERROR_DATA_DIRECTORY (-1)

@@ -882,6 +882,7 @@ init_options(void)
 #endif
     iflags.menu_headings = ATR_INVERSE;
     iflags.getpos_coords = GPCOORDS_NONE;
+    iflags.getpos_look_arrows = TRUE;
 
     /* hero's role, race, &c haven't been chosen yet */
     flags.initrole = flags.initrace = flags.initgend = flags.initalign
@@ -1030,6 +1031,9 @@ init_options(void)
 
     if (initial_flags.getpos_arrows_set)
         iflags.getpos_arrows = initial_flags.getpos_arrows_value;
+
+    if (initial_flags.getpos_look_arrows_set)
+        iflags.getpos_look_arrows = initial_flags.getpos_look_arrows_value;
 
     /* GUI setting will override anything in the default options file; if no GUI, options file will be used */
     if (initial_flags.engrave_quick_set)

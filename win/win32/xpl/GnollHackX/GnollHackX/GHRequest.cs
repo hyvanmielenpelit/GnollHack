@@ -91,6 +91,7 @@ namespace GnollHackX
         SaveZoom,
         RestoreZoom,
         SetGetPositionArrows,
+        SetGetPositionLookArrows,
         SaveFileTrackingSave,
         SaveFileTrackingLoad,
         ClearPetData,
