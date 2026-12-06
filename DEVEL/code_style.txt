@@ -255,6 +255,34 @@ wrapped in an additional set of parentheses for clarity:
         /* body */
     }
 
+Static Variables
+----------------
+
+The game engine is a library, and one process runs many games with it. A
+static variable is not reinitialized when a new game starts, so every
+non-const static must be reset to its initial value when a game ends.
+
+Define such variables at file scope, not as static locals inside a function,
+because a function-local static cannot be reset from outside the function.
+Reset them in the source file's reset_<name>() function, to exactly the value
+they are initialized with. If the file has no reset function, add one, declare
+it in include/extern.h, and call it from reset_remaining_static_variables() in
+src/end.c:
+
+    static boolean warned_once = FALSE;
+
+    void
+    reset_foo(void)
+    {
+        warned_once = FALSE;
+    }
+
+static const tables need no reset. The one exception to the rule is a static
+char buffer whose pointer the function returns (static char buf[BUFSZ];). It
+may stay inside the function and needs no reset, because every call rewrites
+it before returning it. Such buffers are legacy code inherited from NetHack
+and acceptable as such, but new code does not normally use the pattern.
+
 Spaces in Expressions
 ---------------------
 

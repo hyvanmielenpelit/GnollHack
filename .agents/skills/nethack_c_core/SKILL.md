@@ -1,6 +1,6 @@
 ---
 name: nethack_c_core
-description: Guidance on modifying the GnollHack C core game logic, headers, and windowing callbacks. Covers the migration from NetHack 3.6.2 K&R style to C99 with ANSI C89 preferences and Allman braces, macro idioms, and key data structures. For level and dungeon data files, see game_data_files.
+description: Guidance on modifying the GnollHack C core game logic, headers, and windowing callbacks. Covers the migration from NetHack 3.6.2 K&R style to C99 with ANSI C89 preferences and Allman braces, static variables and the reset_ functions that clear them between games, macro idioms, and key data structures. Read before adding or changing a static variable in C engine code. For level and dungeon data files, see game_data_files.
 ---
 
 # NetHack C Core
@@ -63,6 +63,12 @@ or the next run starts with the previous game's leftovers.
   functions of every file when a game ends.
 - `static const` tables need nothing. A cache that is "always rewritten before it is read"
   still gets reset: the reset is what makes a second run start like the first one.
+- **Exception: return buffers.** A `static char` buffer whose pointer the function returns
+  (`static char buf[BUFSZ];`) may stay inside the function and needs no reset. Every call
+  rewrites it before returning it, and its contents mean nothing once the caller has used
+  them, so nothing carries over to the next game. Unlike a cache, it is never read back by
+  the function itself. These buffers are legacy code inherited from NetHack and acceptable
+  as such, but they are not a pattern new code normally uses.
 
 ## Window Procs (`winprocs.h`)
 - The C core does not know about MAUI or Windows. It communicates via function pointers in `window_procs`.

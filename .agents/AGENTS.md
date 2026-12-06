@@ -30,6 +30,7 @@ AI Agents MUST adhere strictly to the following:
 - **long long**: Allowed. Used throughout the codebase for 64-bit values.
 - **Banned C99 features**: Variable-length arrays (VLAs) are BANNED. 
 - **Discouraged C99 features**: Designated initializers, compound literals, variadic macros, `restrict`, `_Pragma`, flexible array members, `<stdbool.h>`, and `inline` should be avoided (see code_style.txt for details).
+- **Static state must be resettable**: the engine is a library that runs many games in one process, so a static variable keeps its value into the next game. Define every non-`const` static at **file scope**, never as a `static` local inside a function (except `static char` buffers that are a return value), and reset it to its initial value in that file's `reset_<name>()` function. If the file has none, add one, declare it in `include/extern.h`, and call it from `reset_remaining_static_variables()` in `src/end.c`. Such a return buffer (`static char buf[BUFSZ];`) needs no reset, because every call rewrites it before returning it; it is legacy code inherited from NetHack, acceptable as such, but new code does not normally add one. Details are in the `nethack_c_core` skill.
 
 ## C# / .NET Conventions
 - **Pure C# naming**: PascalCase for public members, camelCase for locals (standard C# conventions)

@@ -128,6 +128,18 @@ must say which form it intends:
 
 ---
 
+## Static Variables in a Plan
+
+A plan that adds a non-`const` static variable to C engine code names, for each one, the
+file-scope definition and the `reset_<name>()` function that resets it at game end. Where
+the file has no reset function yet, the plan adds one, declares it in `include/extern.h`,
+and calls it from `reset_remaining_static_variables()` in `src/end.c`. A review of such a
+plan, or of its diff, checks that no new `static` local was declared inside a function.
+The exception is a legacy `static char` return buffer, which needs no reset; new code
+does not normally add one. See `nethack_c_core`.
+
+---
+
 ## Workarounds in a Plan
 
 A plan that adds, changes or removes a workaround for a third-party defect lists the
