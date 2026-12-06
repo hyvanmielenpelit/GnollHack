@@ -524,13 +524,14 @@ deserted_shop(char *enterstring)
           !n ? "deserted" : "untended");
 }
 
+static char empty_shops[5];
+
 void
 u_entered_shop(char *enterstring)
 {
     int rt;
     struct monst *shkp;
     struct eshk *eshkp;
-    static char empty_shops[5];
 
     if (!*enterstring)
         return;
@@ -5802,6 +5803,7 @@ reset_shk(void)
 {
     pickmovetime = 0L;
     followmsg = 0;
+    memset((genericptr_t)empty_shops, 0, sizeof(empty_shops));
 }
 
 #ifdef __SASC

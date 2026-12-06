@@ -702,6 +702,13 @@ known_hitum(struct monst *mon, struct obj *weapon, int *mhit, int rollneeded, in
     return malive;
 }
 
+/* swings will be delivered in alternate directions; with consecutive
+   attacks it will simulate normal swing and backswing; when swings
+   are non-consecutive, hero will sometimes start a series of attacks
+   with a backswing--that doesn't impact actual play, just spoils the
+   simulation attempt a bit */
+static boolean cleave_clockwise = FALSE;
+
 /*
  * Parameters:
  *   target: non-Null; forcefight at nothing doesn't cleave...
@@ -712,12 +719,6 @@ known_hitum(struct monst *mon, struct obj *weapon, int *mhit, int rollneeded, in
 static boolean
 hitum_cleave(struct monst *target, struct attack *uattk, struct obj *weapon)
 {
-    /* swings will be delivered in alternate directions; with consecutive
-       attacks it will simulate normal swing and backswing; when swings
-       are non-consecutive, hero will sometimes start a series of attacks
-       with a backswing--that doesn't impact actual play, just spoils the
-       simulation attempt a bit */
-    static boolean clockwise = FALSE;
     unsigned i;
     coord save_bhitpos;
     int count, umort, x = u.ux, y = u.uy;
@@ -734,7 +735,7 @@ hitum_cleave(struct monst *target, struct attack *uattk, struct obj *weapon)
     /* adjust direction by two so that loop's increment (for clockwise)
        or decrement (for counter-clockwise) will point at the spot next
        to primary target */
-    i = (i + (clockwise ? 6 : 2)) % 8;
+    i = (i + (cleave_clockwise ? 6 : 2)) % 8;
     umort = u.umortality; /* used to detect life-saving */
     save_bhitpos = bhitpos;
 
@@ -751,7 +752,7 @@ hitum_cleave(struct monst *target, struct attack *uattk, struct obj *weapon)
         int tx, ty, tmp, dieroll, mhit, attknum, armorpenalty;
 
         /* ++i, wrap 8 to i=0 /or/ --i, wrap -1 to i=7 */
-        i = (i + (clockwise ? 1 : 7)) % 8;
+        i = (i + (cleave_clockwise ? 1 : 7)) % 8;
 
         tx = x + xdir[i], ty = y + ydir[i]; /* current target location */
         if (!isok(tx, ty))
@@ -781,7 +782,7 @@ hitum_cleave(struct monst *target, struct attack *uattk, struct obj *weapon)
             break;
     }
     /* set up for next time */
-    clockwise = !clockwise; /* alternate */
+    cleave_clockwise = !cleave_clockwise; /* alternate */
     bhitpos = save_bhitpos; /* in case somebody relies on bhitpos
                              * designating the primary target */
 
@@ -5760,6 +5761,12 @@ randomize_obj_unpoison(struct obj* otmp)
     if (nopoison < 2)
         nopoison = 2;
     return !rn2(nopoison);
+}
+
+void
+reset_uhitm(void)
+{
+    cleave_clockwise = FALSE;
 }
 
 /*uhitm.c*/

@@ -1044,6 +1044,8 @@ reset_utrap(boolean msg)
     }
 }
 
+static boolean recursive_mine = FALSE;
+
 void
 dotrap(struct trap *trap, unsigned short trflags)
 {
@@ -1900,8 +1902,6 @@ dotrap(struct trap *trap, unsigned short trflags)
              * the ground, and you being affected again by the same
              * mine because it hasn't been deleted yet
              */
-            static boolean recursive_mine = FALSE;
-
             if (recursive_mine)
                 break;
             feeltrap(trap);
@@ -7710,6 +7710,7 @@ reset_traps(void)
     memset((genericptr_t)&launchplace, 0, sizeof(launchplace));
     memset((genericptr_t)&acid_ctx, 0, sizeof(acid_ctx));
     force_mintrap = 0;
+    recursive_mine = FALSE;
 }
 
 /*trap.c*/

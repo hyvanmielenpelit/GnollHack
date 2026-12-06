@@ -1632,6 +1632,8 @@ static struct tmp_glyph {
     struct tmp_glyph *prev;
 } tgfirst;
 
+static struct tmp_glyph *tglyph = (struct tmp_glyph *) 0;
+
 void
 tmp_at(int x, int y)
 {
@@ -1647,7 +1649,6 @@ tmp_at_with_missile_flags(int x, int y, uint64_t missile_flags, uchar missile_ma
 void
 tmp_at_with_obj(int x, int y, struct obj *obj, uint64_t missile_flags, uchar missile_material, short missile_special_quality)
 {
-    static struct tmp_glyph *tglyph = (struct tmp_glyph *) 0;
     struct tmp_glyph *tmp;
 
     switch (x) {
@@ -1932,6 +1933,7 @@ reset_display(void)
     in_cls = 0;
     flushing = 0;
     delay_flushing = 0;
+    tmp_at(DISP_FREEMEM, 0);
 }
 
 /*

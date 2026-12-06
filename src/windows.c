@@ -1515,6 +1515,7 @@ static uint64_t* dump_colormasks;
 static int64_t dump_condition_bits;
 static struct dump_status_fields dump_status[MAXBLSTATS];
 static int hpbar_percent, hpbar_color;
+static boolean dump_status_inited = FALSE;
 
 /* condcolor and condattr are needed to render the HTML status bar.
    These static routines exist verbatim in at least two other window
@@ -1732,19 +1733,20 @@ dump_status_update(int fldidx, genericptr_t ptr, int chg UNUSED, int percent, in
     char goldbuf[40] = "";
     const char* fmt;
 
-    static boolean inited = FALSE;
-
-    if (!inited) {
+    if (!dump_status_inited)
+    {
         int i;
         fieldorder = iflags.wc2_statuslines < 3 ? fieldorders_2statuslines : flags.fullstatuslineorder ? fieldorders_alt : fieldorders;
-        for (i = 0; i < MAXBLSTATS; ++i) {
+        for (i = 0; i < MAXBLSTATS; ++i)
+        {
             dump_status[i].idx = BL_FLUSH;
             dump_status[i].color = NO_COLOR;
             dump_status[i].attr = ATR_NONE;
         }
         dump_condition_bits = 0L;
-        hpbar_percent = 0, hpbar_color = NO_COLOR;
-        inited = TRUE;
+        hpbar_percent = 0;
+        hpbar_color = NO_COLOR;
+        dump_status_inited = TRUE;
     }
 
     if ((fldidx < BL_RESET) || (fldidx >= MAXBLSTATS))
@@ -3296,6 +3298,7 @@ reset_windows(void)
     menu_headings_backup = 0;
     dumplog_now = 0;
     dumplog_is_snapshot = FALSE;
+    dump_status_inited = FALSE;
 #endif
 }
 

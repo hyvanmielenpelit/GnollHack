@@ -1508,10 +1508,11 @@ static void set_wportal(void);
 static void mk_bubble(int, int, int);
 static void mv_bubble(struct bubble *, int, int, boolean);
 
+static boolean bubbles_up = FALSE;
+
 void
 movebubbles(void)
 {
-    static boolean up;
     struct bubble *b;
     int x, y, i, j;
     struct trap *btrap;
@@ -1537,7 +1538,7 @@ movebubbles(void)
          * Pick up everything inside of a bubble then fill all bubble
          * locations.
          */
-        for (b = up ? bbubbles : ebubbles; b; b = up ? b->next : b->prev) 
+        for (b = bubbles_up ? bbubbles : ebubbles; b; b = bubbles_up ? b->next : b->prev)
         {
             if (b->cons)
             {
@@ -1641,8 +1642,9 @@ movebubbles(void)
      * all the junk that changes owners when bubbles overlap
      * would eventually end up in the last bubble in the chain.
      */
-    up = !up;
-    for (b = up ? bbubbles : ebubbles; b; b = up ? b->next : b->prev) {
+    bubbles_up = !bubbles_up;
+    for (b = bubbles_up ? bbubbles : ebubbles; b; b = bubbles_up ? b->next : b->prev)
+    {
         int rx = rn2(3), ry = rn2(3);
 
         mv_bubble(b, b->dx + 1 - (!b->dx ? rx : (rx ? 1 : 0)),
@@ -1719,6 +1721,7 @@ void
 reset_waterlevel(void)
 {
     xmin = ymin = xmax = ymax = 0;
+    bubbles_up = FALSE;
     unsetup_waterlevel();
 }
 

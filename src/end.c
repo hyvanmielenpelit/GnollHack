@@ -4766,6 +4766,7 @@ reset_remaining_static_variables(void)
     reset_mhitu();
     reset_mon();
     reset_mthrowu();
+    reset_pager();
     reset_pickup();
     reset_pline();
     reset_polyself();
@@ -4780,6 +4781,7 @@ reset_remaining_static_variables(void)
     reset_splev();
     reset_teleport();
     reest_track();
+    reset_uhitm();
     reset_vision();
     reset_windows();
     reset_urolerace();

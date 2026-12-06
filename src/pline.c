@@ -186,10 +186,11 @@ pline(const char *line, ...)
     va_end(the_args);
 }
 
+static int in_pline = 0;
+
 static void
 vpline(const char *line, va_list the_args)
 {
-    static int in_pline = 0;
     static char pbuf[VERYBIGBUFSZ], combined_line[VERYBIGBUFSZ]; /* will get chopped down to BUFSZ-1 if longer */
     char multi_line[BIGBUFSZ], attrs[BIGBUFSZ], colors[BIGBUFSZ];
     int ln;
@@ -1435,6 +1436,7 @@ allocate_buffer_with_debug_buffers(const char *message)
 #define CRASH_CONTEXT_MOVE_INTERVAL 50
 
 static int64_t crash_context_moves = -1; /* moves at the last post; -1 = none in this game */
+static boolean in_post_crash_context = FALSE;
 
 /*
  * Push a fresh debug-buffer and game-state snapshot to the crash reporter's
@@ -1450,7 +1452,6 @@ static int64_t crash_context_moves = -1; /* moves at the last post; -1 = none in
 void
 post_crash_context(void)
 {
-    static boolean in_post_crash_context = FALSE;
     char* dbufs;
 
     if (in_post_crash_context)
@@ -1571,6 +1572,8 @@ reset_pline(void)
 
     prevmsg[0] = 0;
     crash_context_moves = -1;
+    in_post_crash_context = FALSE;
+    in_pline = 0;
 
 #if defined(MSGHANDLER) && (defined(POSIX_TYPES) || defined(__GNUC__))
     use_pline_handler = TRUE;

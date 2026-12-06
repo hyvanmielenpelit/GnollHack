@@ -2295,20 +2295,22 @@ dowhatdoes_core(char q, char *cbuf)
 #endif /* 0 */
 }
 
+static boolean whatdoes_hint_given = FALSE;
+
 int
 dowhatdoes(void)
 {
-    static boolean once = FALSE;
     char bufr[BUFSZ];
     char q, *reslt;
 
-    if (!once) {
+    if (!whatdoes_hint_given)
+    {
         pline("Ask about '&' or '?' to get more info.%s",
 #ifdef ALTMETA
               iflags.altmeta ? "  (For ESC, type it twice.)" :
 #endif
               "");
-        once = TRUE;
+        whatdoes_hint_given = TRUE;
     }
 #if defined(UNIX) || defined(VMS)
     introff(); /* disables ^C but not ^\ */
@@ -3338,5 +3340,11 @@ dump_map_legend_ai(void)
 }
 
 #endif /* DUMPLOG || DUMPHTML */
+
+void
+reset_pager(void)
+{
+    whatdoes_hint_given = FALSE;
+}
 
 /*pager.c*/

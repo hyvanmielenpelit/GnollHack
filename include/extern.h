@@ -2790,6 +2790,7 @@ E int dohistory(void);
 E char *ai_location_text(int, int, char *);
 E void dump_map_legend_ai(void);
 #endif
+E void reset_pager(void);
 
 /* ### pcmain.c ### */
 
@@ -4118,6 +4119,7 @@ E void m_wait_until_end(struct monst*, enum action_tile_types);
 E void remove_monster_and_nearby_waitforu(struct monst*);
 E boolean m_slips_free(struct monst*, struct attack*);
 E boolean randomize_obj_unpoison(struct obj*);
+E void reset_uhitm(void);
 
 /* ### unixmain.c ### */
 
