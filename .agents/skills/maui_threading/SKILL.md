@@ -34,6 +34,11 @@ An exception that escapes an `async void` method, or an async lambda passed to `
 - Keep handlers thin; long bodies go in a `private async Task <HandlerName>Async` the handler awaits.
 - A helper that only fires and forgets stays `async void` with the guard; `async Task` with a discarded
   result would hide the exception instead.
+- Work bound to a page's window, such as startup fades and intros, uses the page's window-lifetime token,
+  as `MainPage` does, and also stops when the app is closing (`GHApp.IsAppClosing`). Check both after
+  every `await`, before touching a view, and pass the token to `FadeToAsync`. A cancellation, or an
+  `ObjectDisposedException` after the window was destroyed, ends the handler with a log line that carries
+  the exception message, not a report or a rethrow (`GHCaughtExceptionPolicy.IsWindowTeardown`).
 
 ## `IThreadSafeView`
 - UI components implement this interface so they can be updated safely from a

@@ -958,6 +958,13 @@ namespace GnollHackX
             }
             catch (Exception ex)
             {
+                // WORKAROUND(WA-MAUI-0035): An animation on a destroyed window throws ObjectDisposedException
+                if (GHCaughtExceptionPolicy.IsWindowTeardown(ex, IsWindowDestroyed))
+                {
+                    GHApp.MaybeWriteGHLog("MainPage.ContentPage_Appearing: stopped (window destroyed " + IsWindowDestroyed + "): "
+                                          + ex.GetType().Name + ": " + ex.Message, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    return;
+                }
                 GHApp.ReportCaughtException(ex);
                 throw;
             }
@@ -965,6 +972,7 @@ namespace GnollHackX
 
         private async Task ContentPage_AppearingAsync(object sender, EventArgs e)
         {
+            TrackWindowLifetime();
             GHApp.BackButtonPressed += BackButtonPressed;
             _gamepadNavigator.Attach();
             UpdateLayout();
@@ -978,6 +986,36 @@ namespace GnollHackX
                                       true, GHConstants.SentryGnollHackGeneralCategoryName);
                 _firsttime = false;
                 await _startUpBitmapsTask;
+
+                bool shownWait = false;
+                Task processStartUpTask = _processStartUpTask;
+                if (processStartUpTask == null || !processStartUpTask.IsCompleted)
+                {
+                    shownWait = !WaitLayout.IsVisible;
+                    if (shownWait)
+                        WaitLayout.IsVisible = true;
+                    GHApp.MaybeWriteGHLog("MainPage restart: waiting for startup tasks", true, GHConstants.SentryGnollHackGeneralCategoryName);
+                }
+                bool processStartUpFailed = false;
+                try
+                {
+                    await GetOrStartProcessStartUp();
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                    processStartUpFailed = true;
+                }
+                if (shownWait)
+                    WaitLayout.IsVisible = false;
+                if (IsPresentationStopped)
+                    return;
+                if (processStartUpFailed)
+                {
+                    DisplayAlertGrid("Startup Incomplete", "GnollHack could not finish starting. Please press OK to exit the app and then restart GnollHack.", "OK", GHColors.Orange, AppCloseStyle.ExitApp);
+                    return;
+                }
+
                 AppUtils.SetWindowFocus();
                 GnollHackLabel.Text = "GnollHack";
                 FinishedLogoFadeIn = true;
@@ -1040,6 +1078,8 @@ namespace GnollHackX
                     GHApp.SilentMode = Preferences.Get("SilentMode", false);
                     GHApp.FmodService?.StopAllUISounds();
                     PlayMainScreenVideoAndMusic();
+                    if (!_startUpNoticesShown)
+                        await ShowPendingStartUpNoticesAsync();
                 }
             }
             else if (_firsttime)
@@ -1090,133 +1130,23 @@ namespace GnollHackX
                 }
 
                 await StartFadeLogoIn();
-                await StartUpTasks();
+                await GetOrStartProcessStartUp();
                 GHStartupTimeline.Current.Mark(GHStartupMilestone.StartUpTasks);
                 await StartFadeIn();
+                if (IsPresentationStopped)
+                {
+                    GHApp.MaybeWriteGHLog("MainPage: Startup presentation stopped: window destroyed " + IsWindowDestroyed + ", app closing " +
+                                          GHApp.IsAppClosing, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    return;
+                }
                 GHStartupTimeline.Current.Mark(GHStartupMilestone.MainMenu);
                 GHApp.MaybeWriteGHLog("Startup timing: " + GHStartupTimeline.Current.FormatTimings(), true, GHConstants.SentryGnollHackGeneralCategoryName);
                 StartLogoImage.IsVisible = false;
                 FmodLogoImage.IsVisible = false;
 
-                bool previousInformationShown = false;
-                if (GHApp.InformAboutSaveGameBreakingVersion)
-                {
-                    GHApp.InformAboutSaveGameBreakingVersion = false;
-
-                    string endText = "";
-                    bool isfromgoogleplay = true;
-                    if (GHApp.IsAndroid && isfromgoogleplay)
-                        endText = "We recommend that you turn off Auto-Update from Google Play Store for GnollHack and manually apply updates when you have no saved games.";
-                    else if (GHApp.IsiOS)
-                        endText = "We recommend that you disable automatic updates by toggling off App Updates under App Store section in the Settings app, and manually apply updates when you have no saved games.";
-                    else if (GHApp.IsWindows)
-                    {
-                        if (GHApp.IsPackaged)
-                            endText = "We recommend that you disable automatic updates by toggling off App Updates under Profile > Settings in the Microsoft Store app, and manually apply updates when you have no saved games.";
-                        else
-                        {
-                            if (GHApp.IsSteam)
-                            {
-                                endText = "You can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
-                            }
-                            else
-                            {
-                                endText = "We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
-                            }
-                        }
-                    }
-                    else if (GHApp.IsLinux || GHApp.IsMacOS)
-                    {
-                        if (GHApp.IsSteam)
-                            endText = "You can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
-                        else if (GHApp.IsAppImage)
-                            endText = "We recommend that you turn off automatic updates for GnollHack in your AppImage updater, such as Gear Lever or AppImageUpdate, and manually apply updates when you have no saved games.";
-                        else
-                            endText = "We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
-                    }
-                    else
-                        endText = "We recommend that you disable automatic updates in your device settings and manually apply updates when you have no saved games.";
-
-                    bool isImminent = GHApp.IsSaveGameBreakingChangeUpcoming;
-                    DisplayAlertGrid(isImminent ? "Upcoming Save Incompatibility" : "Save Incompatibility Warning",
-                        (isImminent ? "GnollHack is soon to be updated to a newer version " + GHApp.UpcomingSaveGameBreakingVersionText + ", for which your existing saved games are incompatible." 
-                                    : "A new version of GnollHack, version " + GHApp.UpcomingSaveGameBreakingVersionText + " or later, may be available for update but it is incompatible with your existing saved games.") 
-                        + (string.IsNullOrEmpty(endText) ? "" : " " + endText)
-                        , "OK", GHColors.Orange);
-
-                    Preferences.Set("Version" + GHApp.UpcomingSaveGameBreakingVersionShortText + "WarningShown", true);
-                    Preferences.Set("ShowUpcomingVersion" + GHApp.UpcomingSaveGameBreakingVersionShortText + "AutoUpdateAlert", true);
-                    previousInformationShown = true;
-                }
-                LowMemoryExitNoticeKind lowMemoryExit = LowMemoryExitNoticeKind.None;
-                try
-                {
-                    lowMemoryExit = await Task.Run(() => GHApp.CheckPreviousLowMemoryExit());
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex);
-                }
-                if (GHApp.InformAboutGameTermination && (GHApp.DebugLogMessages || GHApp.GameSaveStatus == 0))
-                {
-                    GHApp.InformAboutGameTermination = false;
-                    DisplayAlertGrid("Unexpected Game Termination", "GnollHack was unexpectedly terminated when running on background. " + (lowMemoryExit == LowMemoryExitNoticeKind.InBackground ? GHLowMemoryExitNotice.BackgroundTerminationText : "This may have been instructed by the operating system or the user.") + (GHApp.GameSaveStatus == 0 ? " Your game may be recoverable from the crash." : " Your game was saved before the termination."), "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
-                string lowMemoryMessage = GHLowMemoryExitNotice.Message(lowMemoryExit);
-                if (lowMemoryMessage != null)
-                {
-                    DisplayAlertGrid(GHLowMemoryExitNotice.Title, lowMemoryMessage, "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
-                if (DisplaySaveFailedOnBackgroundInfo())
-                    previousInformationShown = true;
-                if (GHApp.InformAboutIncompatibleSavedGames)
-                {
-                    GHApp.InformAboutIncompatibleSavedGames = false;
-                    DisplayAlertGrid("Incompatible Saved Games", "GnollHack has been updated to a newer version, for which your existing saved games are incompatible.", "OK", GHColors.Orange); // To downgrade back to the earlier version, back up first your save files using About -> Export Saved Games and then follow the instructions at About -> Downgrade.
-                    previousInformationShown = true;
-                }
-                if (GHApp.InformAboutSlowSounds)
-                {
-                    DisplayAlertGrid("Slow Sounds", "GnollHack is running on Android in Debug Mode using the APK format, which causes sounds to play slow. Please switch Streaming Banks to Memory on in Settings.", "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
-#if WINDOWS || WINDOWS_AVALONIA
-                if (GHApp.GpuPreferenceRestartNeeded)
-                {
-                    DisplayAlertGrid("High-Performance GPU", "GnollHack has requested Windows to run it on your high-performance GPU. Please restart GnollHack for the setting to take effect.", "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
-                else
-#endif
-                if (GHApp.InformAboutGPU)
-                {
-                    if (GHApp.IsWindowsAvalonia)
-                    {
-                        DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add Desktop App > " + Path.Combine(AppContext.BaseDirectory, "GnollHackM.exe") + ".", "OK", GHColors.Orange);
-                    }
-                    else if (GHApp.IsSteam)
-                    {
-                        DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add Desktop App > the .exe file under C:\\Program Files (x86)\\Steam\\steamapps\\common\\GnollHack.", "OK", GHColors.Orange);
-                    }
-                    else
-                    {
-                        DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add App > Microsoft Store App > Options.", "OK", GHColors.Orange);
-                    }
-                    GHApp.HasInformedAboutGPU = true;
-                    previousInformationShown = true;
-                }
-                if (GHApp.InformAboutRecordingSetOff)
-                {
-                    DisplayAlertGrid("Recording Switched Off", string.Format("You are are running low on free disk space ({0:0.00} GB). Game recording has been switched off in Settings." + (GHApp.InformAboutFreeDiskSpace ? " Please consider freeing disk space on your device." : ""), (double)GHConstants.LowFreeDiskSpaceThresholdInBytes / (1024 * 1024 * 1024)), "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
-                else if (GHApp.InformAboutFreeDiskSpace)
-                {
-                    DisplayAlertGrid("Very Low Free Disk Space", string.Format("You are are running very low on free disk space ({0:0.00} GB). Please consider freeing disk space on your device.", (double)GHConstants.VeryLowFreeDiskSpaceThresholdInBytes / (1024 * 1024 * 1024)), "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
+                bool previousInformationShown = await ShowPendingStartUpNoticesAsync();
+                if (IsPresentationStopped)
+                    return;
 #if GNH_AVALONIA && LINUX
                 GnollHackM.GHAvaloniaDesktopEntry.RefreshIfMoved();
                 if (!previousInformationShown && GnollHackM.GHAvaloniaDesktopEntry.ShouldOffer())
@@ -1279,6 +1209,9 @@ namespace GnollHackX
                     }
                 }
 
+                if (IsPresentationStopped)
+                    return;
+
                 //if (!previousInformationShown)
                 {
                     if (DisplayAchievementsGained())
@@ -1315,10 +1248,153 @@ namespace GnollHackX
                     PlayMainScreenVideoAndMusic();
             }
 
+            if (IsPresentationStopped)
+                return;
             UpperButtonGrid.IsEnabled = true;
             LogoGrid.IsEnabled = true;
 
             await StartGeneralTimerAsync();
+        }
+
+        /* Shows the one-time startup notices on this page unless the startup presentation has stopped;
+           true when a notice was shown */
+        private async Task<bool> ShowPendingStartUpNoticesAsync()
+        {
+            if (IsPresentationStopped)
+                return false;
+
+            LowMemoryExitNoticeKind lowMemoryExit = LowMemoryExitNoticeKind.None;
+            try
+            {
+                lowMemoryExit = await Task.Run(() => GHApp.CheckPreviousLowMemoryExit());
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+            if (IsPresentationStopped)
+                return false;
+
+            bool previousInformationShown = false;
+            if (GHApp.InformAboutSaveGameBreakingVersion)
+            {
+                GHApp.InformAboutSaveGameBreakingVersion = false;
+
+                string endText = "";
+                bool isfromgoogleplay = true;
+                if (GHApp.IsAndroid && isfromgoogleplay)
+                    endText = "We recommend that you turn off Auto-Update from Google Play Store for GnollHack and manually apply updates when you have no saved games.";
+                else if (GHApp.IsiOS)
+                    endText = "We recommend that you disable automatic updates by toggling off App Updates under App Store section in the Settings app, and manually apply updates when you have no saved games.";
+                else if (GHApp.IsWindows)
+                {
+                    if (GHApp.IsPackaged)
+                        endText = "We recommend that you disable automatic updates by toggling off App Updates under Profile > Settings in the Microsoft Store app, and manually apply updates when you have no saved games.";
+                    else
+                    {
+                        if (GHApp.IsSteam)
+                        {
+                            endText = "You can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
+                        }
+                        else
+                        {
+                            endText = "We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
+                        }
+                    }
+                }
+                else if (GHApp.IsLinux || GHApp.IsMacOS)
+                {
+                    if (GHApp.IsSteam)
+                        endText = "You can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
+                    else if (GHApp.IsAppImage)
+                        endText = "We recommend that you turn off automatic updates for GnollHack in your AppImage updater, such as Gear Lever or AppImageUpdate, and manually apply updates when you have no saved games.";
+                    else
+                        endText = "We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
+                }
+                else
+                    endText = "We recommend that you disable automatic updates in your device settings and manually apply updates when you have no saved games.";
+
+                bool isImminent = GHApp.IsSaveGameBreakingChangeUpcoming;
+                DisplayAlertGrid(isImminent ? "Upcoming Save Incompatibility" : "Save Incompatibility Warning",
+                    (isImminent ? "GnollHack is soon to be updated to a newer version " + GHApp.UpcomingSaveGameBreakingVersionText + ", for which your existing saved games are incompatible." 
+                                : "A new version of GnollHack, version " + GHApp.UpcomingSaveGameBreakingVersionText + " or later, may be available for update but it is incompatible with your existing saved games.") 
+                    + (string.IsNullOrEmpty(endText) ? "" : " " + endText)
+                    , "OK", GHColors.Orange);
+
+                Preferences.Set("Version" + GHApp.UpcomingSaveGameBreakingVersionShortText + "WarningShown", true);
+                Preferences.Set("ShowUpcomingVersion" + GHApp.UpcomingSaveGameBreakingVersionShortText + "AutoUpdateAlert", true);
+                previousInformationShown = true;
+            }
+            if (GHApp.InformAboutGameTermination && (GHApp.DebugLogMessages || GHApp.GameSaveStatus == 0))
+            {
+                GHApp.InformAboutGameTermination = false;
+                DisplayAlertGrid("Unexpected Game Termination", "GnollHack was unexpectedly terminated when running on background. " + (lowMemoryExit == LowMemoryExitNoticeKind.InBackground ? GHLowMemoryExitNotice.BackgroundTerminationText : "This may have been instructed by the operating system or the user.") + (GHApp.GameSaveStatus == 0 ? " Your game may be recoverable from the crash." : " Your game was saved before the termination."), "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            string lowMemoryMessage = GHLowMemoryExitNotice.Message(lowMemoryExit);
+            if (lowMemoryMessage != null)
+            {
+                DisplayAlertGrid(GHLowMemoryExitNotice.Title, lowMemoryMessage, "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            if (DisplaySaveFailedOnBackgroundInfo())
+                previousInformationShown = true;
+            if (GHApp.InformAboutIncompatibleSavedGames)
+            {
+                GHApp.InformAboutIncompatibleSavedGames = false;
+                try
+                {
+                    Preferences.Set("IncompatibleSavedGamesNoticePending", false);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                }
+                DisplayAlertGrid("Incompatible Saved Games", "GnollHack has been updated to a newer version, for which your existing saved games are incompatible.", "OK", GHColors.Orange); // To downgrade back to the earlier version, back up first your save files using About -> Export Saved Games and then follow the instructions at About -> Downgrade.
+                previousInformationShown = true;
+            }
+            if (GHApp.InformAboutSlowSounds)
+            {
+                DisplayAlertGrid("Slow Sounds", "GnollHack is running on Android in Debug Mode using the APK format, which causes sounds to play slow. Please switch Streaming Banks to Memory on in Settings.", "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+#if WINDOWS || WINDOWS_AVALONIA
+            if (GHApp.GpuPreferenceRestartNeeded)
+            {
+                DisplayAlertGrid("High-Performance GPU", "GnollHack has requested Windows to run it on your high-performance GPU. Please restart GnollHack for the setting to take effect.", "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            else
+#endif
+            if (GHApp.InformAboutGPU)
+            {
+                if (GHApp.IsWindowsAvalonia)
+                {
+                    DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add Desktop App > " + Path.Combine(AppContext.BaseDirectory, "GnollHackM.exe") + ".", "OK", GHColors.Orange);
+                }
+                else if (GHApp.IsSteam)
+                {
+                    DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add Desktop App > the .exe file under C:\\Program Files (x86)\\Steam\\steamapps\\common\\GnollHack.", "OK", GHColors.Orange);
+                }
+                else
+                {
+                    DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add App > Microsoft Store App > Options.", "OK", GHColors.Orange);
+                }
+                GHApp.HasInformedAboutGPU = true;
+                previousInformationShown = true;
+            }
+            if (GHApp.InformAboutRecordingSetOff)
+            {
+                DisplayAlertGrid("Recording Switched Off", string.Format("You are are running low on free disk space ({0:0.00} GB). Game recording has been switched off in Settings." + (GHApp.InformAboutFreeDiskSpace ? " Please consider freeing disk space on your device." : ""), (double)GHConstants.LowFreeDiskSpaceThresholdInBytes / (1024 * 1024 * 1024)), "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            else if (GHApp.InformAboutFreeDiskSpace)
+            {
+                DisplayAlertGrid("Very Low Free Disk Space", string.Format("You are are running very low on free disk space ({0:0.00} GB). Please consider freeing disk space on your device.", (double)GHConstants.VeryLowFreeDiskSpaceThresholdInBytes / (1024 * 1024 * 1024)), "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            _startUpNoticesShown = true;
+            return previousInformationShown;
         }
 
         public async Task InitializeServices()
@@ -1343,7 +1419,8 @@ namespace GnollHackX
 
             await TryInitializeGnollHack();
             await TryInitializeSecrets();
-            TryInitializeFMOD();
+            if (!GHApp.IsAppClosing)
+                TryInitializeFMOD();
         }
 
         public void TryReadSettings()
@@ -1693,6 +1770,8 @@ namespace GnollHackX
             GHApp.PlatformService.OnDemandPackStatusNotification += OnDemandPackEventHandler;
             StartFetchOnDemandFiles();
 
+            if (GHApp.IsAppClosing)
+                return;
             await GHApp.SetSoundBanksUpForLoading();
             if (GHApp.LoadBanks)
             {
@@ -1873,20 +1952,88 @@ namespace GnollHackX
         IDispatcherTimer _startUpTimer;
 #endif
 
-        private async Task StartFadeLogoIn()
+        /* StartUpTasks of the process, started by the first MainPage to need it; it outlives that page's window */
+        private static Task _processStartUpTask;
+        /* Set when a MainPage has shown the one-time startup notices */
+        private static bool _startUpNoticesShown = false;
+
+        private readonly CancellationTokenSource _windowLifetime = new CancellationTokenSource();
+#if GNH_MAUI
+        private Microsoft.Maui.Controls.Window _lifetimeWindow;
+#endif
+        /* True once the window showing this page has been destroyed; a new window gets a new MainPage */
+        private bool IsWindowDestroyed { get { return _windowLifetime.IsCancellationRequested; } }
+        /* True when the startup presentation must stop: the window is gone, or the app is closing, which on
+           desktop is routed to CloseApp without destroying the window first */
+        private bool IsPresentationStopped { get { return IsWindowDestroyed || GHApp.IsAppClosing; } }
+
+        private Task GetOrStartProcessStartUp()
+        {
+            if (_processStartUpTask == null)
+                _processStartUpTask = StartUpTasks();
+            return _processStartUpTask;
+        }
+
+        private void TrackWindowLifetime()
         {
 #if GNH_MAUI
-            await StartLogoImage.FadeToAsync(1, 250);
-#else
-            await StartLogoImage.FadeTo(1, 250);
+            if (_lifetimeWindow != null)
+                return;
+            Microsoft.Maui.Controls.Window window = Window;
+            if (window == null)
+            {
+                GHApp.MaybeWriteGHLog("MainPage: No window to track at Appearing", true, GHConstants.SentryGnollHackGeneralCategoryName);
+                return;
+            }
+            _lifetimeWindow = window;
+            _lifetimeWindow.Destroying += LifetimeWindow_Destroying;
 #endif
-            StartLogoImage.Opacity = 1.0; /* To make sure */
+        }
+
 #if GNH_MAUI
-            await FmodLogoImage.FadeToAsync(1, 250);
-#else
-            await FmodLogoImage.FadeTo(1, 250);
+        private void LifetimeWindow_Destroying(object sender, EventArgs e)
+        {
+            _lifetimeWindow.Destroying -= LifetimeWindow_Destroying;
+            GHApp.MaybeWriteGHLog("MainPage: Window destroyed", true, GHConstants.SentryGnollHackGeneralCategoryName);
+            /* Destroying is raised before the handler is disconnected and the window scope disposed, so the abort
+               registrations of running fades still find their services */
+            try
+            {
+                _windowLifetime.Cancel();
+            }
+            catch (AggregateException ex)
+            {
+                Debug.WriteLine(ex);
+            }
+            _startUpTimer?.Stop();
+        }
 #endif
-            FmodLogoImage.Opacity = 1.0; /* To make sure */
+
+        /* Fades view unless the startup presentation has stopped; false when it had, before or during the fade */
+#if GNH_MAUI
+        private async Task<bool> FadeWhilePresentingAsync(Microsoft.Maui.Controls.VisualElement view, double opacity)
+#else
+        private async Task<bool> FadeWhilePresentingAsync(Xamarin.Forms.VisualElement view, double opacity)
+#endif
+        {
+            if (IsPresentationStopped)
+                return false;
+#if GNH_MAUI
+            await view.FadeToAsync(opacity, 250, null, _windowLifetime.Token);
+#else
+            await view.FadeTo(opacity, 250);
+#endif
+            return !IsPresentationStopped;
+        }
+
+        private async Task StartFadeLogoIn()
+        {
+            if (await FadeWhilePresentingAsync(StartLogoImage, 1))
+            {
+                StartLogoImage.Opacity = 1.0; /* To make sure */
+                if (await FadeWhilePresentingAsync(FmodLogoImage, 1))
+                    FmodLogoImage.Opacity = 1.0; /* To make sure */
+            }
             FinishedLogoFadeIn = true;
 
             //List<Task> tasklist = new List<Task> { t1, t2 };
@@ -1927,52 +2074,34 @@ namespace GnollHackX
 
         private async Task StartFadeIn()
         {
-#if GNH_MAUI
-            await StartLogoImage.FadeToAsync(0, 250);
-#else
-            await StartLogoImage.FadeTo(0, 250);
-#endif
+            if (!await FadeWhilePresentingAsync(StartLogoImage, 0))
+                return;
             StartLogoImage.Opacity = 0.0; /* To make sure */
-#if GNH_MAUI
-            await FmodLogoImage.FadeToAsync(0, 250);
-#else
-            await FmodLogoImage.FadeTo(0, 250);
-#endif
+            if (!await FadeWhilePresentingAsync(FmodLogoImage, 0))
+                return;
             FmodLogoImage.Opacity = 0.0; /* To make sure */
             //Task[] tasklist1 = new Task[2] { t1, t2 };
             //Task.WaitAll(tasklist1);
 
             carouselView.IsVisible = true;
             carouselView.InvalidateSurface();
-#if GNH_MAUI
-            await carouselView.FadeToAsync(1, 250);
-#else
-            await carouselView.FadeTo(1, 250);
-#endif
+            if (!await FadeWhilePresentingAsync(carouselView, 1))
+                return;
             carouselView.Opacity = 1.0; /* To make sure */
             carouselView.Play();
 
             UpperButtonGrid.IsVisible = true;
 
-#if GNH_MAUI
-            await UpperButtonGrid.FadeToAsync(1, 250);
-#else
-            await UpperButtonGrid.FadeTo(1, 250);
-#endif
+            if (!await FadeWhilePresentingAsync(UpperButtonGrid, 1))
+                return;
             UpperButtonGrid.Opacity = 1.0;  /* To make sure */
             StartButtonLayout.IsVisible = true;
-#if GNH_MAUI
-            await StartButtonLayout.FadeToAsync(1, 250);
-#else
-            await StartButtonLayout.FadeTo(1, 250);
-#endif
+            if (!await FadeWhilePresentingAsync(StartButtonLayout, 1))
+                return;
             StartButtonLayout.Opacity = 1.0;  /* To make sure */
             LogoGrid.IsVisible = true;
-#if GNH_MAUI
-            await LogoGrid.FadeToAsync(1, 250);
-#else
-            await LogoGrid.FadeTo(1, 250);
-#endif
+            if (!await FadeWhilePresentingAsync(LogoGrid, 1))
+                return;
             LogoGrid.Opacity = 1.0;  /* To make sure */
 
             //List<Task> tasklist2 = new List<Task> { t3, t4, t5 };
@@ -2138,6 +2267,12 @@ namespace GnollHackX
 
             try
             {
+                Task processStartUpTask = _processStartUpTask;
+                if (processStartUpTask != null && !processStartUpTask.IsCompleted)
+                {
+                    GHApp.AddSentryBreadcrumb("CloseApp: waiting for startup tasks", GHConstants.SentryGnollHackGeneralCategoryName);
+                    await Task.WhenAny(processStartUpTask, Task.Delay(GHConstants.CloseAppStartUpWaitMilliseconds));
+                }
                 GHApp.AddSentryBreadcrumb("CloseApp", GHConstants.SentryGnollHackGeneralCategoryName);
                 DoStopGeneralTimer();
                 GHApp.StopPlatformRenderLoop();

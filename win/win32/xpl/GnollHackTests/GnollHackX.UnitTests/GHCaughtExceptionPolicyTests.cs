@@ -5,8 +5,8 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers GHCaughtExceptionPolicy: the source name from either path separator and the .xaml.cs and .cs
-       suffixes, cancellations found through AggregateException, and one report per source and exception
-       type up to MaxReportedKeys. */
+       suffixes, cancellations found through AggregateException, window teardown with the window alive or
+       destroyed, and one report per source and exception type up to MaxReportedKeys. */
     public class GHCaughtExceptionPolicyTests
     {
         [Theory]
@@ -37,6 +37,48 @@ namespace GnollHackX.UnitTests
             Assert.False(GHCaughtExceptionPolicy.IsCancellation(new AggregateException()));
             Assert.False(GHCaughtExceptionPolicy.IsCancellation(
                 new AggregateException(new TaskCanceledException(), new System.IO.IOException())));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void IsWindowTeardown_RejectsNull(bool windowDestroyed)
+        {
+            Assert.False(GHCaughtExceptionPolicy.IsWindowTeardown(null, windowDestroyed));
+        }
+
+        [Fact]
+        public void IsWindowTeardown_AcceptsCancellationsWithWindowAlive()
+        {
+            Assert.True(GHCaughtExceptionPolicy.IsWindowTeardown(new OperationCanceledException(), false));
+            Assert.True(GHCaughtExceptionPolicy.IsWindowTeardown(new TaskCanceledException(), false));
+            Assert.True(GHCaughtExceptionPolicy.IsWindowTeardown(
+                new AggregateException(new OperationCanceledException(), new OperationCanceledException()), false));
+        }
+
+        [Fact]
+        public void IsWindowTeardown_RejectsObjectDisposedWithWindowAlive()
+        {
+            Assert.False(GHCaughtExceptionPolicy.IsWindowTeardown(new ObjectDisposedException("IServiceProvider"), false));
+        }
+
+        [Fact]
+        public void IsWindowTeardown_AcceptsObjectDisposedWithWindowDestroyed()
+        {
+            Assert.True(GHCaughtExceptionPolicy.IsWindowTeardown(new ObjectDisposedException("IServiceProvider"), true));
+            Assert.True(GHCaughtExceptionPolicy.IsWindowTeardown(
+                new AggregateException(new ObjectDisposedException("IServiceProvider"), new OperationCanceledException()), true));
+            Assert.True(GHCaughtExceptionPolicy.IsWindowTeardown(
+                new AggregateException(new AggregateException(new ObjectDisposedException("IServiceProvider"))), true));
+        }
+
+        [Fact]
+        public void IsWindowTeardown_RejectsOtherExceptionsWithWindowDestroyed()
+        {
+            Assert.False(GHCaughtExceptionPolicy.IsWindowTeardown(new InvalidOperationException(), true));
+            Assert.False(GHCaughtExceptionPolicy.IsWindowTeardown(
+                new AggregateException(new ObjectDisposedException("IServiceProvider"), new InvalidOperationException()), true));
+            Assert.False(GHCaughtExceptionPolicy.IsWindowTeardown(new AggregateException(), true));
         }
 
         [Fact]

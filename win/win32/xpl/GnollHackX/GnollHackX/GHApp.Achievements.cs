@@ -1012,15 +1012,6 @@ namespace GnollHackX
             string filePath = Path.Combine(dirPath, GHConstants.UserDataFileName);
             try
             {
-                if (File.Exists(filePath))
-                    File.Delete(filePath);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
-            try
-            {
                 if (!Directory.Exists(dirPath))
                     AppUtils.CheckCreateDirectory(dirPath);
             }
@@ -1032,14 +1023,8 @@ namespace GnollHackX
                 return;
             try
             {
-                using (FileStream fs = File.OpenWrite(filePath))
-                {
-                    using (StreamWriter sr = new StreamWriter(fs))
-                    {
-                        string json = JsonConvert.SerializeObject(_userData);
-                        sr.Write(json);
-                    }
-                }
+                string json = JsonConvert.SerializeObject(_userData);
+                GnollHackX.Performance.GHAtomicFile.WriteAllText(filePath, json, null);
                 UserDataNeedsSavingToDisk = false;
             }
             catch (Exception ex)

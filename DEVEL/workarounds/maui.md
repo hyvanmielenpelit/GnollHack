@@ -1359,3 +1359,45 @@ file and a game saved before that is still offered by `Play Game`.
 
 Checks:
 - 2026-12-02 | Microsoft.Maui.Controls 11.0.10 | still-needed | Read in MAUI's source at tag 11.0.10 and on main as of 2026-11-14; both write with File.Create and catch JsonException. Searches of dotnet/maui for preferences.dat, unpackaged preferences and corrupt preferences found only #27167, a related concurrency symptom.
+
+## WA-MAUI-0035: An animation on a destroyed window throws ObjectDisposedException
+
+- Status: active
+- Added: 2026-12-07
+- GnollHack version: 3.52 (452)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Controls
+- Defective version: Microsoft.Maui.Controls 11.0.10
+- Platforms: iOS, Windows
+- Upstream issue: https://github.com/dotnet/maui/issues/40928, https://github.com/dotnet/maui/issues/34057
+- Upstream status when added: reported
+- Upstream status: reported
+- Last checked: 2026-12-07
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/MainPage.xaml.cs` (`MainPage.ContentPage_Appearing`)
+- Remove when: GnollHack uses a Microsoft.Maui.Controls release with fixes for both issues, and Verify removal passes.
+- Related: GNOLLHACK-KE, WA-MAUI-0016
+
+**Symptom.** On iOS, a scene torn down during startup made the next fade in `MainPage.StartFadeIn` throw
+`ObjectDisposedException` for `IServiceProvider`, which the startup handler reported and rethrew
+(GNOLLHACK-KE).
+
+**Cause.** `IWindow.Destroying()` disposes the window's service scope on every platform except Android,
+while the page's handlers stay connected. `ViewExtensions.GetAnimationManager` resolves
+`IAnimationManager` from the handler's context, so an animation started afterwards meets the disposed
+scope. Read in MAUI's source at tag 11.0.10 (`src/Controls/src/Core/Window/Window.cs`,
+`src/Controls/src/Core/ViewExtensions.cs`).
+
+**Workaround.** `ContentPage_Appearing` treats an `ObjectDisposedException` after its window was
+destroyed as teardown: a log line with the exception message, no report, no rethrow
+(`GHCaughtExceptionPolicy.IsWindowTeardown`). `MainPage`'s window-lifetime checks keep its fades from
+starting on a destroyed window; they are GnollHack's own lifecycle handling, not part of this workaround,
+which is the safety net for anything else the startup chain touches.
+
+**Verify removal.** At the Microsoft.Maui.Controls tag GnollHack moves to, read `IWindow.Destroying()` in
+`src/Controls/src/Core/Window/Window.cs`: on iOS and on Windows it must disconnect the page's handlers
+before `DisposeWindowScope()`. If it does, replace
+`GHCaughtExceptionPolicy.IsWindowTeardown(ex, IsWindowDestroyed)` in `MainPage.ContentPage_Appearing`
+with `GHCaughtExceptionPolicy.IsCancellation(ex)`, remove the tag, and build.
+
+Checks:
+- 2026-12-07 | Microsoft.Maui.Controls 11.0.10 | still-needed | Read in MAUI's source at tag 11.0.10. dotnet/maui#40928 and #34057 open; the iOS fix dotnet/maui#40933 is merged into candidate/11.0.1xx-sr3, and dotnet/maui#40457 into candidate/11.0.1xx-sr2.

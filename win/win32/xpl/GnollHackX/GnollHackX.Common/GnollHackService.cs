@@ -738,14 +738,7 @@ namespace GnollHackX.Unknown
                     content = sr.ReadToEnd();
                 }
                 string fulltargetpath = Path.Combine(filesdir, txtfile);
-                if (File.Exists(fulltargetpath))
-                {
-                    File.Delete(fulltargetpath);
-                }
-                using (StreamWriter sw = new StreamWriter(fulltargetpath))
-                {
-                    sw.Write(content);
-                }
+                GnollHackX.Performance.GHAtomicFile.WriteAllText(fulltargetpath, content, null);
             }
             catch (Exception)
             {
@@ -867,10 +860,7 @@ namespace GnollHackX.Unknown
                         //File.Delete(fulltargetpath);
                     }
 
-                    using (StreamWriter sw = new StreamWriter(fulltargetpath))
-                    {
-                        sw.Write(content);
-                    }
+                    GnollHackX.Performance.GHAtomicFile.WriteAllText(fulltargetpath, content, null);
                 }
 
                 string versionKey = "";

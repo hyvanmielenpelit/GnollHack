@@ -132,7 +132,7 @@ namespace GnollHackX
             Preferences.Set("WentToSleepWithGameOn", false);
             Preferences.Set("WentToSleepBeforeGameStart", false);
             InformAboutSaveFailedOnBackground = Preferences.Get("SaveFailedOnBackground", false);
-            Preferences.Set("SaveFailedOnBackground", false);
+            InformAboutIncompatibleSavedGames = Preferences.Get("IncompatibleSavedGamesNoticePending", false);
             Preferences.Set("GameSaveResult", 0);
             InformAboutCrashReport = !wentToSleepWithGameOn;
             if (wentToSleepWithGameOn && wentToSleepBeforeGameStart)
@@ -1744,7 +1744,10 @@ namespace GnollHackX
                 string savepath = Path.Combine(GHPath, GHConstants.SaveDirectory);
                 string[] savefiles = Directory.GetFiles(savepath);
                 if (savefiles != null && savefiles.Length > 0)
+                {
                     InformAboutIncompatibleSavedGames = true;
+                    Preferences.Set("IncompatibleSavedGamesNoticePending", true);
+                }
             }
             catch (Exception ex)
             {

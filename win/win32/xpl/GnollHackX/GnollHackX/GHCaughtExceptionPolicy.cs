@@ -48,6 +48,33 @@ namespace GnollHackX
             return true;
         }
 
+        /* What a window's teardown leaves in work bound to it: a cancellation, or, once the window has been
+           destroyed, an ObjectDisposedException, alone or as the only kinds inside an AggregateException */
+        public static bool IsWindowTeardown(Exception ex, bool windowDestroyed)
+        {
+            if (ex == null)
+                return false;
+            if (IsCancellation(ex))
+                return true;
+            if (!windowDestroyed)
+                return false;
+            if (ex is ObjectDisposedException)
+                return true;
+            AggregateException aggregate = ex as AggregateException;
+            if (aggregate == null)
+                return false;
+            IList<Exception> inner = aggregate.Flatten().InnerExceptions;
+            if (inner.Count == 0)
+                return false;
+            int i;
+            for (i = 0; i < inner.Count; i++)
+            {
+                if (!(inner[i] is ObjectDisposedException || inner[i] is OperationCanceledException))
+                    return false;
+            }
+            return true;
+        }
+
         /* True the first time a source and exception type are seen, for at most MaxReportedKeys keys */
         public bool TryClaimReport(string source, Exception ex)
         {
