@@ -416,6 +416,7 @@ namespace GnollHackX.Pages.Game
                 //GHApp.GnollHackService?.SetExitHack((int)exit_hack_types.EXITHACK_RECOVER_NEW);
                 GHApp.CurrentGHGame = null;
                 await GHApp.PushModalPageAsync(this);
+                _mainPage?.HideCarouselIfCovered();
                 await StartResetGame();
             }
             finally

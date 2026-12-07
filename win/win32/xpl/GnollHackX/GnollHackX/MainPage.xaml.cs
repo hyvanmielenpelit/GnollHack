@@ -866,6 +866,7 @@ namespace GnollHackX
                     gamePage.EnableModernMode = !classicModeSwitch.IsToggled;
                     if (await GHApp.TryPushModalPageAsync(gamePage))
                     {
+                        HideCarouselIfCovered();
                         await gamePage.StartNewGame();
                     }
                     else
@@ -2221,6 +2222,7 @@ namespace GnollHackX
             var resetPage = new ResetPage(this);
             //await GHApp.PushModalPageAsync(resetPage);
             await GHApp.PushModalPageAsync(resetPage);
+            HideCarouselIfCovered();
             StopGeneralTimer = false;
             await StartGeneralTimerAsync();
             UpperButtonGrid.IsEnabled = true;
@@ -2247,6 +2249,7 @@ namespace GnollHackX
             var settingsPage = new SettingsPage(null, this);
             await GHApp.PushModalPageAsync(settingsPage);
             //await GHApp.PushModalPageAsync(settingsPage);
+            HideCarouselIfCovered();
             UpperButtonGrid.IsEnabled = true;
         }
 
@@ -2274,6 +2277,7 @@ namespace GnollHackX
                 editorPage.ReadFile();
                 carouselView.Stop();
                 await GHApp.PushModalPageAsync(editorPage);
+                HideCarouselIfCovered();
             }
             catch (Exception ex)
             {
@@ -2321,6 +2325,7 @@ namespace GnollHackX
             var aboutPage = new AboutPage(this);
             //await GHApp.PushModalPageAsync(aboutPage);
             await GHApp.PushModalPageAsync(aboutPage);
+            HideCarouselIfCovered();
             StopGeneralTimer = false;
             await StartGeneralTimerAsync();
             UpperButtonGrid.IsEnabled = true;
@@ -2382,17 +2387,29 @@ namespace GnollHackX
             carouselView.Stop();
             var vaultPage = new VaultPage(this);
             await GHApp.PushModalPageAsync(vaultPage);
+            HideCarouselIfCovered();
             UpperButtonGrid.IsEnabled = true;
         }
 
+        /* Called after a push. A collapsed carousel allocates no canvas bitmap when the window is resized; the
+           check keeps it visible when the push failed and nothing covers the main menu. */
+        public void HideCarouselIfCovered()
+        {
+            if (GHApp.PageFromTopOfModalNavigationStack() != null)
+                carouselView.IsVisible = false;
+        }
+
+        /* Called before the page over the main menu is popped, so the carousel draws while still covered */
         public void StartCarouselViewAndEnableButtons()
         {
+            carouselView.IsVisible = true;
             carouselView.Play();
             UpperButtonGrid.IsEnabled = true;
         }
 
         public void PlayCarouselView()
         {
+            carouselView.IsVisible = true;
             carouselView.Play();
         }
 
@@ -2535,6 +2552,7 @@ namespace GnollHackX
             /* Plays only while MainPage itself is showing */
             if (GHApp.CurrentGamePage == null && GHApp.PageFromTopOfModalNavigationStack() == null)
             {
+                carouselView.IsVisible = true;
                 carouselView.Play();
                 if (MainScreenMusicAttempted && !GHApp.GameStarted && !GHApp.MainScreenMusicStarted)
                     AppUtils.PlayMainScreenMusic();
