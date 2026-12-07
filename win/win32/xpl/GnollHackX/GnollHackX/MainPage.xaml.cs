@@ -2552,7 +2552,6 @@ namespace GnollHackX
             /* Plays only while MainPage itself is showing */
             if (GHApp.CurrentGamePage == null && GHApp.PageFromTopOfModalNavigationStack() == null)
             {
-                carouselView.IsVisible = true;
                 carouselView.Play();
                 if (MainScreenMusicAttempted && !GHApp.GameStarted && !GHApp.MainScreenMusicStarted)
                     AppUtils.PlayMainScreenMusic();
