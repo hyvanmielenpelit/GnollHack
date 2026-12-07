@@ -69,6 +69,11 @@ or the next run starts with the previous game's leftovers.
   them, so nothing carries over to the next game. Unlike a cache, it is never read back by
   the function itself. These buffers are legacy code inherited from NetHack and acceptable
   as such, but they are not a pattern new code normally uses.
+- **Exception: the engine thread's own state.** The jump state in `gnhunix.c` that lets the engine
+  thread return to its caller (`engine_return_buf` and its three companions) is thread-local, not
+  static. Every game runs on a new thread, so it starts from its initial values in every game. It
+  must not be reset from `reset_remaining_static_variables()`: `reset_game()` runs before
+  `gnollhack_exit()`, which still needs it.
 
 ## Window Procs (`winprocs.h`)
 - The C core does not know about MAUI or Windows. It communicates via function pointers in `window_procs`.

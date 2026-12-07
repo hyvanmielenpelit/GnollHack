@@ -379,6 +379,7 @@ DLLEXPORT int LibChmod(const char *filename, unsigned int mode)
 
 DLLEXPORT void LibSaveAndRestoreSavedGame(int save_style)
 {
+    begin_nested_library_call();
     if (context.game_started && program_state.something_worth_saving && !program_state.gameover 
         && !program_state.panicking && !program_state.in_tricked
         && !program_state.exiting && !program_state.freeing_dynamic_data
@@ -446,6 +447,7 @@ DLLEXPORT void LibSaveAndRestoreSavedGame(int save_style)
                 (int)ignore_onsleep_autosave);
         issue_breadcrumb(buf);
     }
+    end_nested_library_call();
     return;
 }
 
@@ -972,6 +974,7 @@ LibSetExitHack(int newValue)
 DLLEXPORT void
 LibExitGnhThread(int used_exit_hack_code)
 {
+    begin_nested_library_call();
     exit_hack_code = used_exit_hack_code;
     issue_breadcrumb2("LibExitGnhThread", used_exit_hack_code);
     gnollhack_exit(EXIT_SUCCESS);
@@ -980,6 +983,7 @@ LibExitGnhThread(int used_exit_hack_code)
 DLLEXPORT void
 LibTerminateGnollHack(int used_exit_hack_code)
 {
+    begin_nested_library_call();
     restoring = FALSE; /* just in case */
     exit_hack_code = used_exit_hack_code;
     u.uhp = -1; /* universal game's over indicator */
@@ -1052,7 +1056,7 @@ DLLEXPORT int GnollHackStart(char *cmdlineargs)
         params[i] = parambufs[i];
     }    
 
-    return GnollHackMain(curparamcnt, params);
+    return run_engine_main(curparamcnt, params);
 }
 
 extern struct callback_procs lib_callbacks;
@@ -1310,13 +1314,18 @@ LibGenerateAiSnapshot()
         && !iflags.dumping_ai_snapshot))
         return 0;
 
+    begin_nested_library_call();
     dumptime = getnow();
 
     if (!dump_open_log_ai(dumptime))
+    {
+        end_nested_library_call();
         return 0;
+    }
     fname = print_dumpai_filename_to_buffer(output_filepath_buffer);
     dump_everything_ai(dumptime);
     dump_close_log_ai();
 
+    end_nested_library_call();
     return fname;
 }

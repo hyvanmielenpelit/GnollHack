@@ -1472,6 +1472,17 @@ E int acquire_game_instance_lock(const char *);
 E int probe_game_instance_lock(const char *);
 E void release_game_instance_lock(void);
 E int game_instance_lock_state(void);
+/* gnhunix.c */
+#if defined(GNH_LINUX) && defined(EXIT_THREAD_ON_EXIT)
+#define ENGINE_RETURNS_ON_EXIT
+E int run_engine_main(int, char **);
+E void begin_nested_library_call(void);
+E void end_nested_library_call(void);
+#else
+#define run_engine_main(argc, argv) GnollHackMain(argc, argv)
+#define begin_nested_library_call()
+#define end_nested_library_call()
+#endif
 #endif /* GNH_MOBILE */
 
 /* ### hack.c ### */

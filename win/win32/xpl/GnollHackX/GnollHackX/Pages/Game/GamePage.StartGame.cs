@@ -620,6 +620,8 @@ namespace GnollHackX.Pages.Game
                 int startResult = _gnollHackService.StartGnollHack(curGame);
                 if (startResult < 0)
                     HandleEngineStartFailure(curGame, startResult);
+                else
+                    GHApp.MaybeWriteGHLog("Engine thread returned: " + startResult, true, GHConstants.SentryGnollHackGeneralCategoryName, true);
             }
             catch (Exception ex)
             {
@@ -655,6 +657,8 @@ namespace GnollHackX.Pages.Game
                 int startResult = _gnollHackService.StartGnollHack(curGame);
                 if (startResult < 0)
                     HandleEngineStartFailure(curGame, startResult);
+                else
+                    GHApp.MaybeWriteGHLog("Engine thread returned: " + startResult, true, GHConstants.SentryGnollHackGeneralCategoryName, true);
             }
             catch (Exception ex)
             {

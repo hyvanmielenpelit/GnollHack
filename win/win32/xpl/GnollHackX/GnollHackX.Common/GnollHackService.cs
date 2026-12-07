@@ -241,7 +241,7 @@ namespace GnollHackX.Unknown
 
 #if GNH_MAUI
         /* The game whose engine is running; the engine calls back only on that game's thread. Set by
-           StartGnollHack, cleared by NativeExitHack, and by StartGnollHack when RunGnollHack returns early */
+           StartGnollHack, cleared by NativeExitHack, or by StartGnollHack when RunGnollHack returns without calling it */
         private static GHGame _callbackGame;
         private static int _callbackFailureReported;
 
@@ -252,7 +252,7 @@ namespace GnollHackX.Unknown
                 GHApp.ReportCaughtException(ex, memberName);
         }
 
-        /* The last callback of a game: the engine thread then ends inside native code, so RunGnollHack does not return */
+        /* The last callback of a game. After it the engine thread returns from RunGnollHack, or ends inside native code */
         [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
         private static void NativeExitHack(int status)
         {

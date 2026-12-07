@@ -16,6 +16,9 @@
 #include <pwd.h>
 #include <sys/types.h>
 #include <dirent.h>
+#if defined(ENGINE_RETURNS_ON_EXIT)
+#include <setjmp.h>
+#endif
 extern struct passwd* getpwuid(uid_t);
 extern struct passwd* getpwnam(const char*);
 
@@ -347,6 +350,51 @@ thread_lock_unlock(void)
     }
 }
 
+#if defined(ENGINE_RETURNS_ON_EXIT)
+extern int GnollHackMain(int, char **);
+
+/* The engine thread's way back to the caller of RunGnollHack. Thread-local: every game runs on a
+   thread of its own, so each game starts from these initial values, and no other thread can jump here */
+static __thread jmp_buf engine_return_buf;
+static __thread boolean engine_return_armed = FALSE;
+static __thread int engine_exit_code = 0;
+static __thread int nested_library_calls = 0;
+
+/* Runs the engine on the calling thread. When the game ends in the engine's own call stack, returns its
+   exit status instead of ending the thread, because CoreCLR on glibc does not survive a managed thread
+   that ends in pthread_exit. An end requested inside a nested library call still ends the thread */
+int
+run_engine_main(int argc, char **argv)
+{
+    int res;
+
+    nested_library_calls = 0;
+    engine_exit_code = 0;
+    engine_return_armed = TRUE;
+    if (setjmp(engine_return_buf) == 0)
+        res = GnollHackMain(argc, argv);
+    else
+        res = engine_exit_code;
+    engine_return_armed = FALSE;
+    return res;
+}
+
+/* Brackets a library function that the frontend calls from inside a callback and that can end the game:
+   managed frames then lie between it and run_engine_main, and a jump must not cross them */
+void
+begin_nested_library_call(void)
+{
+    nested_library_calls++;
+}
+
+void
+end_nested_library_call(void)
+{
+    if (nested_library_calls > 0)
+        nested_library_calls--;
+}
+#endif /* ENGINE_RETURNS_ON_EXIT */
+
 void
 gnollhack_exit(int code)
 {
@@ -356,6 +404,18 @@ gnollhack_exit(int code)
         exit_hack(exit_hack_code);
 
 #if defined(EXIT_THREAD_ON_EXIT)
+#if defined(ENGINE_RETURNS_ON_EXIT)
+    /* At the engine's own depth, return from run_engine_main instead of ending the thread */
+    if (engine_return_armed)
+    {
+        engine_return_armed = FALSE;
+        if (nested_library_calls == 0)
+        {
+            engine_exit_code = code;
+            longjmp(engine_return_buf, 1);
+        }
+    }
+#endif
     /* Ends only the calling thread; the frontend starts the next game on a new thread */
     static char retbuf[BUFSZ];
     Sprintf(retbuf, "GnollHack thread exit with value %d", code);
