@@ -742,6 +742,8 @@ void print_corpse_properties(winid datawin, int mnum)
 
     if (mnum >= LOW_PM)
     {
+        boolean corpse_is_tinnable = !is_rider(ptr) && !has_monster_type_nontinnable_corpse(ptr) && ptr->cnutrit > 0;
+
         if (nonrotting_corpse(mnum))
         {
             cnt++;
@@ -754,6 +756,61 @@ void print_corpse_properties(winid datawin, int mnum)
             cnt++;
             Sprintf(buf, "  %d - Reviving corpse", cnt);
             putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+        }
+
+        if (!(ptr->geno & G_NOCORPSE))
+        {
+            if (has_monster_type_nonedible_corpse(ptr))
+            {
+                cnt++;
+                Sprintf(buf, "  %d - Cannot be eaten", cnt);
+                putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+            }
+            else
+            {
+                struct obj corpse = zeroobj;
+                const char* reason = (const char*)0;
+                const char* race_reason;
+                char eaterbuf[BUFSZ] = "";
+                int race_idx;
+
+                corpse.otyp = CORPSE;
+                corpse.corpsenm = mnum;
+                corpse.material = ptr->body_material_type != MAT_NONE
+                    ? ptr->body_material_type : objects[CORPSE].oc_material;
+                for (race_idx = 0; races[race_idx].noun; race_idx++)
+                {
+                    race_reason = is_nonedible_corpse_material(&mons[races[race_idx].monsternum], &corpse);
+                    if (race_reason)
+                    {
+                        if (!reason)
+                            reason = race_reason;
+                    }
+                    else
+                    {
+                        if (*eaterbuf)
+                            Strcat(eaterbuf, " and ");
+                        Strcat(eaterbuf, makeplural(races[race_idx].noun));
+                    }
+                }
+
+                if (reason)
+                {
+                    cnt++;
+
+                    Sprintf(buf, "  %d - Inedible%s%s%s (%s)", cnt,
+                        *eaterbuf ? " except for " : "", eaterbuf,
+                        corpse_is_tinnable ? " but can be tinned" : "", reason);
+                    putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+                }
+            }
+
+            if (!corpse_is_tinnable)
+            {
+                cnt++;
+                Sprintf(buf, "  %d - Cannot be tinned", cnt);
+                putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+            }
         }
 
         if (vegan(ptr))
@@ -930,7 +987,7 @@ void print_corpse_properties(winid datawin, int mnum)
         if (((ptr)->mconveys & MC_LEVEL_GAIN) != 0L)
         {
             cnt++;
-            Sprintf(buf, "  %d - May confer an experiance level", cnt);
+            Sprintf(buf, "  %d - May confer an experience level", cnt);
             putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
         }
 
@@ -9870,7 +9927,7 @@ reviver_hint(struct monst *mtmp)
         u.uhint.monster_revived = TRUE;
 
         boolean istinnable = !is_rider(mtmp->data) && !has_monster_type_nontinnable_corpse(mtmp->data);
-        boolean isedible = !is_rider(mtmp->data) && !has_monster_type_nontinnable_corpse(mtmp->data) && !is_not_living(mtmp->data);
+        boolean isedible = !is_rider(mtmp->data) && !has_monster_type_nonedible_corpse(mtmp->data) && !is_not_living(mtmp->data);
         char buf[BUFSZ];
         char sbuf[BUFSZ] = "";
         if(istinnable)

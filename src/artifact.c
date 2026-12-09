@@ -569,23 +569,17 @@ confers_luck(struct obj *uitem)
         return FALSE;
 
     boolean inappr = inappropriate_character_type(uitem);
+    boolean negated = ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem))
+        || ((objects[otyp].oc_pflags & P1_LUCK_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr);
     boolean luck = has_obj_mythic_luck(uitem) || (
-        ((objects[otyp].oc_pflags & P1_CONFERS_LUCK) && !((objects[otyp].oc_pflags & P1_LUCK_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) && inappr))
-        || (
-                (objects[otyp].oc_pflags & P1_CONFERS_UNLUCK) && 
-                (
-                    ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem)) || ((objects[otyp].oc_pflags & P1_LUCK_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr)
-                )
-            )
+        ((objects[otyp].oc_pflags & P1_CONFERS_LUCK) && !negated
+            && !((objects[otyp].oc_pflags & P1_LUCK_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) && inappr))
+        || ((objects[otyp].oc_pflags & P1_CONFERS_UNLUCK) && negated)
         );
     boolean unluck = (
-        ((objects[otyp].oc_pflags & P1_CONFERS_UNLUCK) && !((objects[otyp].oc_pflags & P1_LUCK_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) && inappr))
-        || (
-                (objects[otyp].oc_pflags & P1_CONFERS_LUCK) &&
-                (
-                    ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem)) || ((objects[otyp].oc_pflags & P1_LUCK_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr)
-                )
-            )
+        ((objects[otyp].oc_pflags & P1_CONFERS_UNLUCK) && !negated
+            && !((objects[otyp].oc_pflags & P1_LUCK_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) && inappr))
+        || ((objects[otyp].oc_pflags & P1_CONFERS_LUCK) && negated)
         );
     boolean luck_obtained = (luck && !unluck);
     if (!luck_obtained)
@@ -618,23 +612,17 @@ confers_unluck(struct obj *uitem)
         return FALSE;
 
     boolean inappr = inappropriate_character_type(uitem);
+    boolean negated = ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem))
+        || ((objects[otyp].oc_pflags & P1_LUCK_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr);
     boolean luck = has_obj_mythic_luck(uitem) || (
-        ((objects[otyp].oc_pflags & P1_CONFERS_LUCK) && !((objects[otyp].oc_pflags & P1_LUCK_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) && inappr))
-        || (
-                (objects[otyp].oc_pflags & P1_CONFERS_UNLUCK) &&
-                (
-                    ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem)) || ((objects[otyp].oc_pflags & P1_LUCK_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr)
-                )
-            )
+        ((objects[otyp].oc_pflags & P1_CONFERS_LUCK) && !negated
+            && !((objects[otyp].oc_pflags & P1_LUCK_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) && inappr))
+        || ((objects[otyp].oc_pflags & P1_CONFERS_UNLUCK) && negated)
         );
     boolean unluck = (
-        ((objects[otyp].oc_pflags & P1_CONFERS_UNLUCK) && !((objects[otyp].oc_pflags & P1_LUCK_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) && inappr))
-            || (
-                     (objects[otyp].oc_pflags & P1_CONFERS_LUCK) && 
-                     (
-                        ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem)) || ((objects[otyp].oc_pflags & P1_LUCK_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr)
-                     )
-               )
+        ((objects[otyp].oc_pflags & P1_CONFERS_UNLUCK) && !negated
+            && !((objects[otyp].oc_pflags & P1_LUCK_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) && inappr))
+        || ((objects[otyp].oc_pflags & P1_CONFERS_LUCK) && negated)
         );
 
     boolean unluck_obtained = (!luck && unluck);

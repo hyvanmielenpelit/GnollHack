@@ -377,7 +377,7 @@ worst_cursed_item(void)
                 continue;
             if ((objects[otmp->otyp].oc_flags & O1_BECOMES_CURSED_WHEN_PICKED_UP_AND_DROPPED)
                 || objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED 
-                || confers_luck(otmp))
+                || confers_luck(otmp) || confers_unluck(otmp))
                 break;
         }
     }

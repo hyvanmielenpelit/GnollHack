@@ -4907,6 +4907,9 @@ dump_skills(void)
     char skillmaxbuf[BUFSZ];
     char skillnextbuf[BUFSZ];
     putstr(0, ATR_HEADING, program_state.gameover ? "Final Skills:" : "Current Skills:");
+    if (iflags.dumping_ai_snapshot)
+        putstr(0, ATR_NONE,
+            "Skills this character currently cannot train are not listed; using them gives no training.");
 
     int skill_cnt = 0;
     for (i = 1; i < P_NUM_SKILLS; i++)

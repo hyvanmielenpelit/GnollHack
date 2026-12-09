@@ -4415,7 +4415,7 @@ SPELL("mass fear",    "light blue", None, "Makes all monsters in view flee", "Ca
     O1_NONE, O2_NONE, O3_NONE, O4_NONE, O5_NONE, O6_NONE),
 SPELL("confuse monster", "orange", None, "Next melee hit may confuse a foe", "The caster's next melee hit may confuse the monster struck.\nEach casting adds one such hit",
     P_ENCHANTMENT_SPELL,4,  2, 0, 
-    0, 4, A_MAX_INT_CHA, 16, 0, 100, 0, 1, NODIR, NODIR_NONE, 0, 0, 0, 0, 0, 0, 0,
+    0, 4, A_MAX_INT_CHA, 0, 0, 100, 0, 1, NODIR, NODIR_NONE, 0, 0, 0, 0, 0, 0, 0,
     S1_NO_SOMATIC_COMPONENT | S1_FLAGS_EFFECT_USES_SAVING_THROW_VS_WIS, S2_NONE, ALL_TARGETS, AD_NONE, CLR_ORANGE, OBJECT_SOUNDSET_SPELLBOOK,
     O1_NONE, O2_NONE, O3_NONE, O4_NONE, O5_NONE, O6_NONE),
 SPELL("charm monster",   "eye-patterned", None, None, "Charms a monster for a duration",
