@@ -43,6 +43,15 @@ public partial class App : Application
                 ripple.SetColor(Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent));
             };
         });
+        // WORKAROUND(WA-MAUI-0036): Editor text over 5000 characters is cut on Android 12 and later
+        /* Android 12+ cuts an editable single-line TextView to 5000 characters unless a length filter is
+         * installed. MAUI's SetInputType passes through a single-line input type, and the IsReadOnly
+         * mapping calls it before MaxLength has installed MAUI's length filter (dotnet/maui#38666).
+         * Installing that filter ahead of both mappings that call SetInputType keeps the text whole. */
+        Action<Microsoft.Maui.Handlers.IEditorHandler, IEditor> installEditorLengthFilter = (handler, editor) =>
+            handler.PlatformView?.SetLengthFilter(editor.MaxLength);
+        Microsoft.Maui.Handlers.EditorHandler.Mapper.PrependToMapping(nameof(IEditor.IsReadOnly), installEditorLengthFilter);
+        Microsoft.Maui.Handlers.EditorHandler.Mapper.PrependToMapping(nameof(IEditor.Keyboard), installEditorLengthFilter);
 #endif
 #if ANDROID || WINDOWS || GNH_AVALONIA
         // iOS uses the native Liquid Glass switch colors; PlatformSwitchStyle is the implicit Switch style elsewhere

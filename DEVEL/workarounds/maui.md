@@ -1401,3 +1401,52 @@ with `GHCaughtExceptionPolicy.IsCancellation(ex)`, remove the tag, and build.
 
 Checks:
 - 2026-12-07 | Microsoft.Maui.Controls 11.0.10 | still-needed | Read in MAUI's source at tag 11.0.10. dotnet/maui#40928 and #34057 open; the iOS fix dotnet/maui#40933 is merged into candidate/11.0.1xx-sr3, and dotnet/maui#40457 into candidate/11.0.1xx-sr2.
+
+## WA-MAUI-0036: Editor text over 5000 characters is cut on Android 12 and later
+
+- Status: active
+- Added: 2026-12-09
+- GnollHack version: 3.53 (453)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Controls
+- Defective version: Microsoft.Maui.Controls 11.0.20
+- Platforms: Android
+- Upstream issue: https://github.com/dotnet/maui/issues/38666
+- Upstream status when added: reported
+- Upstream status: reported
+- Last checked: 2026-12-09
+- Code: `win/win32/xpl/GnollHackM/App.xaml.cs` (`App` constructor, EditorHandler `IsReadOnly` and `Keyboard` mappings)
+- Remove when: GnollHack uses a Microsoft.Maui.Controls release in which an Android `Editor` keeps text longer than 5000 characters, and Verify removal passes.
+- Related: GNOLLHACK-KN
+
+**Symptom.** On Android 12 and later, an `Editor` that holds more than 5,000 characters when its
+handler is created loses everything after the 5,000th character. With Microsoft.Maui.Controls 11.0.20
+the app then closes with `IndexOutOfBoundsException: setSpan (N ... N) ends beyond length 5000`. In
+GnollHack this was the main menu's Options button, whose editor holds the default options file of
+about 10,900 characters (GNOLLHACK-KN).
+
+**Cause.** Android's `TextView` caps an editable single-line text at 5,000 characters: when the input
+type becomes single-line and no `InputFilter.LengthFilter` is installed, `applySingleLine` installs one
+and sets the text again. MAUI's `EditTextExtensions.SetInputType` assigns the keyboard's input type,
+which has no multi-line flag, and adds the multi-line flag for an `Editor` afterwards, so the cap
+applies for a moment. Since 11.0.20 (dotnet/maui#40191) `EditorHandler.MapIsReadOnly` sets the text
+and calls `SetInputType` before `MaxLength` is mapped, which is what installs MAUI's own length
+filter, and `SetInputType` then restores the earlier selection without clamping it. The upstream issue
+describes the cut without the crash on 10.0.80. Read in MAUI's source at tag 11.0.20
+(`src/Core/src/Handlers/Editor/EditorHandler.Android.cs`,
+`src/Core/src/Platform/Android/EditTextExtensions.cs`) and in `TextView.java` on the Android 12 to 16
+release branches.
+
+**Workaround.** The `App` constructor prepends a call to `SetLengthFilter(editor.MaxLength)` to the
+editor handler's `IsReadOnly` and `Keyboard` mappings, the two that call `SetInputType`. MAUI's length
+filter is then installed before the input type first changes, Android does not install its own, and
+the text is not cut.
+
+**Verify removal.** Remove the tagged statements from the `App` constructor and build for Android. On a
+device or emulator with Android 12 or later, with an options file longer than 5,000 characters (the
+default one is), tap Options on the main menu. The editor must open, its text must run to the end of
+the file, and Close without an edit must not ask about unsaved changes. If the app closes or the text
+is cut, restore the statements.
+
+Checks:
+- 2026-12-09 | Microsoft.Maui.Controls 11.0.20 | still-needed | Reproduced in a scratch app on an Android 14 emulator: without the mappings the app closes with the exception, with them a 10,944-character text is kept. dotnet/maui#38666 is open.
