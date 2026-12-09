@@ -6877,10 +6877,20 @@ dozapcore(struct obj *obj, boolean *stop_readchar_ptr)
     }
     if (obj && obj->charges < 0)
     {
-        play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
-        pline("%s to dust.", Tobjnam(obj, "turn"));
-        debugprint("backfire: %d", obj->otyp);
-        useup(obj);
+        /* a change of form can make the hero drop a wielded wand; it crumbles wherever it is,
+           and is seen and heard only while carried */
+        if (carried(obj))
+        {
+            play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
+            pline("%s to dust.", Tobjnam(obj, "turn"));
+        }
+        debugprint("dozapcore: %d", obj->otyp);
+        if (carried(obj))
+            useup(obj);
+        else if (obj->where == OBJ_FLOOR)
+            useupf(obj, obj->quan);
+        else
+            delobj(obj);
         if (stop_readchar_ptr)
             *stop_readchar_ptr = TRUE;
     }

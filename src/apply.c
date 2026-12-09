@@ -6502,8 +6502,14 @@ doapply_core(int applymode)
             use_crystal_ball(&obj);
             break;
         case MAGIC_MARKER:
+        {
+            int trackidx = add_to_obj_tracking(obj);
+
             res = dowrite(obj);
+            if (finish_obj_tracking(trackidx))
+                obj = 0; /* a pen that slips from greasy fingers can burn in lava */
             break;
+        }
         case TIN_OPENER:
             res = use_tin_opener(obj);
             break;
