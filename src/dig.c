@@ -2748,7 +2748,7 @@ adj_pit_checks(coord *cc, char *msg)
         return FALSE;
     *msg = '\0';
     room = &levl[cc->x][cc->y];
-    ltyp = room->typ, room->flags = 0;
+    ltyp = room->typ;
 
     if (is_pool(cc->x, cc->y) || is_lava(cc->x, cc->y)) {
         /* this is handled by the caller after we return FALSE */

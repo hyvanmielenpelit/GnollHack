@@ -3536,6 +3536,10 @@ in_container_core(struct obj *obj, boolean dobot)
         if (was_unpaid)
             addtobill(obj, FALSE, FALSE, TRUE);
 
+        /* the blast's drops are not sales: unpaid goods go back off the bill,
+           the hero's own items stay the hero's */
+        sellobj_state(SELL_DONTSELL);
+
         boolean destroyobj = !(is_obj_indestructible(obj) || obj->oartifact);
         struct obj* curr;
         if (destroyobj)
@@ -3554,27 +3558,24 @@ in_container_core(struct obj *obj, boolean dobot)
             obj = 0;
         }
 
-        /* if carried, shop goods will be flagged 'unpaid' and obfree() will
-           handle bill issues, but if on floor, we need to put them on bill
-           before deleting them (non-shop items will be flagged 'no_charge') */
-        if (floor_container
-            && costly_spot(current_container->ox, current_container->oy)) 
-        {
-            struct obj save_no_charge;
-
-            set_obj_no_charge(&(save_no_charge), is_obj_no_charge(current_container));
-            addtobill(current_container, FALSE, FALSE, FALSE);
-            /* addtobill() clears no charge; we need to set it back
-               so that useupf() doesn't double bill */
-            set_obj_no_charge(current_container, is_obj_no_charge(&(save_no_charge)));
-        }
+        /* a floor bag is billed, by itself, when useupf() uses it up below */
 
         /*delete_contents(current_container);*/
         debugprint("in_container_core: scattering the contents of current_container, otyp=%d", current_container->otyp);
-        while ((curr = current_container->cobj) != 0) {
+        while ((curr = current_container->cobj) != 0)
+        {
             obj_extract_self(curr);
-            if (!dropy(curr))
-                (void)scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
+            if (floor_container)
+            {
+                /* placed, not dropped: a floor bag's contents keep their
+                   owners and are not offered for sale */
+                place_object(curr, current_container->ox, current_container->oy);
+                (void) scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
+            }
+            else if (!dropy(curr))
+            {
+                (void) scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
+            }
         }
 
         boolean obj_gone = finish_obj_tracking(trackid_obj);
@@ -3588,19 +3589,25 @@ in_container_core(struct obj *obj, boolean dobot)
                 obj = 0;
         }
 
+        sellobj_state(SELL_NORMAL);
+
         boolean current_container_gone = finish_obj_tracking(trackid_container);
         if (!current_container_gone)
         {
         debugprint("in_container_core2: %d, %d", current_container->otyp, saved_otyp);
         //context.suppress_container_deletion_warning = 1;
-        if (!floor_container)
+        /* the blast can move the hero off the bag's square (a vapor-triggered change of form
+           throws a rider) or move the bag itself (autopickup, a dropped wielded bag) */
+        if (current_container->where == OBJ_INVENT)
             useup(current_container);
-        else if (obj_here(current_container, u.ux, u.uy))
+        else if (current_container->where == OBJ_FLOOR)
             useupf(current_container, current_container->quan);
         else
         {
-            panic("in_container:  bag not found.");
-            return 0;
+            impossible("in_container: exploding bag is no longer here (where %d).",
+                       (int) current_container->where);
+            obj_extract_self(current_container);
+            obfree(current_container, (struct obj *) 0);
         }
         }
         current_container = 0; /* baggone = TRUE; */

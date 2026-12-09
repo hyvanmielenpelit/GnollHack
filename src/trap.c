@@ -6775,7 +6775,7 @@ boolean
 chest_trap(struct obj *obj, int bodypart, boolean disarm)
 {
     struct obj *otmp = obj, *otmp2;
-    char buf[80];
+    char buf[BUFSZ];
     const char *msg;
     enum sfx_sound_types sfx = 0;
     enum special_effect_types spef = MAX_SPECIAL_EFFECTS;
@@ -6881,28 +6881,44 @@ chest_trap(struct obj *obj, int bodypart, boolean disarm)
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s!", Tobjnam(obj, "explode"));
             Sprintf(buf, "exploding %s", xname(obj));
 
-            if (costly)
-                loss += stolen_value(obj, ox, oy, is_peaceful(shkp) != 0,
-                                     TRUE);
-            struct obj* curr;
-            while ((curr = obj->cobj) != 0) {
+            struct obj *curr;
+            boolean carried_box = carried(obj);
+
+            /* the contents fly out first, so the box is billed empty below;
+               a carried box's contents are dropped unsold, a floor box's
+               contents are placed and keep their owners */
+            sellobj_state(SELL_DONTSELL);
+            while ((curr = obj->cobj) != 0)
+            {
                 obj_extract_self(curr);
-                if (!dropy(curr))
-                    (void)scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
+                if (carried_box)
+                {
+                    if (dropy(curr))
+                        continue;
+                }
+                else
+                {
+                    place_object(curr, ox, oy);
+                }
+                (void) scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
             }
+            sellobj_state(SELL_NORMAL);
             delete_contents(obj);
+            if (costly)
+                loss += stolen_value(obj, ox, oy, is_peaceful(shkp) != 0, TRUE);
             /* unpunish() in advance if either ball or chain (or both)
                is going to be destroyed */
-            if (Punished && ((uchain->ox == u.ux && uchain->oy == u.uy)
+            if (Punished && ((uchain->ox == ox && uchain->oy == oy)
                              || (uball->where == OBJ_FLOOR
-                                 && uball->ox == u.ux && uball->oy == u.uy)))
+                                 && uball->ox == ox && uball->oy == oy)))
                 unpunish();
 
             debugprint("chest_trap");
-            for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp2)
+            for (otmp = level.objects[ox][oy]; otmp; otmp = otmp2)
             {
                 otmp2 = otmp->nexthere;
-                if (costly)
+                /* the box itself was billed above */
+                if (costly && otmp != obj)
                     loss += stolen_value(otmp, otmp->ox, otmp->oy, is_peaceful(shkp) != 0, TRUE);
                 //context.suppress_container_deletion_warning = 1;
                 delobj(otmp);

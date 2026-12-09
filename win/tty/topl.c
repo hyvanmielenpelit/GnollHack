@@ -338,6 +338,7 @@ update_topl2(const char *bp, const char *attrs, const char *colors, int attr, in
     if ((ttyDisplay->toplin == 1 || (cw->flags & WIN_STOP))
         && cw->cury == 0
         && n0 + (int)len + 3 < CO - 8 /* room for --More-- */
+        && n0 + (int) len + 3 < TBUFSZ
         && (notdied = strncmp(bp, "You die", 7)) != 0) 
     {
         Strcat(toplines, "  ");
@@ -673,7 +674,9 @@ tty_yn_function_ex(int style UNUSED, int attr UNUSED, int color UNUSED, int glyp
     else
         (void) key2txt(q, rtmp);
     /* addtopl(rtmp, attr, color); -- rewrite toplines instead */
-    Sprintf(toplines, "%s%s", prompt, rtmp);
+    Strncpy(toplines, prompt, TBUFSZ - 1);
+    toplines[TBUFSZ - 1] = '\0';
+    (void) strncat(toplines, rtmp, TBUFSZ - 1 - strlen(toplines));
     len = strlen(toplines);
     memset(toplineattrs, attr, len);
     memset(toplinecolors, color, len);
@@ -905,7 +908,8 @@ tty_putmsghistory_ex(const char *msg, const char *attrs UNUSED, const char *colo
     {
         /* move most recent message to history, make this become most recent */
         remember_topl();
-        Strcpy(toplines, msg);
+        Strncpy(toplines, msg, TBUFSZ - 1);
+        toplines[TBUFSZ - 1] = '\0';
         size_t len = strlen(msg);
         size_t len_attrs = min(max(0, sizeof(toplineattrs) - 1), len);
         size_t len_colors = min(max(0, sizeof(toplinecolors) - 1), len);
@@ -931,7 +935,8 @@ tty_putmsghistory_ex(const char *msg, const char *attrs UNUSED, const char *colo
         for (idx = 0; snapshot_mesgs[idx]; ++idx) 
         {
             remember_topl();
-            Strcpy(toplines, snapshot_mesgs[idx]);
+            Strncpy(toplines, snapshot_mesgs[idx], TBUFSZ - 1);
+            toplines[TBUFSZ - 1] = '\0';
             size_t len = strlen(toplines);
             size_t len_attrs = min(max(0, sizeof(toplineattrs) - 1), len);
             size_t len_colors = min(max(0, sizeof(toplinecolors) - 1), len);

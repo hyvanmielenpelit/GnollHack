@@ -558,7 +558,9 @@ mattacku(struct monst *mtmp)
                    when it's in water and hero is over land */
                 || (mtmp->data->mlet == S_EEL
                     && is_pool(mtmp->mx, mtmp->my)
-                    && !is_pool(u.ux, u.uy))) {
+                    && !is_pool(u.ux, u.uy))
+                /* a trapped monster cannot leave its trap */
+                || is_mon_mtrapped(mtmp)) {
                 /* couldn't find any spot for hero; this used to
                    kill off attacker, but now we just give a "miss"
                    message and keep both mtmp and hero at their
@@ -585,6 +587,15 @@ mattacku(struct monst *mtmp)
             teleds(cc.x, cc.y, TRUE, FALSE); /* move hero */
             set_apparxy(mtmp);
             newsym(u.ux, u.uy);
+            /* a monster hidden on its own square is in plain view on one
+               with nothing to hide under */
+            if (is_mon_mundetected(mtmp)
+                && ((hides_under(mtmp->data) && !OBJ_AT(mtmp->mx, mtmp->my))
+                    || (mtmp->data->mlet == S_EEL && !is_pool(mtmp->mx, mtmp->my))))
+            {
+                set_mon_mundetected(mtmp, 0);
+                newsym(mtmp->mx, mtmp->my);
+            }
 
             if (youmonst.data->mlet != S_PIERCER)
                 return 0; /* lurkers don't attack */

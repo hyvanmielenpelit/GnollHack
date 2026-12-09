@@ -301,13 +301,13 @@ doread(void)
                       : card_msgs[scroll->o_id % (SIZE(card_msgs) - 1)]);
         }
         /* Make a credit card number */
-        pline_ex(ATR_NONE, CLR_MSG_TEXT, "\"%d0%d %ld%d1 0%d%d0\"%s",
-              (((int) scroll->o_id % 89) + 10),
-              ((int) scroll->o_id % 4),
-              ((((int64_t) scroll->o_id * 499L) % 899999L) + 100000L),
-              ((int) scroll->o_id % 10),
-              (!((int) scroll->o_id % 3)),
-              (((int) scroll->o_id * 7) % 10),
+        pline_ex(ATR_NONE, CLR_MSG_TEXT, "\"%d0%d %lld%d1 0%d%d0\"%s",
+              (int) (scroll->o_id % 89) + 10,
+              (int) (scroll->o_id % 4),
+              (long long) ((((int64_t) scroll->o_id * 499L) % 899999L) + 100000L),
+              (int) (scroll->o_id % 10),
+              !(scroll->o_id % 3),
+              (int) (((int64_t) scroll->o_id * 7) % 10),
               (flags.verbose || Blind) ? "." : "");
 
         if (!u.uconduct.literate++)

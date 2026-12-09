@@ -1009,9 +1009,14 @@ menu_is_multipage(nhmenu *menu, int width, int height)
             }
             menu_item_ptr->num_lines = num_lines;
             curline += num_lines;
+            /* an entry that overflows needs the page footer even when it is the last one */
+            if (curline > height)
+            {
+                break;
+            }
             menu_item_ptr = menu_item_ptr->next_item;
-            if (curline > height
-                || (curline > height - 2 && height == menu_max_height())) {
+            if (curline > height - 2 && height == menu_max_height())
+            {
                 break;
             }
         }
@@ -1061,11 +1066,25 @@ menu_determine_pages(nhmenu *menu)
         }
         menu_item_ptr->num_lines = num_lines;
         curline += num_lines;
-        if (curline > page_end) {
-            page_num++;
-            curline = tmpline;
-            /* Move ptr back so entry will be reprocessed on new page */
-            menu_item_ptr = menu_item_ptr->prev_item;
+        if (curline > page_end)
+        {
+            if (menu_item_ptr->line_num == tmpline)
+            {
+                /* an entry taller than a whole page starts its page and is clipped to it */
+                menu_item_ptr->num_lines = max(page_end - tmpline, 1);
+                if (menu_item_ptr->next_item)
+                {
+                    page_num++;
+                    curline = tmpline;
+                }
+            }
+            else
+            {
+                page_num++;
+                curline = tmpline;
+                /* Move ptr back so entry will be reprocessed on new page */
+                menu_item_ptr = menu_item_ptr->prev_item;
+            }
         }
         menu_item_ptr = menu_item_ptr->next_item;
     }
@@ -1284,6 +1303,9 @@ menu_display_page(nhmenu *menu, WINDOW * win, int page_num)
 
             size_t len = strlen(menu_item_ptr->str);
             num_lines = curses_num_lines(menu_item_ptr->str, entry_cols);
+            /* an entry taller than a page was clipped to it */
+            if (num_lines > menu_item_ptr->num_lines)
+                num_lines = menu_item_ptr->num_lines;
             
             for (count = 0; count < num_lines; count++) 
             {
@@ -1386,6 +1408,9 @@ menu_display_page(nhmenu *menu, WINDOW * win, int page_num)
             curses_toggle_color_attr(win, NONE, menu_item_ptr->attr, ON);
 
             num_lines = curses_num_lines(menu_item_ptr->str, entry_cols);
+            /* an entry taller than a page was clipped to it */
+            if (num_lines > menu_item_ptr->num_lines)
+                num_lines = menu_item_ptr->num_lines;
 
             for (count = 0; count < num_lines; count++) {
                 if (menu_item_ptr->str && *menu_item_ptr->str) {

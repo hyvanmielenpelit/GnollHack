@@ -340,7 +340,9 @@ monshoot(struct monst *mtmp, struct obj *otmp, struct obj *mwep)
            triggers explosion, perhaps), inventory will be dropped
            and otmp might go away via merging into another stack */
         update_m_action_revert(mtmp, ACTION_TILE_NO_ACTION);
-        if (DEADMONSTER(mtmp) && m_shot.i < m_shot.n)
+        /* also stop once the target monster is dead */
+        if ((DEADMONSTER(mtmp) || (mtarg && DEADMONSTER(mtarg)))
+            && m_shot.i < m_shot.n)
             /* cancel pending shots (perhaps ought to give a message here
                since we gave one above about throwing/shooting N missiles) */
             break; /* endmultishot(FALSE); */

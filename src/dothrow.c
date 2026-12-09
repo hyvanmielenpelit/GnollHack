@@ -2301,6 +2301,7 @@ gem_accept(struct monst *mon, struct obj *obj)
     Strcpy(buf, Monnam(mon));
     set_mon_mpeaceful(mon, 1);
     set_mon_mavenge(mon, 0);
+    set_mhostility(mon);
 
     /* object properly identified */
     if (is_obj_dknown(obj) && objects[obj->otyp].oc_name_known) {

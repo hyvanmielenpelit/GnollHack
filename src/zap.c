@@ -10836,8 +10836,8 @@ dobuzz(int type, struct obj *origobj, struct monst *origmonst, int dmgdice, int 
                 if (Is_airlevel(&u.uz))
                 { /* nothing to bounce off of */
                     pline_The("%s vanishes into the aether!", fltxt);
-//                    if (fireball) //No need to do anything here
-//                        type = ZT_WAND(ZT_FIRE); /* skip pending fireball */
+                    if (fireball)
+                        isexplosioneffect = FALSE; /* the pending explosion goes with it */
                     break;
                 }
                 else if (fireball) 

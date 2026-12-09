@@ -4223,18 +4223,14 @@ identify_pack(int id_limit, boolean learning_id)
             do
             {
                 n = ggetobj("identify", identify, id_limit, FALSE, (unsigned*)0, 0, TRUE);
-                if (n < 0)
-                    break; /* quit or no eligible items */
-                else
-                {
-                    play_sfx_sound(SFX_IDENTIFY_SUCCESS);
-                    res += n;
-                }
-
+                if (n <= 0)
+                    break; /* declined, quit, no eligible items, or 'm' for a menu */
+                play_sfx_sound(SFX_IDENTIFY_SUCCESS);
+                res += n;
             } while ((id_limit -= n) > 0);
         }
 
-        if (n == 0 || n < -1)
+        if (flags.menu_style != MENU_TRADITIONAL || n < -1)
         {
             int idres = menu_identify(id_limit);
             if (idres == -1)

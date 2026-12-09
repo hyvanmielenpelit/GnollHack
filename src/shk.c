@@ -5558,12 +5558,13 @@ costly_gold(xchar x, xchar y, int64_t amount)
 /* used in domove to block diagonal shop-exit */
 /* x,y should always be a door */
 boolean
-block_door(xchar x, xchar y)
+block_door(xchar x, xchar y, boolean silent)
 {
     int roomno = *in_rooms(x, y, SHOPBASE);
     struct monst *shkp;
 
-    if (roomno < 0 || !IS_SHOP(roomno))
+    /* in_rooms() gives a room number, IS_SHOP() takes a rooms[] index */
+    if (roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET))
         return FALSE;
     if (!IS_DOOR(levl[x][y].typ))
         return FALSE;
@@ -5583,8 +5584,9 @@ block_door(xchar x, xchar y)
         && ESHK(shkp)->shd.y == y
         && mon_can_move(shkp)
         && (ESHK(shkp)->debit || ESHK(shkp)->billct || ESHK(shkp)->robbed)) {
-        pline("%s%s blocks your way!", Shknam(shkp),
-              Invis ? " senses your motion and" : "");
+        if (!silent)
+            pline("%s%s blocks your way!", Shknam(shkp),
+                  Invis ? " senses your motion and" : "");
         return TRUE;
     }
     return FALSE;
@@ -5593,7 +5595,7 @@ block_door(xchar x, xchar y)
 /* used in domove to block diagonal shop-entry;
    u.ux, u.uy should always be a door */
 boolean
-block_entry(xchar x, xchar y)
+block_entry(xchar x, xchar y, boolean silent)
 {
     xchar sx, sy;
     int roomno;
@@ -5604,7 +5606,8 @@ block_entry(xchar x, xchar y)
         return FALSE;
 
     roomno = *in_rooms(x, y, SHOPBASE);
-    if (roomno < 0 || !IS_SHOP(roomno))
+    /* in_rooms() gives a room number, IS_SHOP() takes a rooms[] index */
+    if (roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET))
         return FALSE;
     debugprint_pos();
     if (!(shkp = shop_keeper((char) roomno)) || !inhishop(shkp))
@@ -5620,8 +5623,9 @@ block_entry(xchar x, xchar y)
         && (x == sx - 1 || x == sx + 1 || y == sy - 1 || y == sy + 1)
         && (Invis || carrying(PICK_AXE) || carrying(DWARVISH_MATTOCK) || carrying(SPADE_OF_COLOSSAL_EXCAVATION)
             || u.usteed)) {
-        pline("%s%s blocks your way!", Shknam(shkp),
-              Invis ? " senses your motion and" : "");
+        if (!silent)
+            pline("%s%s blocks your way!", Shknam(shkp),
+                  Invis ? " senses your motion and" : "");
         return TRUE;
     }
     return FALSE;

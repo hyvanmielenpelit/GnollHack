@@ -84,7 +84,11 @@ hooked_tty_getlin_ex(int style UNUSED, int attr, int color, const char *query, c
     skip_utf8 = TRUE;
     for (;;) {
         (void) fflush(stdout);
-        Strcat(strcat(strcpy(toplines, promptbuf), " "), obufp);
+        /* promptbuf (PBUFSZ) plus " " and obufp can exceed toplines[TBUFSZ] */
+        Strncpy(toplines, promptbuf, TBUFSZ - 1);
+        toplines[TBUFSZ - 1] = '\0';
+        (void) strncat(toplines, " ", TBUFSZ - 1 - strlen(toplines));
+        (void) strncat(toplines, obufp, TBUFSZ - 1 - strlen(toplines));
         memcpy(toplineattrs, promptattrs, min(sizeof(toplineattrs), sizeof(promptattrs)));
         memcpy(toplinecolors, promptcolors, min(sizeof(toplinecolors), sizeof(promptcolors)));
         toplineattrs[sizeof(toplineattrs) - 1] = toplinecolors[sizeof(toplinecolors) - 1] = 0;

@@ -766,11 +766,11 @@ gd_pick_corridor_gold(struct monst *grd, int goldx, int goldy)
     } else {
         /* just for insurance... */
         gd_mv_monaway(grd, goldx, goldy); /* make room for guard */
-        if (see_it) { /* skip if player won't see the message */
-            remove_monster(grd->mx, grd->my);
-            newsym(grd->mx, grd->my);
-            place_monster(grd, goldx, goldy); /* sets <grd->mx, grd->my> */
-        }
+        /* the guard must be on the gold's square for mpickgold() to find it;
+           the block below moves him back */
+        remove_monster(grd->mx, grd->my);
+        newsym(grd->mx, grd->my);
+        place_monster(grd, goldx, goldy); /* sets <grd->mx, grd->my> */
         mpickgold(grd); /* does a newsym */
     }
 

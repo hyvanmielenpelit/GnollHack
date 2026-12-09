@@ -624,6 +624,7 @@ mon_obj_oeaten_value(struct obj *otmp, struct monst *mtmp)
     return (nut * mult) / divisor;
 }
 
+/* returns the piece to eat, or null if it had to be dropped and did not stay on the floor */
 static struct obj *
 touchfood(struct obj *otmp)
 {
@@ -640,13 +641,25 @@ touchfood(struct obj *otmp)
         otmp->oeaten = obj_nutrition(otmp);
     }
 
-    if (carried(otmp)) {
+    if (carried(otmp))
+    {
         freeinv(otmp);
-        if (inv_cnt(FALSE) >= 52) {
+        if (inv_cnt(FALSE) >= 52)
+        {
+            boolean gone;
+
             sellobj_state(SELL_DONTSELL);
-            (void)dropyf(otmp);
+            set_obj_nomerge(otmp, 1); /* the piece stays a single object on the floor */
+            gone = dropyf(otmp);
             sellobj_state(SELL_NORMAL);
-        } else {
+            if (gone)
+                return (struct obj *) 0; /* burned in lava, or digested by an engulfer */
+            set_obj_nomerge(otmp, 0);
+            if (otmp->where != OBJ_FLOOR)
+                return (struct obj *) 0; /* an engulfer holds it */
+        }
+        else
+        {
             set_obj_nomerge(otmp, 1); /* used to prevent merge */
             otmp = addinv(otmp);
             set_obj_nomerge(otmp, 0);
@@ -2484,7 +2497,8 @@ eatcorpse(struct obj *otmp)
 
             make_sick(sick_time, corpse_xname(otmp, "", CXN_NORMAL), TRUE, HINT_KILLED_SICKENING_CORPSE);
 
-            (void)touchfood(otmp);
+            if (!touchfood(otmp))
+                return 2; /* the piece is gone */
             standard_hint("Some corpses are inflicted by terminal illness. You can check this out by using a wand of probing.", &u.uhint.ate_sickening_corpse);
             return 1;
         }
@@ -2503,7 +2517,8 @@ eatcorpse(struct obj *otmp)
             play_sfx_sound(SFX_CATCH_MUMMY_ROT);
             make_mummy_rotted(-1L, corpse_xname(otmp, "", CXN_NORMAL), TRUE, HINT_KILLED_MUMMY_ROTTED_CORPSE);
 
-            (void)touchfood(otmp);
+            if (!touchfood(otmp))
+                return 2; /* the piece is gone */
             standard_hint("Some corpses are inflicted by mummy rot. You can check this out by using a wand of probing.", &u.uhint.ate_mummy_rotted_corpse);
             return 1;
         }
@@ -2550,7 +2565,9 @@ eatcorpse(struct obj *otmp)
         if (rottenfood(otmp)) 
         {
             otmp->orotten = TRUE;
-            (void) touchfood(otmp);
+            otmp = touchfood(otmp);
+            if (!otmp)
+                return 2; /* the piece is gone */
             retcode = 1;
         }
 
@@ -4245,8 +4262,13 @@ doeat(void)
             context.victual.canchoke = FALSE;
         context.victual.o_id = 0;
         context.victual.piece = touchfood(otmp);
-        if (context.victual.piece)
-            context.victual.o_id = context.victual.piece->o_id;
+        if (!context.victual.piece)
+        {
+            /* the piece was dropped and is gone; nothing to resume */
+            do_reset_eat();
+            return 1;
+        }
+        context.victual.o_id = context.victual.piece->o_id;
         You("resume your meal.");
         start_eating(context.victual.piece, TRUE);
         return 1;
@@ -4261,17 +4283,22 @@ doeat(void)
         return 1;
     }
 
+    context.victual.o_id = 0;
+    context.victual.piece = otmp = touchfood(otmp);
+    if (!otmp)
+    {
+        /* the piece was dropped and is gone before the first bite */
+        return 1;
+    }
+    context.victual.o_id = otmp->o_id;
+
     /* KMH, conduct */
-    if (!u.uconduct.food++) {
+    if (!u.uconduct.food++)
+    {
         livelog_printf(LL_CONDUCT, "ate for the first time - %s",
             food_xname(otmp, FALSE));
         ll_conduct++;
     }
-
-    context.victual.o_id = 0;
-    context.victual.piece = otmp = touchfood(otmp);
-    if (context.victual.piece)
-        context.victual.o_id = context.victual.piece->o_id;
     context.victual.usedtime = 0;
 
     /* Now we need to calculate delay and nutritional info.

@@ -2224,7 +2224,7 @@ pleased(aligntyp g_align)
        fixed or there were no troubles to begin with; hallucination
        won't be in effect so special handling for it is superfluous */
     if (pat_on_head)
-        switch (rn2((Luck + 6) >> 1)) 
+        switch (rn2(max((Luck + 6) >> 1, 1)))
         {
         case 0:
             break;
@@ -2852,6 +2852,7 @@ dosacrifice(void)
                         if (context.dlords_summoned_via_altar <= 1 || (rndval > 1 && rn2(rndval)) || !rn2(1 + context.dlords_summoned_via_altar * (u.ualign.record < 0 ? 2 : 1)))
                         {
                             set_mon_mpeaceful(dmon, TRUE);
+                            set_mhostility(dmon);
                             dmon->mon_flags |= MON_FLAGS_SUMMONED_AT_ALTAR;
                             pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "Luckily for you, %s appears to be pleased with your sacrifice.", itdreadful ? "that something" : dbuf);
                         }

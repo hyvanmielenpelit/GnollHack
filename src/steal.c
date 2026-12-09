@@ -824,6 +824,7 @@ mdrop_obj(struct monst *mon, struct obj *obj, boolean verbosely, boolean set_fou
 {
     int omx = mon->mx, omy = mon->my;
     boolean update_mon = FALSE;
+    boolean is_saddle = (obj->otyp == SADDLE); /* obj may be gone after flooreffects() */
 
     obj->item_flags &= ~ITEM_FLAGS_GIVEN_BY_HERO;
     if (obj->owornmask)
@@ -870,7 +871,7 @@ mdrop_obj(struct monst *mon, struct obj *obj, boolean verbosely, boolean set_fou
     if (update_mon)
     {
         update_all_mon_statistics(mon, TRUE);
-        if (mon == u.usteed && obj->otyp == SADDLE)
+        if (mon == u.usteed && is_saddle)
             dismount_steed(DISMOUNT_FELL);
     }
 }

@@ -107,9 +107,14 @@ curses_message_win_puts_ex(const char *message, const char* attrs, const char* c
 
     if (!recursed) 
     {
-        strcpy(toplines, message);
+        /* toplines, toplineattrs and toplinecolors hold at most TBUFSZ - 1 characters */
         size_t len = strlen(message);
-        if(attrs)
+
+        if (len > TBUFSZ - 1)
+            len = TBUFSZ - 1;
+        memcpy(toplines, message, len);
+        toplines[len] = '\0';
+        if (attrs)
             memcpy(toplineattrs, attrs, len);
         else
             memset(toplineattrs, attr, len);
@@ -646,7 +651,8 @@ curses_message_win_getline(int attr, int color, const char *prompt, char *answer
             free(linestarts);
             Strncpy(answer, p_answer, buffer);
             answer[buffer - 1] = '\0';
-            Strcpy(toplines, tmpbuf);
+            Strncpy(toplines, tmpbuf, TBUFSZ - 1);
+            toplines[TBUFSZ - 1] = '\0';
             mesg_add_line(tmpbuf);
             free(tmpbuf);
             curs_set(orig_cursor);
@@ -685,6 +691,9 @@ curses_message_win_getline(int attr, int color, const char *prompt, char *answer
             }
             break;
         default:
+            /* store plain bytes only: no control characters, and no KEY_ codes above 0xFF */
+            if (ch < ' ' || ch > 0xff)
+                break;
             p_answer[len++] = ch;
             if (len >= buffer)
                 len = buffer - 1;

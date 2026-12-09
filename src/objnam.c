@@ -5268,7 +5268,10 @@ retry:
 
             Strcpy(tbuf, "worthless piece of ");
             Strcat(tbuf, g); /* assume it starts with the color */
-            Strcpy(bp, tbuf);
+            /* kept apart from bp, whose tail holds the name, un and dn text */
+            Strcpy(globbuf, tbuf);
+            bp = globbuf;
+            p = eos(bp);
         }
     }
 

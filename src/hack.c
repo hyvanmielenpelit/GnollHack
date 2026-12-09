@@ -1114,14 +1114,14 @@ test_move(int ux, int uy, int dx, int dy, int mode)
         {
  testdiag:
             if (dx && dy && !Passwall
-                && (!doorless_door(x, y) || block_door(x, y))) 
+                && (!doorless_door(x, y) || block_door(x, y, mode != DO_MOVE)))
             {
                 /* Diagonal moves into a door are not allowed. */
                 if (mode == DO_MOVE)
                 {
                     if (Blind)
                         feel_location(x, y);
-                    if (Underwater || iflags.mention_walls)
+                    if (!doorless_door(x, y) && (Underwater || iflags.mention_walls))
                     {
                         play_sfx_sound(SFX_SOMETHING_IN_WAY);
                         You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "move diagonally into an intact doorway.");
@@ -1194,10 +1194,10 @@ test_move(int ux, int uy, int dx, int dy, int mode)
 
     /* Now see if other things block our way . . */
     if (dx && dy && !Passwall && IS_DOOR(ust->typ)
-        && (!doorless_door(ux, uy) || block_entry(x, y))) 
+        && (!doorless_door(ux, uy) || block_entry(x, y, mode != DO_MOVE)))
     {
         /* Can't move at a diagonal out of a doorway with door. */
-        if (mode == DO_MOVE && iflags.mention_walls)
+        if (mode == DO_MOVE && iflags.mention_walls && !doorless_door(ux, uy))
         {
             play_sfx_sound(SFX_SOMETHING_IN_WAY);
             You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "move diagonally out of an intact doorway.");
@@ -1740,6 +1740,7 @@ domove_core(void)
           ballx = 0, bally = 0;         /* ball&chain new positions */
     int bc_control = 0;                 /* control for ball&chain */
     boolean cause_delay = FALSE;        /* dragging ball will skip a move */
+    boolean travel_step = (context.travel != 0); /* findtravelpath() may end travel */
 
     context.hide_melee_range_warning = FALSE;
 
@@ -2104,7 +2105,10 @@ domove_core(void)
          * different message and makes the player remember the monster.
          */
         if (context.nopick && !context.travel
-            && (canspotmon(mtmp) || glyph_is_invisible(levl[x][y].hero_memory_layers.glyph))) 
+            /* travel's last step arrives with travel already ended; a monster
+               it may swap with is swapped with, as on every other travel step */
+            && !(travel_step && (is_safepet(mtmp) || is_displaceable_peaceful(mtmp)))
+            && (canspotmon(mtmp) || glyph_is_invisible(levl[x][y].hero_memory_layers.glyph)))
         {
             if (M_AP_TYPE(mtmp) && !Can_detect_mimic(mtmp))
                 stumble_onto_mimic(mtmp);
@@ -3670,7 +3674,7 @@ crawl_destination(int x, int y)
     if (Passwall)
         return TRUE; /* or a xorn... */
     /* pool could be next to a door, conceivably even inside a shop */
-    if (IS_DOOR(levl[x][y].typ) && (!doorless_door(x, y) || block_door(x, y)))
+    if (IS_DOOR(levl[x][y].typ) && (!doorless_door(x, y) || block_door(x, y, TRUE)))
         return FALSE;
     /* finally, are we trying to squeeze through a too-narrow gap? */
     return !(bad_rock(youmonst.data, u.ux, y)

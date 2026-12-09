@@ -6769,6 +6769,7 @@ pacify_guards(void)
         if (is_watch(mtmp->data))
         {
             set_mon_mpeaceful(mtmp, 1);
+            set_mhostility(mtmp);
             newsym(mtmp->mx, mtmp->my);
         }
     }

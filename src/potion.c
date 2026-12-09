@@ -2641,9 +2641,13 @@ do_illness: /* Pestilence's potion of healing effect */
                     if (!is_silent(mon->data))
                         wake_nearto(tx, ty, (int)mon->data->mlevel * 10);
                     deduct_monster_hp(mon, adjust_damage(duration, &youmonst, mon, AD_CLRC, ADFLAGS_NONE));
-                    /* should only be by you */
                     if (DEADMONSTER(mon))
-                        killed(mon);
+                    {
+                        if (your_fault)
+                            killed(mon);
+                        else
+                            monkilled(mon, "", AD_PHYS, 0);
+                    }
                     else if (is_were(mon->data) && !is_human(mon->data))
                         new_were(mon); /* revert to human */
                 } 
@@ -2674,9 +2678,13 @@ do_illness: /* Pestilence's potion of healing effect */
                     pline_ex1(ATR_NONE, CLR_MSG_ATTENTION, dcbuf);
                 }
                 deduct_monster_hp(mon, adjust_damage(duration / 2, &youmonst, mon, AD_PHYS, ADFLAGS_NONE));
-                /* should only be by you */
                 if (DEADMONSTER(mon))
-                    killed(mon);
+                {
+                    if (your_fault)
+                        killed(mon);
+                    else
+                        monkilled(mon, "", AD_PHYS, 0);
+                }
             }
             break;
         case POT_OIL:

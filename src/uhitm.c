@@ -144,6 +144,10 @@ attack_checks(struct monst *mtmp, struct obj *wep)
      */
     if (!canspotmon(mtmp)
         && !glyph_is_warning(glyph) && !glyph_is_invisible(glyph)
+        /* a submerged hero's map shows nothing out of the water, so an 'I'
+           remembered from an earlier bump is not on display */
+        && !(Underwater && !Is_waterlevel(&u.uz)
+             && glyph_is_invisible(levl[bhitpos.x][bhitpos.y].hero_memory_layers.glyph))
         && !(!Blind && is_mon_mundetected(mtmp) && hides_under(mtmp->data))) {
         pline_ex(ATR_NONE, CLR_MSG_WARNING, "Wait!  There's %s there you can't see!", something);
         map_invisible(bhitpos.x, bhitpos.y);

@@ -22,13 +22,13 @@ static void use_bell(struct obj **);
 static void display_jump_positions(int);
 static void use_tinning_kit(struct obj *);
 static void use_figurine(struct obj **);
-static void use_grease(struct obj *);
+static void use_grease(struct obj **);
 static int use_wand_on_object(struct obj*);
 static void use_trap(struct obj *);
 static void use_stone(struct obj *);
 static void use_gem(struct obj*);
 static int set_trap(void); /* occupation callback */
-static int use_whip(struct obj *);
+static int use_whip(struct obj **);
 static void display_polearm_positions(int);
 static int use_pole(struct obj *);
 
@@ -3935,14 +3935,16 @@ use_figurine(struct obj **optr)
 static NEARDATA const char lubricables[] = { ALL_CLASSES, ALLOW_NONE, 0 };
 
 static void
-use_grease(struct obj *obj)
+use_grease(struct obj **optr)
 {
+    struct obj *obj = *optr;
     struct obj *otmp;
 
     if (Glib) {
         pline("%s from your %s.", Tobjnam(obj, "slip"),
               makeplural(body_part(FINGER)));
-        (void)dropxf(obj);
+        if (dropxf(obj))
+            *optr = (struct obj *) 0; /* destroyed or sent off the level */
         return;
     }
 
@@ -3954,7 +3956,8 @@ use_grease(struct obj *obj)
 
             pline("%s from your %s.", Tobjnam(obj, "slip"),
                   makeplural(body_part(FINGER)));
-            (void)dropxf(obj);
+            if (dropxf(obj))
+                *optr = (struct obj *) 0; /* destroyed or sent off the level */
             return;
         }
 
@@ -4818,8 +4821,9 @@ set_trap(void)
 }
 
 static int
-use_whip(struct obj *obj)
+use_whip(struct obj **optr)
 {
+    struct obj *obj = *optr;
     char buf[BUFSZ];
     struct monst *mtmp;
     struct obj *otmp;
@@ -4916,7 +4920,8 @@ use_whip(struct obj *obj)
 
     } else if ((Fumbling || Glib) && !rn2(5)) {
         pline_The("bullwhip slips out of your %s.", body_part(HAND));
-        (void)dropxf(obj);
+        if (dropxf(obj))
+            *optr = (struct obj *) 0; /* destroyed or sent off the level */
 
     } else if (u.utrap && u.utraptype == TT_PIT) {
         /*
@@ -6367,7 +6372,7 @@ doapply_core(int applymode)
             res = use_watch(obj);
             break;
         case BULLWHIP:
-            res = use_whip(obj);
+            res = use_whip(&obj);
             break;
         case GRAPPLING_HOOK:
             res = use_grapple(obj);
@@ -6385,7 +6390,7 @@ doapply_core(int applymode)
             (void)endlessarrows(obj, ARROW, rnd(10) + 10);
             break;
         case CAN_OF_GREASE:
-            use_grease(obj);
+            use_grease(&obj);
             break;
         case LOCK_PICK:
         case CREDIT_CARD:
