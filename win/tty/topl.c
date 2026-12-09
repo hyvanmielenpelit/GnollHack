@@ -379,6 +379,7 @@ update_topl2(const char *bp, const char *attrs, const char *colors, int attr, in
     Strncpy(toplines, bp, TBUFSZ);
     toplines[TBUFSZ - 1] = 0;
     len = strlen(toplines);
+    n0 = (int) len; /* the wrap loop below walks the stored text, which may be shorter than bp */
     if (attrs)
         memcpy(toplineattrs, attrs, len);
     else

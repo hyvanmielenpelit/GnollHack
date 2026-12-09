@@ -560,7 +560,8 @@ mattacku(struct monst *mtmp)
                     && is_pool(mtmp->mx, mtmp->my)
                     && !is_pool(u.ux, u.uy))
                 /* a trapped monster cannot leave its trap */
-                || is_mon_mtrapped(mtmp)) {
+                || is_mon_mtrapped(mtmp))
+            {
                 /* couldn't find any spot for hero; this used to
                    kill off attacker, but now we just give a "miss"
                    message and keep both mtmp and hero at their

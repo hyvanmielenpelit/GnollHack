@@ -5808,6 +5808,9 @@ reset_shk(void)
     pickmovetime = 0L;
     followmsg = 0;
     memset((genericptr_t)empty_shops, 0, sizeof(empty_shops));
+    sell_response = 'a';
+    sell_how = SELL_NORMAL;
+    auto_credit = FALSE;
 }
 
 #ifdef __SASC

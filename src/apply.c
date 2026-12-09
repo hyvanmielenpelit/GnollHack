@@ -4448,8 +4448,7 @@ elemental_enchant_quan(struct obj *otmp, int quan, uchar enchantmenttype)
         freeinv(otmp);
         if (inv_cnt(FALSE) >= 52 && !merge_choice(invent, otmp))
         {
-            You_ex(ATR_NONE, CLR_MSG_WARNING, "have no room for %s, so you drop %s.", doname(otmp),
-                   otmp->quan == 1L ? "it" : "them");
+            pline("Oops! %s from your %s.", Tobjnam(otmp, "slip"), body_part(HAND));
             sellobj_state(SELL_DONTSELL);
             if (dropyf(otmp))
                 otmp = (struct obj *) 0; /* burned in lava, or merged into an engulfer's stack */
