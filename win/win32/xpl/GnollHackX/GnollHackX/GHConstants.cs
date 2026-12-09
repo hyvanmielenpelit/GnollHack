@@ -576,6 +576,8 @@ namespace GnollHackX
         public const int HandleGrowthWarningThreshold = 5000;
         /* Committed pagefile-backed section bytes above the first watchdog census that trigger the same warning */
         public const long SectionCommitGrowthWarningBytes = 2L * 1024L * 1024L * 1024L;
+        /* A forced full collection at least this long writes a breadcrumb with its duration */
+        public const long LongForcedCollectionMilliseconds = 1000;
         // WORKAROUND(WA-WINUI-0007): WriteableBitmap updates pile up shared surfaces while the display is off
         /* Stops the main screen carousel while the display is off or the session is locked; static readonly
            rather than const, so that either value compiles without unreachable-code warnings */

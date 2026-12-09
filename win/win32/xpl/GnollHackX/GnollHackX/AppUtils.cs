@@ -567,10 +567,12 @@ namespace GnollHackX
             GHApp.AddSentryBreadcrumb("CollectGarbageAtStart", GHConstants.SentryGnollHackGeneralCategoryName);
 
             FrameTimeProfiler.MarkGcBefore();
+            long start = Stopwatch.GetTimestamp();
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
             FrameTimeProfiler.MarkGcAfter();
+            MaybeReportLongForcedCollection("CollectGarbageAtStart", start);
         }
 
         public static void CollectGarbage()
@@ -578,10 +580,20 @@ namespace GnollHackX
             GHApp.AddSentryBreadcrumb("CollectGarbage", GHConstants.SentryGnollHackGeneralCategoryName);
 
             FrameTimeProfiler.MarkGcBefore();
+            long start = Stopwatch.GetTimestamp();
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
             FrameTimeProfiler.MarkGcAfter();
+            MaybeReportLongForcedCollection("CollectGarbage", start);
+        }
+
+        /* The bridge round of the first collection is included: the second collection waits for it */
+        private static void MaybeReportLongForcedCollection(string name, long startTimestamp)
+        {
+            long elapsedMs = (Stopwatch.GetTimestamp() - startTimestamp) * 1000L / Stopwatch.Frequency;
+            if (elapsedMs >= GHConstants.LongForcedCollectionMilliseconds)
+                GHApp.AddSentryBreadcrumb(name + " took " + elapsedMs + " ms", GHConstants.SentryGnollHackGeneralCategoryName);
         }
 
         public static void CollectNursery()

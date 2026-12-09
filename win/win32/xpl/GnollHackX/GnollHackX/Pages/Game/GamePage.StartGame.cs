@@ -443,8 +443,10 @@ namespace GnollHackX.Pages.Game
                 GHApp.CurrentGHGame = null;
                 GHApp.GnhThread = null;
 
-                /* Collect garbage at this point */
-                AppUtils.CollectGarbage();
+                /* Not on Android: the restarted game's fade from black collects anyway, and a collection here
+                   blocks the UI thread while the window takes focus after a resume (KI-RUNTIME-0002) */
+                if (!GHApp.IsAndroid)
+                    AppUtils.CollectGarbage();
                 await Task.Delay(50);
 
                 Thread t = new Thread(new ThreadStart(GNHThreadProcForRestart));

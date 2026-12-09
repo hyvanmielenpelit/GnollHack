@@ -176,11 +176,11 @@ Checks:
 - Defective version: .NET 11.0.0 CoreCLR (SDK 11.0.100)
 - Platforms: Android
 - Impact: hang
-- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC
+- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC, GNOLLHACK-KG, GNOLLHACK-KH
 - Upstream issue: none (report drafted, not filed)
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-12-05
+- Last checked: 2026-12-09
 - Resolve when: GnollHack's Android build uses a .NET runtime whose cross-reference processing no longer scans every weak handle once per dead bridge peer, and Verify fix passes.
 - Related: GNOLLHACK-JQ, GNOLLHACK-JR, GNOLLHACK-K5, dotnet/runtime#131370, dotnet/runtime#131952, dotnet/runtime#137546
 
@@ -199,8 +199,9 @@ weak handles × dead peers. In the field dumps the scan thread was the only runn
 
 **Why no workaround.** The scan and the wait are inside libcoreclr, and every collection with bridge
 objects runs one. GnollHack can avoid starting a collection at a bad moment, and does not start one
-on the first map paint after a resume, but it cannot stop the runtime's own collections or shorten
-the scan without changing how many peers and weak handles it holds, which is not yet understood.
+on the first map paint after a resume, or on Android when a game restarts in the same page, but it
+cannot stop the runtime's own collections or shorten the scan without changing how many peers and
+weak handles it holds, which is not yet understood.
 
 **Verify fix.** After GnollHack's Android build moves to a runtime with a fixed scan, run the
 reproduction from the GNOLLHACK-K8 analysis (200,000 weak references and 20,000 dead peers on a
@@ -210,3 +211,4 @@ for 90 days.
 
 Checks:
 - 2026-12-05 | .NET 11.0.0 (SDK 11.0.100), workload android 37.2.29 | still-present | Proven by disassembly in GNOLLHACK-K8 (3.45+445, Galaxy A40, Android 11); second field event GNOLLHACK-KB/KC (3.47+447, Galaxy A03s, Android 13, SurfaceView map) with identical libcoreclr pcs. No upstream issue for the quadratic scan; a dotnet/runtime report is drafted in the plans repository, not filed. Related upstream: #131370 (open, CoreCLR frame drops), #137546 (closed, bridge blocks weak-reference reads), PR #131952 (merged to main 2026-09-28, reduces weak-reference blocking; main only).
+- 2026-12-09 | .NET 11.0.0 (3.51+451) and .NET 11.0.1 (SDK 11.0.101, workload android 37.2.65) | still-present | Three more field events on a Galaxy A03s (Android 13): GNOLLHACK-KG, GNOLLHACK-KH, and the 2026-12-09 event of GNOLLHACK-JR, each with the UI thread at the bridge wait and the bridge thread in NullBridgeObjectWeakRef. KG's round followed GamePage.RestartGame's forced full collection on the UI thread right after a resume; RestartGame no longer collects on Android. The 11.0.1 libcoreclr has the same loop; dotnet/runtime#131952 is not on release/11.0.
