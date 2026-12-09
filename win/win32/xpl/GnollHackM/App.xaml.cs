@@ -46,7 +46,7 @@ public partial class App : Application
         // WORKAROUND(WA-MAUI-0036): Editor text over 5000 characters is cut on Android 12 and later
         /* Android 12+ cuts an editable single-line TextView to 5000 characters unless a length filter is
          * installed. MAUI's SetInputType passes through a single-line input type, and the IsReadOnly
-         * mapping calls it before MaxLength has installed MAUI's length filter (dotnet/maui#38666).
+         * mapping calls it before MaxLength has installed MAUI's length filter (dotnet/maui#41599).
          * Installing that filter ahead of both mappings that call SetInputType keeps the text whole. */
         Action<Microsoft.Maui.Handlers.IEditorHandler, IEditor> installEditorLengthFilter = (handler, editor) =>
             handler.PlatformView?.SetLengthFilter(editor.MaxLength);

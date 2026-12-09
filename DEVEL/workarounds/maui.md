@@ -1411,7 +1411,7 @@ Checks:
 - Package: Microsoft.Maui.Controls
 - Defective version: Microsoft.Maui.Controls 11.0.20
 - Platforms: Android
-- Upstream issue: https://github.com/dotnet/maui/issues/38666
+- Upstream issue: https://github.com/dotnet/maui/issues/41599, https://github.com/dotnet/maui/issues/38666
 - Upstream status when added: reported
 - Upstream status: reported
 - Last checked: 2026-12-09
@@ -1450,3 +1450,4 @@ is cut, restore the statements.
 
 Checks:
 - 2026-12-09 | Microsoft.Maui.Controls 11.0.20 | still-needed | Reproduced in a scratch app on an Android 14 emulator: without the mappings the app closes with the exception, with them a 10,944-character text is kept. dotnet/maui#38666 is open.
+- 2026-12-09 | Microsoft.Maui.Controls 11.0.20 | still-needed | Filed dotnet/maui#41599 for the 11.0.20 crash, with the reproduction hyvanmielenpelit/MauiAndroidEditorLongTextCrashRepro: on an Android 14 emulator 11.0.10 keeps a 6,000-character text and 11.0.20 crashes. With the workaround the Options editor opens whole in GnollHack on a device.
