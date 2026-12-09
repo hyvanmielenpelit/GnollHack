@@ -3577,7 +3577,8 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
                 {
                     You_ex(ATR_NONE, CLR_MSG_POSITIVE, "enchant %s with death magic.", yname(otmp));
                     otmp = elemental_enchant_quan(otmp, DEATH_ENCHANTMENT_QUANTITY_NORMAL, DEATH_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = DEATH_ENCHANTMENT;
                 }
                 else
@@ -3605,7 +3606,8 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
                 {
                     You_ex(ATR_NONE, CLR_MSG_SUCCESS, "enchant %s with freezing magic.", yname(otmp));
                     otmp = elemental_enchant_quan(otmp, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL, COLD_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = COLD_ENCHANTMENT;
                 }
                 else
@@ -3633,7 +3635,8 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
                 {
                     You_ex(ATR_NONE, CLR_MSG_SUCCESS, "enchant %s with fire magic.", yname(otmp));
                     otmp = elemental_enchant_quan(otmp, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL, FIRE_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = FIRE_ENCHANTMENT;
                 }
                 else
@@ -3653,7 +3656,8 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
                 {
                     You_ex(ATR_NONE, CLR_MSG_SUCCESS, "enchant %s with lightning magic.", yname(otmp));
                     otmp = elemental_enchant_quan(otmp, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL, LIGHTNING_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = LIGHTNING_ENCHANTMENT;
                 }
                 else

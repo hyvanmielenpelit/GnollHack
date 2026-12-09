@@ -4069,7 +4069,8 @@ use_wand_on_object(struct obj *obj)
                     otmp = elemental_enchant_quan(otmp, 
                         max(1, DEATH_ENCHANTMENT_QUANTITY_NORMAL + bcsign(obj) * DEATH_ENCHANTMENT_QUANTITY_BUC_VARIATION),
                         DEATH_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = DEATH_ENCHANTMENT;
                 }
                 else if (otmp->oclass == FOOD_CLASS)
@@ -4106,7 +4107,8 @@ use_wand_on_object(struct obj *obj)
                     otmp = elemental_enchant_quan(otmp, 
                         max(1, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL + bcsign(obj) * ELEMENTAL_ENCHANTMENT_QUANTITY_BUC_VARIATION),
                         COLD_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = COLD_ENCHANTMENT;
                 }
                 else if (otmp->oclass == POTION_CLASS && !oresist_cold(otmp))
@@ -4175,7 +4177,8 @@ use_wand_on_object(struct obj *obj)
                         otmp = elemental_enchant_quan(otmp, 
                             max(1, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL + bcsign(obj) * ELEMENTAL_ENCHANTMENT_QUANTITY_BUC_VARIATION),
                             FIRE_ENCHANTMENT);
-                        prinv((char*)0, otmp, 0L);
+                        if (otmp && carried(otmp))
+                            prinv((char *) 0, otmp, 0L);
                         //otmp->elemental_enchantment = FIRE_ENCHANTMENT;
                 }
                 else if ((otmp->oclass == POTION_CLASS || otmp->oclass == SCROLL_CLASS || otmp->oclass == SPBOOK_CLASS) && !oresist_fire(otmp))
@@ -4209,7 +4212,8 @@ use_wand_on_object(struct obj *obj)
                     otmp = elemental_enchant_quan(otmp, 
                         max(1, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL + bcsign(obj) * ELEMENTAL_ENCHANTMENT_QUANTITY_BUC_VARIATION), 
                         LIGHTNING_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                 }
                 else if ((otmp->oclass == RING_CLASS || otmp->oclass == WAND_CLASS) && !oresist_elec(otmp))
                 {
@@ -4412,6 +4416,8 @@ use_wand_on_object(struct obj *obj)
     return res;
 }
 
+/* returns the enchanted object, which a full pack may leave on the floor or with an engulfer;
+   null if that dropped part was destroyed (lava) or merged into an engulfer's stack */
 struct obj*
 elemental_enchant_quan(struct obj *otmp, int quan, uchar enchantmenttype)
 {
@@ -4437,14 +4443,20 @@ elemental_enchant_quan(struct obj *otmp, int quan, uchar enchantmenttype)
             update_inventory();
     }
 
-    if (carried(otmp) && objsplitted) {
+    if (carried(otmp) && objsplitted)
+    {
         freeinv(otmp);
-        if (inv_cnt(FALSE) >= 52) {
+        if (inv_cnt(FALSE) >= 52 && !merge_choice(invent, otmp))
+        {
+            You_ex(ATR_NONE, CLR_MSG_WARNING, "have no room for %s, so you drop %s.", doname(otmp),
+                   otmp->quan == 1L ? "it" : "them");
             sellobj_state(SELL_DONTSELL);
-            (void)dropyf(otmp);
+            if (dropyf(otmp))
+                otmp = (struct obj *) 0; /* burned in lava, or merged into an engulfer's stack */
             sellobj_state(SELL_NORMAL);
         }
-        else {
+        else
+        {
             //Can be merged with other specially-enchanted items
             //set_obj_nomerge(otmp, 1); /* used to prevent merge */
             otmp = addinv(otmp);
