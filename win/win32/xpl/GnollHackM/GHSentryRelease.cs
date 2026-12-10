@@ -7,8 +7,8 @@ namespace GnollHackM
 {
     /* The Sentry release and environment of this build, shared by Sentry .NET and, on desktop, sentry-native.
        Release: <package>@<display version>.<build>+<commit>. Environment: production-<framework>-<platform>,
-       or debug with a debugger attached. SENTRY_RELEASE and SENTRY_ENVIRONMENT override them, as in Sentry's own
-       convention. */
+       where a Steam Deck is the platform steamdeck rather than linux, or debug with a debugger attached.
+       SENTRY_RELEASE and SENTRY_ENVIRONMENT override them, as in Sentry's own convention. */
     internal static class GHSentryRelease
     {
         public const string MauiAndroid = "GnollHack.Maui.Android";
@@ -22,6 +22,7 @@ namespace GnollHackM
         public const string MauiIOSFlavor = "maui-ios";
         public const string MauiWindowsFlavor = "maui-windows";
         public const string AvaloniaLinuxFlavor = "avalonia-linux";
+        public const string AvaloniaSteamDeckFlavor = "avalonia-steamdeck";
         public const string AvaloniaMacOSFlavor = "avalonia-macos";
         public const string AvaloniaWindowsFlavor = "avalonia-windows";
 
@@ -44,6 +45,12 @@ namespace GnollHackM
             return string.IsNullOrEmpty(flavor) ? "production" : "production-" + flavor;
         }
 
+        /* A Steam Deck has its own environment; every other Linux machine shares avalonia-linux */
+        internal static string SelectLinuxFlavor(bool isSteamDeck)
+        {
+            return isSteamDeck ? AvaloniaSteamDeckFlavor : AvaloniaLinuxFlavor;
+        }
+
         private static string Flavor
         {
             get
@@ -55,7 +62,7 @@ namespace GnollHackM
 #elif WINDOWS
                 return MauiWindowsFlavor;
 #elif GNH_AVALONIA && LINUX
-                return AvaloniaLinuxFlavor;
+                return SelectLinuxFlavor(GnollHackX.GHApp.IsSteamDeck);
 #elif GNH_AVALONIA && MACOS
                 return AvaloniaMacOSFlavor;
 #elif GNH_AVALONIA && WINDOWS_AVALONIA

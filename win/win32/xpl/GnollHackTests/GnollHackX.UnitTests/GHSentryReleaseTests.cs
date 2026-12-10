@@ -87,6 +87,19 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void FormatEnvironment_SteamDeck()
+        {
+            Assert.Equal("production-avalonia-steamdeck",
+                GHSentryRelease.FormatEnvironment(false, GHSentryRelease.SelectLinuxFlavor(true)));
+        }
+
+        [Fact]
+        public void SelectLinuxFlavor_OtherLinux()
+        {
+            Assert.Equal(GHSentryRelease.AvaloniaLinuxFlavor, GHSentryRelease.SelectLinuxFlavor(false));
+        }
+
+        [Fact]
         public void FormatEnvironment_Debug()
         {
             Assert.Equal("debug", GHSentryRelease.FormatEnvironment(true, GHSentryRelease.AvaloniaLinuxFlavor));
@@ -107,6 +120,7 @@ namespace GnollHackX.UnitTests
                 "production-maui-ios",
                 "production-maui-windows",
                 "production-avalonia-linux",
+                "production-avalonia-steamdeck",
                 "production-avalonia-macos",
                 "production-avalonia-windows",
             };
@@ -116,6 +130,7 @@ namespace GnollHackX.UnitTests
                 GHSentryRelease.FormatEnvironment(false, GHSentryRelease.MauiIOSFlavor),
                 GHSentryRelease.FormatEnvironment(false, GHSentryRelease.MauiWindowsFlavor),
                 GHSentryRelease.FormatEnvironment(false, GHSentryRelease.AvaloniaLinuxFlavor),
+                GHSentryRelease.FormatEnvironment(false, GHSentryRelease.AvaloniaSteamDeckFlavor),
                 GHSentryRelease.FormatEnvironment(false, GHSentryRelease.AvaloniaMacOSFlavor),
                 GHSentryRelease.FormatEnvironment(false, GHSentryRelease.AvaloniaWindowsFlavor),
             };
