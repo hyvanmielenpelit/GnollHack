@@ -2988,9 +2988,42 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
         return 0;
     }
 
+    boolean corpse_spell = is_corpse_animation_spell((int) spellid(spell));
+    boolean casting_spent = FALSE;
+    boolean corpse_spell_missed = FALSE;
+
+    if (corpse_spell)
+    {
+        if (atme)
+        {
+            u.dx = u.dy = u.dz = 0;
+        }
+        else if (!getdir((char *) 0, "Cast", spellname(spell)))
+        {
+            pline1(Never_mind);
+            if (stop_readchar_ptr)
+                *stop_readchar_ptr = TRUE;
+            return 0;
+        }
+
+        if (!u.dx && !u.dy && !u.dz)
+        {
+            play_sfx_sound(SFX_GENERAL_CANNOT);
+            You_ex(ATR_NONE, CLR_MSG_FAIL,
+                "cannot cast \'%s\' at yourself. Aim it at a corpse, or downward at a corpse beneath you.",
+                spellname(spell));
+            if (stop_readchar_ptr)
+                *stop_readchar_ptr = TRUE;
+            return 0;
+        }
+    }
+
     //One spell preparation is used, successful casting or not
-    if(spellamount(spell) > 0)
+    if (spellamount(spell) > 0)
+    {
         spellamount(spell)--;
+        casting_spent = TRUE;
+    }
 
     //Also, it goes under cooldown, successful or not
     int splcd = getspellcooldown(spell);
@@ -3239,7 +3272,7 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
             {
                 u.dx = u.dy = u.dz = 0;
             } 
-            else if (!getdir((char *) 0, "Cast", spellname(spell)))
+            else if (!corpse_spell && !getdir((char *) 0, "Cast", spellname(spell)))
             {
                 /* getdir cancelled, re-use previous direction */
                 /*
@@ -3277,8 +3310,21 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
                 play_sfx_sound_at_location(SFX_GENERIC_CAST_EFFECT, u.ux, u.uy);
                 u_wait_until_action();
                 weffects(&pseudo);
+                if (corpse_spell && !corpse_animation_found_corpse())
+                {
+                    corpse_spell_missed = TRUE;
+                    spell_successful = FALSE;
+                    play_sfx_sound(SFX_FAIL_TO_CAST_CORRECTLY);
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL,
+                        "The spell finds no corpse to animate. It must be aimed at a corpse within its range.");
+                    if (casting_spent)
+                    {
+                        spellamount(spell)++;
+                        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Your prepared casting was not used up.");
+                    }
+                }
             }
-        } 
+        }
         else
         {
             /* No dir */
@@ -3684,7 +3730,7 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
     if (rn2(100) < randomizedchance)
         pointsmultiplier++;
 
-    if (pointsmultiplier > 0)
+    if (pointsmultiplier > 0 && !corpse_spell_missed)
         use_skill(skill, (spellev(spell) + 2) * pointsmultiplier);
 
     int result = effect_happened;

@@ -16,6 +16,7 @@
 #define DISINTEGRATION_DUMMY_DAMAGE 5000
 
 static NEARDATA boolean obj_zapped;
+static NEARDATA boolean corpse_animation_hit_corpse;
 static NEARDATA int poly_zapped;
 
 extern boolean notonhead; /* for long worms */
@@ -1641,6 +1642,14 @@ cure_petrification_here:
         }
         break;
     }
+    case SPE_RAISE_MINOR_ZOMBIE:
+    case SPE_CREATE_MINOR_MUMMY:
+    case SPE_RAISE_GIANT_ZOMBIE:
+    case SPE_CREATE_GIANT_MUMMY:
+    case SPE_CREATE_DRACOLICH:
+    case SPE_CREATE_ELDER_DRACOLICH:
+        wake = FALSE; /* these spells act only on corpses */
+        break;
     case WAN_NOTHING:
         wake = FALSE;
         break;
@@ -4832,7 +4841,19 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
             if (obj->otyp == CORPSE && obj->corpsenm > NON_PM)
             {
                 int zombietype = mon_to_zombie(obj->corpsenm);
-                if (zombietype > NON_PM && zombietype != PM_GIANT_ZOMBIE && zombietype != PM_ETTIN_ZOMBIE && animate_corpse(obj, zombietype))
+
+                corpse_animation_hit_corpse = TRUE;
+                if (zombietype <= NON_PM)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s twitches for a moment, but it is not zombifiable.",
+                        The(cxname(obj)));
+                }
+                else if (zombietype == PM_GIANT_ZOMBIE || zombietype == PM_ETTIN_ZOMBIE)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s twitches for a moment, but it is too large to be zombified by the spell.",
+                        The(cxname(obj)));
+                }
+                else if (animate_corpse(obj, zombietype))
                 {
                     /* success */
                     res = 1;
@@ -4848,7 +4869,13 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
             {
                 int zombietype = mon_to_zombie(obj->corpsenm);
 
-                if (zombietype > NON_PM && animate_corpse(obj, zombietype)) /* Raise giant zombie alternatively works also for smaller zombies as an added benefit */
+                corpse_animation_hit_corpse = TRUE;
+                if (zombietype <= NON_PM)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s twitches for a moment, but it is not zombifiable.",
+                        The(cxname(obj)));
+                }
+                else if (animate_corpse(obj, zombietype)) /* Raise giant zombie alternatively works also for smaller zombies as an added benefit */
                 {
                     /* success */
                     res = 1;
@@ -4864,7 +4891,18 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
             {
                 int zombietype = mon_to_mummy(obj->corpsenm);
                 
-                if (zombietype > NON_PM && zombietype != PM_ETTIN_MUMMY && zombietype != PM_GIANT_MUMMY && animate_corpse(obj, zombietype))
+                corpse_animation_hit_corpse = TRUE;
+                if (zombietype <= NON_PM)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s twitches for a moment, but it is not mummifiable.",
+                        The(cxname(obj)));
+                }
+                else if (zombietype == PM_ETTIN_MUMMY || zombietype == PM_GIANT_MUMMY)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s twitches for a moment, but it is too large to be mummified by the spell.",
+                        The(cxname(obj)));
+                }
+                else if (animate_corpse(obj, zombietype))
                 {
                     /* success */
                     res = 1;
@@ -4880,7 +4918,13 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
             {
                 int zombietype = mon_to_mummy(obj->corpsenm);
 
-                if (zombietype > NON_PM && animate_corpse(obj, zombietype))
+                corpse_animation_hit_corpse = TRUE;
+                if (zombietype <= NON_PM)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s twitches for a moment, but it is not mummifiable.",
+                        The(cxname(obj)));
+                }
+                else if (animate_corpse(obj, zombietype))
                 { /* Works for smaller mummies as an added benefit */
                     /* success */
                     res = 1;
@@ -4906,7 +4950,13 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
                         zombietype = PM_DRACOLICH;
                 }
 
-                if (zombietype > NON_PM && animate_corpse(obj, zombietype))
+                corpse_animation_hit_corpse = TRUE;
+                if (zombietype <= NON_PM)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s twitches for a moment, but the spell needs an adult or ancient dragon corpse.",
+                        The(cxname(obj)));
+                }
+                else if (animate_corpse(obj, zombietype))
                 {
                     res = 1;
                 }
@@ -4928,7 +4978,13 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
                     zombietype = PM_ELDER_DRACOLICH;
                 }
 
-                if (zombietype > NON_PM && animate_corpse(obj, zombietype))
+                corpse_animation_hit_corpse = TRUE;
+                if (zombietype <= NON_PM)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s twitches for a moment, but the spell needs an ancient dragon corpse.",
+                        The(cxname(obj)));
+                }
+                else if (animate_corpse(obj, zombietype))
                 {
                     res = 1;
                 }
@@ -8502,6 +8558,7 @@ void
 zapsetup(void)
 {
     obj_zapped = FALSE;
+    corpse_animation_hit_corpse = FALSE;
 }
 
 void
@@ -12898,6 +12955,31 @@ timestop(int duration, int max_duration)
     }
 }
 
+boolean
+is_corpse_animation_spell(int otyp)
+{
+    switch (otyp)
+    {
+    case SPE_RAISE_MINOR_ZOMBIE:
+    case SPE_CREATE_MINOR_MUMMY:
+    case SPE_RAISE_GIANT_ZOMBIE:
+    case SPE_CREATE_GIANT_MUMMY:
+    case SPE_CREATE_DRACOLICH:
+    case SPE_CREATE_ELDER_DRACOLICH:
+        return TRUE;
+    default:
+        break;
+    }
+    return FALSE;
+}
+
+/* whether the last corpse-animation zap reached a corpse */
+boolean
+corpse_animation_found_corpse(void)
+{
+    return corpse_animation_hit_corpse;
+}
+
 int
 mon_to_zombie(int montype)
 {
@@ -13017,6 +13099,7 @@ void
 reset_zap(void)
 {
     obj_zapped = FALSE;
+    corpse_animation_hit_corpse = FALSE;
     poly_zapped = 0;
     m_using = FALSE;
 }

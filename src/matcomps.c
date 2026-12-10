@@ -3436,7 +3436,7 @@ const struct materialcomponentlist matlists[] =
     { SPE_CREATE_ELDER_DRACOLICH,
     "Black opal, 4 skulls, 4 mandrake roots",
     STRANGE_OBJECT,
-    2,
+    1,
         {
             {
                 {BLACK_OPAL, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT}, 

@@ -4775,6 +4775,8 @@ E void wish_insurance_check(int);
 E boolean get_wand_explosion_damage(struct obj*, int*, int*, int*, short*, boolean);
 E double get_wand_skill_explosion_damage_adjustment(int);
 E void reset_zap(void);
+E boolean is_corpse_animation_spell(int);
+E boolean corpse_animation_found_corpse(void);
 
 #endif /* !MAKEDEFS_C && !LEV_LEX_C */
 

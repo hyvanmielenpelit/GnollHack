@@ -9566,7 +9566,11 @@ click_to_cmd(int x, int y, int mod)
             cmd[0] = Cmd.spkeys[NHKF_CLICKCAST];
             if (!x && !y)
             {
-                cmd[1] = Cmd.spkeys[NHKF_GETDIR_SELF];
+                if (is_corpse_animation_spell((int) spl_book[context.quick_cast_spell_no].sp_id)
+                    && sobj_at(CORPSE, u.ux, u.uy))
+                    cmd[1] = cmd_from_func(dodown);
+                else
+                    cmd[1] = Cmd.spkeys[NHKF_GETDIR_SELF];
             }
             else
             {
