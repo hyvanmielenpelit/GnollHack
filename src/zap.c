@@ -5811,9 +5811,11 @@ zapnodir(struct obj *obj)
                     if (zombietype > NON_PM)
                     {
                         if (animate_corpse(sobj, zombietype))
+                        {
                             monstcount++;
-                        sobj = fobj; //The corpse got deleted, so move to beginning
-                        continue;
+                            sobj = fobj; //The corpse got deleted, so move to beginning
+                            continue;
+                        }
                     }
                 }
             }
@@ -5845,9 +5847,11 @@ zapnodir(struct obj *obj)
                     if (zombietype > NON_PM)
                     {
                         if (animate_corpse(sobj, zombietype))
+                        {
                             monstcount++;
-                        sobj = fobj; //The corpse got deleted, so move to beginning
-                        continue;
+                            sobj = fobj; //The corpse got deleted, so move to beginning
+                            continue;
+                        }
                     }
                 }
             }
@@ -5888,9 +5892,11 @@ zapnodir(struct obj *obj)
                             zombietype = PM_DRACOLICH;
 
                         if (animate_corpse(corpse, zombietype))
+                        {
                             monstcount++;
-                        corpse = fobj; //The corpse got deleted, so move to the beginning
-                        continue;
+                            corpse = fobj; //The corpse got deleted, so move to the beginning
+                            continue;
+                        }
                     }
                     else if (corpse->corpsenm >= PM_GRAY_DRAGON_HATCHLING && corpse->corpsenm <= PM_YELLOW_DRAGON_HATCHLING)
                     {
