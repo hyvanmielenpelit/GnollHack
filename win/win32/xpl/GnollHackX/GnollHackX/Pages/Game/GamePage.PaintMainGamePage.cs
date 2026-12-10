@@ -2691,11 +2691,13 @@ namespace GnollHackX.Pages.Game
                                     /* The transient line is a virtual newest item; its change flag is taken before it, both after the history */
                                     bool refreshsmallesttop = Interlocked.Exchange(ref _transientMessageChanged, 0) != 0;
                                     GHMsgHistoryItem transientItem = Interlocked.CompareExchange(ref _transientMessage, null, null);
-                                    int msgCount = _localMsgHistory.Length + (transientItem != null ? 1 : 0);
+                                    GHMsgHistorySpan historySpan = _localMsgHistory;
+                                    int historyLength = historySpan.Length;
+                                    int msgCount = historyLength + (transientItem != null ? 1 : 0);
                                     GHSubstring printedsubline = new GHSubstring("");
                                     for (idx = msgCount - 1; idx >= 0 && j >= 0; idx--)
                                     {
-                                        GHMsgHistoryItem msgHistoryItem = idx < _localMsgHistory.Length ? _localMsgHistory[idx] : transientItem;
+                                        GHMsgHistoryItem msgHistoryItem = idx < historyLength ? historySpan[idx] : transientItem;
                                         //longLine = msgHistoryItem.Text;
                                         SKColor printColor = UIUtils.NHColor2SKColor(
                                             msgHistoryItem.Colors != null && msgHistoryItem.Colors.Length > 0 ? msgHistoryItem.Colors[0] : msgHistoryItem.NHColor < (int)NhColor.CLR_MAX ? msgHistoryItem.NHColor : (int)NhColor.CLR_WHITE, 
@@ -2847,7 +2849,7 @@ namespace GnollHackX.Pages.Game
                                             j = ActualDisplayedMessages - 1;
                                             for (idx = msgCount - 1; idx >= 0 && j >= 0; idx--)
                                             {
-                                                GHMsgHistoryItem msgHistoryItem = idx < _localMsgHistory.Length ? _localMsgHistory[idx] : transientItem;
+                                                GHMsgHistoryItem msgHistoryItem = idx < historyLength ? historySpan[idx] : transientItem;
                                                 if (!msgHistoryItem.MatchFilter)
                                                     continue;
                                                 int lineidx;
