@@ -123,6 +123,7 @@ namespace GnollHackX
         PlayRadialTickSound,
         SetSpellHotbarAutoAdd,
         SetSpellHotbarAutoAddInitial,
+        PrintTransientMessage,
     }
 
     public struct AddContextMenuData

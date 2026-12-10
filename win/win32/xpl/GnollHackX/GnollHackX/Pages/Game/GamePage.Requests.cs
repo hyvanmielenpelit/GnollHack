@@ -53,6 +53,9 @@ namespace GnollHackX.Pages.Game
                             case GHRequestType.PrintHistoryItem:
                                 //PrintHistoryItem(req.MessageHistoryItem);
                                 break;
+                            case GHRequestType.PrintTransientMessage:
+                                PrintTransientMessage(req.MessageHistoryItem);
+                                break;
                             case GHRequestType.PrintTopLine:
                                 PrintTopLine(req.RequestString, req.RequestStringAttributes);
                                 break;
@@ -361,6 +364,7 @@ namespace GnollHackX.Pages.Game
                 case GHRequestType.PrintHistory:
                 case GHRequestType.PrintHistoryItem:
                 case GHRequestType.PrintTopLine:
+                case GHRequestType.PrintTransientMessage:
                     return GHContentEvent.Message;
                 case GHRequestType.ClipAround:
                 case GHRequestType.ZoomNormal:
@@ -660,6 +664,15 @@ namespace GnollHackX.Pages.Game
             //}
             Interlocked.Exchange(ref _msgHistory, msgHistory);
             RefreshMsgHistoryRowCounts = true;
+        }
+
+        /* Drawn below the history; the item is written before the flag, which the paint routine takes first */
+        private GHMsgHistoryItem _transientMessage = null;
+        private int _transientMessageChanged = 0;
+        private void PrintTransientMessage(GHMsgHistoryItem msg)
+        {
+            Interlocked.Exchange(ref _transientMessage, msg);
+            Interlocked.Exchange(ref _transientMessageChanged, 1);
         }
 
         //private void PrintHistoryItem(GHMsgHistoryItem msgHistoryItem)

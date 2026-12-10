@@ -144,6 +144,7 @@ namespace GnollHackX
         private string _characterName = "";
         private bool _useLongerMessageHistory = false;
         private bool _useHideMessageHistory = false;
+        private bool _transientMessageShown = true; /* Engine thread only; starts true so a game's first clear reaches the page */
         private int _saveFileTrackingFinished = -1;
         private bool _abortShowMenuPage = false;
         private bool _requestSwapWeapon = false;
@@ -783,6 +784,9 @@ namespace GnollHackX
             {
                 case GHWinType.Map:
                     ClearMap();
+                    break;
+                case GHWinType.Message:
+                    ClearTransientMessage();
                     break;
             }
 
@@ -1705,6 +1709,13 @@ namespace GnollHackX
             if (newmsg == null)
                 return;
 
+            if (newmsg.IsTransient)
+            {
+                ShowTransientMessage(newmsg);
+                return;
+            }
+            ClearTransientMessage();
+
             if (!_longer_message_history.TryAdd(newmsg))
             {
                 _longer_message_history = new GHMsgHistoryList(_longer_message_history);
@@ -1716,6 +1727,20 @@ namespace GnollHackX
                 UpdateMessageHistory();
                 SwitchOffLongerAndHideMessageHistory(); /* Just to make sure that it does not remain on the slow down the game */
             }
+        }
+
+        private void ShowTransientMessage(GHMsgHistoryItem msg)
+        {
+            _transientMessageShown = true;
+            RequestQueue.Enqueue(new GHRequest(this, GHRequestType.PrintTransientMessage, msg));
+        }
+
+        private void ClearTransientMessage()
+        {
+            if (!_transientMessageShown)
+                return;
+            _transientMessageShown = false;
+            RequestQueue.Enqueue(new GHRequest(this, GHRequestType.PrintTransientMessage, (GHMsgHistoryItem)null));
         }
 
         public void SwitchOffLongerAndHideMessageHistory()
@@ -3941,6 +3966,7 @@ namespace GnollHackX
                     ActiveGamePage?.ClearGuiEffects();
                     break;
                 case (int)gui_command_types.GUI_CMD_CLEAR_MESSAGE_HISTORY:
+                    ClearTransientMessage();
                     _longer_message_history = new GHMsgHistoryList(_longer_message_history.Capacity, _longer_message_history.Excess);
                     RequestQueue.Enqueue(new GHRequest(this, GHRequestType.PrintHistory));
                     break;

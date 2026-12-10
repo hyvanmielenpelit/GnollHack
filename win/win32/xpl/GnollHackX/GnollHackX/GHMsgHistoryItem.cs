@@ -25,6 +25,12 @@ namespace GnollHackX
         public readonly byte[] Attributes = null;
         public readonly byte[] Colors = null;
 
+        /* Shown on the transient line until the next message or until the message window is cleared; never stored */
+        public bool IsTransient
+        {
+            get { return (Attribute & (int)(MenuItemAttributes.NoHistory | MenuItemAttributes.StayOnLine)) != 0; }
+        }
+
         /* This is accessed only by the PaintSurface thread */
         public readonly List<string> WrappedTextRows = new List<string>();
 
