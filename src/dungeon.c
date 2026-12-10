@@ -1261,6 +1261,7 @@ u_on_newpos(int x, int y)
 #ifdef CLIPPING
     cliparound(u.ux, u.uy, TRUE);
 #endif
+    u.uundetected = 0; /* relocating reveals a hidden hero */
     /* ridden steed always shares hero's location */
     if (u.usteed)
         u.usteed->mx = u.ux, u.usteed->my = u.uy;
