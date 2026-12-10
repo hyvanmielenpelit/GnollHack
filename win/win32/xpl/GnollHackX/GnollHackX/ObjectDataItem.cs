@@ -206,9 +206,8 @@ namespace GnollHackX
         private static void GetTwinkleFlags(in Obj objData, in ObjClassData otypdata, bool hallucinated, out bool eligible, out bool always, out bool known)
         {
             bool dknown = (objData.bitflags & (ulong)obj_bitfield_types.OBJFLAG_DKNOWN) != 0;
-            /* Gem-class items have their own rule, which keeps metal ores out */
             bool special = GHItemTwinkle.IsSpecialQuality(objData.elemental_enchantment, objData.mythic_prefix, objData.mythic_suffix, objData.exceptionality)
-                || (objData.oclass != (sbyte)obj_class_types.GEM_CLASS && GHItemTwinkle.IsAlwaysTwinkleMaterial(objData.material));
+                || GHItemTwinkle.IsAlwaysTwinkleMaterial(objData.material);
             eligible = GHItemTwinkle.IsEligible(objData.oclass, objData.material, hallucinated,
                 dknown, otypdata.is_uchain != 0 || otypdata.is_uball != 0, special);
             always = GHItemTwinkle.IsAlwaysTwinkle(objData.oclass, objData.material, special);

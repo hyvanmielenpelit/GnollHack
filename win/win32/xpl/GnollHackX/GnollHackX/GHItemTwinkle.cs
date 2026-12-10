@@ -56,13 +56,12 @@ namespace GnollHackX
             }
         }
 
-        /* Glass, crystal or gemstone (or unknown, as for a mimic without an object); gray stones and
-           rocks are mineral and ores are metal */
+        /* Gemstone, glass, crystal or hard crystal; gray stones, rocks and pebbles are mineral and ores
+           are metal */
         private static bool IsGemLikeMaterial(byte material)
         {
             switch ((obj_material_types)material)
             {
-                case obj_material_types.MAT_NONE:
                 case obj_material_types.MAT_GLASS:
                 case obj_material_types.MAT_CRYSTAL:
                 case obj_material_types.MAT_HARD_CRYSTAL:
@@ -97,15 +96,38 @@ namespace GnollHackX
             return elementalEnchantment != 0 || mythicPrefix != 0 || mythicSuffix != 0 || exceptionality != 0;
         }
 
+        /* Food, reagents, rocks, balls, chains and venom never twinkle, whatever their material or
+           quality. Neither do gem-class items of any other material than a gem's or an always-twinkle
+           one: rocks, gray stones, pebbles and nuggets of base metal ore */
+        public static bool IsNeverTwinkle(sbyte oclass, byte material)
+        {
+            switch ((obj_class_types)oclass)
+            {
+                case obj_class_types.FOOD_CLASS:
+                case obj_class_types.REAGENT_CLASS:
+                case obj_class_types.ROCK_CLASS:
+                case obj_class_types.BALL_CLASS:
+                case obj_class_types.CHAIN_CLASS:
+                case obj_class_types.VENOM_CLASS:
+                    return true;
+                case obj_class_types.GEM_CLASS:
+                    return !IsGemLikeMaterial(material) && !IsAlwaysTwinkleMaterial(material);
+                default:
+                    return false;
+            }
+        }
+
         public static bool IsAlwaysTwinkle(sbyte oclass, byte material)
         {
             return IsAlwaysTwinkle(oclass, material, false);
         }
 
-        /* Wands, rings, amulets, coins, gems and special items twinkle whatever their dknown, more
-           slowly once known */
+        /* Wands, rings, amulets, coins, gems, nuggets of precious ore and special items twinkle whatever
+           their dknown, more slowly once known */
         public static bool IsAlwaysTwinkle(sbyte oclass, byte material, bool special)
         {
+            if (IsNeverTwinkle(oclass, material))
+                return false;
             if (special)
                 return true;
 
@@ -115,9 +137,9 @@ namespace GnollHackX
                 case obj_class_types.RING_CLASS:
                 case obj_class_types.AMULET_CLASS:
                 case obj_class_types.COIN_CLASS:
-                    return true;
+                /* Only gems and nuggets of precious ore are left of the gem class */
                 case obj_class_types.GEM_CLASS:
-                    return IsGemLikeMaterial(material);
+                    return true;
                 default:
                     return false;
             }
@@ -130,7 +152,7 @@ namespace GnollHackX
 
         public static bool IsEligible(sbyte oclass, byte material, bool hallucinated, bool dknown, bool isUChainOrUBall, bool special)
         {
-            if (hallucinated || isUChainOrUBall)
+            if (hallucinated || isUChainOrUBall || IsNeverTwinkle(oclass, material))
                 return false;
             if (IsAlwaysTwinkle(oclass, material, special))
                 return true;
@@ -141,17 +163,10 @@ namespace GnollHackX
             {
                 /* Weapons twinkle only as always-twinkle items, so thrown and trap missiles stay quiet */
                 case obj_class_types.WEAPON_CLASS:
-                case obj_class_types.FOOD_CLASS:
                 case obj_class_types.COIN_CLASS:
-                case obj_class_types.ROCK_CLASS:
-                case obj_class_types.BALL_CLASS:
-                case obj_class_types.CHAIN_CLASS:
-                case obj_class_types.VENOM_CLASS:
                 case obj_class_types.ILLOBJ_CLASS:
                 case obj_class_types.RANDOM_CLASS:
                     return false;
-                case obj_class_types.GEM_CLASS:
-                    return IsGemLikeMaterial(material);
                 default:
                     return true;
             }

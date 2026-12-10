@@ -20,7 +20,8 @@ namespace GnollHackX.UnitTests
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GLASS)]
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GEMSTONE)]
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_HARD_CRYSTAL)]
-        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_NONE)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_CRYSTAL)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GOLD)]
         public void IsEligible_UnexaminedItems_Twinkle(obj_class_types oclass, obj_material_types material)
         {
             Assert.True(GHItemTwinkle.IsEligible((sbyte)oclass, (byte)material, false, false, false));
@@ -29,7 +30,9 @@ namespace GnollHackX.UnitTests
         [Theory]
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_MINERAL)]
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_IRON)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_NONE)]
         [InlineData(obj_class_types.FOOD_CLASS, obj_material_types.MAT_VEGGY)]
+        [InlineData(obj_class_types.REAGENT_CLASS, obj_material_types.MAT_VEGGY)]
         [InlineData(obj_class_types.WEAPON_CLASS, obj_material_types.MAT_IRON)]
         [InlineData(obj_class_types.ROCK_CLASS, obj_material_types.MAT_MINERAL)]
         [InlineData(obj_class_types.BALL_CLASS, obj_material_types.MAT_IRON)]
@@ -59,7 +62,12 @@ namespace GnollHackX.UnitTests
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GLASS)]
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GEMSTONE)]
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_HARD_CRYSTAL)]
-        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_NONE)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_CRYSTAL)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GOLD)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_PLATINUM)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_ORICHALCUM)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_ADAMANTIUM)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_MITHRIL)]
         public void AlwaysTwinkleItems_TwinkleWhateverTheirDknown(obj_class_types oclass, obj_material_types material)
         {
             Assert.True(GHItemTwinkle.IsAlwaysTwinkle((sbyte)oclass, (byte)material));
@@ -70,6 +78,7 @@ namespace GnollHackX.UnitTests
 
         [Theory]
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_MINERAL)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_NONE)]
         [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_IRON)]
         [InlineData(obj_class_types.WEAPON_CLASS, obj_material_types.MAT_IRON)]
         [InlineData(obj_class_types.POTION_CLASS, obj_material_types.MAT_GLASS)]
@@ -77,6 +86,66 @@ namespace GnollHackX.UnitTests
         public void IsAlwaysTwinkle_OtherItems_False(obj_class_types oclass, obj_material_types material)
         {
             Assert.False(GHItemTwinkle.IsAlwaysTwinkle((sbyte)oclass, (byte)material));
+        }
+
+        [Theory]
+        [InlineData(obj_class_types.FOOD_CLASS, obj_material_types.MAT_VEGGY)]
+        [InlineData(obj_class_types.FOOD_CLASS, obj_material_types.MAT_GOLD)]
+        [InlineData(obj_class_types.REAGENT_CLASS, obj_material_types.MAT_BONE)]
+        [InlineData(obj_class_types.REAGENT_CLASS, obj_material_types.MAT_CRYSTAL)]
+        [InlineData(obj_class_types.ROCK_CLASS, obj_material_types.MAT_MINERAL)]
+        [InlineData(obj_class_types.ROCK_CLASS, obj_material_types.MAT_GOLD)]
+        [InlineData(obj_class_types.BALL_CLASS, obj_material_types.MAT_IRON)]
+        [InlineData(obj_class_types.CHAIN_CLASS, obj_material_types.MAT_MITHRIL)]
+        [InlineData(obj_class_types.VENOM_CLASS, obj_material_types.MAT_LIQUID)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_MINERAL)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_IRON)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_COPPER)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_SILVER)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_NONE)]
+        public void NeverTwinkleItems_StayQuietWhateverTheirQualityOrDknown(obj_class_types oclass, obj_material_types material)
+        {
+            Assert.True(GHItemTwinkle.IsNeverTwinkle((sbyte)oclass, (byte)material));
+            Assert.False(GHItemTwinkle.IsAlwaysTwinkle((sbyte)oclass, (byte)material, true));
+            Assert.False(GHItemTwinkle.IsAlwaysTwinkle((sbyte)oclass, (byte)material, false));
+            Assert.False(GHItemTwinkle.IsEligible((sbyte)oclass, (byte)material, false, false, false, true));
+            Assert.False(GHItemTwinkle.IsEligible((sbyte)oclass, (byte)material, false, true, false, true));
+            Assert.False(GHItemTwinkle.IsEligible((sbyte)oclass, (byte)material, false, false, false, false));
+            Assert.False(GHItemTwinkle.IsEligible((sbyte)oclass, (byte)material, false, true, false, false));
+        }
+
+        [Theory]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GEMSTONE)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GLASS)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_CRYSTAL)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_HARD_CRYSTAL)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_GOLD)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_PLATINUM)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_ORICHALCUM)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_ADAMANTIUM)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_MITHRIL)]
+        [InlineData(obj_class_types.WEAPON_CLASS, obj_material_types.MAT_IRON)]
+        [InlineData(obj_class_types.ARMOR_CLASS, obj_material_types.MAT_MINERAL)]
+        [InlineData(obj_class_types.TOOL_CLASS, obj_material_types.MAT_WOOD)]
+        [InlineData(obj_class_types.COIN_CLASS, obj_material_types.MAT_GOLD)]
+        public void IsNeverTwinkle_GemsPreciousNuggetsAndOtherClasses_False(obj_class_types oclass, obj_material_types material)
+        {
+            Assert.False(GHItemTwinkle.IsNeverTwinkle((sbyte)oclass, (byte)material));
+        }
+
+        [Fact]
+        public void GemClass_TwinklesExactlyForGemAndAlwaysTwinkleMaterials()
+        {
+            sbyte gem = (sbyte)obj_class_types.GEM_CLASS;
+            int m;
+            for (m = 0; m < (int)obj_material_types.MAX_MATERIAL_TYPES; m++)
+            {
+                bool twinkles = m == (int)obj_material_types.MAT_GEMSTONE || m == (int)obj_material_types.MAT_GLASS
+                    || GHItemTwinkle.IsAlwaysTwinkleMaterial((byte)m);
+                Assert.Equal(!twinkles, GHItemTwinkle.IsNeverTwinkle(gem, (byte)m));
+                Assert.Equal(twinkles, GHItemTwinkle.IsAlwaysTwinkle(gem, (byte)m));
+                Assert.Equal(twinkles, GHItemTwinkle.IsEligible(gem, (byte)m, false, true, false));
+            }
         }
 
         [Fact]
@@ -140,9 +209,6 @@ namespace GnollHackX.UnitTests
             Assert.False(GHItemTwinkle.IsEligible(weapon, iron, false, true, false, false));
             /* A plain weapon never twinkles, even small and unexamined */
             Assert.False(GHItemTwinkle.IsEligible(weapon, iron, false, false, false, false));
-
-            /* Special qualities override the class and material exclusions too */
-            Assert.True(GHItemTwinkle.IsEligible((sbyte)obj_class_types.GEM_CLASS, (byte)obj_material_types.MAT_MINERAL, false, false, false, true));
 
             Assert.False(GHItemTwinkle.IsEligible(weapon, iron, true, false, false, true));
             Assert.False(GHItemTwinkle.IsEligible(weapon, iron, false, false, true, true));
