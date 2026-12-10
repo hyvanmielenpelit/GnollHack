@@ -750,6 +750,7 @@ movobj(struct obj *obj, xchar ox, xchar oy)
     xchar ox0 = obj->ox;
     xchar oy0 = obj->oy;
     remove_object(obj);
+    maybe_unhide_at(obj->ox, obj->oy);
     newsym(obj->ox, obj->oy);
     place_object(obj, ox, oy);
     /* place_object resets ox0, oy0, so let's set them afterwards */

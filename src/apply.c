@@ -3740,6 +3740,7 @@ fig_transform(anything *arg, int64_t timeout)
     boolean cansee_spot, silent, okay_spot;
     boolean redraw = FALSE;
     boolean suppress_see = FALSE;
+    boolean fig_onfloor;
     char monnambuf[BUFSZ], carriedby[BUFSZ];
 
     if (!figurine) {
@@ -3835,11 +3836,17 @@ fig_transform(anything *arg, int64_t timeout)
         }
     }
     /* free figurine now */
-    if (carried(figurine)) {
+    if (carried(figurine))
+    {
         useup(figurine);
-    } else {
+    }
+    else
+    {
+        fig_onfloor = (figurine->where == OBJ_FLOOR);
         obj_extract_self(figurine);
         obfree(figurine, (struct obj *) 0);
+        if (fig_onfloor)
+            maybe_unhide_at(cc.x, cc.y);
     }
     if (redraw)
         newsym(cc.x, cc.y);

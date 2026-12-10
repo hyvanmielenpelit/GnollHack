@@ -1614,6 +1614,7 @@ hatch_egg(anything *arg, int64_t timeout)
     xchar x, y;
     boolean yours, tamed, silent, knows_egg = FALSE;
     boolean cansee_hatchspot = FALSE;
+    boolean egg_onfloor;
     int i, mnum, hatchcount = 0, obj_gone = FALSE;
 
     egg = arg->a_obj;
@@ -1781,8 +1782,11 @@ hatch_egg(anything *arg, int64_t timeout)
         } else {
             /* free egg here because we use it above */
             debugprint("hatch_egg2: %d", egg->otyp);
+            egg_onfloor = (egg->where == OBJ_FLOOR);
             obj_extract_self(egg);
             obfree(egg, (struct obj *) 0);
+            if (egg_onfloor)
+                maybe_unhide_at(x, y);
             obj_gone = TRUE;
         }
         if (redraw)
@@ -2065,7 +2069,8 @@ burn_object(anything *arg, int64_t timeout)
 {
     struct obj *obj = arg->a_obj;
     boolean canseeit, many, is_candelabrum, need_newsym, need_invupdate;
-    xchar x, y;
+    boolean onfloor;
+    xchar x, y, fx, fy;
     char whose[BUFSZ];
     int is_gone = FALSE;
 
@@ -2089,8 +2094,13 @@ burn_object(anything *arg, int64_t timeout)
                    we know this object isn't carried by hero,
                    nor is it migrating */
                 debugprint("burn_object1b: %d", obj->otyp);
+                onfloor = (obj->where == OBJ_FLOOR);
+                fx = obj->ox;
+                fy = obj->oy;
                 obj_extract_self(obj);
                 obfree(obj, (struct obj *) 0);
+                if (onfloor)
+                    maybe_unhide_at(fx, fy);
                 obj = (struct obj *) 0;
                 is_gone = TRUE;
             }
@@ -2143,8 +2153,13 @@ burn_object(anything *arg, int64_t timeout)
             if (obj->where == OBJ_MIGRATING)
                 obj->owornmask = 0L;
             debugprint("burn_object2b: %d", obj->otyp);
+            onfloor = (obj->where == OBJ_FLOOR);
+            fx = obj->ox;
+            fy = obj->oy;
             obj_extract_self(obj);
             obfree(obj, (struct obj *) 0);
+            if (onfloor)
+                maybe_unhide_at(fx, fy);
         }
         obj = (struct obj *) 0;
         is_gone = TRUE;
@@ -2310,8 +2325,13 @@ burn_object(anything *arg, int64_t timeout)
                 if (obj->where == OBJ_MIGRATING)
                     obj->owornmask = 0L;
                 debugprint("burn_object6: %d", obj->otyp);
+                onfloor = (obj->where == OBJ_FLOOR);
+                fx = obj->ox;
+                fy = obj->oy;
                 obj_extract_self(obj);
                 obfree(obj, (struct obj*)0);
+                if (onfloor)
+                    maybe_unhide_at(fx, fy);
             }
             obj = (struct obj*)0;
             is_gone = TRUE;
@@ -2439,8 +2459,13 @@ burn_object(anything *arg, int64_t timeout)
                     if (obj->where == OBJ_MIGRATING)
                         obj->owornmask = 0L;
                     debugprint("burn_object4b: %d", obj->otyp);
+                    onfloor = (obj->where == OBJ_FLOOR);
+                    fx = obj->ox;
+                    fy = obj->oy;
                     obj_extract_self(obj);
                     obfree(obj, (struct obj *) 0);
+                    if (onfloor)
+                        maybe_unhide_at(fx, fy);
                 }
                 obj = (struct obj *) 0;
                 is_gone = TRUE;

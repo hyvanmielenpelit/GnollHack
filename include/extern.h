@@ -2271,6 +2271,7 @@ E void seemimic(struct monst *);
 E void rescham(void);
 E void restartcham(void);
 E void restore_cham(struct monst *);
+E void maybe_unhide_at(xchar, xchar);
 E boolean hideunder(struct monst *);
 E void hide_monst(struct monst *);
 E void mon_animal_list(boolean);

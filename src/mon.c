@@ -5328,6 +5328,40 @@ restrap(struct monst *mtmp)
     return FALSE;
 }
 
+/* reveal a hider at <x,y> that has nothing left to hide under, or an eel out of water */
+void
+maybe_unhide_at(xchar x, xchar y)
+{
+    if (!isok(x, y))
+        return;
+
+    struct monst *mtmp;
+    boolean undetected, trapped;
+
+    if ((mtmp = m_at(x, y)) != 0)
+    {
+        undetected = is_mon_mundetected(mtmp);
+        trapped = is_mon_mtrapped(mtmp);
+    }
+    else if (x == u.ux && y == u.uy)
+    {
+        mtmp = &youmonst;
+        undetected = u.uundetected;
+        trapped = (u.utrap != 0);
+    }
+    else
+        return;
+
+    if (undetected
+        && ((hides_under(mtmp->data) && (!OBJ_AT(x, y) || trapped))
+            || (mtmp->data->mlet == S_EEL && !is_pool(x, y))))
+    {
+        (void) hideunder(mtmp);
+        if (mtmp == &youmonst)
+            debugprint("maybe_unhide_at: hero at <%d,%d>, hidden=%d", (int) x, (int) y, (int) u.uundetected);
+    }
+}
+
 /* monster/hero tries to hide under something at the current location */
 boolean
 hideunder(struct monst *mtmp)

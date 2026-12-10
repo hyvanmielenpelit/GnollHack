@@ -164,6 +164,7 @@ unplacebc(void)
         if (Blind && (u.bc_felt & BC_BALL)) /* drop glyph */
             levl[uball->ox][uball->oy].hero_memory_layers.glyph = u.bglyph;
 
+        maybe_unhide_at(uball->ox, uball->oy);
         newsym(uball->ox, uball->oy);
     }
     debugprint("unplacebc4");
@@ -171,6 +172,7 @@ unplacebc(void)
     if (Blind && (u.bc_felt & BC_CHAIN)) /* drop glyph */
         levl[uchain->ox][uchain->oy].hero_memory_layers.glyph = u.cglyph;
 
+    maybe_unhide_at(uchain->ox, uchain->oy);
     newsym(uchain->ox, uchain->oy);
     u.bc_felt = 0; /* feel nothing */
 }
@@ -387,10 +389,12 @@ move_bc(int before, int control, xchar ballx, xchar bally, xchar chainx, xchar c
             }
 
             remove_object(uchain);
+            maybe_unhide_at(uchain->ox, uchain->oy);
             newsym(uchain->ox, uchain->oy);
             if (!carried(uball))
             {
                 remove_object(uball);
+                maybe_unhide_at(uball->ox, uball->oy);
                 newsym(uball->ox, uball->oy);
             }
         }

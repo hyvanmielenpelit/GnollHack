@@ -5026,6 +5026,7 @@ obj_absorb(struct obj **obj1, struct obj **obj2)
     struct obj *otmp1, *otmp2;
     int o1wt, o2wt;
     int64_t agetmp;
+    boolean onfloor;
 
     /* don't let people dumb it up */
     if (obj1 && obj2) {
@@ -5059,8 +5060,11 @@ obj_absorb(struct obj **obj1, struct obj **obj2)
                 otmp1->oeaten += o2wt;
             otmp1->quan = 1L;
             debugprint("obj_absorb: %d", otmp2->otyp);
+            onfloor = (otmp2->where == OBJ_FLOOR);
             obj_extract_self(otmp2);
             newsym(otmp2->ox, otmp2->oy); /* in case of floor */
+            if (onfloor)
+                maybe_unhide_at(otmp2->ox, otmp2->oy);
             obfree(otmp2, (struct obj*)0);
             //dealloc_obj(otmp2);
             *obj2 = (struct obj *) 0;

@@ -2240,6 +2240,7 @@ launch_obj(short otyp, int x1, int y1, int x2, int y2, int style)
     if (otmp->quan == 1L) {
         debugprint("launch_obj1");
         obj_extract_self(otmp);
+        maybe_unhide_at(otmp->ox, otmp->oy);
         singleobj = otmp;
         otmp = (struct obj *) 0;
     } else {

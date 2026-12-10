@@ -2157,7 +2157,10 @@ delobj_with_flags(struct obj *obj, uint64_t newsym_flags)
     debugprint("delobj_with_flags: %d, %u", obj->otyp, obj->o_id);
     obj_extract_self(obj);
     if (update_map)
+    {
+        maybe_unhide_at(obj->ox, obj->oy);
         newsym_with_flags(obj->ox, obj->oy, newsym_flags);
+    }
     obfree(obj, (struct obj *) 0); /* frees contents also */
 }
 

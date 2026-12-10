@@ -1025,6 +1025,7 @@ scatter(int sx, int sy, int blastforce, unsigned int scflags, struct obj *obj)
         newsym(x, y);
     }
     newsym(sx, sy);
+    maybe_unhide_at(sx, sy);
     return total;
 }
 

@@ -2229,18 +2229,26 @@ ship_object(struct obj *otmp, xchar x, xchar y, boolean shop_floor_obj)
     /* boulders never fall through trap doors, but they might knock
        other things down before plugging the hole */
     if (otmp->otyp == BOULDER && ((t = t_at(x, y)) != 0)
-        && is_hole(t->ttyp)) {
+        && is_hole(t->ttyp))
+    {
         if (impact)
+        {
             impact_drop(otmp, x, y, 0, FALSE);
+            maybe_unhide_at(x, y);
+        }
         return FALSE; /* let caller finish the drop */
     }
 
     if (cansee(x, y))
         otransit_msg(otmp, nodrop, n);
 
-    if (nodrop) {
+    if (nodrop)
+    {
         if (impact)
+        {
             impact_drop(otmp, x, y, 0, FALSE);
+            maybe_unhide_at(x, y);
+        }
         return FALSE;
     }
 
@@ -2314,6 +2322,7 @@ ship_object(struct obj *otmp, xchar x, xchar y, boolean shop_floor_obj)
          * angry at the hero in one shot.
          */
         impact_drop(otmp, x, y, 0, FALSE);
+        maybe_unhide_at(x, y);
         newsym(x, y);
     }
     return TRUE;

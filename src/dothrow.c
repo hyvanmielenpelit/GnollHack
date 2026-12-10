@@ -953,6 +953,7 @@ hurtle_step(genericptr_t arg, int x, int y)
     ox = u.ux;
     oy = u.uy;
     u_on_newpos(x, y); /* set u.<ux,uy>, u.usteed-><mx,my>; cliparound(); */
+    maybe_unhide_at(u.ux, u.uy);
     newsym(ox, oy);    /* update old position */
     debugprint_pos();
     vision_recalc(1);  /* update for new position */

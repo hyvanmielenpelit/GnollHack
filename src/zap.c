@@ -4738,7 +4738,12 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
             res = 1;
             debugprint("bhito teleport: otyp=%d, wandtyp=%d", obj->otyp, wandtyp);
             if(!is_levflag_noteleport(&level.flags))
+            {
+                xchar tox = obj->ox, toy = obj->oy;
+
                 (void) rloco(obj);
+                maybe_unhide_at(tox, toy);
+            }
             break;
         case WAN_MAKE_INVISIBLE:
             break;
@@ -5121,6 +5126,8 @@ bhitpile(struct obj *obj, struct monst *origmonst, int (*fhito)(struct obj*, str
     }
     if (poly_zapped >= 0)
         create_polymon(level.objects[tx][ty], poly_zapped);
+
+    maybe_unhide_at(tx, ty);
 
     return hitanything;
 }
