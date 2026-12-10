@@ -6712,7 +6712,7 @@ struct ext_func_tab extcmdlist[] = {
     { '#', "#", "perform an extended command", doextcmd, IFBURIED | GENERALCMD },
     { M('?'), "?", "list all extended commands", doextlist, IFBURIED | GENERALCMD },
     { 'A', "ability", "view and use skills and abilities", doability, IFBURIED | AUTOCOMPLETE },
-    { M('a'), "adjust", "adjust inventory letters", doorganize, IFBURIED | AUTOCOMPLETE | INCMDMENU },
+    { M('a'), "adjust", "adjust inventory letters", doorganize, IFBURIED | AUTOCOMPLETE | INCMDMENU | SINGLE_OBJ_CMD_GENERAL | ALLOW_RETURN_TO_INVENTORY, ATR_NONE, NO_COLOR, 0, 0, "adjust inventory letter", "adjust inventory letter" },
     { M('A'), "annotate", "name current level", donamelevel, IFBURIED | AUTOCOMPLETE },
     { 'a', "apply", "apply (use) a tool (pick-axe, key, lamp...)", doapply, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, 0, "use or apply" },
     { M(2), "attributes", "show your attributes", doattributes, IFBURIED | AUTOCOMPLETE },
