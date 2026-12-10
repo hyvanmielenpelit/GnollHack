@@ -145,6 +145,7 @@ namespace GnollHackX
         private bool _useLongerMessageHistory = false;
         private bool _useHideMessageHistory = false;
         private bool _transientMessageShown = true; /* Engine thread only; starts true so a game's first clear reaches the page */
+        private bool _travelModeRestorePending = false; /* Engine thread only; getpos has disabled travel mode and not yet restored it */
         private int _saveFileTrackingFinished = -1;
         private bool _abortShowMenuPage = false;
         private bool _requestSwapWeapon = false;
@@ -3945,9 +3946,11 @@ namespace GnollHackX
                     //RequestQueue.Enqueue(new GHRequest(this, GHRequestType.ClearPetData));
                     break;
                 case (int)gui_command_types.GUI_CMD_SAVE_AND_DISABLE_TRAVEL_MODE:
+                    _travelModeRestorePending = true;
                     RequestQueue.Enqueue(new GHRequest(this, GHRequestType.SaveAndDisableTravelMode));
                     break;
                 case (int)gui_command_types.GUI_CMD_RESTORE_TRAVEL_MODE:
+                    _travelModeRestorePending = false;
                     RequestQueue.Enqueue(new GHRequest(this, GHRequestType.RestoreTravelMode));
                     break;
                 case (int)gui_command_types.GUI_CMD_SAVE_AND_DISABLE_TRAVEL_MODE_ON_LEVEL:
@@ -3995,6 +3998,12 @@ namespace GnollHackX
                     if (cmd_param == (int)save_resume_results.SAVE_RESUME_SAVED)
                     {
                         RequestQueue.Enqueue(new GHRequest(this, GHRequestType.CloseAllDialogs));
+                        /* The saved game restarts on this page, so a getpos that disabled travel mode never restores it */
+                        if (_travelModeRestorePending)
+                        {
+                            _travelModeRestorePending = false;
+                            RequestQueue.Enqueue(new GHRequest(this, GHRequestType.RestoreTravelMode));
+                        }
                     }
                     Interlocked.Exchange(ref _resumeRequestSent, 0); /* New park episode */
                     IsWaitingForResume = true;
