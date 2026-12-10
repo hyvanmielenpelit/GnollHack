@@ -21,8 +21,9 @@ issues at the end of the file. Never renumber or reuse an ID.
 - Platforms: Android
 - Upstream issue: https://qa.fmod.com/t/24471
 - Upstream status when added: reported
-- Upstream status: reported
-- Last checked: 2026-10-23
+- Upstream status: released
+- Fixed upstream in: FMOD 2.03.16
+- Last checked: 2026-12-10
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs` (`GHConstants.FmodAndroidPauseInsteadOfMixerSuspend`); `win/win32/xpl/GnollHackX/GnollHackX.FMOD/FmodService.cs` (`FmodService.UseMasterPauseForSuspend`)
 - Remove when: FMOD names a release that fixes the mixerSuspend defect, GnollHack uses that release on Android, and Verify removal passes.
 - Related: GNOLLHACK-FN, KI-FMOD-0001
@@ -56,6 +57,7 @@ then set `FmodAndroidPauseInsteadOfMixerSuspend` to `false`. Then:
 
 Checks:
 - 2026-10-23 | FMOD 2.03.14 | still-needed | Forum thread read today: FMOD acknowledged the defect in 2.03.14 and planned a fix for an unnamed later release; the 2.03.16 fix announced there is for a separate device-restart race. GnollHack still ships 2.03.14.
+- 2026-12-10 | FMOD 2.03.16 | unverified | 2.03.16 revision notes: "Android - Fixed potential AAudio crash during mixerSuspend after audio device has been disconnected." GnollHack adopts 2.03.16 in this change; the workaround is kept until Verify removal runs on 2.03.16.
 
 ## WA-FMOD-0002: Studio flushCommands can hang while Android backgrounds the app
 
@@ -156,8 +158,9 @@ Checks:
 - Sentry: GNOLLHACK-FN
 - Upstream issue: https://qa.fmod.com/t/24471
 - Upstream status when added: reported
-- Upstream status: reported
-- Last checked: 2026-10-23
+- Upstream status: released
+- Fixed upstream in: FMOD 2.03.16
+- Last checked: 2026-12-10
 - Resolve when: GnollHack ships an FMOD release on Android that FMOD names as fixing the device-restart race (announced for 2.03.16), and Verify fix passes.
 - Related: WA-FMOD-0001
 
@@ -184,3 +187,4 @@ resume. FMOD announced a fix rather than a workaround.
 
 Checks:
 - 2026-10-23 | FMOD 2.03.14 | still-present | FMOD replied on 2026-10-14 that the fix targets 2.03.16; the FMOD Engine revision history lists 2.03.15 (2026-09-22) as the newest release, with no 2.03.16 entry. GNOLLHACK-FN had a 3.25+425 event on 2026-10-16.
+- 2026-12-10 | FMOD 2.03.16 | unverified | FMOD staff tied the race fix to 2.03.16 on the forum thread and posted on 2026-12-10 that the release is out; the revision notes list "Fixed potential AAudio crash during mixerSuspend after audio device has been disconnected". GnollHack adopts 2.03.16 in this change. GNOLLHACK-FN's newest event is 2026-12-05, and 12 of its 58 events have `fmod.mixer` `paused` or `running`.

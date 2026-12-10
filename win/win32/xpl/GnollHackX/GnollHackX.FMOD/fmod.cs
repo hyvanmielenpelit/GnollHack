@@ -10,6 +10,9 @@ using System;
 using System.Text;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
+#if UNITY_6000_7_OR_NEWER
+using Unity.Scripting.LifecycleManagement;
+#endif
 
 namespace FMOD
 {
@@ -19,14 +22,16 @@ namespace FMOD
     */
     public partial class VERSION
     {
-        public const int number = 0x00020314;
+        public const int number = 0x00020316;
 
         /*
             Define FMOD_DEBUG or FMOD_LOGGING to select appropriate libraries
         */
 #if FMOD_DEBUG
         public const string suffix = "D";
-#elif FMOD_LOGGING || DEVELOPMENT_BUILD
+#elif FMOD_LOGGING || UNITY_INCLUDE_INSTRUMENTATION
+        public const string suffix = "L";
+#elif UNITY_2021_3_OR_NEWER && !UNITY_6000_6_OR_NEWER && DEBUG
         public const string suffix = "L";
 #else
         public const string suffix = "";
@@ -4060,6 +4065,9 @@ namespace FMOD
             }
         }
 
+#if UNITY_6000_7_OR_NEWER
+        [NoAutoStaticsCleanup]
+#endif
         static List<ThreadSafeEncoding> encoders = new List<ThreadSafeEncoding>(1);
 
         public static ThreadSafeEncoding GetFreeHelper()
