@@ -2282,7 +2282,7 @@ namespace GnollHackX.Pages.Game
             {
                 textPaint.Color = orig_color;
                 float bmpheight = textPaint.FontMetrics.Descent / 2 - textPaint.FontMetrics.Ascent;
-                float bmpwidth = bmpheight * (float)symbolbitmap.Width / (float)Math.Max(1, symbolbitmap.Height);
+                float bmpwidth = bmpheight * source_rect.Width / Math.Max(1f, source_rect.Height);
                 float bmpmargin = bmpheight / 8;
                 endposition = x + bmpwidth + bmpmargin;
                 bool pastend = x + bmpwidth > canvaswidth - usedglyphpadding - rightmenupadding + paddingAdjustment;
