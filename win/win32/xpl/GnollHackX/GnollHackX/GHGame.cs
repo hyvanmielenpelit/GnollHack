@@ -1,32 +1,16 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
-using Newtonsoft.Json;
 using GnollHackX.Performance;
 #if GNH_MAUI
 using GnollHackM;
 #else
 using GnollHackX.Pages.Game;
-using Xamarin.Forms;
-using Xamarin.Forms.Xaml;
 using Xamarin.Essentials;
 #endif
-using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
-using System.Linq;
-using System.Drawing;
-using System.Runtime.InteropServices.ComTypes;
-using System.IO.Compression;
-using System.Collections;
-using System.Security.Cryptography;
-using SkiaSharp;
-using System.Threading.Tasks;
-#if SENTRY
-using Sentry.Protocol;
-#endif
 
 namespace GnollHackX
 {
