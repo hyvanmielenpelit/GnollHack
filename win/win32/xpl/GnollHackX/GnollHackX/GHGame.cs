@@ -17,10 +17,6 @@ namespace GnollHackX
         public bool PlayingReplay { get { return (StartFlags & RunGnollHackFlags.PlayingReplay) != 0; } }
 
         public GamePage ActiveGamePage => GHApp.CurrentGamePage;
-        //{
-        //    get { return Interlocked.CompareExchange(ref _gamePage, null, null); }
-        //    set { Interlocked.Exchange(ref _gamePage, value); }
-        //}
 
         public string CharacterName 
         {
@@ -88,11 +84,6 @@ namespace GnollHackX
                         gamePage.UpdateGHWindow(winHandle, _ghWindows[winHandle].Publish());
                 }
             }
-        }
-
-        ~GHGame()
-        {
-
         }
 
         public void ClientCallback_ExitHack(int status)
