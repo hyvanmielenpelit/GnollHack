@@ -23,9 +23,9 @@ Status:   Done 2026-11-26, in the first release after commit f63aa17f2
 Before
   menu_item (include/wintype.h) gained a third field, itemflags (uint64_t,
   MENU_ITEMFLAGS_*), for the per-row stash mark of the Pick up, Pick & Stash
-  and Take out menus. ClientCallback_SelectMenu (GHGame.Windows.cs) returned
-  two int64 values per selected row, [identifier, count], so the mark rode
-  inside the count: -3 / -3-n meant "the opposite of the menu's stash default",
+  and Take out menus. ClientCallback_SelectMenu (GHGame.Menu.cs) returned two
+  int64 values per selected row, [identifier, count], so the mark rode inside
+  the count: -3 / -3-n meant "the opposite of the menu's stash default",
   decoded by query_objlist() (src/pickup.c).
 
 Now
@@ -112,8 +112,8 @@ Change
      GHMenuItem.ContentsNumItems (MENU_FLAGS_CONTENTS_KNOWN) read the new
      argument; ContentsNumItems no longer reads ItemStyle.
   3. Record num_items in RecordFunctionCall(AddExtendedMenu, ...)
-     (GHGame.Windows.cs) and read it in the replay player (GHApp.Replay.cs,
-     case RecordedFunctionID.AddExtendedMenu), in the same position.
+     (GHGame.Menu.cs) and read it in the replay player (GHApp.Replay.cs, case
+     RecordedFunctionID.AddExtendedMenu), in the same position.
   4. Raise ReplayVersionCompatibility (GHConstants.cs) to the version that
      makes the change.
 

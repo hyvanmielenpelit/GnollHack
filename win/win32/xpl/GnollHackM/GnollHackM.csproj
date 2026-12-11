@@ -281,6 +281,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHGame.Map.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGame.Sounds.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGame.Windows.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHGame.Menu.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGame.Input.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGame.Timers.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGame.Effects.cs" />
@@ -670,6 +671,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.Map.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.Sounds.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.Windows.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHGame.Menu.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.Input.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.Timers.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.Effects.cs" />
