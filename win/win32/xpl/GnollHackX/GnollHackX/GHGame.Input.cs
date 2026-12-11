@@ -13,56 +13,19 @@ using GnollHackM;
 
 namespace GnollHackX
 {
-    /* Input: the callbacks that block the game thread until the player answers: asking the name, key and
-       position input, yes-no questions, line input and the special views, with ClientCallback_UIHasInput.
-       The key wait state and PollResponseQueue, which they wait on, are in GHGame.Requests.cs. */
+    /* Input: the engine's input event hook ClientCallback_get_nh_event, and the callbacks that block the game
+       thread until the player answers: key and position input, yes-no questions, line input and the special
+       views, with ClientCallback_UIHasInput. The key wait state and PollResponseQueue, which they wait on,
+       are in GHGame.Requests.cs. */
     public sealed partial class GHGame
     {
-        public int Replay_AskName(string modeName, string modeDescription, string enteredPlayerName)
+        public void ClientCallback_get_nh_event()
         {
-            /* A search skips the wait between showing and hiding the name page, so the hide
-               would pop the modal stack while the name page's push is still in progress */
-            if (GHApp.IsReplaySearching)
-                return 0;
-            RequestQueue.Enqueue(new GHRequest(this, GHRequestType.AskName, modeName, modeDescription, enteredPlayerName));
-            WaitAndCheckPauseReplay(GHConstants.ReplayAskNameDelay2);
-            RequestQueue.Enqueue(new GHRequest(this, GHRequestType.HideAskNamePage));
-            return 0;
-        }
-
-        public int ClientCallback_AskName(string modeName, string modeDescription, IntPtr out_string_ptr)
-        {
-            Debug.WriteLine("ClientCallback_AskName");
-
-            _characternameSet = false;
-            CharacterName = "";
-            RequestQueue.Enqueue(new GHRequest(this, GHRequestType.AskName, modeName, modeDescription));
-            int savedKeyWait = BeginKeyWait(GHKeyWaitKind.UiWait);
-            while (!_characternameSet)
+            GHFrameTimeline.NoteGameThreadJit();
+            Debug.WriteLine("ClientCallback_get_nh_event");
+            if (IsRecording)
             {
-                Thread.Sleep(GHConstants.PollingInterval);
-                PollResponseQueue();
-            }
-            EndKeyWait(savedKeyWait);
-
-            if (out_string_ptr != IntPtr.Zero && CharacterName != "")
-            {
-                byte[] utf8text = Encoding.UTF8.GetBytes(CharacterName);
-                Marshal.Copy(utf8text, 0, out_string_ptr, utf8text.Length);
-                Marshal.WriteByte(out_string_ptr, utf8text.Length, 0);
-                if (IsRecording)
-                {
-                    RecordFunctionCall(RecordedFunctionID.AskName, modeName, modeDescription, CharacterName);
-                }
-                return 1;
-            }
-            else
-            {
-                if (IsRecording)
-                {
-                    RecordFunctionCall(RecordedFunctionID.AskName, modeName, modeDescription, "");
-                }
-                return 0;
+                RecordFunctionCall(RecordedFunctionID.GetEvent);
             }
         }
 
