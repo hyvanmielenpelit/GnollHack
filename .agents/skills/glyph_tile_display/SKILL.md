@@ -72,7 +72,7 @@ Map drawing lives in `win/win32/xpl/GnollHackX/GnollHackX/`:
 - **`CustomCanvasView.cs`** and **`Controls/SwitchableCanvasView.xaml.cs`** —
   the SkiaSharp canvas views the map is drawn onto.
 - **`MapData.cs`** — one grid entry per cell, holding a `LayerInfo Layers` field.
-- **`GHGame.cs`** — receives `LayerInfo` from the native print-glyph callback and
+- **`GHGame.Map.cs`** — receives `LayerInfo` from the native print-glyph callback and
   writes it into the map arrays.
 - **Tile sheets**: `GHApp._tileMap` is an `SKImage[]` of atlas sheets. Source
   rectangles are computed by `GHApp.TileSheetX()` / `GHApp.TileSheetY()` from the
