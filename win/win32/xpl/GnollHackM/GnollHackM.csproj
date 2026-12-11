@@ -276,6 +276,7 @@
     <None Remove="..\GnollHackX\GnollHackX\FrameTimeProfiler.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHDiagnosticsScheduler.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGame.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHGame.GuiCommands.cs" />
     <None Remove="..\GnollHackX\GnollHackX\UIUtils.cs" />
     <None Remove="..\GnollHackX\GnollHackX\CustomCanvasView.cs" />
     <None Remove="..\GnollHackX\GnollHackX\CustomLabel.cs" />
@@ -651,6 +652,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\FrameTimeProfiler.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHDiagnosticsScheduler.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHGame.GuiCommands.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\UIUtils.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\CustomCanvasView.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\CustomLabel.cs" />
