@@ -175,7 +175,7 @@ Remember `makedefsdroid.vcxproj` is an MSBuild file: **2-space indentation**.
 | File | Size | Purpose |
 |------|------|----------|
 | [GHApp.cs](../../../win/win32/xpl/GnollHackX/GnollHackX/GHApp.cs) | 633KB | **Central application logic.** Static class managing app state, initialization, fonts, resources, platform services, game lifecycle. |
-| [GHGame.cs](../../../win/win32/xpl/GnollHackX/GnollHackX/GHGame.cs) | 14KB | Manages individual game instances. Handles native callback dispatch, game threading, request/response queuing. A partial class: most callbacks are in `GHGame.*.cs` beside it, by subject (`GuiCommands`, `Replay`, `Map`, `Sounds`, `Windows`, `Input`, `Timers`, `Effects`, `Status`, `ContextMenu`, `Messages`, `Requests`, `StartGame`). |
+| [GHGame.cs](../../../win/win32/xpl/GnollHackX/GnollHackX/GHGame.cs) | 10KB | Manages individual game instances. Handles native callback dispatch, game threading, request/response queuing. A partial class: most callbacks are in `GHGame.*.cs` beside it, by subject (`GuiCommands`, `Replay`, `Map`, `Sounds`, `Windows`, `Input`, `Timers`, `Effects`, `Status`, `ContextMenu`, `Messages`, `Requests`, `StartGame`, `Dummies`). |
 | [GHConstants.cs](../../../win/win32/xpl/GnollHackX/GnollHackX/GHConstants.cs) | 114KB | All shared constants — critical reference for any feature work. |
 | [GHWindow.cs](../../../win/win32/xpl/GnollHackX/GnollHackX/GHWindow.cs) | 28KB | Window abstraction matching NetHack's window types (NHW_MESSAGE, NHW_MAP, NHW_MENU, NHW_TEXT). |
 | [UIUtils.cs](../../../win/win32/xpl/GnollHackX/GnollHackX/UIUtils.cs) | 86KB | UI utility functions for layout, scaling, text rendering. |

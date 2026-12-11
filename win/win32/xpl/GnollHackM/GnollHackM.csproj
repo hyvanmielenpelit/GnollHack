@@ -289,6 +289,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHGame.Messages.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGame.Requests.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGame.StartGame.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHGame.Dummies.cs" />
     <None Remove="..\GnollHackX\GnollHackX\UIUtils.cs" />
     <None Remove="..\GnollHackX\GnollHackX\CustomCanvasView.cs" />
     <None Remove="..\GnollHackX\GnollHackX\CustomLabel.cs" />
@@ -677,6 +678,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.Messages.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.Requests.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGame.StartGame.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHGame.Dummies.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\UIUtils.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\CustomCanvasView.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\CustomLabel.cs" />
