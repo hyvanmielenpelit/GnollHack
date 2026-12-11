@@ -103,7 +103,7 @@ namespace GnollHackX
 
             if (hierarchical)
             {
-                var pages = _container.GetBlobsByHierarchyAsync(prefix: fullPrefix, delimiter: GHConstants.AzureBlobStorageDelimiter, cancellationToken: token).AsPages();
+                var pages = _container.GetBlobsByHierarchyAsync(traits: BlobTraits.None, states: BlobStates.None, prefix: fullPrefix, delimiter: GHConstants.AzureBlobStorageDelimiter, cancellationToken: token).AsPages();
                 var enumerator = pages.GetAsyncEnumerator(token);
                 try
                 {
@@ -125,7 +125,7 @@ namespace GnollHackX
             }
             else
             {
-                var pages = _container.GetBlobsAsync(prefix: fullPrefix, cancellationToken: token).AsPages();
+                var pages = _container.GetBlobsAsync(traits: BlobTraits.None, states: BlobStates.None, prefix: fullPrefix, cancellationToken: token).AsPages();
                 var enumerator = pages.GetAsyncEnumerator(token);
                 try
                 {
