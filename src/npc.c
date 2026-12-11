@@ -1018,17 +1018,17 @@ npcini(d_level *lvl, struct mkroom *sroom, int sx, int sy, uchar npctype, int mt
                 }
                 if ((!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS) || cnt == 0)
                 {
-                    ENPC(npc)->special_teach_spells[cnt] = rn2(2) ? SPE_RAISE_SKELETON_KING : SPE_RAISE_SKELETON_LORD;
+                    ENPC(npc)->special_teach_spells[cnt] = rn2(2) ? SPE_CREATE_SKELETON_KING : SPE_CREATE_SKELETON_LORD;
                     cnt++;
                 }
                 if (!rn2(6) && cnt < MAX_SPECIAL_TEACH_SPELLS)
                 {
-                    ENPC(npc)->special_teach_spells[cnt] = SPE_CREATE_DRACOLICH;
+                    ENPC(npc)->special_teach_spells[cnt] = SPE_RAISE_DRACOLICH;
                     cnt++;
                 }
                 if (!rn2(6) && cnt < MAX_SPECIAL_TEACH_SPELLS)
                 {
-                    ENPC(npc)->special_teach_spells[cnt] = SPE_CREATE_ELDER_DRACOLICH;
+                    ENPC(npc)->special_teach_spells[cnt] = SPE_RAISE_ELDER_DRACOLICH;
                     cnt++;
                 }
             }

@@ -1643,11 +1643,11 @@ cure_petrification_here:
         break;
     }
     case SPE_RAISE_MINOR_ZOMBIE:
-    case SPE_CREATE_MINOR_MUMMY:
+    case SPE_RAISE_MINOR_MUMMY:
     case SPE_RAISE_GIANT_ZOMBIE:
-    case SPE_CREATE_GIANT_MUMMY:
-    case SPE_CREATE_DRACOLICH:
-    case SPE_CREATE_ELDER_DRACOLICH:
+    case SPE_RAISE_GIANT_MUMMY:
+    case SPE_RAISE_DRACOLICH:
+    case SPE_RAISE_ELDER_DRACOLICH:
         wake = FALSE; /* these spells act only on corpses */
         break;
     case WAN_NOTHING:
@@ -4891,7 +4891,7 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
                 }
             }
             break;
-        case SPE_CREATE_MINOR_MUMMY:
+        case SPE_RAISE_MINOR_MUMMY:
             if (obj->otyp == CORPSE && obj->corpsenm >= LOW_PM)
             {
                 int zombietype = mon_to_mummy(obj->corpsenm);
@@ -4918,7 +4918,7 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
                 }
             }
             break;
-        case SPE_CREATE_GIANT_MUMMY:
+        case SPE_RAISE_GIANT_MUMMY:
             if (obj->otyp == CORPSE && obj->corpsenm >= LOW_PM)
             {
                 int zombietype = mon_to_mummy(obj->corpsenm);
@@ -4940,7 +4940,7 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
                 }
             }
             break;
-        case SPE_CREATE_DRACOLICH:
+        case SPE_RAISE_DRACOLICH:
             if (obj->otyp == CORPSE && obj->corpsenm >= LOW_PM)
             {
                 int zombietype = NON_PM;
@@ -4971,7 +4971,7 @@ bhito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
                 }
             }
             break;
-        case SPE_CREATE_ELDER_DRACOLICH:
+        case SPE_RAISE_ELDER_DRACOLICH:
             if (obj->otyp == CORPSE && obj->corpsenm >= LOW_PM)
             {
                 int zombietype = NON_PM;
@@ -5793,24 +5793,24 @@ zapnodir(struct obj *obj)
 
         break;
     }
-    case SPE_RAISE_SKELETON:
-        mtmp = summoncreature(obj->otyp, PM_SKELETON, "%s raises before you and is ready to serve you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
+    case SPE_CREATE_SKELETON:
+        mtmp = summoncreature(obj->otyp, PM_SKELETON, "%s rises before you and is ready to serve you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
             SUMMONCREATURE_FLAGS_CAPITALIZE | SUMMONCREATURE_FLAGS_DISREGARDS_STRENGTH | SUMMONCREATURE_FLAGS_DISREGARDS_HEALTH | SUMMONCREATURE_FLAGS_FAITHFUL);
         break;
-    case SPE_RAISE_SKELETON_WARRIOR:
-        mtmp = summoncreature(obj->otyp, PM_SKELETON_WARRIOR, "%s raises before you and is ready to serve you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
+    case SPE_CREATE_SKELETON_WARRIOR:
+        mtmp = summoncreature(obj->otyp, PM_SKELETON_WARRIOR, "%s rises before you and is ready to serve you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
             SUMMONCREATURE_FLAGS_CAPITALIZE | SUMMONCREATURE_FLAGS_DISREGARDS_STRENGTH | SUMMONCREATURE_FLAGS_DISREGARDS_HEALTH | SUMMONCREATURE_FLAGS_FAITHFUL);
         break;
-    case SPE_RAISE_SKELETON_LORD:
-        mtmp = summoncreature(obj->otyp, PM_SKELETON_LORD, "%s raises before you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
+    case SPE_CREATE_SKELETON_LORD:
+        mtmp = summoncreature(obj->otyp, PM_SKELETON_LORD, "%s rises before you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
             SUMMONCREATURE_FLAGS_CAPITALIZE | SUMMONCREATURE_FLAGS_DISREGARDS_STRENGTH | SUMMONCREATURE_FLAGS_DISREGARDS_HEALTH | SUMMONCREATURE_FLAGS_FAITHFUL);
         break;
-    case SPE_RAISE_SKELETON_KING:
-        mtmp = summoncreature(obj->otyp, PM_SKELETON_KING, "%s raises before you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
+    case SPE_CREATE_SKELETON_KING:
+        mtmp = summoncreature(obj->otyp, PM_SKELETON_KING, "%s rises before you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
             SUMMONCREATURE_FLAGS_CAPITALIZE | SUMMONCREATURE_FLAGS_DISREGARDS_STRENGTH | SUMMONCREATURE_FLAGS_DISREGARDS_HEALTH | SUMMONCREATURE_FLAGS_FAITHFUL);
         break;
-    case SPE_RAISE_GIANT_SKELETON:
-        mtmp = summoncreature(obj->otyp, PM_GIANT_SKELETON, "%s raises before you and is ready to serve you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
+    case SPE_CREATE_GIANT_SKELETON:
+        mtmp = summoncreature(obj->otyp, PM_GIANT_SKELETON, "%s rises before you and is ready to serve you.", MM_UNDEAD_SUMMON_ANIMATION | MM_NO_MONSTER_INVENTORY,
             SUMMONCREATURE_FLAGS_CAPITALIZE | SUMMONCREATURE_FLAGS_DISREGARDS_STRENGTH | SUMMONCREATURE_FLAGS_DISREGARDS_HEALTH | SUMMONCREATURE_FLAGS_FAITHFUL);
         break;
     case SPE_CALL_GHOUL:
@@ -5888,7 +5888,7 @@ zapnodir(struct obj *obj)
             pline("However, nothing happens.");
         break;
     }
-    case SPE_MASS_CREATE_MUMMY:
+    case SPE_MASS_RAISE_MUMMY:
     {
         You_ex(ATR_NONE, CLR_MSG_SPELL, "successfully performed the embalming magic.");
         int zombietype;
@@ -5925,7 +5925,7 @@ zapnodir(struct obj *obj)
 
         break;
     }
-    case SPE_MASS_CREATE_DRACOLICH:
+    case SPE_MASS_RAISE_DRACOLICH:
     {
         You_ex(ATR_NONE, CLR_MSG_SPELL, "successfully performed the necromantic magic.");
         int zombietype;
@@ -12968,11 +12968,11 @@ is_corpse_animation_spell(int otyp)
     switch (otyp)
     {
     case SPE_RAISE_MINOR_ZOMBIE:
-    case SPE_CREATE_MINOR_MUMMY:
+    case SPE_RAISE_MINOR_MUMMY:
     case SPE_RAISE_GIANT_ZOMBIE:
-    case SPE_CREATE_GIANT_MUMMY:
-    case SPE_CREATE_DRACOLICH:
-    case SPE_CREATE_ELDER_DRACOLICH:
+    case SPE_RAISE_GIANT_MUMMY:
+    case SPE_RAISE_DRACOLICH:
+    case SPE_RAISE_ELDER_DRACOLICH:
         return TRUE;
     default:
         break;

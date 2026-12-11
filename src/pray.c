@@ -1285,15 +1285,15 @@ gcrownu(void)
                 (void)add_to_container(obj, otmp);
             }
 
-            if (!already_learnt_spell_type(SPE_CREATE_DRACOLICH))
+            if (!already_learnt_spell_type(SPE_RAISE_DRACOLICH))
             {
-                otmp = mksobj(SPE_CREATE_DRACOLICH, TRUE, FALSE, TRUE);
+                otmp = mksobj(SPE_RAISE_DRACOLICH, TRUE, FALSE, TRUE);
                 bless(otmp);
                 (void)add_to_container(obj, otmp);
             }
-            else if (!already_learnt_spell_type(SPE_CREATE_ELDER_DRACOLICH))
+            else if (!already_learnt_spell_type(SPE_RAISE_ELDER_DRACOLICH))
             {
-                otmp = mksobj(SPE_CREATE_ELDER_DRACOLICH, TRUE, FALSE, TRUE);
+                otmp = mksobj(SPE_RAISE_ELDER_DRACOLICH, TRUE, FALSE, TRUE);
                 bless(otmp);
                 (void)add_to_container(obj, otmp);
             }

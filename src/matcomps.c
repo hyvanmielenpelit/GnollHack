@@ -3285,7 +3285,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_CREATE_MINOR_MUMMY,
+    { SPE_RAISE_MINOR_MUMMY,
     "Thread of spider silk",
     STRANGE_OBJECT,
     5,
@@ -3312,7 +3312,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_CREATE_GIANT_MUMMY,
+    { SPE_RAISE_GIANT_MUMMY,
     "Spider silk, bat guano",
     STRANGE_OBJECT,
     2,
@@ -3329,7 +3329,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_SKELETON,
+    { SPE_CREATE_SKELETON,
         "Bone",
         STRANGE_OBJECT,
         1,
@@ -3343,7 +3343,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_GIANT_SKELETON,
+    { SPE_CREATE_GIANT_SKELETON,
         "2 bones",
         STRANGE_OBJECT,
         1,
@@ -3357,7 +3357,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_SKELETON_WARRIOR,
+    { SPE_CREATE_SKELETON_WARRIOR,
         "Bone, human skull",
         STRANGE_OBJECT,
         1,
@@ -3374,7 +3374,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_SKELETON_LORD,
+    { SPE_CREATE_SKELETON_LORD,
         "2 bones, human skull, jet stone",
         STRANGE_OBJECT,
         2,
@@ -3395,7 +3395,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_SKELETON_KING,
+    { SPE_CREATE_SKELETON_KING,
         "Human skull, black opal",
         STRANGE_OBJECT,
         2,
@@ -3412,7 +3412,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_CREATE_DRACOLICH,
+    { SPE_RAISE_DRACOLICH,
     "Black opal, skull, mandrake root",
     STRANGE_OBJECT,
     2,
@@ -3433,7 +3433,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_CREATE_ELDER_DRACOLICH,
+    { SPE_RAISE_ELDER_DRACOLICH,
     "Black opal, 4 skulls, 4 mandrake roots",
     STRANGE_OBJECT,
     1,
@@ -3471,7 +3471,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_MASS_CREATE_MUMMY,
+    { SPE_MASS_RAISE_MUMMY,
     "Spider silk, sporal powder",
     STRANGE_OBJECT,
     1,
@@ -3488,7 +3488,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_MASS_CREATE_DRACOLICH,
+    { SPE_MASS_RAISE_DRACOLICH,
     "Black opal, 2 skulls, 2 mandrake roots",
     STRANGE_OBJECT,
     1,

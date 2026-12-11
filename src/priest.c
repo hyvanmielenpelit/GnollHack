@@ -574,7 +574,7 @@ priestini(d_level *lvl, struct mkroom *sroom, int sx, int sy, boolean sanctum, i
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_SKELETON;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_SKELETON;
                 cnt++;
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
@@ -584,12 +584,12 @@ priestini(d_level *lvl, struct mkroom *sroom, int sx, int sy, boolean sanctum, i
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_MINOR_MUMMY;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_MINOR_MUMMY;
                 cnt++;
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_GIANT_MUMMY;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_GIANT_MUMMY;
                 cnt++;
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
@@ -599,22 +599,22 @@ priestini(d_level *lvl, struct mkroom *sroom, int sx, int sy, boolean sanctum, i
             }
             if (!rn2(4) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_SKELETON_WARRIOR;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_SKELETON_WARRIOR;
                 cnt++;
             }
             if (!rn2(6) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_SKELETON_LORD;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_SKELETON_LORD;
                 cnt++;
             }
             if (!rn2(9) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_SKELETON_KING;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_SKELETON_KING;
                 cnt++;
             }
             if (!rn2(12) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_DRACOLICH;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_DRACOLICH;
                 cnt++;
             }
             break;

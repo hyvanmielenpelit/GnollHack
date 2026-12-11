@@ -3148,16 +3148,16 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
     case SPE_RAY_OF_RADIANCE:
     case SPE_RESURRECTION:
     case SPE_RAISE_MINOR_ZOMBIE:
-    case SPE_CREATE_MINOR_MUMMY:
+    case SPE_RAISE_MINOR_MUMMY:
     case SPE_RAISE_GIANT_ZOMBIE:
-    case SPE_CREATE_GIANT_MUMMY:
-    case SPE_CREATE_DRACOLICH:
-    case SPE_CREATE_ELDER_DRACOLICH:
-    case SPE_RAISE_SKELETON:
-    case SPE_RAISE_SKELETON_WARRIOR:
-    case SPE_RAISE_SKELETON_LORD:
-    case SPE_RAISE_SKELETON_KING:
-    case SPE_RAISE_GIANT_SKELETON:
+    case SPE_RAISE_GIANT_MUMMY:
+    case SPE_RAISE_DRACOLICH:
+    case SPE_RAISE_ELDER_DRACOLICH:
+    case SPE_CREATE_SKELETON:
+    case SPE_CREATE_SKELETON_WARRIOR:
+    case SPE_CREATE_SKELETON_LORD:
+    case SPE_CREATE_SKELETON_KING:
+    case SPE_CREATE_GIANT_SKELETON:
     case SPE_DETECT_UNSEEN:
     case SPE_LIGHT:
     case SPE_BLACK_BLADE_OF_DISASTER:
@@ -3231,8 +3231,8 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
     case SPE_GREAT_YENDORIAN_SUMMONING:
     case SPE_CALL_GHOUL:
     case SPE_MASS_RAISE_ZOMBIE:
-    case SPE_MASS_CREATE_MUMMY:
-    case SPE_MASS_CREATE_DRACOLICH:
+    case SPE_MASS_RAISE_MUMMY:
+    case SPE_MASS_RAISE_DRACOLICH:
     case SPE_SPHERE_OF_ANNIHILATION:
     case SPE_CIRCLE_OF_SUNLIGHT:
     case SPE_CIRCLE_OF_RADIANCE:
