@@ -539,5 +539,520 @@ namespace GnollHackX.UnitTests
         {
             Assert.Equal(expected, GHExitStateSummary.MemoryWarningName(level));
         }
+
+        /* The GNOLLHACK-KQ snapshot's figures, about 9.5 minutes into a game, so with no load age */
+        private static GHExitStateSummary KqValues()
+        {
+            GHExitStateSummary s = new GHExitStateSummary();
+            s.UnixSeconds = 1796995251;
+            s.GameState = 1;
+            s.SecondsInGame = 569;
+            s.ProcessAgeSeconds = 576;
+            s.StartupMilestone = (int)GHStartupMilestone.MainMenu;
+            s.StartupMilestoneAgeSeconds = 570;
+            s.StartupMilestoneMask = 2046;
+            s.MemoryWarningLevel = 1;
+            s.MemoryWarningAgeSeconds = 0;
+            s.HighestMemoryWarningLevel = 1;
+            s.RssMB = 1151;
+            s.SwapMB = 1115;
+            s.PssMB = 2149;
+            s.GraphicsMB = 932;
+            s.NativeHeapMB = 49;
+            s.PssSampleAgeSeconds = 100;
+            s.GpuCacheUsedMB = 585;
+            s.GpuCacheLimitMB = 768;
+            s.GpuCacheSampleAgeSeconds = 13;
+            s.BitmapMB = 708;
+            s.TileSheetMB = 570;
+            s.GcNetLongestMs = 324;
+            s.GcJavaLongestMs = 260;
+            s.GcJavaCount = 62;
+            s.ManagedHeapMB = 20;
+            s.SoundMB = 13;
+            return s;
+        }
+
+        private static void SetLifecycle(GHExitStateSummary s, int foreground, long foregroundAge, int save, long saveAge, long lastSaveTenths)
+        {
+            s.ForegroundState = foreground;
+            s.ForegroundStateAgeSeconds = foregroundAge;
+            s.BackgroundSaveState = save;
+            s.BackgroundSaveAgeSeconds = saveAge;
+            s.LastBackgroundSaveTenths = lastSaveTenths;
+        }
+
+        /* Format_RealisticLongGame_KeepsEveryField's values with no load age */
+        private static GHExitStateSummary LongGameValues()
+        {
+            GHExitStateSummary s = new GHExitStateSummary();
+            s.UnixSeconds = 1794567890;
+            s.GameState = 1;
+            s.SecondsInGame = 3600;
+            s.ProcessAgeSeconds = 3700;
+            s.StartupMilestone = (int)GHStartupMilestone.MainMenu;
+            s.StartupMilestoneAgeSeconds = 3650;
+            s.StartupMilestoneMask = 2046;
+            s.MemoryWarningLevel = 3;
+            s.MemoryWarningAgeSeconds = 120;
+            s.HighestMemoryWarningLevel = 3;
+            s.RssMB = 1500;
+            s.SwapMB = 20;
+            s.PssMB = 1600;
+            s.GraphicsMB = 400;
+            s.NativeHeapMB = 840;
+            s.PssSampleAgeSeconds = 0;
+            s.GpuCacheUsedMB = 180;
+            s.GpuCacheLimitMB = 256;
+            s.GpuCacheSampleAgeSeconds = 9;
+            s.BitmapMB = 705;
+            s.TileSheetMB = 570;
+            s.GcNetLongestMs = 300;
+            s.GcJavaLongestMs = 2500;
+            s.GcJavaCount = 45;
+            s.SoundMB = 11;
+            s.ManagedHeapMB = 80;
+            return s;
+        }
+
+        /* Format_HeavyLongGame_KeepsGcFieldBeforeHeapAndSound's values with no load age */
+        private static GHExitStateSummary HeavyLongGameValues()
+        {
+            GHExitStateSummary s = new GHExitStateSummary();
+            s.UnixSeconds = 1794567890;
+            s.GameState = 1;
+            s.SecondsInGame = 36000;
+            s.ProcessAgeSeconds = 36100;
+            s.StartupMilestone = (int)GHStartupMilestone.MainMenu;
+            s.StartupMilestoneAgeSeconds = 36050;
+            s.StartupMilestoneMask = 2046;
+            s.MemoryWarningLevel = 4;
+            s.MemoryWarningAgeSeconds = 0;
+            s.HighestMemoryWarningLevel = 5;
+            s.RssMB = 1500;
+            s.SwapMB = 1165;
+            s.PssMB = 2100;
+            s.GraphicsMB = 643;
+            s.NativeHeapMB = 835;
+            s.PssSampleAgeSeconds = 300;
+            s.GpuCacheUsedMB = 596;
+            s.GpuCacheLimitMB = 768;
+            s.GpuCacheSampleAgeSeconds = 120;
+            s.BitmapMB = 708;
+            s.TileSheetMB = 600;
+            s.GcNetLongestMs = 21000;
+            s.GcJavaLongestMs = 30000;
+            s.GcJavaCount = 240;
+            s.ManagedHeapMB = 120;
+            s.SoundMB = 21;
+            return s;
+        }
+
+        [Fact]
+        public void Format_FirstPauseWhileWriting_GoesAfterWarningAndKeepsEverything()
+        {
+            GHExitStateSummary s = KqValues();
+            SetLifecycle(s, GHExitStateSummary.ForegroundStopped, 1, GHExitStateSummary.SaveWriting, 0, -1);
+
+            string text = s.Format();
+
+            Assert.Equal("gs1 u=1796995251 g=1 t=569 a=576 w=1/0/1 l=2/1/2/0 r=1151 s=1115 p=2149/932/49/100 c=585/768/13 b=708/570 "
+                + "x=324/260/62 h=20 f=13", text);
+            Assert.Equal(128, Encoding.ASCII.GetByteCount(text));
+            GHExitStateSummary parsed;
+            Assert.True(GHExitStateSummary.TryParse(text, out parsed));
+            DoneStartup(s);
+            Assert.True(s.ContentEquals(parsed));
+        }
+
+        [Fact]
+        public void Format_LaterPause_CutsOnlySound()
+        {
+            GHExitStateSummary s = KqValues();
+            SetLifecycle(s, GHExitStateSummary.ForegroundStopped, 1, GHExitStateSummary.SaveWriting, 0, 12);
+
+            string text = s.Format();
+
+            Assert.Equal(126, Encoding.ASCII.GetByteCount(text));
+            Assert.Contains(" w=1/0/1 l=2/1/2/0/12 r=", text);
+            Assert.EndsWith(" h=20", text);
+            Assert.DoesNotContain(" f=", text);
+        }
+
+        [Fact]
+        public void Format_LifecycleWhileActive_GoesAfterGc()
+        {
+            GHExitStateSummary s = LongGameValues();
+            SetLifecycle(s, GHExitStateSummary.ForegroundActive, 3590, -1, -1, -1);
+
+            string text = s.Format();
+
+            Assert.Equal(128, Encoding.ASCII.GetByteCount(text));
+            Assert.EndsWith(" x=300/2500/45 l=0/3590 h=80 f=11", text);
+            Assert.DoesNotContain(" d=", text);
+        }
+
+        [Fact]
+        public void Format_LongGameStopped_KeepsGc()
+        {
+            GHExitStateSummary s = LongGameValues();
+            SetLifecycle(s, GHExitStateSummary.ForegroundStopped, 5, GHExitStateSummary.SaveWriting, 3, 12);
+
+            string text = s.Format();
+
+            Assert.Equal(127, Encoding.ASCII.GetByteCount(text));
+            Assert.Contains(" w=3/120/3 l=2/5/2/3/12 r=", text);
+            Assert.Contains(" x=300/2500/45 h=80", text);
+            Assert.DoesNotContain(" f=", text);
+        }
+
+        [Fact]
+        public void Format_HeavyLongGameActive_KeepsGcAndCutsLifecycle()
+        {
+            GHExitStateSummary s = HeavyLongGameValues();
+            SetLifecycle(s, GHExitStateSummary.ForegroundActive, 35990, -1, -1, -1);
+
+            string text = s.Format();
+
+            Assert.Equal(119, Encoding.ASCII.GetByteCount(text));
+            Assert.EndsWith(" x=21000/30000/240", text);
+            Assert.DoesNotContain(" l=", text);
+        }
+
+        [Fact]
+        public void Format_HeavyLongGameStopped_KeepsLifecycleAndCutsGc()
+        {
+            GHExitStateSummary s = HeavyLongGameValues();
+            SetLifecycle(s, GHExitStateSummary.ForegroundStopped, 5, GHExitStateSummary.SaveWriting, 3, 12);
+
+            string text = s.Format();
+
+            Assert.Equal(114, Encoding.ASCII.GetByteCount(text));
+            Assert.Contains(" w=4/0/5 l=2/5/2/3/12 r=", text);
+            Assert.DoesNotContain(" x=", text);
+        }
+
+        [Theory]
+        [InlineData(0L, 0L)]
+        [InlineData(300L, 300L)]
+        [InlineData(301L, -1L)]
+        [InlineData(3590L, -1L)]
+        [InlineData(-1L, -1L)]
+        public void LoadAgeToWrite_KeepsOnlyTheFirstFiveMinutes(long secondsSinceLoaded, long expected)
+        {
+            Assert.Equal(expected, GHExitStateSummary.LoadAgeToWrite(secondsSinceLoaded));
+        }
+
+        [Fact]
+        public void TryParse_SnapshotWithoutLifecycle_LeavesItAbsent()
+        {
+            GHExitStateSummary parsed;
+            Assert.True(GHExitStateSummary.TryParse("gs1 u=5 g=1 t=30 w=1/0/1 r=1362", out parsed));
+
+            Assert.Equal(-1, parsed.ForegroundState);
+            Assert.Equal(-1, parsed.ForegroundStateAgeSeconds);
+            Assert.Equal(-1, parsed.BackgroundSaveState);
+            Assert.Equal(-1, parsed.BackgroundSaveAgeSeconds);
+            Assert.Equal(-1, parsed.LastBackgroundSaveTenths);
+            Assert.DoesNotContain("lifecycle", parsed.Describe(0));
+        }
+
+        [Fact]
+        public void Describe_Lifecycle_ReadsAsPlanned()
+        {
+            GHExitStateSummary s = new GHExitStateSummary();
+            s.UnixSeconds = 1000;
+            SetLifecycle(s, GHExitStateSummary.ForegroundStopped, 1, GHExitStateSummary.SaveWriting, 0, 12);
+
+            Assert.Contains("lifecycle stopped 1 s before snapshot, save writing 0 s before snapshot (1 s at exit), last save took 1.2 s",
+                s.Describe(1001));
+            Assert.DoesNotContain("at exit", s.Describe(0));
+
+            GHExitStateSummary none = new GHExitStateSummary();
+            SetLifecycle(none, GHExitStateSummary.ForegroundInactive, 0, GHExitStateSummary.SaveNone, -1, -1);
+            Assert.Equal("lifecycle inactive 0 s before snapshot, save none", none.Describe(0));
+        }
+
+        [Theory]
+        [InlineData(0, "active")]
+        [InlineData(1, "inactive")]
+        [InlineData(2, "stopped")]
+        [InlineData(3, "unknown")]
+        [InlineData(-1, "unknown")]
+        public void ForegroundStateName_NamesStates(int state, string expected)
+        {
+            Assert.Equal(expected, GHExitStateSummary.ForegroundStateName(state));
+        }
+
+        [Theory]
+        [InlineData(0, "none")]
+        [InlineData(1, "requested")]
+        [InlineData(2, "writing")]
+        [InlineData(3, "saved")]
+        [InlineData(4, "checkpoint")]
+        [InlineData(5, "failed")]
+        [InlineData(6, "unconfirmed")]
+        [InlineData(7, "skipped")]
+        [InlineData(8, "checkpoint-requested")]
+        [InlineData(9, "not-saved")]
+        [InlineData(10, "unknown")]
+        [InlineData(-1, "unknown")]
+        public void BackgroundSaveName_NamesStates(int state, string expected)
+        {
+            Assert.Equal(expected, GHExitStateSummary.BackgroundSaveName(state));
+        }
+
+        [Fact]
+        public void ContentEquals_LifecycleDiffers_IsFalse()
+        {
+            GHExitStateSummary a = KqValues();
+            SetLifecycle(a, 2, 1, 2, 0, 12);
+
+            GHExitStateSummary b = KqValues();
+            SetLifecycle(b, 2, 1, 2, 0, 12);
+            Assert.True(a.ContentEquals(b));
+
+            int i;
+            for (i = 0; i < 5; i++)
+            {
+                GHExitStateSummary c = KqValues();
+                SetLifecycle(c, i == 0 ? 1 : 2, i == 1 ? 2 : 1, i == 2 ? 3 : 2, i == 3 ? 1 : 0, i == 4 ? 13 : 12);
+                Assert.False(a.ContentEquals(c));
+            }
+        }
+
+        private const long T0 = 1000L * TimeSpan.TicksPerSecond;
+
+        private static long At(double seconds)
+        {
+            return T0 + (long)(seconds * TimeSpan.TicksPerSecond);
+        }
+
+        private static GHExitStateSummary Filled(GHLifecycleTracker tracker, double seconds)
+        {
+            GHExitStateSummary s = new GHExitStateSummary();
+            tracker.Fill(s, At(seconds));
+            return s;
+        }
+
+        [Fact]
+        public void Tracker_PauseStopAndSave_FillsInOrder()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            Assert.Equal(-1, Filled(tracker, 0).ForegroundState);
+
+            Assert.True(tracker.NoteFocused(At(0)));
+            Assert.True(tracker.NoteUnfocused(At(10)));
+            Assert.True(tracker.NoteSaveRequested(At(10.2)));
+            Assert.True(tracker.NoteStopped(At(10.5)));
+
+            GHExitStateSummary s = Filled(tracker, 12);
+            Assert.Equal(GHExitStateSummary.ForegroundStopped, s.ForegroundState);
+            Assert.Equal(1, s.ForegroundStateAgeSeconds);
+            Assert.Equal(GHExitStateSummary.SaveRequested, s.BackgroundSaveState);
+            Assert.Equal(1, s.BackgroundSaveAgeSeconds);
+            Assert.Equal(-1, s.LastBackgroundSaveTenths);
+
+            Assert.True(tracker.NoteSaveWriting(At(12)));
+            Assert.Equal(GHExitStateSummary.SaveWriting, Filled(tracker, 12).BackgroundSaveState);
+        }
+
+        [Fact]
+        public void Tracker_WritingOnlyFromRequested()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteUnfocused(At(0));
+
+            Assert.False(tracker.NoteSaveWriting(At(1)));
+            Assert.Equal(-1, Filled(tracker, 1).BackgroundSaveState);
+        }
+
+        [Fact]
+        public void Tracker_SaveResultFromRequest_RecordsTenths()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteStopped(At(0));
+            tracker.NoteSaveRequested(At(0));
+            Assert.True(tracker.NoteSaveResult(GHExitStateSummary.SaveSaved, At(1.25)));
+            GHExitStateSummary s = Filled(tracker, 2);
+            Assert.Equal(GHExitStateSummary.SaveSaved, s.BackgroundSaveState);
+            Assert.Equal(12, s.LastBackgroundSaveTenths);
+
+            GHLifecycleTracker noRequest = new GHLifecycleTracker();
+            noRequest.NoteStopped(At(0));
+            noRequest.NoteSaveResult(GHExitStateSummary.SaveSaved, At(1));
+            Assert.Equal(-1, Filled(noRequest, 2).LastBackgroundSaveTenths);
+
+            GHLifecycleTracker clockBack = new GHLifecycleTracker();
+            clockBack.NoteStopped(At(0));
+            clockBack.NoteSaveRequested(At(5));
+            clockBack.NoteSaveResult(GHExitStateSummary.SaveSaved, At(4));
+            Assert.Equal(0, Filled(clockBack, 6).LastBackgroundSaveTenths);
+        }
+
+        [Fact]
+        public void Tracker_FocusResetsFinishedSaveButNotUnderWay()
+        {
+            GHLifecycleTracker saved = new GHLifecycleTracker();
+            saved.NoteStopped(At(0));
+            saved.NoteSaveRequested(At(0));
+            saved.NoteSaveResult(GHExitStateSummary.SaveSaved, At(1));
+            saved.NoteFocused(At(5));
+            GHExitStateSummary s = Filled(saved, 6);
+            Assert.Equal(GHExitStateSummary.ForegroundActive, s.ForegroundState);
+            Assert.Equal(-1, s.BackgroundSaveState);
+            Assert.Equal(-1, s.LastBackgroundSaveTenths);
+
+            GHLifecycleTracker requested = new GHLifecycleTracker();
+            requested.NoteStopped(At(0));
+            requested.NoteSaveRequested(At(0));
+            requested.NoteFocused(At(1));
+            Assert.Equal(GHExitStateSummary.SaveRequested, Filled(requested, 2).BackgroundSaveState);
+
+            GHLifecycleTracker writing = new GHLifecycleTracker();
+            writing.NoteStopped(At(0));
+            writing.NoteSaveRequested(At(0));
+            writing.NoteSaveWriting(At(0.5));
+            writing.NoteFocused(At(1));
+            Assert.Equal(GHExitStateSummary.SaveWriting, Filled(writing, 2).BackgroundSaveState);
+        }
+
+        [Fact]
+        public void Tracker_NoneWritesNoAgeOrDuration()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteStopped(At(0));
+            tracker.NoteSaveRequested(At(0));
+            tracker.NoteSaveResult(GHExitStateSummary.SaveSaved, At(1));
+            tracker.NoteFocused(At(5));
+            tracker.NoteUnfocused(At(8));
+
+            GHExitStateSummary s = Filled(tracker, 9);
+            Assert.Equal(GHExitStateSummary.ForegroundInactive, s.ForegroundState);
+            Assert.Equal(GHExitStateSummary.SaveNone, s.BackgroundSaveState);
+            Assert.Equal(-1, s.BackgroundSaveAgeSeconds);
+            Assert.Equal(-1, s.LastBackgroundSaveTenths);
+        }
+
+        [Fact]
+        public void Tracker_ResultWhileActive_BecomesNone()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteStopped(At(0));
+            tracker.NoteSaveRequested(At(0));
+            tracker.NoteFocused(At(0.5));
+            Assert.True(tracker.NoteSaveResult(GHExitStateSummary.SaveSaved, At(1)));
+
+            Assert.Equal(-1, Filled(tracker, 2).BackgroundSaveState);
+            tracker.NoteUnfocused(At(3));
+            tracker.NoteSaveRequested(At(3));
+            Assert.Equal(10, Filled(tracker, 3).LastBackgroundSaveTenths);
+        }
+
+        [Fact]
+        public void Tracker_ConfirmedWithoutResult_EndsUnderWay()
+        {
+            GHLifecycleTracker requested = new GHLifecycleTracker();
+            requested.NoteStopped(At(0));
+            requested.NoteSaveRequested(At(0));
+            Assert.True(requested.NoteSaveWaitEnded(false, true, At(1)));
+            Assert.Equal(GHExitStateSummary.SaveNotSaved, Filled(requested, 2).BackgroundSaveState);
+
+            GHLifecycleTracker writing = new GHLifecycleTracker();
+            writing.NoteStopped(At(0));
+            writing.NoteSaveRequested(At(0));
+            writing.NoteSaveWriting(At(0.1));
+            Assert.True(writing.NoteSaveWaitEnded(false, true, At(1)));
+            Assert.Equal(GHExitStateSummary.SaveNotSaved, Filled(writing, 2).BackgroundSaveState);
+
+            GHLifecycleTracker active = new GHLifecycleTracker();
+            active.NoteStopped(At(0));
+            active.NoteSaveRequested(At(0));
+            active.NoteFocused(At(0.5));
+            Assert.True(active.NoteSaveWaitEnded(false, true, At(1)));
+            active.NoteUnfocused(At(2));
+            Assert.Equal(GHExitStateSummary.SaveNone, Filled(active, 3).BackgroundSaveState);
+        }
+
+        [Fact]
+        public void Tracker_WaitEnded_StyleTwoAndTimeout()
+        {
+            GHLifecycleTracker styleTwo = new GHLifecycleTracker();
+            styleTwo.NoteStopped(At(0));
+            styleTwo.NoteSaveRequested(At(0));
+            styleTwo.NoteSaveWaitEnded(true, false, At(0));
+            Assert.Equal(GHExitStateSummary.SaveCheckpointRequested, Filled(styleTwo, 1).BackgroundSaveState);
+
+            GHLifecycleTracker timeout = new GHLifecycleTracker();
+            timeout.NoteStopped(At(0));
+            timeout.NoteSaveRequested(At(0));
+            timeout.NoteSaveWaitEnded(false, false, At(22.5));
+            Assert.Equal(GHExitStateSummary.SaveUnconfirmed, Filled(timeout, 23).BackgroundSaveState);
+        }
+
+        [Fact]
+        public void Tracker_UnconfirmedAfterSaved_IsIgnored()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteStopped(At(0));
+            tracker.NoteSaveRequested(At(0));
+            tracker.NoteSaveResult(GHExitStateSummary.SaveSaved, At(1));
+
+            Assert.False(tracker.NoteSaveWaitEnded(false, false, At(1)));
+            Assert.Equal(GHExitStateSummary.SaveSaved, Filled(tracker, 2).BackgroundSaveState);
+        }
+
+        [Fact]
+        public void Tracker_SavedAfterUnconfirmed_KeepsDuration()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteStopped(At(0));
+            tracker.NoteSaveRequested(At(0));
+            tracker.NoteSaveWaitEnded(false, false, At(1.5));
+            tracker.NoteSaveResult(GHExitStateSummary.SaveSaved, At(2));
+
+            GHExitStateSummary s = Filled(tracker, 3);
+            Assert.Equal(GHExitStateSummary.SaveSaved, s.BackgroundSaveState);
+            Assert.Equal(20, s.LastBackgroundSaveTenths);
+        }
+
+        [Fact]
+        public void Tracker_UnfocusAfterStop_KeepsStopped()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteStopped(At(0));
+
+            Assert.False(tracker.NoteUnfocused(At(1)));
+            Assert.Equal(GHExitStateSummary.ForegroundStopped, Filled(tracker, 2).ForegroundState);
+            Assert.True(tracker.NoteStarted(At(3)));
+            Assert.Equal(GHExitStateSummary.ForegroundInactive, Filled(tracker, 3).ForegroundState);
+            tracker.NoteFocused(At(4));
+            Assert.False(tracker.NoteStarted(At(5)));
+            Assert.Equal(GHExitStateSummary.ForegroundActive, Filled(tracker, 5).ForegroundState);
+        }
+
+        [Fact]
+        public void Tracker_RepeatedFocus_KeepsAge()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteFocused(At(0));
+
+            Assert.False(tracker.NoteFocused(At(30)));
+            Assert.Equal(40, Filled(tracker, 40).ForegroundStateAgeSeconds);
+        }
+
+        [Fact]
+        public void Tracker_UnknownResultCode_IsIgnored()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteStopped(At(0));
+            tracker.NoteSaveRequested(At(0));
+
+            Assert.False(tracker.NoteSaveResult(10, At(1)));
+            Assert.False(tracker.NoteSaveResult(GHExitStateSummary.SaveRequested, At(1)));
+            GHExitStateSummary s = Filled(tracker, 2);
+            Assert.Equal(GHExitStateSummary.SaveRequested, s.BackgroundSaveState);
+            Assert.Equal(-1, s.LastBackgroundSaveTenths);
+        }
     }
 }

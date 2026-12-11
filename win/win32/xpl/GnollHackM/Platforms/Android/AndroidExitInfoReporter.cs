@@ -368,6 +368,10 @@ public static class AndroidExitInfoReporter
             scope.SetTag(tagPrefix + ".memory_warning", GHExitStateSummary.MemoryWarningName(summary.MemoryWarningLevel));
             scope.SetTag(tagPrefix + ".snapshot", "yes");
             scope.SetTag(tagPrefix + ".gc_longest", GHExitStateSummary.GcLongestBucket(summary.GcNetLongestMs, summary.GcJavaLongestMs));
+            if (summary.ForegroundState != -1)
+                scope.SetTag(tagPrefix + ".lifecycle", GHExitStateSummary.ForegroundStateName(summary.ForegroundState));
+            if (summary.BackgroundSaveState != -1)
+                scope.SetTag(tagPrefix + ".save", GHExitStateSummary.BackgroundSaveName(summary.BackgroundSaveState));
             string startup = summary.StartupTagValue();
             if (startup != null)
                 scope.SetTag(tagPrefix + ".startup", startup);

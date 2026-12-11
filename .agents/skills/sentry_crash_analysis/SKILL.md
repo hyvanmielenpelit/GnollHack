@@ -363,6 +363,43 @@ After retrieval, extract and record the following for each event:
   the bridge's per-peer JNI work is not timed. A `Long GC:` breadcrumb marks a
   pass that followed a collection of 1 s or more; it and the `Android memory:`
   breadcrumb also give the number of completed bridge passes.
+- **Lifecycle and save (Android exit snapshots)**: the `gs1` field
+  `l=<fg>/<fgAge>/<save>/<saveAge>/<lastSaveTenths>`, read into the tags
+  `exit.lifecycle` and `exit.save` (`anr.lifecycle`, `anr.save` on ANRs) and the
+  `lifecycle ...` part of **Exit Snapshot**. `fg` is `active` (resumed, from
+  `onResume`; not window focus), `inactive` (paused, or started but not yet
+  resumed) or `stopped` (`OnSleep` ran). `save` is `none` (since the app was last
+  active), `requested` (queued for the game thread), `writing` (the engine has it),
+  `saved`, `checkpoint`, `failed`, `unconfirmed` (the 22.5 s wait ran out),
+  `skipped` (low battery), `checkpoint-requested` (save style 2) or `not-saved`
+  (cancelled by a quick return, or declined by the engine).
+  - `inactive` or `stopped` with `requested` or `writing` and importance 125 is a
+    kill during the save-on-pause (`SaveGameService`). `requested` more than a
+    second after the pause means the game thread had not taken the save, which is
+    GnollHack's to fix; `writing` means the engine was saving.
+  - The time the save had run at the kill is the `(N s at exit)` figure, the save
+    age plus the snapshot's age, in whole seconds. Compare it with `last save
+    took`, the device's own save time in tenths of a second, which exists only
+    after an earlier completed background save **in the same process**. At a first
+    pause, compare with other events from the same device or model.
+  - Snapshots are rewritten at each lifecycle and save step, but a full memory
+    sample (`Debug.GetMemoryInfo`) runs at backgrounding when the last one is
+    `AndroidMemorySampleIntervalSeconds` (`GHConstants.cs`) old or more, and a
+    state change during it is written only when it ends. So in a not-active
+    snapshot whose `p=` sample age is 0-1 s the sample had finished and the state
+    is current; with an older `p=` age a sample may have been running at the kill,
+    and the state can lag by its length (`sampled in N ms` on the `Android memory:`
+    breadcrumb, when a later event of the same process carries it).
+  - While the app is suspended the sampler rewrites the snapshot every 15 s, so a
+    not-active snapshot more than about 20 s old at the exit means the process had
+    stopped running (frozen or starved), or that Android refused a write, which
+    ends them; with `writing`, it stopped mid-save.
+  - The field goes after `w=` when not active and after `x=` when active, so in
+    long games a snapshot cut at 128 bytes may lack it, or `x=` (then
+    `exit.gc_longest` reads `unknown`). `d=` (seconds since the game loaded) is
+    written only in the first 5 minutes after a load, so its absence in a long
+    game is normal. Builds before this field have no `l=` at all, which is not
+    the same as `active`.
 
 ### A.6 Subagent Considerations
 

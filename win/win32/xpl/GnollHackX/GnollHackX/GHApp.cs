@@ -929,6 +929,34 @@ namespace GnollHackX
         public static int SleepFmodSuspendCount { get { return Interlocked.CompareExchange(ref _sleepFmodSuspendCount, 0, 0); } }
         public static bool PlatformAppActive { get { return Interlocked.CompareExchange(ref _platformAppActive, 0, 0) != 0; } set { Interlocked.Exchange(ref _platformAppActive, value ? 1 : 0); } }
 
+        public static readonly GHLifecycleTracker LifecycleTracker = new GHLifecycleTracker();
+        /* Raised after a lifecycle or background-save change; AndroidMemorySampler rewrites the exit snapshot */
+        public static event Action LifecycleDiagnosticsChanged;
+
+        private static void RaiseLifecycleDiagnosticsChanged(bool changed)
+        {
+            if (!changed)
+                return;
+            try
+            {
+                LifecycleDiagnosticsChanged?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+        }
+
+        public static void NoteBackgroundSaveWriting()
+        {
+            RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveWriting(DateTime.UtcNow.Ticks));
+        }
+
+        public static void NoteBackgroundSaveResult(int saveState)
+        {
+            RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveResult(saveState, DateTime.UtcNow.Ticks));
+        }
+
         private static readonly object _gameSaveResultLock = new object();
         public static int GameSaveResult
         {
@@ -975,6 +1003,7 @@ namespace GnollHackX
 
         public static void OnFocus()
         {
+            RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteFocused(DateTime.UtcNow.Ticks));
             ChangeToCustomScreenResolution();
             Interlocked.Increment(ref _appActivationGeneration);
             PlatformAppActive = true;
@@ -989,6 +1018,7 @@ namespace GnollHackX
 
         public static void OnUnfocus()
         {
+            RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteUnfocused(DateTime.UtcNow.Ticks));
             RevertScreenResolution();
             PlatformAppActive = false;
             CurrentGamePage?.ClearCanvasTouchState();
@@ -1004,6 +1034,7 @@ namespace GnollHackX
             MaybeWriteGHLog("GHApp.OnSleep: Start", true, GHConstants.SentryGnollHackGeneralCategoryName);
             SetSentryTag(GHConstants.SentryTagAppLifecycle, "sleeping");
             IsSuspended = true;
+            RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteStopped(DateTime.UtcNow.Ticks));
             try
             {
                 Preferences.Set("AppSuspended", true);
@@ -1123,8 +1154,15 @@ namespace GnollHackX
                         GamePage gamePage = game.ActiveGamePage;
                         if (gamePage != null && gamePage.GameEnded && OperatingSystemKillsAppsOnBackground)
                             game.ActiveGamePage.FastForwardRequested = true;
+                        bool noConfirmation = AppSwitchSaveStyle == 2;
                         BackgroundSaveInProgress = true;
+                        RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveRequested(DateTime.UtcNow.Ticks));
                         await game.SaveGameAndWaitForFinishedConfirmation();
+                        RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveWaitEnded(noConfirmation, game.SaveDoneConfirmed, DateTime.UtcNow.Ticks));
+                    }
+                    else
+                    {
+                        RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveSkipped(DateTime.UtcNow.Ticks));
                     }
                 }
             }
@@ -1201,6 +1239,7 @@ namespace GnollHackX
             MaybeWriteGHLog("GHApp.HandleResume: Start (isRestart=" + isRestart + ")" + ForegroundStateSuffix(), true, GHConstants.SentryGnollHackGeneralCategoryName);
             SetSentryTag(GHConstants.SentryTagAppLifecycle, "active");
             IsSuspended = false;
+            RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteStarted(DateTime.UtcNow.Ticks));
             try
             {
                 Preferences.Set("AppSuspended", false);

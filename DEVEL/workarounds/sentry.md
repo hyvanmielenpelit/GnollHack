@@ -542,13 +542,16 @@ first colon or white space. A `REASON_OTHER` exit with a description is grouped 
 `other <word>`, so that vendor kills such as Xiaomi's `OptimizationClean` (GNOLLHACK-JG) and Sentry's
 own `MemoryLimiter:` exits get separate issues. `AndroidMemorySampler`, started from
 `MainApplication.OnCreate` before the app is created, keeps a `gs1` process state summary (game
-state, process age and startup milestone, memory warnings, memory figures, and the longest .NET
-and Java garbage collection times of the last 10 minutes) current every 15 s
+state, the game's load age for its first 5 minutes, process age and startup milestone, memory
+warnings, foreground state and background-save state with their ages and the last save's duration,
+memory figures, and the longest .NET and Java garbage collection times of the last 10 minutes)
+current every 15 s
 outside a game, and during one at diagnostics spots (heavy: level change, game-menu close, the
 loading-screen hide at game start, game end, backgrounding; light, at most every 15 s: prompt answers
-and menu or text window closes), on each memory warning and on each startup milestone, and the
-report parses it into `exit.in_game`,
-`exit.memory_warning`, `exit.snapshot`, `exit.startup`, `exit.gc_longest`, `device.memory` and `Exit Snapshot`. A `SIGNALED` exit with signal 9 within 10 s of a close recorded in
+and menu or text window closes), on each memory warning, on each startup milestone, and at each
+lifecycle change and background-save step, and the report parses it into `exit.in_game`,
+`exit.memory_warning`, `exit.snapshot`, `exit.startup`, `exit.gc_longest`, `exit.lifecycle`,
+`exit.save`, `device.memory` and `Exit Snapshot` (on ANRs the same tags with the `anr.` prefix). A `SIGNALED` exit with signal 9 within 10 s of a close recorded in
 the `AndroidExitInfoCloseRequestedTimestamp` preference is skipped too, in case Android refused the
 marker.
 

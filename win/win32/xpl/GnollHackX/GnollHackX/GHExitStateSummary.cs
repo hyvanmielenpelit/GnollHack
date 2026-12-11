@@ -13,6 +13,31 @@ namespace GnollHackX
         /* Indexed by (int)MemoryPressureLevel */
         private static readonly string[] _memoryWarningLevelNames = { "Low", "Medium", "Critical", "Background", "Complete" };
 
+        /* l field: foreground states */
+        public const int ForegroundActive = 0;     /* resumed (MAUI Activated, raised from onResume) */
+        public const int ForegroundInactive = 1;   /* paused, or started but not yet resumed */
+        public const int ForegroundStopped = 2;    /* OnSleep ran */
+        private static readonly string[] _foregroundStateNames = { "active", "inactive", "stopped" };
+
+        /* l field: background-save states */
+        public const int SaveNone = 0;                 /* none since the app was last active */
+        public const int SaveRequested = 1;            /* queued for the game thread */
+        public const int SaveWriting = 2;              /* handed to the engine */
+        public const int SaveSaved = 3;                /* engine results: saved, checkpoint, failed */
+        public const int SaveCheckpoint = 4;
+        public const int SaveFailed = 5;
+        public const int SaveUnconfirmed = 6;          /* the wait for the engine's confirmation ran out */
+        public const int SaveSkipped = 7;              /* battery too low to save */
+        public const int SaveCheckpointRequested = 8;  /* save style 2, which sends no confirmation */
+        public const int SaveNotSaved = 9;             /* confirmed with no engine result: cancelled or declined */
+        private static readonly string[] _backgroundSaveNames =
+        {
+            "none", "requested", "writing", "saved", "checkpoint", "failed", "unconfirmed", "skipped", "checkpoint-requested", "not-saved"
+        };
+
+        /* d is written only this long after the game loaded */
+        public const long LoadAgeWrittenSeconds = 300;
+
         public long UnixSeconds = -1;              /* u: when the snapshot was written */
         public int GameState = -1;                 /* g: 0 none, 1 game, 2 replay, 3 game loading, 4 replay loading */
         public long SecondsInGame = -1;            /* t */
@@ -26,6 +51,11 @@ namespace GnollHackX
         public int MemoryWarningLevel = -1;        /* w: last warning; 0 none, else (int)MemoryPressureLevel + 1 */
         public long MemoryWarningAgeSeconds = -1;
         public int HighestMemoryWarningLevel = -1; /* highest since launch, Background excluded; same coding */
+        public int ForegroundState = -1;           /* l: foreground state, seconds since it began, background-save */
+        public long ForegroundStateAgeSeconds = -1; /*    state, seconds since it began, and how long this process's */
+        public int BackgroundSaveState = -1;       /*    last background save took, in tenths of a second; written */
+        public long BackgroundSaveAgeSeconds = -1; /*    after w when not active, after x when active */
+        public long LastBackgroundSaveTenths = -1;
         public long RssMB = -1;                    /* r */
         public long SwapMB = -1;                   /* s */
         public long PssMB = -1;                    /* p: last full sample */
@@ -58,15 +88,31 @@ namespace GnollHackX
                 AppendField(sb, ref full, "a", ProcessAgeSeconds, StartupMilestone, StartupMilestoneAgeSeconds, StartupMilestoneMask,
                     StartupMilestoneMaxCode);
             AppendField(sb, ref full, "w", MemoryWarningLevel, MemoryWarningAgeSeconds, HighestMemoryWarningLevel);
+            if (ForegroundState != ForegroundActive)
+                AppendLifecycle(sb, ref full);
             AppendField(sb, ref full, "r", RssMB);
             AppendField(sb, ref full, "s", SwapMB);
             AppendField(sb, ref full, "p", PssMB, GraphicsMB, NativeHeapMB, PssSampleAgeSeconds);
             AppendField(sb, ref full, "c", GpuCacheUsedMB, GpuCacheLimitMB, GpuCacheSampleAgeSeconds);
             AppendField(sb, ref full, "b", BitmapMB, TileSheetMB);
             AppendField(sb, ref full, "x", GcNetLongestMs, GcJavaLongestMs, GcJavaCount);
+            if (ForegroundState == ForegroundActive)
+                AppendLifecycle(sb, ref full);
             AppendField(sb, ref full, "h", ManagedHeapMB);
             AppendField(sb, ref full, "f", SoundMB);
             return sb.ToString();
+        }
+
+        private void AppendLifecycle(StringBuilder sb, ref bool full)
+        {
+            AppendField(sb, ref full, "l", ForegroundState, ForegroundStateAgeSeconds, BackgroundSaveState, BackgroundSaveAgeSeconds,
+                LastBackgroundSaveTenths);
+        }
+
+        /* d matters near the load; later it is t minus the load time */
+        public static long LoadAgeToWrite(long secondsSinceLoaded)
+        {
+            return secondsSinceLoaded >= 0 && secondsSinceLoaded <= LoadAgeWrittenSeconds ? secondsSinceLoaded : -1;
         }
 
         /* Fields are appended in order of diagnostic value, so the first one that does not fit ends the text */
@@ -158,6 +204,13 @@ namespace GnollHackX
                         res.MemoryWarningAgeSeconds = ParsePart(parts, 1);
                         res.HighestMemoryWarningLevel = ParseIntPart(parts, 2);
                         break;
+                    case "l":
+                        res.ForegroundState = ParseIntPart(parts, 0);
+                        res.ForegroundStateAgeSeconds = ParsePart(parts, 1);
+                        res.BackgroundSaveState = ParseIntPart(parts, 2);
+                        res.BackgroundSaveAgeSeconds = ParsePart(parts, 3);
+                        res.LastBackgroundSaveTenths = ParsePart(parts, 4);
+                        break;
                     case "r":
                         res.RssMB = ParsePart(parts, 0);
                         break;
@@ -237,6 +290,21 @@ namespace GnollHackX
             return "unknown";
         }
 
+        public static string ForegroundStateName(int state)
+        {
+            return state >= 0 && state < _foregroundStateNames.Length ? _foregroundStateNames[state] : "unknown";
+        }
+
+        public static string BackgroundSaveName(int state)
+        {
+            return state >= 0 && state < _backgroundSaveNames.Length ? _backgroundSaveNames[state] : "unknown";
+        }
+
+        public static bool IsSaveUnderWay(int state)
+        {
+            return state == SaveRequested || state == SaveWriting;
+        }
+
         public string Describe(long exitUnixSeconds)
         {
             StringBuilder sb = new StringBuilder();
@@ -283,6 +351,29 @@ namespace GnollHackX
                     sb.Append(' ').Append(Age(MemoryWarningAgeSeconds)).Append(" s before snapshot");
                 if (HighestMemoryWarningLevel > 0)
                     sb.Append(", highest ").Append(MemoryWarningName(HighestMemoryWarningLevel));
+            }
+            if (ForegroundState != -1)
+            {
+                AppendSeparator(sb);
+                sb.Append("lifecycle ").Append(ForegroundStateName(ForegroundState));
+                if (ForegroundStateAgeSeconds != -1)
+                    sb.Append(' ').Append(Age(ForegroundStateAgeSeconds)).Append(" s before snapshot");
+                if (BackgroundSaveState != -1)
+                {
+                    sb.Append(", save ").Append(BackgroundSaveName(BackgroundSaveState));
+                    if (BackgroundSaveAgeSeconds != -1)
+                    {
+                        sb.Append(' ').Append(Age(BackgroundSaveAgeSeconds)).Append(" s before snapshot");
+                        /* How long the save had run when the process died */
+                        if (IsSaveUnderWay(BackgroundSaveState) && exitUnixSeconds > 0 && UnixSeconds != -1)
+                            sb.Append(" (").Append(Age(BackgroundSaveAgeSeconds + Math.Max(0L, exitUnixSeconds - UnixSeconds))).Append(" s at exit)");
+                    }
+                }
+                if (LastBackgroundSaveTenths >= 0)
+                {
+                    sb.Append(", last save took ").Append((LastBackgroundSaveTenths / 10).ToString(CultureInfo.InvariantCulture))
+                        .Append('.').Append((LastBackgroundSaveTenths % 10).ToString(CultureInfo.InvariantCulture)).Append(" s");
+                }
             }
             if (RssMB != -1 || SwapMB != -1)
             {
@@ -414,6 +505,11 @@ namespace GnollHackX
                 && MemoryWarningLevel == other.MemoryWarningLevel
                 && MemoryWarningAgeSeconds == other.MemoryWarningAgeSeconds
                 && HighestMemoryWarningLevel == other.HighestMemoryWarningLevel
+                && ForegroundState == other.ForegroundState
+                && ForegroundStateAgeSeconds == other.ForegroundStateAgeSeconds
+                && BackgroundSaveState == other.BackgroundSaveState
+                && BackgroundSaveAgeSeconds == other.BackgroundSaveAgeSeconds
+                && LastBackgroundSaveTenths == other.LastBackgroundSaveTenths
                 && RssMB == other.RssMB
                 && SwapMB == other.SwapMB
                 && PssMB == other.PssMB
@@ -467,6 +563,181 @@ namespace GnollHackX
             if (gib < 11.5)
                 return "12 GB";
             return "16 GB+";
+        }
+    }
+
+    /* The app's foreground state and its background saves, for the l field of the exit snapshot.
+       Thread-safe; each Note method returns true when it changed anything. */
+    public sealed class GHLifecycleTracker
+    {
+        private readonly object _lock = new object();
+        private int _foregroundState = -1;
+        private long _foregroundUtcTicks = 0L;
+        private int _saveState = -1;
+        private long _saveUtcTicks = 0L;
+        private long _saveStartUtcTicks = 0L;      /* when the save in progress was requested; 0 when none */
+        private long _lastSaveTenths = -1;
+
+        public bool NoteFocused(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                bool changed = SetForeground(GHExitStateSummary.ForegroundActive, nowUtcTicks);
+                if (!GHExitStateSummary.IsSaveUnderWay(_saveState) && _saveState != GHExitStateSummary.SaveNone)
+                {
+                    SetSave(GHExitStateSummary.SaveNone, nowUtcTicks);
+                    changed = true;
+                }
+                return changed;
+            }
+        }
+
+        public bool NoteUnfocused(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                /* An unfocus after a stop, as on desktop, does not undo the stop */
+                if (_foregroundState != -1 && _foregroundState != GHExitStateSummary.ForegroundActive)
+                    return false;
+                return SetForeground(GHExitStateSummary.ForegroundInactive, nowUtcTicks);
+            }
+        }
+
+        public bool NoteStopped(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                return SetForeground(GHExitStateSummary.ForegroundStopped, nowUtcTicks);
+            }
+        }
+
+        /* Started again after a stop; on Android a focus follows */
+        public bool NoteStarted(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                if (_foregroundState != -1 && _foregroundState != GHExitStateSummary.ForegroundStopped)
+                    return false;
+                return SetForeground(GHExitStateSummary.ForegroundInactive, nowUtcTicks);
+            }
+        }
+
+        public bool NoteSaveRequested(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                SetSave(GHExitStateSummary.SaveRequested, nowUtcTicks);
+                _saveStartUtcTicks = nowUtcTicks;
+                return true;
+            }
+        }
+
+        public bool NoteSaveWriting(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                if (_saveState != GHExitStateSummary.SaveRequested)
+                    return false;
+                SetSave(GHExitStateSummary.SaveWriting, nowUtcTicks);
+                return true;
+            }
+        }
+
+        public bool NoteSaveSkipped(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                SetSave(GHExitStateSummary.SaveSkipped, nowUtcTicks);
+                _saveStartUtcTicks = 0L;
+                return true;
+            }
+        }
+
+        /* The engine's result: saved, checkpoint or failed */
+        public bool NoteSaveResult(int saveState, long nowUtcTicks)
+        {
+            if (saveState != GHExitStateSummary.SaveSaved && saveState != GHExitStateSummary.SaveCheckpoint
+                && saveState != GHExitStateSummary.SaveFailed)
+                return false;
+            lock (_lock)
+            {
+                /* The start survives an earlier unconfirmed or not-saved ending, so a late result keeps its duration */
+                if (_saveStartUtcTicks != 0L)
+                {
+                    _lastSaveTenths = Math.Max(0L, (nowUtcTicks - _saveStartUtcTicks) / (TimeSpan.TicksPerMillisecond * 100));
+                    _saveStartUtcTicks = 0L;
+                }
+                /* A result that arrives after the app came back belongs to a finished background episode */
+                SetSave(_foregroundState == GHExitStateSummary.ForegroundActive ? GHExitStateSummary.SaveNone : saveState, nowUtcTicks);
+                return true;
+            }
+        }
+
+        /* After the wait for the engine's confirmation; never overwrites a result the engine reported first */
+        public bool NoteSaveWaitEnded(bool noConfirmationExpected, bool confirmed, long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                if (!GHExitStateSummary.IsSaveUnderWay(_saveState))
+                    return false;
+                int state;
+                if (_foregroundState == GHExitStateSummary.ForegroundActive)
+                    state = GHExitStateSummary.SaveNone;
+                else if (noConfirmationExpected)
+                    state = GHExitStateSummary.SaveCheckpointRequested;
+                else if (!confirmed)
+                    state = GHExitStateSummary.SaveUnconfirmed;
+                else
+                    state = GHExitStateSummary.SaveNotSaved;
+                SetSave(state, nowUtcTicks);
+                return true;
+            }
+        }
+
+        /* The save parts are left out while active with no save under way, and only the state is written for none */
+        public void Fill(GHExitStateSummary summary, long nowUtcTicks)
+        {
+            if (summary == null)
+                return;
+            lock (_lock)
+            {
+                if (_foregroundState == -1)
+                    return;
+                summary.ForegroundState = _foregroundState;
+                summary.ForegroundStateAgeSeconds = AgeSeconds(_foregroundUtcTicks, nowUtcTicks);
+                if (_saveState == -1)
+                    return;
+                bool underWay = GHExitStateSummary.IsSaveUnderWay(_saveState);
+                if (_foregroundState == GHExitStateSummary.ForegroundActive && !underWay)
+                    return;
+                summary.BackgroundSaveState = _saveState;
+                if (_saveState == GHExitStateSummary.SaveNone)
+                    return;
+                summary.BackgroundSaveAgeSeconds = AgeSeconds(_saveUtcTicks, nowUtcTicks);
+                summary.LastBackgroundSaveTenths = _lastSaveTenths;
+            }
+        }
+
+        /* Called under the lock; the time changes only with the state, so repeated events keep the age */
+        private bool SetForeground(int state, long nowUtcTicks)
+        {
+            if (_foregroundState == state)
+                return false;
+            _foregroundState = state;
+            _foregroundUtcTicks = nowUtcTicks;
+            return true;
+        }
+
+        /* Called under the lock */
+        private void SetSave(int state, long nowUtcTicks)
+        {
+            _saveState = state;
+            _saveUtcTicks = nowUtcTicks;
+        }
+
+        private static long AgeSeconds(long sinceUtcTicks, long nowUtcTicks)
+        {
+            return Math.Max(0L, (nowUtcTicks - sinceUtcTicks) / TimeSpan.TicksPerSecond);
         }
     }
 }

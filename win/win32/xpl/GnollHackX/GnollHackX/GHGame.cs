@@ -277,6 +277,7 @@ namespace GnollHackX
                 if (!GHApp.CancelSaveGame)
                 {
                     GHApp.SavingGame = true;
+                    GHApp.NoteBackgroundSaveWriting();
                     GHApp.AddSentryBreadcrumb("GHGame PollResponseQueue: Saving game: " + GHApp.AppSwitchSaveStyle, GHConstants.SentryGnollHackGeneralCategoryName);
                     GHApp.GnollHackService?.SaveAndRestoreSavedGame(GHApp.AppSwitchSaveStyle);
                     GameOverHandling();
@@ -3992,6 +3993,10 @@ namespace GnollHackX
                     else if (cmd_param == (int)save_resume_results.SAVE_RESUME_SAVED)
                         GHApp.SetBackgroundSaveFailed(false);
                     GHApp.BackgroundSaveInProgress = false;
+                    int saveState = cmd_param == (int)save_resume_results.SAVE_RESUME_SAVED ? GHExitStateSummary.SaveSaved
+                        : cmd_param == (int)save_resume_results.SAVE_RESUME_CHECKPOINT ? GHExitStateSummary.SaveCheckpoint
+                        : GHExitStateSummary.SaveFailed;
+                    GHApp.NoteBackgroundSaveResult(saveState);
                     /* Last: SaveGameAndWaitForFinishedConfirmation returns on this,
                        and the fields above must already be visible to it. */
                     SaveDoneConfirmed = true;

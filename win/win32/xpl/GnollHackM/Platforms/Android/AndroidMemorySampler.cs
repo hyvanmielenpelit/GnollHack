@@ -10,9 +10,9 @@ namespace GnollHackM;
    launch, and leaves an "Android memory:" breadcrumb with each full memory sample. Starts in
    MainApplication.OnCreate, before GHApp.Initialize, so nothing here reads GHApp until the
    AppReady startup milestone. Outside a game it writes every 15 s. During one its timer marks a
-   GHDiagnosticsScheduler job due. The summary is written at the next heavy or light spot, and on
-   memory warnings. The full sample runs only at heavy spots, or at a light spot once it is three
-   intervals old. */
+   GHDiagnosticsScheduler job due. The summary is written at the next heavy or light spot, on
+   memory warnings, and at once on lifecycle changes and background-save steps. The full sample runs
+   only at heavy spots, or at a light spot once it is three intervals old. */
 [SupportedOSPlatform("android30.0")]
 public static class AndroidMemorySampler
 {
@@ -82,6 +82,12 @@ public static class AndroidMemorySampler
         Task.Run(() => RunPass(!GHApp.IsInGameForDiagnostics));
     }
 
+    /* Lifecycle and background-save changes rewrite the summary at once, without a full sample */
+    private static void OnLifecycleDiagnosticsChanged()
+    {
+        Task.Run(() => RunPass(false));
+    }
+
     /* On the spot's pool task, or inline in Request outside a game with a heavy timer spot */
     private static void OnJobRun(GHDiagnosticsSpot spot, bool wasDue)
     {
@@ -128,6 +134,7 @@ public static class AndroidMemorySampler
                 if (appReady && Interlocked.Exchange(ref _appEventsSubscribed, 1) == 0)
                 {
                     GHApp.MemoryPressureReceived += OnMemoryPressure;
+                    GHApp.LifecycleDiagnosticsChanged += OnLifecycleDiagnosticsChanged;
                     GHDiagnosticsJob job = new GHDiagnosticsJob("android-memory", GHDiagnosticsCost.Light, 0, true, OnJobRun);
                     Volatile.Write(ref _job, job);
                     GHDiagnosticsScheduler.Register(job);
@@ -218,13 +225,14 @@ public static class AndroidMemorySampler
         if (summary.GameState != 0 && gameStart != 0L)
             summary.SecondsInGame = Math.Max(0L, (now - gameStart) / TimeSpan.TicksPerSecond);
         if (summary.GameState != 0 && gameLoaded != 0L)
-            summary.SecondsSinceLoaded = Math.Max(0L, (now - gameLoaded) / TimeSpan.TicksPerSecond);
+            summary.SecondsSinceLoaded = GHExitStateSummary.LoadAgeToWrite(Math.Max(0L, (now - gameLoaded) / TimeSpan.TicksPerSecond));
 
         summary.MemoryWarningLevel = GHApp.LastMemoryPressureLevel;
         long warningTicks = GHApp.LastMemoryPressureUtcTicks;
         if (summary.MemoryWarningLevel > 0 && warningTicks != 0L)
             summary.MemoryWarningAgeSeconds = Math.Max(0L, (now - warningTicks) / TimeSpan.TicksPerSecond);
         summary.HighestMemoryWarningLevel = GHApp.HighestMemoryPressureLevel;
+        GHApp.LifecycleTracker.Fill(summary, now);
 
         ReadProcStatus(out rssKB, out swapKB);
         summary.RssMB = rssKB < 0 ? -1 : rssKB / 1024;
@@ -386,7 +394,9 @@ public static class AndroidMemorySampler
     private static void TakeFullSample()
     {
         Android.OS.Debug.MemoryInfo info = new Android.OS.Debug.MemoryInfo();
+        long sampleStartTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
         Android.OS.Debug.GetMemoryInfo(info);
+        long sampleMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(sampleStartTimestamp).TotalMilliseconds;
         long pssKB = MemoryStatKB(info, "summary.total-pss");
         long graphicsKB = MemoryStatKB(info, "summary.graphics");
         long nativeKB = MemoryStatKB(info, "summary.native-heap");
@@ -426,7 +436,8 @@ public static class AndroidMemorySampler
         message += "; GC .NET " + Number(_gcNetCount) + " (" + Number(_gcNetPauseMs) + " ms paused), Java " + Number(_gcJavaCount)
             + " (" + Number(_gcJavaTimeMs) + " ms), bridge passes " + Number(_gcBridgeGeneration)
             + ", in " + (GHGcPauseTracker.WindowSeconds / 60).ToString(CultureInfo.InvariantCulture) + " min: longest .NET " + Number(gcNet) + " ms, Java " + Number(gcJava) + " ms, " + Number(gcBridgeCount) + " bridge passes"
-            + "; " + game;
+            + "; " + game
+            + "; sampled in " + sampleMs.ToString(CultureInfo.InvariantCulture) + " ms";
         GHApp.AddSentryBreadcrumb(message, GHConstants.SentryGnollHackGeneralCategoryName);
     }
 
