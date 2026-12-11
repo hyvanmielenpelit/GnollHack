@@ -4570,8 +4570,8 @@ display_item_command_menu(struct obj *otmp, int64_t pickcnt, boolean *return_to_
         win = create_nhwindow_ex(NHW_MENU, GHWINDOW_STYLE_OBJECT_COMMAND_MENU, gui_glyph, extended_create_window_info_from_obj(otmp));
         start_menu_style(win, GHMENU_STYLE_ITEM_COMMAND);
 
-        const char* headings[NUM_CMD_SECTIONS] = { "Information", "General Commands", "Item-Specific Commands" };
-        uint64_t section_flags[NUM_CMD_SECTIONS] = { SINGLE_OBJ_CMD_INFO, SINGLE_OBJ_CMD_GENERAL, SINGLE_OBJ_CMD_SPECIFIC };
+        const char* headings[NUM_CMD_SECTIONS] = { "Information", "Item-Specific Commands", "General Commands" };
+        uint64_t section_flags[NUM_CMD_SECTIONS] = { SINGLE_OBJ_CMD_INFO, SINGLE_OBJ_CMD_SPECIFIC, SINGLE_OBJ_CMD_GENERAL };
         char buf[BUFSZ * 2] = "";
         char cmdbuf[BUFSZ] = "";
         char shortcutbuf[BUFSZ] = "";
