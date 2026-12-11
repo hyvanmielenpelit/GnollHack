@@ -382,6 +382,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHNumberPickItem.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHOutRipInfo.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHPetDataItem.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\ContextMenuButton.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHPublishedWindowRow.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHPublishedWindow.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHPutStrInstructions.cs" />
@@ -760,6 +761,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHMsgHistoryItem.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHOutRipInfo.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHPetDataItem.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\ContextMenuButton.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHPublishedWindowRow.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHPublishedWindow.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHPutStrInstructions.cs" />
