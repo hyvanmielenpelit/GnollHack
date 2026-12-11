@@ -15,7 +15,7 @@ namespace GnollHackX
 {
     /* Input: the callbacks that block the game thread until the player answers: asking the name, key and
        position input, yes-no questions, line input and the special views, with ClientCallback_UIHasInput.
-       The key wait state and PollResponseQueue, which they wait on, are in GHGame.cs. */
+       The key wait state and PollResponseQueue, which they wait on, are in GHGame.Requests.cs. */
     public sealed partial class GHGame
     {
         public int Replay_AskName(string modeName, string modeDescription, string enteredPlayerName)
