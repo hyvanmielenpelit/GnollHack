@@ -9,6 +9,17 @@ using GnollHackM;
 
 namespace GnollHackX
 {
+    /* What the game thread is waiting for. UiWait is a wait for a dialog or page rather than a key. */
+    public enum GHKeyWaitKind
+    {
+        None = 0,
+        PosKey,
+        GetChar,
+        Direction,
+        YnFunction,
+        UiWait
+    }
+
     /* Requests: the request and response queues; PollResponseQueue, which takes the responses on the game
        thread, with the key wait state that tagged responses are checked against and the input and flags
        the responses set; and the save, restore, checkpoint, exit, time tally and AI snapshot requests it

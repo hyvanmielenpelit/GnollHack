@@ -11,17 +11,6 @@ using Xamarin.Essentials;
 
 namespace GnollHackX
 {
-    /* What the game thread is waiting for. UiWait is a wait for a dialog or page rather than a key. */
-    public enum GHKeyWaitKind
-    {
-        None = 0,
-        PosKey,
-        GetChar,
-        Direction,
-        YnFunction,
-        UiWait
-    }
-
     public sealed partial class GHGame
     {
         public readonly RunGnollHackFlags StartFlags;
