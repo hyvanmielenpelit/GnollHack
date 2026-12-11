@@ -23,10 +23,10 @@ Status:   Done 2026-11-26, in the first release after commit f63aa17f2
 Before
   menu_item (include/wintype.h) gained a third field, itemflags (uint64_t,
   MENU_ITEMFLAGS_*), for the per-row stash mark of the Pick up, Pick & Stash
-  and Take out menus. ClientCallback_SelectMenu (GHGame.cs) returned two int64
-  values per selected row, [identifier, count], so the mark rode inside the
-  count: -3 / -3-n meant "the opposite of the menu's stash default", decoded by
-  query_objlist() (src/pickup.c).
+  and Take out menus. ClientCallback_SelectMenu (GHGame.Windows.cs) returned
+  two int64 values per selected row, [identifier, count], so the mark rode
+  inside the count: -3 / -3-n meant "the opposite of the menu's stash default",
+  decoded by query_objlist() (src/pickup.c).
 
 Now
   1. Interop: ClientCallback_SelectMenu returns three int64 values per row,
@@ -55,14 +55,15 @@ Now
      return no items.
 
 Why replays are not affected
-  - The recorder (GHGame.cs) writes a long[] argument as its length followed
-    by its values, and a null array as length 0. The SelectMenu record is
-    RecordFunctionCall(SelectMenu, winid, how, picklist, listsize, cnt); only
-    the array's length and listsize (cnt * 3) change.
-  - The only replay player (GHApp.cs, case RecordedFunctionID.SelectMenu)
-    reads the array length, skips that many values, reads listsize and count,
-    and uses only winid, how and count. Old and new apps run the same code, so
-    replays play across the change in both directions.
+  - The recorder (GHGame.Replay.cs) writes a long[] argument as its length
+    followed by its values, and a null array as length 0. The SelectMenu record
+    is RecordFunctionCall(SelectMenu, winid, how, picklist, listsize, cnt);
+    only the array's length and listsize (cnt * 3) change.
+  - The only replay player (GHApp.Replay.cs, case
+    RecordedFunctionID.SelectMenu) reads the array length, skips that many
+    values, reads listsize and count, and uses only winid, how and count. Old
+    and new apps run the same code, so replays play across the change in both
+    directions.
   - GHReplayFiles scans for the GUI_CMD_LOAD_GLYPHS signature and does not
     walk records by size. No test and no server code parses replay contents.
   - ReplayVersionCompatibility (GHConstants.cs) is therefore unchanged.
@@ -110,9 +111,9 @@ Change
      GHMenuItem.NumItems (MENU_FLAGS_USE_NUM_ITEMS) and
      GHMenuItem.ContentsNumItems (MENU_FLAGS_CONTENTS_KNOWN) read the new
      argument; ContentsNumItems no longer reads ItemStyle.
-  3. Record num_items in RecordFunctionCall(AddExtendedMenu, ...) (GHGame.cs)
-     and read it in the replay player (GHApp.cs, case
-     RecordedFunctionID.AddExtendedMenu), in the same position.
+  3. Record num_items in RecordFunctionCall(AddExtendedMenu, ...)
+     (GHGame.Windows.cs) and read it in the replay player (GHApp.Replay.cs,
+     case RecordedFunctionID.AddExtendedMenu), in the same position.
   4. Raise ReplayVersionCompatibility (GHConstants.cs) to the version that
      makes the change.
 
