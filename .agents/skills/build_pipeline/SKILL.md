@@ -213,7 +213,7 @@ Post-build `.proj` files copy libraries and assets to `GnollHackM/Platforms/`:
 
 ### XAML Transformation
 
-Auto-generates 32 MAUI XAML files (7 controls, 25 pages) from Xamarin source in `GnollHackX/GnollHackX/`. Key conversions: Xamarin→MAUI namespaces, `WidthRequest  =`→`MaximumWidthRequest=`, `HeightRequest  =`→`MaximumHeightRequest=`, `<Frame>`→`<Border>`, content wrapper stripping. See `maui_frontend` skill for the full conversion list, exempt files, and template for adding new XAML files.
+Auto-generates 32 MAUI XAML files (7 controls, 25 pages) from Xamarin source in `GnollHackX/GnollHackX/`. Key conversions: Xamarin→MAUI namespaces, `WidthRequest  =`→`MaximumWidthRequest=`, `HeightRequest  =`→`MaximumHeightRequest=`, `<Frame>`→`<Border>` (`CornerRadius ="0"`, with a space before `=`, gives a stroke-less `Border`), content wrapper stripping. See `maui_frontend` skill for the full conversion list, exempt files, and template for adding new XAML files.
 
 App-level XAML (`App.xaml`, `AppShell.xaml`, `Resources/Styles/`) is **not** generated — edit directly in `GnollHackM`.
 

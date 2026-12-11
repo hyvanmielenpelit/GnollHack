@@ -54,6 +54,8 @@ GnollHack's graphical client is a .NET MAUI application targeting Android, iOS, 
 
 - **`HorizontalOptions  =` is the same kind of trap**: in files whose block includes it, `HorizontalOptions  ="Center"` (two spaces) is rewritten to `HorizontalOptions="Fill"` for MAUI. Use the plain one-space form unless you specifically want that MAUI-side override.
 
+- **`CornerRadius ="0"` (a space before `=`) gives a `Border` with no stroke**: a `<Frame>` written with it becomes a MAUI `<Border>` with `StrokeThickness="0" StrokeShape="Rectangle"`, while the plain `CornerRadius="0"` gives `StrokeThickness="1"`. Use it for a full-screen overlay that must not show a 1-pixel edge, such as `FadeFrame` and `FadeFrameAtStart` on `GamePage.xaml`. Only the 15 blocks that convert `<Frame>` → `<Border>` include this rule; in any other file the spaced form passes through unchanged.
+
 ## XAML Pipeline: GnollHackX → makedefsdroid → GnollHackM
 
 > **⚠️ CRITICAL**: The **page and control** XAML files in `GnollHackM/` are **auto-generated** — do NOT edit them directly.
@@ -112,7 +114,7 @@ This runs the `InitialBuild` target which transforms all GnollHackX XAML files i
 - `HeightRequest  =` (two spaces) → `MaximumHeightRequest=` (**never write `MaximumHeightRequest` directly in GnollHackX!**)
 - `WidthRequest=` (no extra spaces) is **NOT converted** — it stays as `WidthRequest=` in GnollHackM. Only use this form when you actually want a plain `WidthRequest`, not a `MaximumWidthRequest`.
 - `HorizontalOptions  ="Center"` (two spaces) → `HorizontalOptions="Fill"`
-- `<Frame>` → `<Border>`, `BorderColor="Black"` → `Stroke="Black" Padding="12,12"`, `CornerRadius="10"` → `StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10"`, `CornerRadius="0"` → `StrokeThickness="1" StrokeShape="Rectangle"`
+- `<Frame>` → `<Border>`, `BorderColor="Black"` → `Stroke="Black" Padding="12,12"`, `CornerRadius="10"` → `StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10"`, `CornerRadius="0"` → `StrokeThickness="1" StrokeShape="Rectangle"`, `CornerRadius ="0"` (space before `=`) → `StrokeThickness="0" StrokeShape="Rectangle"` (a borderless fade frame)
 - `UseVaryingBackgroundImages ="False"` → `UseVaryingBackgroundImages ="True"`
 - strips the `<ContentPage.Content>`, `<ContentView.Content>`, and `<gnh:CustomModalPage.Content>` wrapper elements
 
