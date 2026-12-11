@@ -2088,7 +2088,7 @@ namespace GnollHackX.Pages.Game
                 float printlength = 0;
                 float marginlength = 0;
                 SKRect source_rect = new SKRect();
-                if (usespecialsymbols && (symbolbitmap = GHApp.GetSpecialSymbol(s, out source_rect)) != null)
+                if (usespecialsymbols && (symbolbitmap = GetGameSpecialSymbol(s.AsSpan(), out source_rect)) != null)
                 {
                     float bmpheight = textPaint.FontMetrics.Descent / 2 - textPaint.FontMetrics.Ascent;
                     float bmpwidth = bmpheight * source_rect.Width / Math.Max(1f, source_rect.Height);
@@ -2130,11 +2130,8 @@ namespace GnollHackX.Pages.Game
         public SKImage GetGameSpecialSymbol(ReadOnlySpan<char> str, out SKRect source_rect)
         {
             source_rect = new SKRect();
-            if (str.IsEmpty || !str.StartsWith("&"
-#if !GNH_MAUI
-                .AsSpan()
-#endif
-                ))
+            str = str.Trim();
+            if (str.IsEmpty || str[0] != '&' || str[str.Length - 1] != ';')
                 return null;
             else if (str.StartsWith("&status-"
 #if !GNH_MAUI
@@ -2144,7 +2141,8 @@ namespace GnollHackX.Pages.Game
             {
                 int status_mark = 0;
                 GHSubstring substr = new GHSubstring(str, 8).Substring(0, str.Length - 8 - 1);
-                if (int.TryParse(substr.Value, out status_mark))
+                if (int.TryParse(substr.Value, out status_mark)
+                    && status_mark >= 0 && status_mark < (int)game_ui_status_mark_types.MAX_STATUS_MARKS)
                 {
                     int tiles_per_row = GHConstants.TileWidth / GHConstants.StatusMarkWidth;
                     int mglyph = (int)game_ui_tile_types.STATUS_MARKS + status_mark / GHConstants.MAX_UI_TILE_16_x_16_COMPONENTS + GHApp.UITileOff;
@@ -2176,7 +2174,8 @@ namespace GnollHackX.Pages.Game
             {
                 int condition_mark = 0;
                 GHSubstring substr = new GHSubstring(str, 6).Substring(0, str.Length - 6 - 1);
-                if (int.TryParse(substr.Value, out condition_mark))
+                if (int.TryParse(substr.Value, out condition_mark)
+                    && condition_mark >= 0 && condition_mark < (int)bl_conditions.NUM_BL_CONDITIONS)
                 {
                     int tiles_per_row = GHConstants.TileWidth / GHConstants.StatusMarkWidth;
                     int mglyph = (int)game_ui_tile_types.CONDITION_MARKS + condition_mark / GHConstants.MAX_UI_TILE_16_x_16_COMPONENTS + GHApp.UITileOff;
@@ -2210,7 +2209,7 @@ namespace GnollHackX.Pages.Game
                 GHSubstring substr = new GHSubstring(str, 6).Substring(0, str.Length - 6 - 1);
                 if (int.TryParse(substr.Value, out propidx))
                 {
-                    if (propidx <= GHConstants.LAST_PROP)
+                    if (propidx >= 1 && propidx <= GHConstants.LAST_PROP)
                     {
                         int tiles_per_row = GHConstants.TileWidth / GHConstants.StatusMarkWidth;
                         int mglyph = (propidx - 1) / GHConstants.BUFFS_PER_TILE + GHApp.BuffTileOff;
