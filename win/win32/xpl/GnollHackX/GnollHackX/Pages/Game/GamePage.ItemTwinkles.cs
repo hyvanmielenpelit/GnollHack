@@ -223,7 +223,7 @@ namespace GnollHackX.Pages.Game
                 && cycle == st.Cycle;
             if (!continuing)
             {
-                bool noticed = top.TwinkleKnown || st.Count >= GHItemTwinkle.MaxTwinklesPerItem;
+                bool noticed = top.TwinkleKnown || st.Count >= GHItemTwinkle.GetUnnoticedTwinkleLimit(coin);
                 int rhythm = GHItemTwinkle.GetRhythm(always, top.TwinkleOrdinary, coin, small, noticed);
                 if (rhythm == GHItemTwinkle.RhythmNone
                     || !GHItemTwinkle.TryGetActiveTwinkle(key, twinkleTick, rhythm, out cycle, out phase))

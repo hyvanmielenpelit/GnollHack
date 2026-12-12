@@ -26,6 +26,7 @@ namespace GnollHackX
         public const int DurationTicks = 24;         /* 0.4 s */
         public const float PeakFraction = 0.3f;
         public const int MaxTwinklesPerItem = 4;
+        public const int CoinUnnoticedTwinkles = 2;  /* coins count as noticed after this many twinkles */
         public const int MaxActiveTwinkles = 4;      /* backstop; the spacing below already keeps it to one */
         public const int MinStartSpacingTicks = 30;  /* at most two new twinkles a second on screen */
         public const int CoinStartSpacingTicks = 120; /* at most one new coin twinkle every 2 s on screen */
@@ -203,14 +204,24 @@ namespace GnollHackX
             return quantity <= SmallCoinMaxQuantity;
         }
 
-        /* The rhythm of an eligible floor item. Noticed means MaxTwinklesPerItem twinkles shown, its square
-           stood on, or dknown. Coins never twinkle fast, and large coin art starts at the noticed rhythm; items
-           that twinkle without being always-twinkle items twinkle fast until noticed; other always-twinkle items
-           twinkle slowly, and more slowly once noticed. */
+        /* Twinkles shown before an item counts as noticed: fewer for coins, which can fill whole rooms */
+        public static int GetUnnoticedTwinkleLimit(bool coin)
+        {
+            return coin ? CoinUnnoticedTwinkles : MaxTwinklesPerItem;
+        }
+
+        /* The rhythm of an eligible floor item. Noticed means GetUnnoticedTwinkleLimit twinkles shown, its
+           square stood on, or dknown. Unnoticed coins twinkle fast with small art and slowly with large art;
+           items that twinkle without being always-twinkle items twinkle fast until noticed; other always-twinkle
+           items twinkle slowly; noticed coins and noticed always-only items twinkle very slowly. */
         public static int GetRhythm(bool always, bool ordinary, bool coin, bool small, bool noticed)
         {
             if (coin)
-                return small && !noticed ? RhythmSlow : RhythmVerySlow;
+            {
+                if (noticed)
+                    return RhythmVerySlow;
+                return small ? RhythmFast : RhythmSlow;
+            }
             if (ordinary && small)
             {
                 if (!noticed)

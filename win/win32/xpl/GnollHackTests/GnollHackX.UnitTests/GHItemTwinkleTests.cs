@@ -260,9 +260,9 @@ namespace GnollHackX.UnitTests
 
         [Theory]
         /* always, ordinary, coin, small, noticed */
-        [InlineData(true, false, true, true, false, GHItemTwinkle.RhythmSlow)]
+        [InlineData(true, false, true, true, false, GHItemTwinkle.RhythmFast)]
         [InlineData(true, false, true, true, true, GHItemTwinkle.RhythmVerySlow)]
-        [InlineData(true, false, true, false, false, GHItemTwinkle.RhythmVerySlow)]
+        [InlineData(true, false, true, false, false, GHItemTwinkle.RhythmSlow)]
         [InlineData(true, false, true, false, true, GHItemTwinkle.RhythmVerySlow)]
         [InlineData(false, true, false, true, false, GHItemTwinkle.RhythmFast)]
         [InlineData(false, true, false, true, true, GHItemTwinkle.RhythmNone)]
@@ -277,6 +277,14 @@ namespace GnollHackX.UnitTests
         public void GetRhythm_FollowsTheSchedule(bool always, bool ordinary, bool coin, bool small, bool noticed, int expected)
         {
             Assert.Equal(expected, GHItemTwinkle.GetRhythm(always, ordinary, coin, small, noticed));
+        }
+
+        [Fact]
+        public void GetUnnoticedTwinkleLimit_CoinsTwiceOthersUpToTheBudget()
+        {
+            Assert.Equal(2, GHItemTwinkle.GetUnnoticedTwinkleLimit(true));
+            Assert.Equal(GHItemTwinkle.MaxTwinklesPerItem, GHItemTwinkle.GetUnnoticedTwinkleLimit(false));
+            Assert.Equal(4, GHItemTwinkle.MaxTwinklesPerItem);
         }
 
         [Theory]
@@ -584,6 +592,7 @@ namespace GnollHackX.UnitTests
                     sink += 1f;
                 if (GHItemTwinkle.IsCoinQuantitySmall(i % 4))
                     sink += 1f;
+                sink += GHItemTwinkle.GetUnnoticedTwinkleLimit((i & 1) != 0);
                 sink += GHItemTwinkle.IncrementCount((byte)(i & 0xFF));
                 bool special = GHItemTwinkle.IsSpecialQuality((byte)(i & 1), 0, 0, (byte)(i & 2))
                     || GHItemTwinkle.IsAlwaysTwinkleMaterial((byte)(i % (int)obj_material_types.MAX_MATERIAL_TYPES));
