@@ -164,6 +164,8 @@ namespace GnollHackX.Pages.Game
                     if (IsMenuGamepadFocusPending)
                         ProcessPendingMenuGamepadFocus();
 
+                    ProcessMenuCountScrollKeeping(canvasheight);
+
                     /* Callers run on the UI thread: the platform render loop and the animation counter */
                     MenuCanvas.InvalidateSurface();
                     //if(doGC)
@@ -3302,6 +3304,12 @@ namespace GnollHackX.Pages.Game
 
         private GHMenuItem _countMenuItem = null;
         List<GHNumberPickItem> _countPickList = new List<GHNumberPickItem>();
+        /* Count overlay: the menu offset when it opened, restored if a page shrink scrolled the row into view */
+        private int _countMenuItemIndex = -1;
+        private bool _countScrollKeepingOn = false;
+        private bool _countScrollRevealed = false;
+        private float _countSavedScrollOffset = 0;
+        private float _countSavedCanvasHeight = 0;
         private void MenuCanvas_LongTap(object sender, SKTouchEventArgs e)
         {
             int selectedidx = -1;
@@ -3441,6 +3449,7 @@ namespace GnollHackX.Pages.Game
             MenuCountCaption.Text = (MenuCountEntry.IsVisible ? "Type" : "Select") + " Count for " + menuItemMainText;
             MenuCountOkButton.IsEnabled = true;
             MenuCountCancelButton.IsEnabled = true;
+            BeginMenuCountScrollKeeping(selectedidx);
             MenuCountGrid.IsVisible = true;
             if(MenuCountEntry.IsVisible && isTouch)
             {
@@ -4492,6 +4501,7 @@ namespace GnollHackX.Pages.Game
                     }
                 }
             }
+            EndMenuCountScrollKeeping(true);
             if (MenuCountEntry.IsVisible)
                 MenuCountEntry.Unfocus();
             if (CountPicker.IsVisible)
@@ -4506,6 +4516,7 @@ namespace GnollHackX.Pages.Game
                 return;
             MenuCountOkButton.IsEnabled = false;
             MenuCountCancelButton.IsEnabled = false;
+            EndMenuCountScrollKeeping(true);
             if (MenuCountEntry.IsVisible)
                 MenuCountEntry.Unfocus();
             if (CountPicker.IsVisible)
@@ -4530,6 +4541,87 @@ namespace GnollHackX.Pages.Game
             {
                 MenuCountOkButton_Clicked(sender, e);
             }
+        }
+
+        private void BeginMenuCountScrollKeeping(int idx)
+        {
+            _countMenuItemIndex = idx;
+            _countScrollRevealed = false;
+            _countScrollKeepingOn = !MenuEquipmentSideShown;
+            lock (_menuScrollLock)
+            {
+                _countSavedScrollOffset = _menuScrollOffset;
+            }
+            _countSavedCanvasHeight = GetMenuCanvasHeight();
+        }
+
+        /* Called from UpdateMenuCanvas; canvasheight is the height of the latest paint */
+        private void ProcessMenuCountScrollKeeping(float canvasheight)
+        {
+            if (!_countScrollKeepingOn || !MenuCountGrid.IsVisible || MenuEquipmentSideShown || canvasheight <= 0)
+                return;
+            var items = MenuCanvas.MenuItems;
+            int idx = _countMenuItemIndex;
+            if (items == null || idx < 0 || idx >= items.Count || items[idx] != _countMenuItem)
+                return;
+
+            if (canvasheight < _countSavedCanvasHeight - 0.5f)
+            {
+                if (!IsMenuRowFullyVisibleOrUnknown(idx) && ScrollMenuRowIntoView(idx))
+                    _countScrollRevealed = true;
+            }
+            else if (_countScrollRevealed)
+            {
+                RestoreMenuCountScrollPosition();
+            }
+        }
+
+        /* Scrolls the least distance that puts the row inside the canvas with a margin; false if nothing moved */
+        private bool ScrollMenuRowIntoView(int idx)
+        {
+            float height = GetMenuCanvasHeight();
+            float top0, bottom0;
+            if (height <= 0 || !TryGetMenuRowBounds0(idx, out top0, out bottom0))
+                return false;
+
+            float rowHeight = bottom0 - top0;
+            float margin = Math.Max(0f, Math.Min(0.5f * rowHeight, height / 4));
+            float offset = InterlockedMenuScrollOffset;
+            float want = offset;
+            if (rowHeight > height)
+                want = -top0;
+            else if (top0 + want < margin)
+                want = margin - top0;
+            else if (bottom0 + want > height - margin)
+                want = height - margin - bottom0;
+            want = Math.Max(Math.Min(0f, height - TotalMenuHeight), Math.Min(0f, want));
+            if (want == offset)
+                return false;
+            ScrollMenuByPixels(want - offset);
+            return true;
+        }
+
+        private void RestoreMenuCountScrollPosition()
+        {
+            _countScrollRevealed = false;
+            lock (_menuScrollLock)
+            {
+                _menuScrollOffset = _countSavedScrollOffset;
+                InterlockedMenuScrollOffset = _menuScrollOffset;
+                /* An offset past the bottom limit springs back in UpdateMenuCanvas */
+                _menuScrollSpeed = 0;
+                _menuScrollSpeedOn = true;
+                _menuScrollSpeedReleaseStamp = DateTime.Now;
+            }
+        }
+
+        private void EndMenuCountScrollKeeping(bool restore)
+        {
+            if (restore && _countScrollKeepingOn && _countScrollRevealed && !MenuEquipmentSideShown)
+                RestoreMenuCountScrollPosition();
+            _countScrollKeepingOn = false;
+            _countScrollRevealed = false;
+            _countMenuItemIndex = -1;
         }
 
         private void ResetMenuCanvasTouchState()

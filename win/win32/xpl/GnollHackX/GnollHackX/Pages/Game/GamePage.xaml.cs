@@ -1223,6 +1223,7 @@ namespace GnollHackX.Pages.Game
         protected override void OnSizeAllocated(double width, double height)
         {
             bool needUpdate = width != _currentPageWidth || height != _currentPageHeight;
+            bool keepMenuScroll = width == _currentPageWidth;
             if (needUpdate)
             {
                 _currentPageWidth = width;
@@ -1240,12 +1241,17 @@ namespace GnollHackX.Pages.Game
                 if (TipView.IsVisible)
                     TipView.InvalidateSurface();
 
-                UpdateButtonAndUISizes();
+                UpdateButtonAndUISizes(keepMenuScroll);
                 IsSizeAllocatedProcessed = true;
             }
         }
 
         public void UpdateButtonAndUISizes()
+        {
+            UpdateButtonAndUISizes(false);
+        }
+
+        private void UpdateButtonAndUISizes(bool keepMenuScroll)
         {
             double width = _currentPageWidth;
             double height = _currentPageHeight;
@@ -1394,11 +1400,23 @@ namespace GnollHackX.Pages.Game
             }
             lock (_menuScrollLock)
             {
-                _menuScrollOffset = 0;
-                InterlockedMenuScrollOffset = _menuScrollOffset;
+                if (keepMenuScroll)
+                {
+                    /* Item rows are laid out by width; an offset past the new bottom limit springs back in UpdateMenuCanvas */
+                    _menuScrollSpeed = 0;
+                    _menuScrollSpeedOn = true;
+                    _menuScrollSpeedReleaseStamp = DateTime.Now;
+                }
+                else
+                {
+                    _menuScrollOffset = 0;
+                    InterlockedMenuScrollOffset = _menuScrollOffset;
+                }
                 _menuEquipmentScrollOffset = 0;
-                InterlockedMenuScrollOffset = _menuEquipmentScrollOffset;
+                InterlockedEquipmentMenuScrollOffset = _menuEquipmentScrollOffset;
             }
+            if (!keepMenuScroll)
+                EndMenuCountScrollKeeping(false);
             lock (_menuPositionLock)
             {
                 Array.Clear(_savedMenuScrollOffset, 0, _savedMenuScrollOffset.Length);
