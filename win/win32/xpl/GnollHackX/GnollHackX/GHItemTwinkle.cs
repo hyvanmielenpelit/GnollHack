@@ -17,16 +17,19 @@ namespace GnollHackX
        and the per-item schedule and envelope. Free of UI types, so that the unit tests compile it. */
     public static class GHItemTwinkle
     {
-        public const int SlotTicks = 360;            /* 6 s of 60 Hz GUI ticks */
-        public const int JitterTicks = 180;          /* start lies in the first half of the slot: gaps 3-9 s */
-        public const int KnownSlotTicks = 720;       /* known always-twinkle items: 12 s slots, gaps 6-18 s */
-        public const int KnownJitterTicks = 360;
-        public const long KnownCycleFlag = 1L << 62; /* marks known-rhythm cycles, which never equal normal ones */
+        public const int SlotTicks = 360;            /* the fast rhythm: 6 s slots of 60 Hz GUI ticks, gaps 3-9 s */
+        public const int SlowSlotTicks = 720;        /* 12 s, gaps 6-18 s */
+        public const int VerySlowSlotTicks = 1440;   /* 24 s, gaps 12-36 s */
+        public const int RhythmNone = -1, RhythmFast = 0, RhythmSlow = 1, RhythmVerySlow = 2;
+        public const int RhythmCount = 3;
+        public const int CycleRhythmShift = 56;      /* a cycle carries its rhythm from this bit up */
         public const int DurationTicks = 24;         /* 0.4 s */
         public const float PeakFraction = 0.3f;
-        public const int MaxTwinklesPerItem = 8;
+        public const int MaxTwinklesPerItem = 4;
         public const int MaxActiveTwinkles = 4;      /* backstop; the spacing below already keeps it to one */
         public const int MinStartSpacingTicks = 30;  /* at most two new twinkles a second on screen */
+        public const int CoinStartSpacingTicks = 120; /* at most one new coin twinkle every 2 s on screen */
+        public const long SmallCoinMaxQuantity = 2;  /* small coin art, when the tile cannot be measured */
         public const int NativeTileWidth = 64;
         public const int SmallMaxArea = 260, SmallMaxLength = 40;    /* native tile pixels */
         public const byte OpaqueAlpha = 64;
@@ -154,8 +157,15 @@ namespace GnollHackX
         {
             if (hallucinated || isUChainOrUBall || IsNeverTwinkle(oclass, material))
                 return false;
-            if (IsAlwaysTwinkle(oclass, material, special))
-                return true;
+            return IsAlwaysTwinkle(oclass, material, special) || IsOrdinaryEligible(oclass, material, dknown);
+        }
+
+        /* Twinkles without being an always-twinkle item, when its art is small: not examined, and of a class
+           that twinkles by itself */
+        public static bool IsOrdinaryEligible(sbyte oclass, byte material, bool dknown)
+        {
+            if (IsNeverTwinkle(oclass, material))
+                return false;
             if (dknown && DknownIsMeaningful(oclass))
                 return false;
 
@@ -185,6 +195,51 @@ namespace GnollHackX
                 default:
                     return false;
             }
+        }
+
+        /* Coin art by quantity, used only when a tile sheet's pixels cannot be read */
+        public static bool IsCoinQuantitySmall(long quantity)
+        {
+            return quantity <= SmallCoinMaxQuantity;
+        }
+
+        /* The rhythm of an eligible floor item. Noticed means MaxTwinklesPerItem twinkles shown, its square
+           stood on, or dknown. Coins never twinkle fast, and large coin art starts at the noticed rhythm; items
+           that twinkle without being always-twinkle items twinkle fast until noticed; other always-twinkle items
+           twinkle slowly, and more slowly once noticed. */
+        public static int GetRhythm(bool always, bool ordinary, bool coin, bool small, bool noticed)
+        {
+            if (coin)
+                return small && !noticed ? RhythmSlow : RhythmVerySlow;
+            if (ordinary && small)
+            {
+                if (!noticed)
+                    return RhythmFast;
+                return always ? RhythmSlow : RhythmNone;
+            }
+            if (!always)
+                return RhythmNone;
+            return noticed ? RhythmVerySlow : RhythmSlow;
+        }
+
+        public static int GetSlotTicks(int rhythm)
+        {
+            switch (rhythm)
+            {
+                case RhythmFast:
+                    return SlotTicks;
+                case RhythmSlow:
+                    return SlowSlotTicks;
+                case RhythmVerySlow:
+                    return VerySlowSlotTicks;
+                default:
+                    return SlotTicks;
+            }
+        }
+
+        public static int GetCycleRhythm(long cycle)
+        {
+            return (int)(cycle >> CycleRhythmShift);
         }
 
         /* Area and longest side of the opaque art, in native tile pixels */
@@ -260,23 +315,23 @@ namespace GnollHackX
             }
         }
 
-        /* Each key has one twinkle per slot of SlotTicks, starting within the first JitterTicks of the
-           slot; the slots of different keys are offset from each other */
+        /* One twinkle per slot of the fast rhythm, starting within the first half of the slot; the slots of
+           different keys are offset from each other */
         public static bool TryGetActiveTwinkle(uint key, long tick, out long cycle, out int phaseTick)
         {
-            return TryGetActiveTwinkle(key, tick, false, out cycle, out phaseTick);
+            return TryGetActiveTwinkle(key, tick, RhythmFast, out cycle, out phaseTick);
         }
 
-        /* slow selects the known rhythm, whose cycles carry KnownCycleFlag */
-        public static bool TryGetActiveTwinkle(uint key, long tick, bool slow, out long cycle, out int phaseTick)
+        /* The same for any rhythm, whose slot's first half holds the start; the cycle carries the rhythm */
+        public static bool TryGetActiveTwinkle(uint key, long tick, int rhythm, out long cycle, out int phaseTick)
         {
-            int slotTicks = slow ? KnownSlotTicks : SlotTicks;
-            int jitterTicks = slow ? KnownJitterTicks : JitterTicks;
-            long shifted = tick + Hash(key, slow ? 2u : 1u) % (uint)slotTicks;
+            int slotTicks = GetSlotTicks(rhythm);
+            int jitterTicks = slotTicks / 2;
+            long shifted = tick + Hash(key, (uint)rhythm + 1u) % (uint)slotTicks;
             long slotCycle = shifted / slotTicks;
             int start = (int)(Hash(key, (uint)slotCycle) % (uint)jitterTicks);
             phaseTick = (int)(shifted % slotTicks) - start;
-            cycle = slow ? (slotCycle | KnownCycleFlag) : slotCycle;
+            cycle = slotCycle | ((long)rhythm << CycleRhythmShift);
             return phaseTick >= 0 && phaseTick < DurationTicks;
         }
 

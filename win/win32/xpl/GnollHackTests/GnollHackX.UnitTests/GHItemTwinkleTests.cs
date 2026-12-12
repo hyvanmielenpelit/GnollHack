@@ -5,8 +5,9 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers GHItemTwinkle: eligibility by class, material, dknown and hallucination, the small-size
-       rule against the measured calibration items, opaque-pixel measurement, the per-key schedule, the
-       envelope, keys, the star radius, and that the per-frame calls allocate nothing. */
+       rule against the measured calibration items, opaque-pixel measurement, the schedule of each rhythm and
+       the rhythm each item gets, the envelope, keys, the star radius, and that the per-frame calls allocate
+       nothing. */
     public class GHItemTwinkleTests
     {
         [Theory]
@@ -159,9 +160,9 @@ namespace GnollHackX.UnitTests
 
         [Theory]
         [InlineData(0, 1)]
-        [InlineData(7, 8)]
-        [InlineData(8, 8)]
-        [InlineData(255, 8)]
+        [InlineData(3, 4)]
+        [InlineData(4, 4)]
+        [InlineData(255, 4)]
         public void IncrementCount_StopsAtTheBudget(int count, int expected)
         {
             Assert.Equal((byte)expected, GHItemTwinkle.IncrementCount((byte)count));
@@ -233,6 +234,52 @@ namespace GnollHackX.UnitTests
         }
 
         [Theory]
+        [InlineData(obj_class_types.RING_CLASS, obj_material_types.MAT_GOLD, false, true)]
+        [InlineData(obj_class_types.RING_CLASS, obj_material_types.MAT_GOLD, true, false)]
+        [InlineData(obj_class_types.AMULET_CLASS, obj_material_types.MAT_IRON, true, true)]
+        [InlineData(obj_class_types.POTION_CLASS, obj_material_types.MAT_GLASS, false, true)]
+        [InlineData(obj_class_types.TOOL_CLASS, obj_material_types.MAT_WOOD, true, false)]
+        [InlineData(obj_class_types.COIN_CLASS, obj_material_types.MAT_GOLD, false, false)]
+        [InlineData(obj_class_types.WEAPON_CLASS, obj_material_types.MAT_IRON, false, false)]
+        [InlineData(obj_class_types.FOOD_CLASS, obj_material_types.MAT_VEGGY, false, false)]
+        [InlineData(obj_class_types.GEM_CLASS, obj_material_types.MAT_MINERAL, false, false)]
+        public void IsOrdinaryEligible_OnlyUnexaminedItemsOfTwinklingClasses(obj_class_types oclass, obj_material_types material, bool dknown, bool expected)
+        {
+            Assert.Equal(expected, GHItemTwinkle.IsOrdinaryEligible((sbyte)oclass, (byte)material, dknown));
+        }
+
+        [Theory]
+        [InlineData(1L, true)]
+        [InlineData(2L, true)]
+        [InlineData(3L, false)]
+        [InlineData(1000L, false)]
+        public void IsCoinQuantitySmall_OneOrTwoCoins(long quantity, bool expected)
+        {
+            Assert.Equal(expected, GHItemTwinkle.IsCoinQuantitySmall(quantity));
+        }
+
+        [Theory]
+        /* always, ordinary, coin, small, noticed */
+        [InlineData(true, false, true, true, false, GHItemTwinkle.RhythmSlow)]
+        [InlineData(true, false, true, true, true, GHItemTwinkle.RhythmVerySlow)]
+        [InlineData(true, false, true, false, false, GHItemTwinkle.RhythmVerySlow)]
+        [InlineData(true, false, true, false, true, GHItemTwinkle.RhythmVerySlow)]
+        [InlineData(false, true, false, true, false, GHItemTwinkle.RhythmFast)]
+        [InlineData(false, true, false, true, true, GHItemTwinkle.RhythmNone)]
+        [InlineData(false, true, false, false, false, GHItemTwinkle.RhythmNone)]
+        [InlineData(true, true, false, true, false, GHItemTwinkle.RhythmFast)]
+        [InlineData(true, true, false, true, true, GHItemTwinkle.RhythmSlow)]
+        [InlineData(true, true, false, false, false, GHItemTwinkle.RhythmSlow)]
+        [InlineData(true, true, false, false, true, GHItemTwinkle.RhythmVerySlow)]
+        [InlineData(true, false, false, true, false, GHItemTwinkle.RhythmSlow)]
+        [InlineData(true, false, false, true, true, GHItemTwinkle.RhythmVerySlow)]
+        [InlineData(false, false, false, true, false, GHItemTwinkle.RhythmNone)]
+        public void GetRhythm_FollowsTheSchedule(bool always, bool ordinary, bool coin, bool small, bool noticed, int expected)
+        {
+            Assert.Equal(expected, GHItemTwinkle.GetRhythm(always, ordinary, coin, small, noticed));
+        }
+
+        [Theory]
         [InlineData(57f, 28.5f, true)]       /* wand */
         [InlineData(103f, 29f, true)]        /* arrow */
         [InlineData(110f, 30f, true)]        /* dart */
@@ -248,6 +295,11 @@ namespace GnollHackX.UnitTests
         [InlineData(344f, 50f, false)]       /* short sword */
         [InlineData(396f, 58f, false)]       /* long sword */
         [InlineData(433f, 24f, false)]       /* helmet */
+        [InlineData(60f, 9f, true)]          /* 1 gold piece */
+        [InlineData(120f, 19f, true)]        /* 2 gold pieces */
+        [InlineData(252f, 19f, true)]        /* 7 gold pieces */
+        [InlineData(268f, 19f, false)]       /* 8 gold pieces */
+        [InlineData(587f, 31f, false)]       /* 9-30 gold pieces */
         public void IsSmallSize_MatchesCalibration(float nativeArea, float nativeLength, bool expected)
         {
             Assert.Equal(expected, GHItemTwinkle.IsSmallSize(nativeArea, nativeLength));
@@ -364,20 +416,18 @@ namespace GnollHackX.UnitTests
             Assert.Equal(expected, GHItemTwinkle.IsAdmissionPhase(phaseTick, ticksPerFrame));
         }
 
-        [Fact]
-        public void Schedule_OverManyKeys_HasFullDurationsAndBoundedGaps()
+        [Theory]
+        [InlineData(GHItemTwinkle.RhythmFast)]
+        [InlineData(GHItemTwinkle.RhythmSlow)]
+        [InlineData(GHItemTwinkle.RhythmVerySlow)]
+        public void Schedule_OverManyKeys_HasFullDurationsAndBoundedGaps(int rhythm)
         {
-            AssertSchedule(false, GHItemTwinkle.SlotTicks, GHItemTwinkle.JitterTicks);
+            int slotTicks = GHItemTwinkle.GetSlotTicks(rhythm);
+            AssertSchedule(rhythm, slotTicks, slotTicks / 2);
         }
 
         [Fact]
-        public void KnownSchedule_OverManyKeys_HasFullDurationsAndBoundedGaps()
-        {
-            AssertSchedule(true, GHItemTwinkle.KnownSlotTicks, GHItemTwinkle.KnownJitterTicks);
-        }
-
-        [Fact]
-        public void KnownSchedule_CyclesNeverEqualNormalCycles()
+        public void Cycles_CarryTheirRhythm()
         {
             uint key;
             for (key = 1; key <= 200; key++)
@@ -385,15 +435,28 @@ namespace GnollHackX.UnitTests
                 long tick;
                 for (tick = 0; tick < 72000; tick += 37)
                 {
-                    GHItemTwinkle.TryGetActiveTwinkle(key, tick, false, out long normalCycle, out _);
-                    GHItemTwinkle.TryGetActiveTwinkle(key, tick, true, out long knownCycle, out _);
-                    Assert.Equal(0L, normalCycle & GHItemTwinkle.KnownCycleFlag);
-                    Assert.NotEqual(0L, knownCycle & GHItemTwinkle.KnownCycleFlag);
+                    int rhythm;
+                    for (rhythm = 0; rhythm < GHItemTwinkle.RhythmCount; rhythm++)
+                    {
+                        GHItemTwinkle.TryGetActiveTwinkle(key, tick, rhythm, out long cycle, out _);
+                        Assert.Equal(rhythm, GHItemTwinkle.GetCycleRhythm(cycle));
+                    }
                 }
             }
         }
 
-        private static void AssertSchedule(bool slow, int slotTicks, int jitterTicks)
+        [Fact]
+        public void Rhythms_KeepTheAgreedRates()
+        {
+            int fast = GHItemTwinkle.GetSlotTicks(GHItemTwinkle.RhythmFast);
+            Assert.Equal(360, fast);
+            Assert.Equal(2 * fast, GHItemTwinkle.GetSlotTicks(GHItemTwinkle.RhythmSlow));
+            Assert.Equal(4 * fast, GHItemTwinkle.GetSlotTicks(GHItemTwinkle.RhythmVerySlow));
+            Assert.Equal(120, GHItemTwinkle.CoinStartSpacingTicks);
+            Assert.Equal(2L, GHItemTwinkle.SmallCoinMaxQuantity);
+        }
+
+        private static void AssertSchedule(int rhythm, int slotTicks, int jitterTicks)
         {
             const int keyCount = 500;
             const long tickCount = 72000;
@@ -413,7 +476,7 @@ namespace GnollHackX.UnitTests
                 long tick;
                 for (tick = 0; tick < tickCount; tick++)
                 {
-                    bool active = GHItemTwinkle.TryGetActiveTwinkle(key, tick, slow, out _, out int phaseTick);
+                    bool active = GHItemTwinkle.TryGetActiveTwinkle(key, tick, rhythm, out _, out int phaseTick);
                     if (active)
                     {
                         if (!prevActive)
@@ -512,9 +575,14 @@ namespace GnollHackX.UnitTests
                     sink += 1f;
                 if (GHItemTwinkle.TryGetActiveTwinkle(key, i, out long cycle, out int phaseTick))
                     sink += GHItemTwinkle.GetEnvelope(phaseTick);
-                if (GHItemTwinkle.TryGetActiveTwinkle(key, i, true, out long knownCycle, out int knownPhase))
+                if (GHItemTwinkle.TryGetActiveTwinkle(key, i, i % GHItemTwinkle.RhythmCount, out long knownCycle, out int knownPhase))
                     sink += knownPhase + (knownCycle & 1);
                 if (GHItemTwinkle.IsAlwaysTwinkle((sbyte)obj_class_types.GEM_CLASS, (byte)obj_material_types.MAT_GLASS))
+                    sink += 1f;
+                sink += GHItemTwinkle.GetRhythm((i & 1) != 0, (i & 2) != 0, (i & 4) != 0, (i & 8) != 0, (i & 16) != 0) + 1;
+                if (GHItemTwinkle.IsOrdinaryEligible((sbyte)obj_class_types.TOOL_CLASS, (byte)obj_material_types.MAT_WOOD, (i & 1) != 0))
+                    sink += 1f;
+                if (GHItemTwinkle.IsCoinQuantitySmall(i % 4))
                     sink += 1f;
                 sink += GHItemTwinkle.IncrementCount((byte)(i & 0xFF));
                 bool special = GHItemTwinkle.IsSpecialQuality((byte)(i & 1), 0, 0, (byte)(i & 2))

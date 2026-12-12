@@ -17,7 +17,7 @@ namespace GnollHackX.Pages.Game
         /* Item twinkles; everything below is used on the map's paint thread only */
         private struct ItemTwinkleState { public long Cycle; public byte Count; public bool Drawing; }
         private struct ItemSpriteRecord { public ObjectDataItem Item; public bool HFlip, VFlip; public int Sheet; public SKRect Source; public SKRect Dest; }
-        private struct ItemTwinkleCandidate { public uint Key; public int MapX, MapY; public SKRect Opaque; public long Cycle; public int Phase; public bool IsNew; public byte Count; }
+        private struct ItemTwinkleCandidate { public uint Key; public int MapX, MapY; public SKRect Opaque; public long Cycle; public int Phase; public bool IsNew; public byte Count; public bool IsCoin; }
 
         private readonly Dictionary<uint, ItemTwinkleState> _itemTwinkleStates = new Dictionary<uint, ItemTwinkleState>(1024);
         private readonly Dictionary<long, TileOpacity> _itemTileOpacity = new Dictionary<long, TileOpacity>(512);
@@ -32,6 +32,7 @@ namespace GnollHackX.Pages.Game
         private long _itemTwinkleLastMainCounter = -1;
         private double _itemTwinkleClock = 0;
         private long _lastItemTwinkleStartTick = long.MinValue / 2;
+        private long _lastCoinTwinkleStartTick = long.MinValue / 2;
         private int _itemAckX = -1, _itemAckY = -1, _itemAckCount = -1;
         private ObjectDataItem _itemAckTop = null;
 
@@ -44,6 +45,7 @@ namespace GnollHackX.Pages.Game
             _itemTwinkleLastMainCounter = -1;
             _itemTwinkleClock = 0;
             _lastItemTwinkleStartTick = long.MinValue / 2;
+            _lastCoinTwinkleStartTick = long.MinValue / 2;
             _itemAckX = -1;
             _itemAckY = -1;
             _itemAckCount = -1;
@@ -168,46 +170,6 @@ namespace GnollHackX.Pages.Game
             if (top == null || !top.TwinkleEligible || !ReferenceEquals(spriteRecord.Item, top))
                 return;
 
-            uint key = GHItemTwinkle.GetKey(top.ObjData.o_id, mapx, mapy);
-            bool always = top.TwinkleAlways;
-            long cycle;
-            int phase;
-            ItemTwinkleState st;
-            bool continuing;
-            if (always && top.TwinkleKnown)
-            {
-                /* Known always-twinkle items stay on the slow rhythm */
-                if (!GHItemTwinkle.TryGetActiveTwinkle(key, twinkleTick, true, out cycle, out phase))
-                    return;
-                GetItemTwinkleState(key, out st);
-                continuing = st.Drawing && st.Cycle == cycle;
-            }
-            else if (GHItemTwinkle.TryGetActiveTwinkle(key, twinkleTick, false, out cycle, out phase))
-            {
-                GetItemTwinkleState(key, out st);
-                continuing = st.Drawing && st.Cycle == cycle;
-                if (st.Count >= GHItemTwinkle.MaxTwinklesPerItem && !continuing)
-                {
-                    /* Spent or stood on: an always-twinkle item continues slowly, others stop */
-                    if (!always || !GHItemTwinkle.TryGetActiveTwinkle(key, twinkleTick, true, out cycle, out phase))
-                        return;
-                    continuing = st.Drawing && st.Cycle == cycle;
-                }
-            }
-            else if (always && GHItemTwinkle.TryGetActiveTwinkle(key, twinkleTick, true, out cycle, out phase))
-            {
-                GetItemTwinkleState(key, out st);
-                if (st.Count < GHItemTwinkle.MaxTwinklesPerItem)
-                    return;
-                continuing = st.Drawing && st.Cycle == cycle;
-            }
-            else
-            {
-                return;
-            }
-            if (st.Cycle == cycle && !st.Drawing)
-                return;
-
             if (_itemTwinkleCandidateCount >= _itemTwinkleCandidates.Length)
                 return;
 
@@ -216,19 +178,26 @@ namespace GnollHackX.Pages.Game
             if (dest.Width <= 0 || dest.Height <= 0 || source.Width <= 0 || source.Height <= 0 || width <= 0)
                 return;
 
+            uint key = GHItemTwinkle.GetKey(top.ObjData.o_id, mapx, mapy);
+            bool always = top.TwinkleAlways;
+            bool coin = top.ObjData.oclass == (sbyte)obj_class_types.COIN_CLASS;
+            /* For art that cannot be measured: coins by quantity, other items by class */
+            bool fallbackSmall = coin
+                ? GHItemTwinkle.IsCoinQuantitySmall(top.ObjData.quan)
+                : GHItemTwinkle.IsFallbackSmall(top.ObjData.oclass);
             bool small;
             SKRect opaque;
             TileOpacity opacity;
             if (!GetTileOpacity(spriteRecord.Sheet, source, out opacity))
             {
-                small = always || GHItemTwinkle.IsFallbackSmall(top.ObjData.oclass);
+                small = fallbackSmall;
                 opaque = dest;
             }
             else if (!opacity.Valid)
             {
                 if (!always)
                     return;
-                small = true;
+                small = fallbackSmall;
                 opaque = dest;
             }
             else
@@ -236,8 +205,7 @@ namespace GnollHackX.Pages.Game
                 float s = dest.Width * GHItemTwinkle.NativeTileWidth / (width * source.Width);
                 int opaqueW = opacity.MaxX - opacity.MinX + 1;
                 int opaqueH = opacity.MaxY - opacity.MinY + 1;
-                /* Always-twinkle items skip the size rule */
-                small = always || GHItemTwinkle.IsSmallSize(opacity.Area * s * s, Math.Max(opaqueW, opaqueH) * s);
+                small = GHItemTwinkle.IsSmallSize(opacity.Area * s * s, Math.Max(opaqueW, opaqueH) * s);
                 float kx = dest.Width / source.Width;
                 float ky = dest.Height / source.Height;
                 float oLeft = spriteRecord.HFlip ? dest.Right - (opacity.MaxX + 1) * kx : dest.Left + opacity.MinX * kx;
@@ -245,8 +213,25 @@ namespace GnollHackX.Pages.Game
                 opaque = new SKRect(oLeft, oTop, oLeft + opaqueW * kx, oTop + opaqueH * ky);
             }
 
-            if (!small)
-                return;
+            ItemTwinkleState st;
+            GetItemTwinkleState(key, out st);
+            long cycle = 0;
+            int phase = 0;
+            /* A twinkle being drawn finishes on the rhythm it started on */
+            bool continuing = st.Drawing
+                && GHItemTwinkle.TryGetActiveTwinkle(key, twinkleTick, GHItemTwinkle.GetCycleRhythm(st.Cycle), out cycle, out phase)
+                && cycle == st.Cycle;
+            if (!continuing)
+            {
+                bool noticed = top.TwinkleKnown || st.Count >= GHItemTwinkle.MaxTwinklesPerItem;
+                int rhythm = GHItemTwinkle.GetRhythm(always, top.TwinkleOrdinary, coin, small, noticed);
+                if (rhythm == GHItemTwinkle.RhythmNone
+                    || !GHItemTwinkle.TryGetActiveTwinkle(key, twinkleTick, rhythm, out cycle, out phase))
+                    return;
+                /* Shown or turned away in this cycle already */
+                if (st.Cycle == cycle)
+                    return;
+            }
 
             ref ItemTwinkleCandidate c = ref _itemTwinkleCandidates[_itemTwinkleCandidateCount++];
             c.Key = key;
@@ -257,6 +242,7 @@ namespace GnollHackX.Pages.Game
             c.Phase = phase;
             c.IsNew = !continuing;
             c.Count = st.Count;
+            c.IsCoin = coin;
         }
 
         private void DrawItemTwinkles(SKCanvas canvas, long twinkleTick, float width, double ticksPerFrame)
@@ -268,6 +254,8 @@ namespace GnollHackX.Pages.Game
             int active = 0;
             int nearest = -1;
             int nearestDistance = int.MaxValue;
+            int nearestCoin = -1;
+            int nearestCoinDistance = int.MaxValue;
             for (int i = 0; i < cnt; i++)
             {
                 ref ItemTwinkleCandidate c = ref _itemTwinkleCandidates[i];
@@ -278,12 +266,29 @@ namespace GnollHackX.Pages.Game
                 else if (GHItemTwinkle.IsAdmissionPhase(c.Phase, ticksPerFrame))
                 {
                     int d = Math.Max(Math.Abs(c.MapX - _local_ux), Math.Abs(c.MapY - _local_uy));
-                    if (d < nearestDistance)
+                    if (c.IsCoin)
+                    {
+                        if (d < nearestCoinDistance)
+                        {
+                            nearestCoinDistance = d;
+                            nearestCoin = i;
+                        }
+                    }
+                    else if (d < nearestDistance)
                     {
                         nearestDistance = d;
                         nearest = i;
                     }
                 }
+            }
+
+            /* A coin starts only when no other item is due, and within the coin budget */
+            bool coinStart = false;
+            if (nearest < 0 && nearestCoin >= 0
+                && twinkleTick - _lastCoinTwinkleStartTick >= GHItemTwinkle.CoinStartSpacingTicks)
+            {
+                nearest = nearestCoin;
+                coinStart = true;
             }
 
             int admitted = -1;
@@ -292,6 +297,8 @@ namespace GnollHackX.Pages.Game
             {
                 admitted = nearest;
                 _lastItemTwinkleStartTick = twinkleTick;
+                if (coinStart)
+                    _lastCoinTwinkleStartTick = twinkleTick;
             }
 
             for (int i = 0; i < cnt; i++)
