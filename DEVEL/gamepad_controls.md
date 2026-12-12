@@ -116,7 +116,7 @@ Y for Rest, cancels that.
 | R1 | Modifier | **Right Quick** radial, on release | | |
 | L1 | Modifier | | **Left Quick** radial, on release | |
 | Menu | Open the game menu (Menu again closes it) | Abilities | -- | -- |
-| View | Inventory | -- | Equipment (all equipment in use) | -- |
+| View | Inventory | -- | Equipment (the equipment screen, as the Equipment button opens) | -- |
 | D-pad | Walk one step per press, repeating while held; two directions together walk diagonally | -- | **Zoom**: Up/Down zoom in and out, one step per press and then continuously while held, Left toggles the minimap, Right returns to normal zoom | -- |
 | Left stick | Walk (8-way); with **Aim and Confirm**, aim, and A moves | -- | Run in that direction; with Aim and Confirm, aim, and A runs | -- |
 | Right stick | Pan the map | | | |

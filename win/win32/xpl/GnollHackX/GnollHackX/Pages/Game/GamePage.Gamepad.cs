@@ -790,7 +790,7 @@ namespace GnollHackX.Pages.Game
                     else if (e.Kind == GHGamepadButtonEventKind.ShortPressed)
                     {
                         SignalGamepadBusyInput(ctx);
-                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(_gamepadViewWithRightModifier ? '*' : 'i'));
+                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(_gamepadViewWithRightModifier ? ']' : 'i'));
                     }
                     break;
                 case GHGamepadButton.Menu:
