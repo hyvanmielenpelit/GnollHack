@@ -1415,8 +1415,6 @@ namespace GnollHackX.Pages.Game
                 _menuEquipmentScrollOffset = 0;
                 InterlockedEquipmentMenuScrollOffset = _menuEquipmentScrollOffset;
             }
-            if (!keepMenuScroll)
-                EndMenuCountScrollKeeping(false);
             lock (_menuPositionLock)
             {
                 Array.Clear(_savedMenuScrollOffset, 0, _savedMenuScrollOffset.Length);
