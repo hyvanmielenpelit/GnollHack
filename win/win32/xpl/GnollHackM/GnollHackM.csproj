@@ -2097,6 +2097,22 @@
     <Warning Condition="'$(GnhAllowMissingNativeInputs)' == 'true' And '@(_GnhMissingNativeInput)' != ''" Code="%(_GnhMissingNativeInput.Code)" Text="%(_GnhMissingNativeInput.FullPath) is missing. %(_GnhMissingNativeInput.Remedy)" />
     <Error Condition="'$(GnhAllowMissingNativeInputs)' != 'true' And '@(_GnhMissingNativeInput)' != ''" Code="%(_GnhMissingNativeInput.Code)" Text="%(_GnhMissingNativeInput.FullPath) is missing. %(_GnhMissingNativeInput.Remedy) To build without it, pass -p:GnhAllowMissingNativeInputs=true." ContinueOnError="ErrorAndContinue" />
   </Target>
+  <!-- Android: warns about components that the merged manifest exports beyond GnhAndroidExportedComponents, since
+       other apps can start them. A library can add one through its manifest or an [Activity] attribute. -->
+  <Target Name="GnhCheckAndroidExportedComponents" AfterTargets="Build" Condition="$(TargetFramework.Contains('-android')) And '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <GnhAndroidExportedComponents Condition="'$(GnhAndroidExportedComponents)' == ''">crc6481ebf3e09068bf87.MainActivity;androidx.profileinstaller.ProfileInstallReceiver;com.google.android.play.core.assetpacks.AssetPackExtractionService</GnhAndroidExportedComponents>
+      <_GnhMergedAndroidManifest>$(IntermediateOutputPath)android\AndroidManifest.xml</_GnhMergedAndroidManifest>
+    </PropertyGroup>
+    <Warning Condition="!Exists('$(_GnhMergedAndroidManifest)')" Code="GNHMAN002" Text="$(_GnhMergedAndroidManifest) was not found, so its exported components were not checked." />
+    <XmlPeek Condition="Exists('$(_GnhMergedAndroidManifest)')" XmlInputPath="$(_GnhMergedAndroidManifest)" Namespaces="&lt;Namespace Prefix='android' Uri='http://schemas.android.com/apk/res/android' /&gt;" Query="/manifest/application/*[@android:exported='true']/@android:name">
+      <Output TaskParameter="Result" ItemName="_GnhExportedAndroidComponent" />
+    </XmlPeek>
+    <ItemGroup>
+      <_GnhExportedAndroidComponent Remove="$(GnhAndroidExportedComponents)" />
+    </ItemGroup>
+    <Warning Condition="'@(_GnhExportedAndroidComponent)' != ''" Code="GNHMAN001" Text="The merged Android manifest exports %(_GnhExportedAndroidComponent.Identity), which other apps can start. Remove it with tools:node=&quot;remove&quot; in Platforms\Android\AndroidManifest.xml, or add it to GnhAndroidExportedComponents in GnollHackM.csproj." />
+  </Target>
   <Import Project="GnhSentryNative.targets" />
 </Project>
                                                                                                                                                                                                                                                                      

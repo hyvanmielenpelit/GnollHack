@@ -1,21 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="${gnhPackage}">
-	<!-- package and android:label are AndroidManifestPlaceholders, set in GnollHackM.csproj -->
-	<!-- allowBackup stays on so game settings and progress are backed up. The backup
-	     rules exclude only the secure credential store; see the two files under
-	     Resources/xml for the reasoning. -->
-	<application android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" tools:targetApi="31" android:icon="@mipmap/appicon" android:supportsRtl="true" android:label="${gnhLabel}">
-		<!-- WORKAROUND(WA-SENTRY-0010): Sentry's Android ANR events omit the ApplicationExitInfo description -->
-		<meta-data android:name="io.sentry.anr.attach-thread-dumps" android:value="true" />
-	</application>
-	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-	<!-- BATTERY_STATS is never granted to store apps, but MAUI Essentials Battery throws unless it is
-	     declared. Without a battery level, GHApp skips the save on switching apps. -->
-	<uses-permission android:name="android.permission.BATTERY_STATS" />
-	<uses-permission android:name="android.permission.INTERNET" />
-	<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-	<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-	<uses-feature android:name="android.hardware.gamepad" android:required="false" />
+  <!-- package and android:label are AndroidManifestPlaceholders, set in GnollHackM.csproj -->
+  <!-- allowBackup stays on so game settings and progress are backed up. The backup
+       rules exclude only the secure credential store; see the two files under
+       Resources/xml for the reasoning. -->
+  <application android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules" tools:targetApi="31" android:icon="@mipmap/appicon" android:supportsRtl="true" android:label="${gnhLabel}">
+    <!-- WORKAROUND(WA-SENTRY-0010): Sentry's Android ANR events omit the ApplicationExitInfo description -->
+    <meta-data android:name="io.sentry.anr.attach-thread-dumps" android:value="true" />
+    <!-- WORKAROUND(WA-AZURE-0001): Azure.Core brings MSAL's exported sign-in activities into the app -->
+    <!-- MSAL is unused. The names are the .NET for Android compat names of its [Activity] types. -->
+    <activity android:name="microsoft.identity.client.BrowserTabActivity" tools:node="remove" />
+    <activity android:name="microsoft.identity.client.AuthenticationActivity" tools:node="remove" />
+    <activity android:name="microsoft.identity.client.platforms.android.embeddedwebview.AuthenticationAgentActivity" tools:node="remove" />
+  </application>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- BATTERY_STATS is never granted to store apps, but MAUI Essentials Battery throws unless it is
+       declared. Without a battery level, GHApp skips the save on switching apps. -->
+  <uses-permission android:name="android.permission.BATTERY_STATS" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 </manifest>
