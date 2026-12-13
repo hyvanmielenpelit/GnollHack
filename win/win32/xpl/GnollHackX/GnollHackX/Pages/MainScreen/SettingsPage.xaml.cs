@@ -3836,7 +3836,7 @@ namespace GnollHackX.Pages.MainScreen
         /* Black would only darken the Dark Mode marble behind the page, so the frame takes the message box color */
         private static Color GetTextFrameBackgroundColor(bool isDarkMode)
         {
-            return isDarkMode ? GHColors.MsgBoxDarkModeBkgColor : GHColors.SemiTransparentDarkenedFrameBackgroundColor;
+            return isDarkMode ? GHColors.MsgBoxDarkModeBkgColor : GHColors.MsgBoxLightModeBkgColorSemiTransparent;
         }
 
         private void TextEntry_Completed(object sender, EventArgs e)

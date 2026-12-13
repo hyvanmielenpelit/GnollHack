@@ -226,7 +226,7 @@
                 <Grid x:Name="MenuCountGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
                          BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" IsVisible="False">
                     <Grid x:Name="MenuCountWidthGrid" WidthRequest  ="360" HorizontalOptions="Center" VerticalOptions="Center">
-                        <Frame x:Name="MenuCountFrame" BackgroundColor="{x:Static gnh:GHColors.SemiTransparentDarkenedFrameBackgroundColor}" BorderColor="Black" CornerRadius="10" HorizontalOptions="Fill" VerticalOptions="Center">
+                        <Frame x:Name="MenuCountFrame" BackgroundColor="{x:Static gnh:GHColors.MsgBoxLightModeBkgColorSemiTransparent}" BorderColor="Black" CornerRadius="10" HorizontalOptions="Fill" VerticalOptions="Center">
                             <StackLayout Spacing="6" x:Name="MenuCountLayout" HorizontalOptions="Fill" VerticalOptions="Center">
                                 <Label x:Name="MenuCountCaption" Text="Select Count" FontFamily="Immortal" FontSize="20" HorizontalOptions="Center" TextColor="White" />
                                 <Picker x:Name="CountPicker"

@@ -16,10 +16,11 @@ namespace GnollHackX
         public static Color GeneralPageOverlayColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x66 / 255.0);
         public static Color DarkerPageOverlayColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0xAA / 255.0);
         public static Color ButtonGridBackgroundColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x66 / 255.0);
-        public static Color SemiTransparentDarkenedFrameBackgroundColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x66 / 255.0);
+        public static Color SemiTransparentDarkenedFrameBackgroundColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x66 / 255.0); 
         public static Color MsgBoxPageOverlayColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x66 / 255.0);
         public static Color MsgBoxDarkModeBkgColor = Color.FromRgba(0.17, 0.17, 0.17, 0.90);
-        public static Color MsgBoxLightModeBkgColor = Color.FromRgba(0.11, 0.11, 0.11, 0.85);
+        public static Color MsgBoxLightModeBkgColor = Color.FromRgba(0.18, 0.18, 0.18, 0.85);
+        public static Color MsgBoxLightModeBkgColorSemiTransparent = Color.FromRgba(0.22, 0.22, 0.22, 0.80);
         public static Color PickerDarkModeBkgColor = Color.FromRgba(1.0, 1.0, 1.0, (double)0x22 / 255.0);
         public static Color PickerLightModeBkgColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x22 / 255.0);
         public static Color PopupEntryBkgColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x40 / 255.0);
