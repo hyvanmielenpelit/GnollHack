@@ -229,6 +229,7 @@ namespace GnollHackM
                 return;
             }
             _keyBridge = bridge;
+            GHGamepadKeyMap.BridgeActive = true;
             WriteLog("GAMEPAD keys bridge on (GNOLLHACK_GAMEPAD_KEYS=" + setting + "): L4 "
                 + GHGamepadKeyMap.Primary[0].KeyName + ", L5 " + GHGamepadKeyMap.Primary[1].KeyName
                 + ", R4 " + GHGamepadKeyMap.Primary[2].KeyName + ", R5 " + GHGamepadKeyMap.Primary[3].KeyName);
@@ -237,6 +238,7 @@ namespace GnollHackM
         private static void StopBackends()
         {
             _keyBridge = null;
+            GHGamepadKeyMap.BridgeActive = false;
             try
             {
                 GHGamepadService.StopAllBackends();

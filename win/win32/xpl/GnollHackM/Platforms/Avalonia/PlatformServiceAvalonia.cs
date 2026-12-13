@@ -160,7 +160,11 @@ namespace GnollHackM
 
         public void InitializePlatform()
         {
-
+#if MACOS
+            GHKeyboardLayout.Reader = new GHMacKeyboardLayoutReader();
+#elif WINDOWS_AVALONIA
+            GHKeyboardLayout.Reader = new GHWindowsKeyboardLayout();
+#endif
         }
 
         public void EnsureWindowFocus()

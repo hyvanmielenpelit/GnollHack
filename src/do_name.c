@@ -872,7 +872,9 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
             auto_describe(cx, cy);
         }
 
+        iflags.in_getpos = TRUE;
         c = converted_nh_poskey(&tx, &ty, &sidx);
+        iflags.in_getpos = FALSE;
 
 
         if (hilite_state) 

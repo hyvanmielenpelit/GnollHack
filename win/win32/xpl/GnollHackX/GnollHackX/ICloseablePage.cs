@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Text;
 
 #if GNH_MAUI
+using GnollHackX;
+
 namespace GnollHackM
 #else
 using System.Threading.Tasks;
@@ -33,5 +35,11 @@ namespace GnollHackX
     public interface ISpecialKeyPressHandlingPage
     {
         bool HandleSpecialKeyPress(GHSpecialKey key, bool isCtrl, bool isMeta, bool isShift);
+    }
+    /* A page that sees every physical key press and release, modifiers included, before the key is
+       routed as a character or special key; returns true when it consumed the key */
+    public interface IPhysicalKeyListeningPage
+    {
+        bool HandlePhysicalKey(GHPhysicalKey key, bool isDown, string text);
     }
 }

@@ -128,6 +128,13 @@ public class MainActivity : MauiAppCompatActivity
             return true;
     }
 
+    public override bool OnKeyUp([GeneratedEnum] Keycode keyCode, KeyEvent e)
+    {
+        if (PlatformService.HandleOnKeyUp(keyCode, e))
+            return true;
+        return base.OnKeyUp(keyCode, e);
+    }
+
     public override bool DispatchKeyEvent(KeyEvent e)
     {
         if (GHAndroidGamepad.DispatchKeyEvent(e))

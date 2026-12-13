@@ -999,6 +999,27 @@ LibGetCommandFunctionPointer(int cmd)
     return (void*)Cmd.commands[cmd]->ef_funct;
 }
 
+/* constant data; callable from any thread, also with no game running */
+DLLEXPORT int
+LibGetKeyBindingCatalog(char *buf, int bufsize)
+{
+    return (int)get_key_binding_catalog(buf, bufsize > 0 ? (size_t)bufsize : 0);
+}
+
+/* game thread only */
+DLLEXPORT const char *
+LibGetBoundCommandName(int key)
+{
+    return get_bound_command_name(key);
+}
+
+/* game thread only */
+DLLEXPORT int
+LibGetKeyInputState(unsigned char *buf, int bufsize)
+{
+    return get_key_input_state(buf, bufsize);
+}
+
 DLLEXPORT void
 LibUpdateGameMusic(void)
 {

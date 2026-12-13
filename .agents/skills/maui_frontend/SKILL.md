@@ -37,7 +37,7 @@ GnollHack's graphical client is a .NET MAUI application targeting Android, iOS, 
 
   > [!IMPORTANT]
   > **Four files are exempt.** The conversion is declared per file in
-  > `makedefsdroid.vcxproj`, and it is applied in 28 of the 32 blocks. These four
+  > `makedefsdroid.vcxproj`, and it is applied in 29 of the 33 blocks. These four
   > do **not** get it:
   >
   > - `Controls/CustomImageButton.xaml`
@@ -54,7 +54,7 @@ GnollHack's graphical client is a .NET MAUI application targeting Android, iOS, 
 
 - **`HorizontalOptions  =` is the same kind of trap**: in files whose block includes it, `HorizontalOptions  ="Center"` (two spaces) is rewritten to `HorizontalOptions="Fill"` for MAUI. Use the plain one-space form unless you specifically want that MAUI-side override.
 
-- **`CornerRadius ="0"` (a space before `=`) gives a `Border` with no stroke**: a `<Frame>` written with it becomes a MAUI `<Border>` with `StrokeThickness="0" StrokeShape="Rectangle"`, while the plain `CornerRadius="0"` gives `StrokeThickness="1"`. Use it for a full-screen overlay that must not show a 1-pixel edge, such as `FadeFrame` and `FadeFrameAtStart` on `GamePage.xaml`. Only the 15 blocks that convert `<Frame>` → `<Border>` include this rule; in any other file the spaced form passes through unchanged.
+- **`CornerRadius ="0"` (a space before `=`) gives a `Border` with no stroke**: a `<Frame>` written with it becomes a MAUI `<Border>` with `StrokeThickness="0" StrokeShape="Rectangle"`, while the plain `CornerRadius="0"` gives `StrokeThickness="1"`. Use it for a full-screen overlay that must not show a 1-pixel edge, such as `FadeFrame` and `FadeFrameAtStart` on `GamePage.xaml`. Only the 16 blocks that convert `<Frame>` → `<Border>` include this rule; in any other file the spaced form passes through unchanged.
 
 ## XAML Pipeline: GnollHackX → makedefsdroid → GnollHackM
 
@@ -62,7 +62,7 @@ GnollHack's graphical client is a .NET MAUI application targeting Android, iOS, 
 > 
 > *Note: Although auto-generated, these `.xaml` files are currently checked into the repository for ease of use. This is expected behavior for the time being.*
 
-**Scope**: 32 files are generated — 7 controls and 25 pages. The app-level XAML
+**Scope**: 33 files are generated — 7 controls and 26 pages. The app-level XAML
 in `GnollHackM` is **not** generated, has no GnollHackX source, and is edited
 directly in `GnollHackM`:
 
@@ -122,7 +122,7 @@ This runs the `InitialBuild` target which transforms all GnollHackX XAML files i
 
 > [!CAUTION]
 > `InitialBuild` contains **one `<PropertyGroup>` + `<WriteLinesToFile>` block per
-> XAML file** — 32 of them — each naming its own input, output, and replacement
+> XAML file** — 33 of them — each naming its own input, output, and replacement
 > chain. There is no wildcard and no shared rule set.
 
 Two consequences:

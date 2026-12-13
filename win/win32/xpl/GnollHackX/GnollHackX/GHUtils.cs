@@ -70,6 +70,9 @@ namespace GnollHackX
         {
             if (command < 0)
                 return GHApp.IsiOS ? " " : "";
+            string frontendText;
+            if (TryConstructFrontendShortcutText(command, out frontendText))
+                return frontendText;
             int btnAsciiCode = UnMetaCtrl(command);
             if (!(btnAsciiCode >= 32 && btnAsciiCode <= 123))
                 return GHApp.IsiOS ? " " : "";
@@ -82,12 +85,47 @@ namespace GnollHackX
             int command = btn.MappedBtnCommand;
             if (command < 0)
                 return GHApp.IsiOS ? " " : "";
+            string frontendText;
+            if (TryConstructFrontendShortcutText(command != 0 ? command : btn.MappedGHCommand, out frontendText))
+                return frontendText;
             if (command == 0)
                 return ConstructShortcutText(btn.MappedBtnLetter, btn.MappedBtnCtrl, btn.MappedBtnMeta);
             int btnAsciiCode = UnMetaCtrl(command);
             if (!(btnAsciiCode >= 32 && btnAsciiCode <= 123))
                 return GHApp.IsiOS ? " " : "";
             return ConstructShortcutText((char)btnAsciiCode, IsCtrl(command), IsMeta(command));
+        }
+
+        /* The label of a mapped byte whose own key does not reach its command while playing: an internal key, a key
+           that a keymap.gnh entry takes while playing, or a byte no key types. It is the key of the first keymap.gnh
+           entry that names the byte's command in the running game ("Alt+W", "F5"), or empty when none does; a byte no
+           key types and no entry names keeps its usual label. False when the byte's own key text applies. */
+        private static bool TryConstructFrontendShortcutText(int command, out string text)
+        {
+            text = null;
+            if (command <= 0 || command > 255 || !GHApp.KeyBindingsEngineSupport)
+                return false;
+            GHLiveCommandTable table = GHApp.LiveCommandTable;
+            if (table == null)
+                return false;
+
+            GHKeyMapResolver map = GHKeyMapResolver.Current;
+            bool typable = GHKeyIdentity.FromClassicByte(command).IsClassic;
+            bool isInternal = !typable && GHInternalKeys.IsCandidate(command);
+            bool hidden = GHKeyBindingResolver.IsClassicByteHiddenInPlay(map, command);
+            if (typable && !hidden)
+                return false;
+
+            GHKeyIdentity key = GHKeyBindingResolver.FirstFrontendKeyForCommand(map, table.GetCommandName(command));
+            if (key.IsEmpty)
+            {
+                if (!isInternal && !hidden)
+                    return false;
+                text = GHApp.IsiOS ? " " : "";
+                return true;
+            }
+            text = GHKeyBindingCommandText.KeyDisplayText(key, GHApp.IsMacOS);
+            return true;
         }
 
         public static bool isok(int x, int y)

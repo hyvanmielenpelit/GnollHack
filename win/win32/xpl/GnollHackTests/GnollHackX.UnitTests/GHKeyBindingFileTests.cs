@@ -1,0 +1,314 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Xunit;
+
+namespace GnollHackX.UnitTests
+{
+    /* Covers the options-file reader (as parse_conf_file() and parsebindings() read BINDINGS and number_pad), the
+       keybindings.gnh and keymap.gnh formats and the commenting out of moved options-file lines */
+    public class GHKeyBindingFileTests
+    {
+        private const string Header = "# Written by the Key Bindings screen. Edit with care; the screen rewrites this file.";
+
+        private static GHKeyBindingCatalog Catalog
+        {
+            get { return KeyBindingTestData.Catalog; }
+        }
+
+        private static readonly string OptionsText =
+            "# comment\r\n" +                          /* 1 */
+            "OPTIONS=number_pad:3,number_pad:4\r\n" +  /* 2 */
+            "BINDINGS=k:search,044:kick\r\n" +         /* 3 */
+            "BIND=G:fight\r\n" +                       /* 4 */
+            "bindings = x:menu_next_page\r\n" +        /* 5 */
+            "BINDINGS=Q:\\\r\n" +                      /* 6 */
+            "quaff\r\n" +                              /* 7 */
+            "BINDINGS=M-a:nothing,^d:nothing\r\n" +    /* 8 */
+            "BINDING=w:unknowncmd\r\n" +               /* 9 */
+            "CHOOSE=one,two\r\n" +                     /* 10 */
+            "[one]\r\n" +                              /* 11 */
+            "BINDINGS=z:kick\r\n" +                    /* 12 */
+            "OPTIONS=number_pad:0\r\n" +               /* 13 */
+            "[]\r\n" +                                 /* 14 */
+            "OPTIONS=color,!number_pad\r\n";           /* 15 */
+
+        [Fact]
+        public void OptionsFile_ItemsInEngineOrder()
+        {
+            GHOptionsFileBindings o = GHKeyBindingFile.ParseOptionsFileBindings(OptionsText, Catalog);
+            Assert.Equal(6, o.Items.Count);
+
+            Assert.Equal(',', o.Items[0].Key);
+            Assert.Equal("kick", o.Items[0].Target);
+            Assert.Equal(3, o.Items[0].LineNumber);
+            Assert.Equal('k', o.Items[1].Key);
+            Assert.Equal("search", o.Items[1].Target);
+            Assert.True(o.Items[0].Sequence < o.Items[1].Sequence);
+
+            Assert.Equal('G', o.Items[2].Key);
+            Assert.Equal(GHBindingTargetKind.SpecialKey, o.Items[2].Kind);
+            Assert.Equal(4, o.Items[2].LineNumber);
+
+            Assert.Equal('Q', o.Items[3].Key);
+            Assert.Equal("quaff", o.Items[3].Target);
+            Assert.Equal(6, o.Items[3].LineNumber);
+            Assert.Equal(7, o.Items[3].LastLineNumber);
+
+            Assert.Equal(KeyBindingTestData.C('d'), o.Items[4].Key);
+            Assert.Equal(GHBindingTargetKind.Nothing, o.Items[4].Kind);
+            Assert.Equal(KeyBindingTestData.M('a'), o.Items[5].Key);
+        }
+
+        [Fact]
+        public void OptionsFile_KeptItems()
+        {
+            GHOptionsFileBindings o = GHKeyBindingFile.ParseOptionsFileBindings(OptionsText, Catalog);
+            Assert.Equal(3, o.Kept.Count);
+            Assert.Equal(5, o.Kept[0].LineNumber);
+            Assert.Equal("a menu command", o.Kept[0].Reason);
+            Assert.Equal(9, o.Kept[1].LineNumber);
+            Assert.Equal(12, o.Kept[2].LineNumber);
+            Assert.Equal("inside a CHOOSE section", o.Kept[2].Reason);
+        }
+
+        [Fact]
+        public void OptionsFile_NumberPadAndMigratableLines()
+        {
+            GHOptionsFileBindings o = GHKeyBindingFile.ParseOptionsFileBindings(OptionsText, Catalog);
+            Assert.Equal(3, o.NumberPadSettings.Count);
+            Assert.Equal(4, o.NumberPadSettings[0].Value);
+            Assert.Equal(3, o.NumberPadSettings[1].Value);
+            Assert.Equal(0, o.NumberPadSettings[2].Value);
+            Assert.True(o.HasNumberPad);
+            Assert.Equal(0, o.NumberPad);
+            Assert.Equal(15, o.NumberPadLine);
+            Assert.Equal(new int[] { 3, 4, 6, 7, 8 }, new List<int>(o.MigratableLineNumbers).ToArray());
+
+            GHOptionsFileBindings rest = o.WithoutItemsOnLines(new HashSet<int>(o.MigratableLineNumbers));
+            Assert.Empty(rest.Items);
+            Assert.Equal(3, rest.Kept.Count);
+            Assert.True(rest.HasNumberPad);
+        }
+
+        [Fact]
+        public void OptionsFile_AppliesNumberPadAndBindingsInOrder()
+        {
+            GHOptionsFileBindings o = GHKeyBindingFile.ParseOptionsFileBindings("BINDINGS=Y:kick\nOPTIONS=number_pad:-1\n", Catalog);
+            GHEngineKeyTable t = Catalog.CreateDefaultTable(GHMovementSchemes.NumberPad);
+            o.ApplyTo(t);
+            Assert.Equal("kick", t.GetCommand('Z'));  /* swap_yz moved the binding made before it */
+            Assert.Equal("cast", t.GetCommand('Y'));
+            Assert.True(t.Scheme.SwapYz);
+
+            GHOptionsFileBindings o2 = GHKeyBindingFile.ParseOptionsFileBindings("OPTIONS=number_pad:-1\nBINDINGS=Y:kick\n", Catalog);
+            GHEngineKeyTable t2 = Catalog.CreateDefaultTable(GHMovementSchemes.NumberPad);
+            o2.ApplyTo(t2);
+            Assert.Equal("kick", t2.GetCommand('Y'));
+            Assert.Equal(GHKeyBindingSource.OptionsFile, t2.GetOrigin('Y').Source);
+            Assert.Equal(2, t2.GetOrigin('Y').Line);
+        }
+
+        [Theory]
+        [InlineData("number_pad", true, 1)]
+        [InlineData("number_pad:2", true, 2)]
+        [InlineData("NUMBER_PAD:1", true, 1)]
+        [InlineData("number_pad=4", true, 4)]
+        [InlineData("number_pad:-2", true, -2)]
+        [InlineData("number_pad:0", true, 0)]
+        [InlineData("!number_pad", true, 0)]
+        [InlineData("nonumber_pad", true, 0)]
+        [InlineData(" number_pad : 2", true, 2)]
+        [InlineData("number_pad:5", false, 0)]
+        [InlineData("number_pad:x", false, 0)]
+        [InlineData("number_pad: 0", false, 0)]
+        [InlineData("!number_pad:2", false, 0)]
+        [InlineData("number_pa", false, 0)]
+        [InlineData("color", false, 0)]
+        public void NumberPadOption_Forms(string option, bool ok, int value)
+        {
+            int v;
+            Assert.Equal(ok, GHKeyBindingFile.TryParseNumberPadOption(option, out v));
+            if (ok)
+                Assert.Equal(value, v);
+        }
+
+        [Fact]
+        public void KeyBindings_WriterOutputIsExact()
+        {
+            GHEngineBindings e = new GHEngineBindings();
+            e.SetCommand(',', "kick", false);
+            e.SetCommand('s', "nothing", false);
+            e.SetCommand(0x9F, "terrain", true);
+            e.SetCommand(KeyBindingTestData.M('!'), "pray", false);
+            e.SetCommand(' ', "search", false);
+            e.SetCommand(KeyBindingTestData.M(','), "open", false);
+            e.SetCommand(KeyBindingTestData.M(':'), "close", false);
+            e.SetCommand(KeyBindingTestData.M(' '), "eat", false);
+            e.SetSpecialKey("run", 'R');
+            e.SetSpecialKey("getpos.door.next", ':');
+
+            string expected = Header + "\r\n" +
+                "BINDINGS=032:search\r\n" +
+                "BINDINGS=044:kick\r\n" +
+                "BINDINGS=s:nothing\r\n" +
+                "BINDINGS=159:terrain\r\n" +
+                "BINDINGS=160:eat\r\n" +
+                "BINDINGS=M-!:pray\r\n" +
+                "BINDINGS=172:open\r\n" +
+                "BINDINGS=186:close\r\n" +
+                "BINDINGS=058:getpos.door.next\r\n" +
+                "BINDINGS=R:run\r\n";
+            Assert.Equal(expected, GHKeyBindingFile.FormatKeyBindingsText(e, "\r\n"));
+            Assert.Equal(expected.Replace("\r\n", "\n"), GHKeyBindingFile.FormatKeyBindingsText(e, "\n"));
+        }
+
+        [Fact]
+        public void KeyBindings_RoundTrip()
+        {
+            GHEngineBindings e = new GHEngineBindings();
+            e.SetCommand(',', "kick", false);
+            e.SetCommand('s', "nothing", false);
+            e.SetCommand(0x9F, "terrain", true);
+            e.SetCommand(KeyBindingTestData.M('!'), "pray", false);
+            e.SetSpecialKey("run", 'R');
+
+            GHKeyBindingsFileReadResult r = GHKeyBindingFile.ParseKeyBindingsText(GHKeyBindingFile.FormatKeyBindingsText(e, "\r\n"), Catalog);
+            Assert.False(r.NeedsRewrite);
+            Assert.Empty(r.Diagnostics);
+            Assert.True(e.ContentEquals(r.Bindings));
+            Assert.True(r.Bindings.IsInternal(0x9F));
+            Assert.False(r.Bindings.IsInternal(KeyBindingTestData.M('!')));
+            Assert.Equal(0x9F, r.Bindings.InternalKeyOf("terrain"));
+        }
+
+        [Fact]
+        public void KeyBindings_DropsUnknownLines_AndMovesStaleInternalKeys()
+        {
+            string text = Header + "\n" +
+                "BINDINGS=s:kick\n" +
+                "BINDINGS=167:search\n" +
+                "BINDINGS=k:frobnicate\n" +
+                "BINDINGS=x:menu_next_page\n" +
+                "OPTIONS=color\n";
+            GHKeyBindingsFileReadResult r = GHKeyBindingFile.ParseKeyBindingsText(text, Catalog);
+            Assert.True(r.NeedsRewrite);
+            Assert.Equal(new string[] { "search" }, r.MovedInternalCommands.ToArray());
+            Assert.Equal(4, r.Diagnostics.Count);
+            string t;
+            Assert.True(r.Bindings.TryGetCommand('s', out t));
+            Assert.Equal("kick", t);
+            Assert.Equal(1, r.Bindings.CommandCount);
+            Assert.Equal(0, r.Bindings.SpecialKeyCount);
+        }
+
+        private static List<GHKeyMapEntry> SampleKeymap()
+        {
+            List<GHKeyMapEntry> list = new List<GHKeyMapEntry>();
+            list.Add(new GHKeyMapEntry(KeyBindingTestData.F(6), GHKeyTarget.NothingTarget));
+            list.Add(new GHKeyMapEntry(KeyBindingTestData.Key('w'), GHKeyTarget.FromMove(GHMoveDir.N, GHMoveMode.Step)));
+            list.Add(new GHKeyMapEntry(KeyBindingTestData.F(10), GHKeyTarget.FromGui(GHGuiAction.GameMenu)));
+            list.Add(new GHKeyMapEntry(KeyBindingTestData.Ctrl('1'), GHKeyTarget.FromKey(KeyBindingTestData.M('!'))));
+            list.Add(new GHKeyMapEntry(KeyBindingTestData.Key('x'), KeyBindingTestData.Name("getdir.self")));
+            list.Add(new GHKeyMapEntry(KeyBindingTestData.Key('i'), KeyBindingTestData.Name("getpos.all.next")));
+            list.Add(new GHKeyMapEntry(GHKeyIdentity.FromCharacter(0xE4, false, false, false, GHPhysicalKey.None), KeyBindingTestData.Name("kick")));
+            list.Add(new GHKeyMapEntry(KeyBindingTestData.F(5, GHKeyModifiers.Shift), KeyBindingTestData.Name("run")));
+            list.Add(new GHKeyMapEntry(KeyBindingTestData.F(5), KeyBindingTestData.Name("search")));
+            return list;
+        }
+
+        [Fact]
+        public void Keymap_WriterOutputIsExact()
+        {
+            string expected = Header + "\n" +
+                "KEYMAP=<f5>:search\n" +
+                "KEYMAP=S-<f5>:run\n" +
+                "KEYMAP=\u00E4:kick\n" +
+                "KEYMAP=i:getpos.all.next\n" +
+                "KEYMAP=x:getdir.self\n" +
+                "KEYMAP=w:move.n\n" +
+                "KEYMAP=C-1:key:M-!\n" +
+                "KEYMAP=<f10>:gui.gamemenu\n" +
+                "KEYMAP=<f6>:nothing\n";
+            Assert.Equal(expected, GHKeyBindingFile.FormatKeymapText(SampleKeymap(), "\n"));
+        }
+
+        [Fact]
+        public void Keymap_RoundTrip_AndDropsBadLines()
+        {
+            string text = GHKeyBindingFile.FormatKeymapText(SampleKeymap(), "\r\n")
+                + "KEYMAP=<f99>:kick\r\n"
+                + "KEYMAP=w\r\n"
+                + "FOO=bar\r\n"
+                + "KEYMAP=w:move.q\r\n";
+            GHKeymapFileReadResult r = GHKeyBindingFile.ParseKeymapText(text);
+            Assert.True(r.NeedsRewrite);
+            Assert.Equal(4, r.Diagnostics.Count);
+            Assert.Equal(9, r.Entries.Count);
+            string again = GHKeyBindingFile.FormatKeymapText(r.Entries, "\r\n");
+            Assert.Equal(GHKeyBindingFile.FormatKeymapText(SampleKeymap(), "\r\n"), again);
+        }
+
+        [Fact]
+        public void CommentOutLines_KeepsEveryOtherByte()
+        {
+            string text = "A=1\r\nBINDINGS=k:search\r\nB=2\nBINDINGS=x:kick";
+            string result = GHKeyBindingFile.CommentOutLines(text, new HashSet<int> { 2, 4 }, "moved on 2026-12-13");
+            Assert.Equal("A=1\r\n#BINDINGS=k:search  # moved on 2026-12-13\r\nB=2\n#BINDINGS=x:kick  # moved on 2026-12-13", result);
+
+            byte[] bytes = { 0x41, 0xFF, (byte)'\n', (byte)'B', (byte)'\r', (byte)'\n', (byte)'C' };
+            byte[] changed = GHKeyBindingFile.CommentOutLines(bytes, new HashSet<int> { 2 }, null);
+            Assert.Equal(new byte[] { 0x41, 0xFF, (byte)'\n', (byte)'#', (byte)'B', (byte)'\r', (byte)'\n', (byte)'C' }, changed);
+        }
+
+        [Fact]
+        public void CommentOutOptionsBindings_WritesABackupFirst()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string path = Path.Combine(dir, GHKeyBindingFile.OptionsFileName);
+                byte[] original = Encoding.UTF8.GetBytes("OPTIONS=color\r\nBINDINGS=k:search\r\n");
+                File.WriteAllBytes(path, original);
+                GHKeyBindingFile.CommentOutOptionsBindings(path, new int[] { 2 }, "note");
+                Assert.Equal(original, File.ReadAllBytes(path + GHKeyBindingFile.BackupSuffix));
+                Assert.Equal("OPTIONS=color\r\n#BINDINGS=k:search  # note\r\n", File.ReadAllText(path));
+                Assert.Equal(2, Directory.GetFiles(dir).Length);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void Writers_CreateNoFileForAnEmptyModel()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
+                string km = Path.Combine(dir, GHKeyBindingFile.KeymapFileName);
+                Assert.False(GHKeyBindingFile.WriteKeyBindingsFile(kb, new GHEngineBindings(), "\r\n"));
+                Assert.False(GHKeyBindingFile.WriteKeymapFile(km, new List<GHKeyMapEntry>(), "\r\n"));
+                Assert.False(File.Exists(kb));
+                Assert.False(File.Exists(km));
+
+                GHEngineBindings e = new GHEngineBindings();
+                e.SetCommand('K', "kick", false);
+                Assert.True(GHKeyBindingFile.WriteKeyBindingsFile(kb, e, "\r\n"));
+                byte[] bytes = File.ReadAllBytes(kb);
+                Assert.NotEqual(0xEF, bytes[0]);
+                Assert.Equal(Header + "\r\nBINDINGS=K:kick\r\n", Encoding.UTF8.GetString(bytes));
+                Assert.True(GHKeyBindingFile.ReadKeyBindingsFile(kb, Catalog).Bindings.ContentEquals(e));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+    }
+}

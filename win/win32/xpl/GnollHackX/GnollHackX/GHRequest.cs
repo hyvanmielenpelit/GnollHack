@@ -125,6 +125,7 @@ namespace GnollHackX
         SetSpellHotbarAutoAddInitial,
         PrintTransientMessage,
         DrainPendingAmbientDeletes,
+        KeyboardKey,    /* response only: a key press by its identity, resolved when the game thread reads it */
     }
 
     public struct AddContextMenuData

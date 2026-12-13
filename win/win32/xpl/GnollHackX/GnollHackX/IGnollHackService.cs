@@ -98,5 +98,14 @@ namespace GnollHackX
         void TerminateGnollHack(exit_hack_types used_exit_hack_code);
         IntPtr GetCommandFunctionPointer(int cmd);
         void UpdateGameMusic();
+
+        /* Key bindings; false when the native library lacks the key binding exports */
+        bool KeyBindingsEngineSupport { get; }
+        /* Any thread; null when unsupported */
+        string GetKeyBindingCatalog();
+        /* Game thread only; null for no command or when unsupported */
+        string GetBoundCommandName(int key);
+        /* Game thread only; true when buf, at least 24 bytes long, received the key input state */
+        bool GetKeyInputState(byte[] buf);
     }
 }

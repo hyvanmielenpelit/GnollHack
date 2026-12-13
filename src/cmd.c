@@ -6708,6 +6708,9 @@ show_conduct(int final)
 }
 
 /* ordered by command name */
+/* The M(n) keys below are sent by on-screen buttons. The Key Bindings screen gives a command that has lost
+   all its keys a free byte among M(31), M(16) and Alt with space or punctuation (GHInternalKeys.cs), and
+   moves it when a default key takes that byte. */
 struct ext_func_tab extcmdlist[] = {
     { '#', "#", "perform an extended command", doextcmd, IFBURIED | GENERALCMD },
     { M('?'), "?", "list all extended commands", doextlist, IFBURIED | GENERALCMD },
@@ -7086,56 +7089,51 @@ bind_key(uchar key, const char *command)
     return FALSE;
 }
 
-/* initialize all keyboard commands */
-void
-commands_init(void)
-{
-    struct ext_func_tab *extcmd;
-
-    for (extcmd = extcmdlist; extcmd->ef_txt; extcmd++)
-        if (extcmd->key)
-            Cmd.commands[extcmd->key] = extcmd;
-
-    //(void) bind_key(C('l'), "redraw"); /* if number_pad is set */
+/* default keys bound by commands_init() in addition to each extcmdlist entry's own key, applied in this order */
+static const struct default_key_binding {
+    char key;
+    const char *name;
+} default_extra_bindings[] = {
+    //{ C('l'), "redraw" }, /* if number_pad is set */
     /*       'b', 'B' : go sw */
     /*       'F' : fight (one time) */
     /*       'g', 'G' : multiple go */
     /*       'h', 'H' : go west */
-    (void) bind_key('h',    "help"); /* if number_pad is set */
-    (void) bind_key('j',    "jump"); /* if number_pad is on */
+    { 'h',    "help" }, /* if number_pad is set */
+    { 'j',    "jump" }, /* if number_pad is on */
     /*       'j', 'J', 'k', 'K', 'l', 'L', 'm', 'M', 'n', 'N' move commands */
-    (void) bind_key('k',    "kick"); /* if number_pad is on */
-    (void) bind_key('l',    "loot"); /* if number_pad is on */
-    (void) bind_key(C('n'), "annotate"); /* if number_pad is on */
-    (void) bind_key(M('N'), "name");
-    (void) bind_key('u',    "untrap"); /* if number_pad is on */
-    (void) bind_key(M('y'), "yell"); /* if number_pad is on */
-    
+    { 'k',    "kick" }, /* if number_pad is on */
+    { 'l',    "loot" }, /* if number_pad is on */
+    { C('n'), "annotate" }, /* if number_pad is on */
+    { M('N'), "name" },
+    { 'u',    "untrap" }, /* if number_pad is on */
+    { M('y'), "yell" }, /* if number_pad is on */
+
 //#ifdef USE_TILES
-//    (void) bind_key(C('0'), "zoommini");
-//    (void) bind_key(C('1'), "zoomnormal");
-//    (void) bind_key(C('.'), "zoomnormal");
-//    (void) bind_key(C('+'), "zoomin");
-//    (void) bind_key(C('-'), "zoomout");
+//    { C('0'), "zoommini" },
+//    { C('1'), "zoomnormal" },
+//    { C('.'), "zoomnormal" },
+//    { C('+'), "zoomin" },
+//    { C('-'), "zoomout" },
 //#endif
 
     /* alt keys: */
-    (void) bind_key(M('O'), "overview");
-    (void) bind_key(M('1'), "handedness");
-    (void) bind_key(M('2'), "twoweapon");
+    { M('O'), "overview" },
+    { M('1'), "handedness" },
+    { M('2'), "twoweapon" },
 #ifdef USE_TILES
-    (void) bind_key(M('3'), "bars");
-    (void) bind_key(M('4'), "targeting");
-    (void) bind_key(M('*'), "targeting");
+    { M('3'), "bars" },
+    { M('4'), "targeting" },
+    { M('*'), "targeting" },
 #endif
     /* M('A') is annotate */
-    (void)bind_key(M('B'), "break"); /* backup for C('b') */
-    (void)bind_key(M('C'), "lootin"); /* backup for 'Y' */
-    (void)bind_key(M('D'), "lootout"); /* backup for 'y' */
+    { M('B'), "break" }, /* backup for C('b') */
+    { M('C'), "lootin" }, /* backup for 'Y' */
+    { M('D'), "lootout" }, /* backup for 'y' */
     /* M('E') is engrave quick */
-    (void)bind_key(M('F'), "itemsin"); /* backup for 'B' */
-    (void)bind_key(M('G'), "itemsout"); /* backup for 'b' */
-    (void)bind_key(M('I'), "light"); /* backup for C('l') */
+    { M('F'), "itemsin" }, /* backup for 'B' */
+    { M('G'), "itemsout" }, /* backup for 'b' */
+    { M('I'), "light" }, /* backup for C('l') */
     /* M('M') is monster ability */
     /* M('N') is name */
     /* M('O') is overview */
@@ -7147,6 +7145,23 @@ commands_init(void)
     /* M('Y') is toggle buff timers */
     /* M('Z') is effects */
     /* M('<') is last item */
+};
+
+/* initialize all keyboard commands */
+void
+commands_init(void)
+{
+    struct ext_func_tab *extcmd;
+    int i;
+
+    for (extcmd = extcmdlist; extcmd->ef_txt; extcmd++)
+        if (extcmd->key)
+            Cmd.commands[extcmd->key] = extcmd;
+
+    for (i = 0; i < SIZE(default_extra_bindings); i++)
+    {
+        (void) bind_key((uchar) default_extra_bindings[i].key, default_extra_bindings[i].name);
+    }
 
     update_bindings_list();
 }
@@ -7868,6 +7883,144 @@ bind_specialkey(char key, const char *command)
         return TRUE;
     }
     return FALSE;
+}
+
+/* appends txt to the catalog buffer; counts every byte, writes only those that fit before the terminator,
+   and writes a tab or newline as a space when is_field is set */
+static void
+append_catalog_text(char *buf, size_t bufsize, size_t *len, const char *txt, boolean is_field)
+{
+    const char *p;
+    char ch;
+
+    if (!txt)
+        return;
+
+    for (p = txt; *p; p++)
+    {
+        ch = *p;
+        if (is_field && (ch == '\t' || ch == '\n' || ch == '\r'))
+            ch = ' ';
+        if (buf && *len + 1 < bufsize)
+            buf[*len] = ch;
+        (*len)++;
+    }
+}
+
+/* writes the default key binding catalog as UTF-8 text, one tab-separated record per line:
+     V <format version>
+     C <command name> <flags hex> <default key decimal, 0 for none> <description>   (every extcmdlist entry)
+     E <key decimal> <command name>                                                 (default_extra_bindings)
+     S <name, empty if unnamed> <NHKF value> <default key decimal>                  (every spkeys_binds entry)
+   never writes past bufsize; returns the size needed including the terminator */
+size_t
+get_key_binding_catalog(char *buf, size_t bufsize)
+{
+    size_t len = 0;
+    char numbuf[BUFSZ];
+    const struct ext_func_tab *extcmd;
+    int i;
+
+    append_catalog_text(buf, bufsize, &len, "V\t1\n", FALSE);
+
+    for (extcmd = extcmdlist; extcmd->ef_txt; extcmd++)
+    {
+        append_catalog_text(buf, bufsize, &len, "C\t", FALSE);
+        append_catalog_text(buf, bufsize, &len, extcmd->ef_txt, TRUE);
+        Sprintf(numbuf, "\t%llx\t%u\t", (unsigned long long) extcmd->flags, (unsigned) extcmd->key);
+        append_catalog_text(buf, bufsize, &len, numbuf, FALSE);
+        append_catalog_text(buf, bufsize, &len, extcmd->ef_desc, TRUE);
+        append_catalog_text(buf, bufsize, &len, "\n", FALSE);
+    }
+
+    for (i = 0; i < SIZE(default_extra_bindings); i++)
+    {
+        Sprintf(numbuf, "E\t%u\t", (unsigned) (uchar) default_extra_bindings[i].key);
+        append_catalog_text(buf, bufsize, &len, numbuf, FALSE);
+        append_catalog_text(buf, bufsize, &len, default_extra_bindings[i].name, TRUE);
+        append_catalog_text(buf, bufsize, &len, "\n", FALSE);
+    }
+
+    for (i = 0; i < SIZE(spkeys_binds); i++)
+    {
+        append_catalog_text(buf, bufsize, &len, "S\t", FALSE);
+        append_catalog_text(buf, bufsize, &len, spkeys_binds[i].name, TRUE);
+        Sprintf(numbuf, "\t%d\t%u\n", spkeys_binds[i].nhkf, (unsigned) (uchar) spkeys_binds[i].key);
+        append_catalog_text(buf, bufsize, &len, numbuf, FALSE);
+    }
+
+    if (buf && bufsize > 0)
+        buf[len < bufsize ? len : bufsize - 1] = '\0';
+
+    return len + 1;
+}
+
+/* returns the name of the command bound to key, or null for none or a key outside 0-255 */
+const char *
+get_bound_command_name(int key)
+{
+    if (key < 0 || key > 255)
+        return (const char *) 0;
+    if (!Cmd.commands[key])
+        return (const char *) 0;
+    return Cmd.commands[key]->ef_txt;
+}
+
+/* writes the key input state into 24 bytes of buf:
+     [0]      prompt bits: 1 in_parse, 2 in_getpos, 4 in_getdir
+     [1]      movement scheme bits: 1 num_pad, 2 gnh_layout, 4 pcHack_compat, 8 phone_layout, 16 swap_yz
+     [2..11]  Cmd.dirchars
+     [12..19] the first eight of Cmd.alphadirchars
+     [20..23] Cmd.serialno, little-endian
+   returns 24, or 0 when buf is null or bufsize is under 24 */
+int
+get_key_input_state(unsigned char *buf, int bufsize)
+{
+    int i;
+    unsigned serialno;
+
+    if (!buf || bufsize < 24)
+        return 0;
+
+    memset((genericptr_t) buf, 0, 24);
+
+    if (iflags.in_parse)
+        buf[0] |= 1;
+    if (iflags.in_getpos)
+        buf[0] |= 2;
+    if (iflags.in_getdir)
+        buf[0] |= 4;
+
+    if (Cmd.num_pad)
+        buf[1] |= 1;
+    if (Cmd.gnh_layout)
+        buf[1] |= 2;
+    if (Cmd.pcHack_compat)
+        buf[1] |= 4;
+    if (Cmd.phone_layout)
+        buf[1] |= 8;
+    if (Cmd.swap_yz)
+        buf[1] |= 16;
+
+    if (Cmd.dirchars)
+    {
+        for (i = 0; i < 10 && Cmd.dirchars[i]; i++)
+            buf[2 + i] = (unsigned char) Cmd.dirchars[i];
+    }
+
+    if (Cmd.alphadirchars)
+    {
+        for (i = 0; i < 8 && Cmd.alphadirchars[i]; i++)
+            buf[12 + i] = (unsigned char) Cmd.alphadirchars[i];
+    }
+
+    serialno = Cmd.serialno;
+    buf[20] = (unsigned char) (serialno & 0xFF);
+    buf[21] = (unsigned char) ((serialno >> 8) & 0xFF);
+    buf[22] = (unsigned char) ((serialno >> 16) & 0xFF);
+    buf[23] = (unsigned char) ((serialno >> 24) & 0xFF);
+
+    return 24;
 }
 
 /* returns a one-byte character from the text (it may massacre the txt
@@ -8891,10 +9044,12 @@ retry:
     else
     {
         /* A direction prompt carries the command name as introline and the object name as resp_desc */
+        iflags.in_getdir = TRUE;
         dirsym = yn_function_core(YN_STYLE_GENERAL, ATR_NONE, NO_COLOR, NO_GLYPH, (const char *) 0,
                                   (s && *s != '^') ? s : "In what direction?", (char *) 0, '\0',
                                   *objbuf ? objbuf : (const char *) 0,
                                   *cmdbuf ? cmdbuf : (const char *) 0, 0UL);
+        iflags.in_getdir = FALSE;
     }
     
     escape_sequence_key_start_allowed = 0;

@@ -1,0 +1,1208 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace GnollHackX
+{
+    /* A special key moved to another key by an edit */
+    public sealed class GHKeyBindingRelocation
+    {
+        public GHKeyTarget Action { get; }
+        public GHKeyContextKind Context { get; }
+        public GHKeyIdentity From { get; }
+        public GHKeyIdentity To { get; }
+
+        public GHKeyBindingRelocation(GHKeyTarget action, GHKeyContextKind context, GHKeyIdentity from, GHKeyIdentity to)
+        {
+            Action = action;
+            Context = context;
+            From = from;
+            To = to;
+        }
+    }
+
+    /* The outcome of one editor operation */
+    public sealed class GHKeyBindingEditResult
+    {
+        private readonly List<string> _notes = new List<string>();
+        private readonly List<GHKeyBindingRelocation> _relocations = new List<GHKeyBindingRelocation>();
+
+        internal GHKeyBindingEditResult()
+        {
+        }
+
+        /* False when the edit was refused; RefusalReason then says why */
+        public bool Succeeded { get; internal set; }
+
+        /* Whether the model changed (and an undo step was added) */
+        public bool Changed { get; internal set; }
+
+        public string RefusalReason { get; internal set; }
+
+        /* The toast text, such as "F5 was Search. Search now has no key."; null when there is nothing to say */
+        public string Toast { get; internal set; }
+
+        /* Further lines, such as the bindings a scheme change removed */
+        public List<string> Notes
+        {
+            get { return _notes; }
+        }
+
+        /* An engine-layer change made while a game runs: it takes effect at the next game start or load */
+        public bool IsPending { get; internal set; }
+
+        public GHKeyIdentity Key { get; internal set; }
+        public GHKeyContextKind Context { get; internal set; }
+
+        /* The action the key had before the edit, for the toast's Swap; Kind None when it had none */
+        public GHKeyTarget DisplacedAction { get; internal set; }
+
+        public List<GHKeyBindingRelocation> Relocations
+        {
+            get { return _relocations; }
+        }
+
+        internal static GHKeyBindingEditResult Refused(string reason)
+        {
+            GHKeyBindingEditResult r = new GHKeyBindingEditResult();
+            r.Succeeded = false;
+            r.RefusalReason = reason;
+            return r;
+        }
+
+        internal static GHKeyBindingEditResult NoChange()
+        {
+            GHKeyBindingEditResult r = new GHKeyBindingEditResult();
+            r.Succeeded = true;
+            return r;
+        }
+    }
+
+    /* The Key Bindings screen's model and its operations. It holds the options file's bindings (read-only but for
+       "Move them here"), the engine layer (keybindings.gnh, only entries that differ from the defaults and the options
+       file, plus internal keys), the frontend layer (keymap.gnh) and the Default Vi-Keys setting. Every operation is
+       one undo step. Edits choose their layer: a command or special key on a classic key goes to the engine layer;
+       extended keys, movement, interface actions and key codes go to the frontend layer. */
+    public sealed class GHKeyBindingEditor
+    {
+        public const string NoInternalKeysLeftText = "No internal keys are left. Give one of the commands that have no key a key first.";
+
+        private static readonly GHKeyContextKind[] PromptContexts = { GHKeyContextKind.Play, GHKeyContextKind.Location, GHKeyContextKind.Direction };
+
+        private sealed class State
+        {
+            public bool ViKeys;
+            public GHEngineBindings Engine;
+            public List<GHKeyMapEntry> Frontend;
+            public GHOptionsFileBindings OptionsFile;
+            public List<int> MigratedLines;
+
+            public State Clone()
+            {
+                State s = new State();
+                s.ViKeys = ViKeys;
+                s.Engine = Engine.Clone();
+                s.Frontend = new List<GHKeyMapEntry>(Frontend);
+                s.OptionsFile = OptionsFile;
+                s.MigratedLines = new List<int>(MigratedLines);
+                return s;
+            }
+        }
+
+        private sealed class EditTrace
+        {
+            public readonly List<GHKeyBindingRelocation> Relocations = new List<GHKeyBindingRelocation>();
+        }
+
+        private readonly GHKeyBindingCatalog _catalog;
+        private readonly bool _restOnSpace;
+        private readonly bool _isRunningGame;
+        private readonly GHMovementScheme _runningScheme;
+        private readonly GHEngineBindings _runningEngine;
+        private readonly List<State> _undo = new List<State>();
+        private readonly List<State> _redo = new List<State>();
+        private State _state;
+        private State _saved;
+        private bool _engineRewrite;
+        private bool _frontendRewrite;
+        private GHKeyBindingResolver _resolver;
+        private GHKeyBindingPlatform _platform;
+        private bool _gripBridgeActive;
+        private bool _steam;
+
+        /* engineBindings and frontendEntries are the loaded files; runningEngineBindings is keybindings.gnh as the
+           running game loaded it (engineBindings when null). Stale internal keys and frontend entries naming commands
+           without a byte get internal keys at once; NeedsSave then says the files should be written. */
+        public GHKeyBindingEditor(GHKeyBindingCatalog catalog, GHOptionsFileBindings optionsFile, GHEngineBindings engineBindings,
+            IEnumerable<GHKeyMapEntry> frontendEntries, bool defaultViKeys, bool restOnSpace, bool isRunningGame,
+            GHMovementScheme runningScheme, GHEngineBindings runningEngineBindings = null,
+            GHKeyBindingPlatform platform = GHKeyBindingPlatform.Windows, bool gripBridgeActive = false, bool steam = false)
+        {
+            if (catalog == null)
+                throw new ArgumentNullException(nameof(catalog));
+            _catalog = catalog;
+            _restOnSpace = restOnSpace;
+            _isRunningGame = isRunningGame;
+            _runningScheme = isRunningGame ? runningScheme : null;
+            _platform = platform;
+            _gripBridgeActive = gripBridgeActive;
+            _steam = steam;
+
+            State s = new State();
+            s.ViKeys = defaultViKeys;
+            s.Engine = engineBindings != null ? engineBindings.Clone() : new GHEngineBindings();
+            s.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(frontendEntries).Entries);
+            s.OptionsFile = optionsFile ?? GHOptionsFileBindings.Empty;
+            s.MigratedLines = new List<int>();
+            _runningEngine = isRunningGame ? (runningEngineBindings ?? s.Engine).Clone() : null;
+
+            _saved = s.Clone();
+            State normalized = s.Clone();
+            string refusal;
+            if (Normalize(normalized, out refusal))
+                s = normalized;
+            _state = s;
+            _engineRewrite = !_state.Engine.ContentEquals(_saved.Engine);
+            _frontendRewrite = FrontendText(_state.Frontend) != FrontendText(_saved.Frontend);
+        }
+
+        /* ---------- State ---------- */
+
+        public GHKeyBindingCatalog Catalog
+        {
+            get { return _catalog; }
+        }
+
+        public bool IsRunningGame
+        {
+            get { return _isRunningGame; }
+        }
+
+        public bool DefaultViKeys
+        {
+            get { return _state.ViKeys; }
+        }
+
+        public bool RestOnSpace
+        {
+            get { return _restOnSpace; }
+        }
+
+        public GHKeyBindingPlatform Platform
+        {
+            get { return _platform; }
+            set
+            {
+                _platform = value;
+                _resolver = null;
+            }
+        }
+
+        public bool GripBridgeActive
+        {
+            get { return _gripBridgeActive; }
+            set
+            {
+                _gripBridgeActive = value;
+                _resolver = null;
+            }
+        }
+
+        public bool Steam
+        {
+            get { return _steam; }
+            set
+            {
+                _steam = value;
+                _resolver = null;
+            }
+        }
+
+        public bool IsMac
+        {
+            get { return _platform == GHKeyBindingPlatform.MacOS || _platform == GHKeyBindingPlatform.iOS; }
+        }
+
+        /* A copy of the engine layer */
+        public GHEngineBindings EngineBindings
+        {
+            get { return _state.Engine.Clone(); }
+        }
+
+        public IReadOnlyList<GHKeyMapEntry> FrontendEntries
+        {
+            get { return _state.Frontend.ToArray(); }
+        }
+
+        public GHOptionsFileBindings OptionsFile
+        {
+            get { return _state.OptionsFile; }
+        }
+
+        /* The options-file lines "Move them here" moved; the page comments them out when it saves */
+        public IReadOnlyList<int> OptionsFileLinesToComment
+        {
+            get { return _state.MigratedLines.ToArray(); }
+        }
+
+        /* The display resolver of the current model */
+        public GHKeyBindingResolver Resolver
+        {
+            get
+            {
+                if (_resolver == null)
+                    _resolver = BuildResolver(_state);
+                return _resolver;
+            }
+        }
+
+        /* The scheme the screen shows */
+        public GHMovementScheme Scheme
+        {
+            get { return Resolver.Scheme; }
+        }
+
+        public bool SchemeSetByOptionsFile
+        {
+            get { return _state.OptionsFile.HasNumberPad; }
+        }
+
+        /* "Set by your options file (number_pad:2)"; null when the options file does not set number_pad */
+        public string SchemeSetByOptionsFileText
+        {
+            get
+            {
+                if (!_state.OptionsFile.HasNumberPad)
+                    return null;
+                return "Set by your options file (number_pad:" + _state.OptionsFile.NumberPad.ToString(CultureInfo.InvariantCulture) + ")";
+            }
+        }
+
+        public bool EngineLayerChanged
+        {
+            get { return _engineRewrite || !_state.Engine.ContentEquals(_saved.Engine); }
+        }
+
+        public bool FrontendLayerChanged
+        {
+            get { return _frontendRewrite || FrontendText(_state.Frontend) != FrontendText(_saved.Frontend); }
+        }
+
+        public bool DefaultViKeysChanged
+        {
+            get { return _state.ViKeys != _saved.ViKeys; }
+        }
+
+        /* Whether anything is to be written when the screen is left */
+        public bool NeedsSave
+        {
+            get { return EngineLayerChanged || FrontendLayerChanged || DefaultViKeysChanged || _state.MigratedLines.Count > 0; }
+        }
+
+        /* Whether the engine layer differs from what the running game loaded: those changes take effect at the next
+           game start or load */
+        public bool HasPendingChanges
+        {
+            get { return _isRunningGame && !_state.Engine.ContentEquals(_runningEngine); }
+        }
+
+        public string FormatKeyBindingsText(string newline)
+        {
+            return GHKeyBindingFile.FormatKeyBindingsText(_state.Engine, newline);
+        }
+
+        public string FormatKeymapText(string newline)
+        {
+            return GHKeyBindingFile.FormatKeymapText(_state.Frontend, newline);
+        }
+
+        /* Called after the page has written the files (and commented out the moved options-file lines) */
+        public void MarkSaved()
+        {
+            _state.MigratedLines.Clear();
+            _saved = _state.Clone();
+            _engineRewrite = false;
+            _frontendRewrite = false;
+        }
+
+        public bool CanUndo
+        {
+            get { return _undo.Count > 0; }
+        }
+
+        public bool CanRedo
+        {
+            get { return _redo.Count > 0; }
+        }
+
+        public bool Undo()
+        {
+            if (_undo.Count == 0)
+                return false;
+            _redo.Add(_state);
+            _state = _undo[_undo.Count - 1];
+            _undo.RemoveAt(_undo.Count - 1);
+            _resolver = null;
+            return true;
+        }
+
+        public bool Redo()
+        {
+            if (_redo.Count == 0)
+                return false;
+            _undo.Add(_state);
+            _state = _redo[_redo.Count - 1];
+            _redo.RemoveAt(_redo.Count - 1);
+            _resolver = null;
+            return true;
+        }
+
+        /* ---------- Operations ---------- */
+
+        /* Gives a key an action in a context. A used key's action is replaced; a special key that loses its classic key
+           is moved to the first free key by the relocation rule. */
+        public GHKeyBindingEditResult Assign(GHKeyIdentity id, GHKeyContextKind context, GHKeyTarget target)
+        {
+            if (target.Kind == GHKeyTargetKind.Nothing)
+                return Clear(id, context);
+            if (target.Kind == GHKeyTargetKind.Key)
+                return SetKeyCode(id, target.Byte);
+
+            GHKeyBindingResolver r = Resolver;
+            string reason = CheckKey(r, id, ContextsOf(target, context)) ?? CheckTarget(target, context);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+
+            GHKeyBindingDisplay before = r.Resolve(id, context);
+            if (before.Action == target && before.Source != GHKeyBindingSource.Positional)
+                return GHKeyBindingEditResult.NoChange();
+
+            State next = _state.Clone();
+            EditTrace trace = new EditTrace();
+            reason = ApplyAction(next, id, context, target, trace);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+            return Commit(next, trace, id, context, before, null);
+        }
+
+        /* Removes a key's action in a context: its frontend entry when it has one, else its engine binding; a key whose
+           action is a built-in default behavior gets a "nothing" entry. Special keys cannot be cleared. */
+        public GHKeyBindingEditResult Clear(GHKeyIdentity id, GHKeyContextKind context)
+        {
+            GHKeyBindingResolver r = Resolver;
+            string reason = CheckKey(r, id, new GHKeyContextKind[] { context });
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+
+            GHKeyBindingDisplay before = r.Resolve(id, context);
+            State next = _state.Clone();
+            GHKeyMapEntry entry = GHKeyBindingResolver.EffectiveEntry(r.FrontendMap, id, context);
+            if (entry == null && before.Action.Kind == GHKeyTargetKind.Name && _catalog.IsSpecialKey(before.Action.Name))
+            {
+                string name = GHKeyBindingCommandText.ActionDisplayName(before.Action, IsMac);
+                return GHKeyBindingEditResult.Refused(name + " always keeps one key. Give " + KeyText(id) + " another action to move "
+                    + name + " to a free key.");
+            }
+            if (!ClearPrimitive(next, r, id, context))
+                return GHKeyBindingEditResult.NoChange();
+            return Commit(next, new EditTrace(), id, context, before, null);
+        }
+
+        /* Gives a key back its default action in a context: its frontend entries there are removed, and its engine
+           bindings return to the defaults and the options file */
+        public GHKeyBindingEditResult RestoreDefault(GHKeyIdentity id, GHKeyContextKind context)
+        {
+            GHKeyBindingResolver r = Resolver;
+            string reason = CheckKey(r, id, new GHKeyContextKind[] { context });
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+
+            GHKeyBindingDisplay before = r.Resolve(id, context);
+            State next = _state.Clone();
+            bool changed = RemoveFrontendEntries(next, e => e.Key == id && (e.AppliesAlways || e.AppliesIn(context)));
+            GHKeyMapDefault def;
+            if (id.NamedKey != GHNamedKey.None && GHKeyMapDefaults.TryGetDefault(id, out def) && def.Gui != GHGuiAction.None)
+            {
+                GHGuiAction gui = def.Gui;
+                GHNamedKey named = id.NamedKey;
+                changed |= RemoveFrontendEntries(next, e =>
+                {
+                    GHKeyMapDefault ed;
+                    return e.Key.NamedKey == named && e.Target.Kind == GHKeyTargetKind.Nothing
+                        && GHKeyMapDefaults.TryGetDefault(e.Key, out ed) && ed.Gui == gui;
+                });
+            }
+
+            int b = id.IsClassic ? id.ClassicByte : -1;
+            if (b > 0)
+            {
+                string t;
+                if (context == GHKeyContextKind.Play && next.Engine.TryGetCommand(b, out t) && !next.Engine.IsInternal(b))
+                {
+                    next.Engine.RemoveCommand(b);
+                    changed = true;
+                }
+                foreach (GHCatalogSpecialKey s in _catalog.SpecialKeys)
+                {
+                    int sb;
+                    if (!s.IsNamed || s.Context != context || !next.Engine.TryGetSpecialKey(s.Name, out sb))
+                        continue;
+                    if ((sb == b && s.DefaultKey != b) || (s.DefaultKey == b && sb != b))
+                    {
+                        next.Engine.RemoveSpecialKey(s.Name);
+                        changed = true;
+                    }
+                }
+            }
+            if (!changed)
+                return GHKeyBindingEditResult.NoChange();
+            return Commit(next, new EditTrace(), id, context, before, null);
+        }
+
+        /* Exchanges the actions of two keys in a context */
+        public GHKeyBindingEditResult Swap(GHKeyIdentity a, GHKeyIdentity b, GHKeyContextKind context)
+        {
+            GHKeyBindingResolver r = Resolver;
+            GHKeyContextKind[] ctx = { context };
+            string reason = CheckKey(r, a, ctx) ?? CheckKey(r, b, ctx);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+            if (a == b)
+                return GHKeyBindingEditResult.NoChange();
+
+            GHKeyTarget actA = r.Resolve(a, context).Action;
+            GHKeyTarget actB = r.Resolve(b, context).Action;
+            if (actA == actB)
+                return GHKeyBindingEditResult.NoChange();
+            reason = CheckSwapTarget(r, a, actB, context) ?? CheckSwapTarget(r, b, actA, context);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+
+            State next = _state.Clone();
+            EditTrace trace = new EditTrace();
+            reason = SetOrClear(next, a, context, actB, trace) ?? SetOrClear(next, b, context, actA, trace);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+            trace.Relocations.Clear();
+            return Commit(next, trace, a, context, null, KeyText(a) + " and " + KeyText(b) + " were swapped.");
+        }
+
+        private string CheckSwapTarget(GHKeyBindingResolver r, GHKeyIdentity id, GHKeyTarget target, GHKeyContextKind context)
+        {
+            if (target.Kind == GHKeyTargetKind.None || target.Kind == GHKeyTargetKind.Nothing)
+                return null;
+            return CheckKey(r, id, ContextsOf(target, context)) ?? CheckTarget(target, context);
+        }
+
+        private string SetOrClear(State s, GHKeyIdentity id, GHKeyContextKind context, GHKeyTarget target, EditTrace trace)
+        {
+            if (target.Kind == GHKeyTargetKind.None || target.Kind == GHKeyTargetKind.Nothing)
+            {
+                ClearPrimitive(s, BuildResolver(s), id, context);
+                return null;
+            }
+            if (target.Kind == GHKeyTargetKind.Key)
+            {
+                SetFrontendEntry(s, new GHKeyMapEntry(id, target));
+                return null;
+            }
+            return ApplyAction(s, id, context, target, trace);
+        }
+
+        /* Removes every change of the screen: the engine layer and the frontend layer. The options file and the
+           movement scheme stay. */
+        public GHKeyBindingEditResult ResetAll()
+        {
+            if (_state.Engine.IsEmpty && _state.Frontend.Count == 0)
+                return GHKeyBindingEditResult.NoChange();
+            State next = _state.Clone();
+            next.Engine.Clear();
+            next.Frontend.Clear();
+            return Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null,
+                "All key bindings are back to the game's defaults.");
+        }
+
+        /* Copies the options file's bindings that the screen shows into the engine layer (the screen's own bindings
+           win), and takes them out of the options-file model; OptionsFileLinesToComment then lists the lines */
+        public GHKeyBindingEditResult MigrateFromOptionsFile()
+        {
+            IReadOnlyList<int> lines = _state.OptionsFile.MigratableLineNumbers;
+            if (lines.Count == 0)
+                return GHKeyBindingEditResult.Refused("There are no bindings in your options file that can be moved.");
+
+            State next = _state.Clone();
+            HashSet<int> lineSet = new HashSet<int>(lines);
+            GHOptionsFileBindings remaining = next.OptionsFile.WithoutItemsOnLines(lineSet);
+            GHMovementScheme gui = GHKeyBindingResolver.GuiScheme(next.ViKeys);
+            GHEngineKeyTable withOptions = GHKeyBindingResolver.BuildTable(_catalog, gui, next.OptionsFile, _restOnSpace, null, null);
+            GHEngineKeyTable withoutOptions = GHKeyBindingResolver.BuildTable(_catalog, gui, remaining, _restOnSpace, null, null);
+            GHMovementScheme scheme = withOptions.Scheme;
+
+            int b;
+            for (b = 1; b <= 255; b++)
+            {
+                string cw = withOptions.GetCommand(b);
+                string co = withoutOptions.GetCommand(b);
+                if (string.Equals(cw, co, StringComparison.Ordinal))
+                    continue;
+                if (scheme.IsOwnedInPlay(b) || scheme.IsCountDigit(b))
+                    continue;
+                string existing;
+                if (next.Engine.TryGetCommand(b, out existing))
+                    continue;
+                next.Engine.SetCommand(b, cw ?? GHKeyCode.NothingTargetName, false);
+            }
+            foreach (GHCatalogSpecialKey s in _catalog.SpecialKeys)
+            {
+                if (!s.IsNamed)
+                    continue;
+                int kw = withOptions.GetSpecialKey(s.Nhkf);
+                int ko = withoutOptions.GetSpecialKey(s.Nhkf);
+                int existing;
+                if (kw == ko || next.Engine.TryGetSpecialKey(s.Name, out existing))
+                    continue;
+                next.Engine.SetSpecialKey(s.Name, kw);
+            }
+
+            next.OptionsFile = remaining;
+            foreach (int line in lines)
+            {
+                if (!next.MigratedLines.Contains(line))
+                    next.MigratedLines.Add(line);
+            }
+            next.MigratedLines.Sort();
+            int itemCount = _state.OptionsFile.Items.Count - remaining.Items.Count;
+            string toast = itemCount == 1 ? "1 binding was moved from your options file." :
+                itemCount.ToString(CultureInfo.InvariantCulture) + " bindings were moved from your options file.";
+            return Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null, toast);
+        }
+
+        /* Changes the Default Vi-Keys setting; the screen's bindings on keys the new scheme owns are removed in the same
+           step and listed in Notes */
+        public GHKeyBindingEditResult SetScheme(bool viKeys)
+        {
+            if (_state.OptionsFile.HasNumberPad)
+                return GHKeyBindingEditResult.Refused(SchemeSetByOptionsFileText + ".");
+            if (_state.ViKeys == viKeys)
+                return GHKeyBindingEditResult.NoChange();
+            State next = _state.Clone();
+            next.ViKeys = viKeys;
+            List<GHKeyIdentity> removed = DropOwnedBindings(next, GHKeyBindingResolver.GuiScheme(viKeys));
+            string note = RemovedNote(removed, viKeys);
+            GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null, note);
+            if (result.Succeeded && note != null)
+                result.Notes.Add(note);
+            return result;
+        }
+
+        /* Makes a key send one engine byte in every context (a key: entry) */
+        public GHKeyBindingEditResult SetKeyCode(GHKeyIdentity id, int code)
+        {
+            if (code < 1 || code > 255)
+                return GHKeyBindingEditResult.Refused("Choose a key code from 1 to 255.");
+            GHKeyBindingResolver r = Resolver;
+            string reason = CheckKey(r, id, PromptContexts);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+            GHKeyBindingDisplay before = r.Resolve(id, GHKeyContextKind.Play);
+            GHKeyTarget target = GHKeyTarget.FromKey(code);
+            if (before.Action == target && before.Layer == GHKeyBindingLayer.Frontend)
+                return GHKeyBindingEditResult.NoChange();
+
+            State next = _state.Clone();
+            EditTrace trace = new EditTrace();
+            reason = ApplyFrontend(next, id, GHKeyContextKind.Play, target, trace);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+            return Commit(next, trace, id, GHKeyContextKind.Play, before, null);
+        }
+
+        /* Applies a planned template as one step */
+        public GHKeyBindingEditResult ApplyTemplate(GHTemplatePlan plan)
+        {
+            if (plan == null)
+                return GHKeyBindingEditResult.Refused("No template was chosen.");
+            State next = _state.Clone();
+            List<string> notes = new List<string>();
+            if (plan.ResetAll)
+            {
+                next.Engine.Clear();
+                next.Frontend.Clear();
+            }
+            if (plan.SetViKeys.HasValue && next.ViKeys != plan.SetViKeys.Value)
+            {
+                if (next.OptionsFile.HasNumberPad)
+                {
+                    notes.Add(SchemeSetByOptionsFileText + ": the Movement keys are not changed.");
+                }
+                else
+                {
+                    next.ViKeys = plan.SetViKeys.Value;
+                    string note = RemovedNote(DropOwnedBindings(next, GHKeyBindingResolver.GuiScheme(next.ViKeys)), next.ViKeys);
+                    if (note != null)
+                        notes.Add(note);
+                }
+            }
+            if (plan.RemoveMovementEntries)
+                RemoveFrontendEntries(next, e => e.Target.Kind == GHKeyTargetKind.Move);
+            List<GHKeyMapEntry> list = new List<GHKeyMapEntry>(next.Frontend);
+            list.AddRange(plan.Entries);
+            next.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(list).Entries);
+
+            GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null,
+                plan.Template.DisplayName + " was applied.");
+            if (result.Succeeded)
+                result.Notes.AddRange(notes);
+            return result;
+        }
+
+        /* ---------- Edit primitives ---------- */
+
+        /* Sets a command or special key on a classic key in the engine layer when no frontend movement or key: entry
+           sits on the key, else a frontend entry. Specials displaced from the key are relocated. */
+        private string ApplyAction(State s, GHKeyIdentity id, GHKeyContextKind context, GHKeyTarget target, EditTrace trace)
+        {
+            int b = id.IsClassic ? id.ClassicByte : -1;
+            if (target.Kind != GHKeyTargetKind.Name || b <= 0 || HasBlockingEntry(s, id) || GHKeyBindingResolver.HasDefault(id)
+                || IsLockedIn(b, context, StartTable(s, true).Scheme))
+                return ApplyFrontend(s, id, context, target, trace);
+
+            List<GHCatalogSpecialKey> displaced = new List<GHCatalogSpecialKey>();
+            foreach (GHCatalogSpecialKey sp in StartTable(s, true).SpecialKeysOn(b, context))
+            {
+                if (sp.Name != target.Name)
+                    displaced.Add(sp);
+            }
+
+            RemoveFrontendEntries(s, e => e.Key == id && (e.AppliesAlways || (e.Target.Kind == GHKeyTargetKind.Name && e.AppliesIn(context))));
+            if (_catalog.IsSpecialKey(target.Name))
+                s.Engine.SetSpecialKey(target.Name, b);
+            else
+                s.Engine.SetCommand(b, target.Name, false);
+
+            if (displaced.Count > 0)
+            {
+                GHKeyBindingResolver after = BuildResolver(s);
+                GHKeyIdentity to = FindRelocation(after, id, context, true);
+                if (to.IsEmpty)
+                    return "No free key is left for " + GHKeyBindingCommandText.SpecialKeyDisplayName(displaced[0].Name) + ".";
+                foreach (GHCatalogSpecialKey sp in displaced)
+                {
+                    s.Engine.SetSpecialKey(sp.Name, to.ClassicByte);
+                    trace.Relocations.Add(new GHKeyBindingRelocation(GHKeyTarget.FromName(sp.Name), context, id, to));
+                }
+            }
+            return null;
+        }
+
+        /* A frontend entry; a special key whose classic key the entry hides and that has no other key in that context
+           gets a frontend entry on the first free relocation key */
+        private string ApplyFrontend(State s, GHKeyIdentity id, GHKeyContextKind context, GHKeyTarget target, EditTrace trace)
+        {
+            GHKeyBindingResolver r = BuildResolver(s);
+            GHKeyMapEntry entry = new GHKeyMapEntry(id, target);
+            List<KeyValuePair<GHKeyContextKind, GHKeyTarget>> hidden = new List<KeyValuePair<GHKeyContextKind, GHKeyTarget>>();
+            foreach (GHKeyContextKind c in PromptContexts)
+            {
+                if (!entry.AppliesIn(c))
+                    continue;
+                GHKeyBindingDisplay d = r.Resolve(id, c);
+                if (d.Layer == GHKeyBindingLayer.Engine && d.Action.Kind == GHKeyTargetKind.Name && _catalog.IsSpecialKey(d.Action.Name)
+                    && d.Action != target)
+                    hidden.Add(new KeyValuePair<GHKeyContextKind, GHKeyTarget>(c, d.Action));
+            }
+
+            SetFrontendEntry(s, entry);
+
+            foreach (KeyValuePair<GHKeyContextKind, GHKeyTarget> h in hidden)
+            {
+                GHKeyBindingResolver after = BuildResolver(s);
+                if (after.HasKeyboardKey(h.Value, h.Key))
+                    continue;
+                GHKeyIdentity to = FindRelocation(after, id, h.Key, false);
+                if (to.IsEmpty)
+                    return "No free key is left for " + GHKeyBindingCommandText.ActionDisplayName(h.Value, IsMac) + ".";
+                SetFrontendEntry(s, new GHKeyMapEntry(to, h.Value));
+                trace.Relocations.Add(new GHKeyBindingRelocation(h.Value, h.Key, id, to));
+            }
+            return null;
+        }
+
+        private bool ClearPrimitive(State s, GHKeyBindingResolver r, GHKeyIdentity id, GHKeyContextKind context)
+        {
+            GHKeyMapEntry entry = GHKeyBindingResolver.EffectiveEntry(r.FrontendMap, id, context);
+            if (entry != null)
+                return RemoveFrontendEntries(s, e => e.Key == id && e.Target == entry.Target);
+
+            GHKeyBindingDisplay before = r.Resolve(id, context);
+            if (!before.HasAction)
+                return false;
+            int b = id.IsClassic ? id.ClassicByte : -1;
+            if (b > 0 && !GHKeyBindingResolver.HasDefault(id))
+            {
+                if (context != GHKeyContextKind.Play || before.Action.Kind != GHKeyTargetKind.Name || _catalog.IsSpecialKey(before.Action.Name))
+                    return false;
+                s.Engine.SetCommand(b, GHKeyCode.NothingTargetName, false);
+                return true;
+            }
+            foreach (GHKeyIdentity v in SameDefaultVariants(r, id))
+                SetFrontendEntry(s, new GHKeyMapEntry(v, GHKeyTarget.NothingTarget));
+            return true;
+        }
+
+        /* A named key whose built-in default is an interface action has that one default on all its modifier
+           variants (F10 with any modifier opens the game menu); clearing or restoring it covers every variant that
+           has the same default, no frontend entry of its own and is usable here. Any other key is just itself. */
+        private List<GHKeyIdentity> SameDefaultVariants(GHKeyBindingResolver r, GHKeyIdentity id)
+        {
+            List<GHKeyIdentity> result = new List<GHKeyIdentity>();
+            result.Add(id);
+            GHKeyMapDefault def;
+            if (id.NamedKey == GHNamedKey.None || !GHKeyMapDefaults.TryGetDefault(id, out def) || def.Gui == GHGuiAction.None)
+                return result;
+            int m;
+            for (m = 0; m < 8; m++)
+            {
+                GHKeyIdentity v = GHKeyIdentity.FromNamed(id.NamedKey, (GHKeyModifiers)m, GHPhysicalKey.None);
+                GHKeyMapDefault vd;
+                if (v == id || !GHKeyMapDefaults.TryGetDefault(v, out vd) || vd.Gui != def.Gui)
+                    continue;
+                GHKeyBindingDisplay d = r.Resolve(v, GHKeyContextKind.Play);
+                if (d.IsLocked || d.Layer == GHKeyBindingLayer.Frontend)
+                    continue;
+                result.Add(v);
+            }
+            return result;
+        }
+
+        /* The first free key by the relocation rule for an action displaced from a key; classic keys only when the
+           action is a special key of the engine layer */
+        private GHKeyIdentity FindRelocation(GHKeyBindingResolver r, GHKeyIdentity from, GHKeyContextKind context, bool classicOnly)
+        {
+            List<GHKeyIdentity> candidates = GHKeyBindingTemplates.RelocationCandidates(from);
+            if (classicOnly)
+                candidates.AddRange(GHKeyBindingTemplates.ClassicFallbackCandidates());
+            foreach (GHKeyIdentity c in candidates)
+            {
+                if (c == from || (classicOnly && !c.IsClassic))
+                    continue;
+                if (GHKeyBindingTemplates.IsFree(r, c, context))
+                    return c;
+            }
+            return default(GHKeyIdentity);
+        }
+
+        /* A movement or key: entry on the key keeps its engine binding hidden, so a new name goes to the frontend too */
+        private static bool HasBlockingEntry(State s, GHKeyIdentity id)
+        {
+            foreach (GHKeyMapEntry e in s.Frontend)
+            {
+                if (e.Key == id && (e.Target.Kind == GHKeyTargetKind.Move || e.Target.Kind == GHKeyTargetKind.Key))
+                    return true;
+            }
+            return false;
+        }
+
+        private static void SetFrontendEntry(State s, GHKeyMapEntry entry)
+        {
+            List<GHKeyMapEntry> list = new List<GHKeyMapEntry>(s.Frontend);
+            list.Add(entry);
+            s.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(list).Entries);
+        }
+
+        private static bool RemoveFrontendEntries(State s, Predicate<GHKeyMapEntry> match)
+        {
+            int n = s.Frontend.RemoveAll(match);
+            return n > 0;
+        }
+
+        /* Removes the screen's bindings on keys the scheme owns: engine commands, special keys moved onto such keys and
+           frontend entries on such classic keys; returns the keys */
+        private List<GHKeyIdentity> DropOwnedBindings(State s, GHMovementScheme scheme)
+        {
+            List<GHKeyIdentity> removed = new List<GHKeyIdentity>();
+            List<int> drop = new List<int>();
+            foreach (KeyValuePair<int, string> kv in s.Engine.Commands)
+            {
+                if (!s.Engine.IsInternal(kv.Key) && IsLockedIn(kv.Key, GHKeyContextKind.Play, scheme))
+                    drop.Add(kv.Key);
+            }
+            foreach (int b in drop)
+            {
+                s.Engine.RemoveCommand(b);
+                AddKey(removed, GHKeyIdentity.FromClassicByte(b));
+            }
+
+            List<string> dropSpecials = new List<string>();
+            foreach (KeyValuePair<string, int> kv in s.Engine.SpecialKeys)
+            {
+                GHCatalogSpecialKey sp = _catalog.GetSpecialKey(kv.Key);
+                if (sp != null && IsLockedIn(kv.Value, sp.Context, scheme))
+                {
+                    dropSpecials.Add(kv.Key);
+                    AddKey(removed, GHKeyIdentity.FromClassicByte(kv.Value));
+                }
+            }
+            foreach (string name in dropSpecials)
+                s.Engine.RemoveSpecialKey(name);
+
+            List<GHKeyMapEntry> keep = new List<GHKeyMapEntry>();
+            foreach (GHKeyMapEntry e in s.Frontend)
+            {
+                int b = e.Key.IsClassic ? e.Key.ClassicByte : -1;
+                bool owned = false;
+                if (b > 0 && !GHKeyBindingResolver.HasDefault(e.Key))
+                    owned = IsLockedIn(b, GHKeyContextKind.Play, scheme);
+                if (owned)
+                    AddKey(removed, e.Key);
+                else
+                    keep.Add(e);
+            }
+            s.Frontend = keep;
+            return removed;
+        }
+
+        private static void AddKey(List<GHKeyIdentity> list, GHKeyIdentity id)
+        {
+            if (!id.IsEmpty && !list.Contains(id))
+                list.Add(id);
+        }
+
+        private static bool IsLockedIn(int b, GHKeyContextKind context, GHMovementScheme scheme)
+        {
+            GHKeyBindingFlags flag;
+            GHKeyTarget action;
+            return GHKeyBindingResolver.IsSchemeLocked(b, context, scheme, out flag, out action);
+        }
+
+        private string RemovedNote(List<GHKeyIdentity> removed, bool viKeys)
+        {
+            if (removed == null || removed.Count == 0)
+                return null;
+            List<string> texts = new List<string>();
+            foreach (GHKeyIdentity id in removed)
+                texts.Add(KeyText(id));
+            string count = removed.Count == 1 ? "1 binding on " : removed.Count.ToString(CultureInfo.InvariantCulture) + " bindings on ";
+            return count + JoinAnd(texts) + (removed.Count == 1 ? " was" : " were") + " removed: "
+                + (viKeys ? "Vi-keys" : "Number pad") + " uses " + (removed.Count == 1 ? "that key." : "those keys.");
+        }
+
+        private static string JoinAnd(List<string> items)
+        {
+            if (items.Count == 0)
+                return "";
+            if (items.Count == 1)
+                return items[0];
+            StringBuilder sb = new StringBuilder();
+            int i;
+            for (i = 0; i < items.Count; i++)
+            {
+                if (i > 0)
+                    sb.Append(i == items.Count - 1 ? " and " : ", ");
+                sb.Append(items[i]);
+            }
+            return sb.ToString();
+        }
+
+        /* ---------- Checks ---------- */
+
+        private static IEnumerable<GHKeyContextKind> ContextsOf(GHKeyTarget target, GHKeyContextKind context)
+        {
+            switch (target.Kind)
+            {
+            case GHKeyTargetKind.Move:
+            case GHKeyTargetKind.Gui:
+            case GHKeyTargetKind.Key:
+                return PromptContexts;
+            default:
+                return new GHKeyContextKind[] { context };
+            }
+        }
+
+        /* Null when the key can be edited in every given context, else why not: reserved and unavailable keys, and a
+           classic key the scheme owns while playing or that types a count, are refused. A key the scheme owns only in
+           a location prompt takes frontend entries, which the game resolves before the engine sees the key. */
+        private string CheckKey(GHKeyBindingResolver r, GHKeyIdentity id, IEnumerable<GHKeyContextKind> contexts)
+        {
+            if (id.IsEmpty)
+                return "No key was chosen.";
+            foreach (GHKeyContextKind c in contexts)
+            {
+                if (c == GHKeyContextKind.None)
+                    return "Choose while playing, choosing a location or choosing a direction.";
+                GHKeyBindingDisplay d = r.Resolve(id, c);
+                if ((d.Flags & GHKeyBindingFlags.Reserved) != 0)
+                    return "This key is reserved: " + d.ReservedOwner + ".";
+                if ((d.Flags & GHKeyBindingFlags.Unavailable) != 0)
+                    return "This key can't be used here: " + d.UnavailableReason + ".";
+            }
+            int b = id.IsClassic ? id.ClassicByte : -1;
+            if (b > 0 && !GHKeyBindingResolver.HasDefault(id))
+            {
+                GHKeyBindingFlags flag;
+                GHKeyTarget action;
+                if (GHKeyBindingResolver.IsSchemeLocked(b, GHKeyContextKind.Play, r.Scheme, out flag, out action))
+                {
+                    if (flag == GHKeyBindingFlags.CountDigit)
+                        return "In Vi-keys " + KeyText(id) + " types a count.";
+                    return "The Movement keys setting uses " + KeyText(id) + ".";
+                }
+            }
+            return null;
+        }
+
+        private string CheckTarget(GHKeyTarget target, GHKeyContextKind context)
+        {
+            switch (target.Kind)
+            {
+            case GHKeyTargetKind.Name:
+                {
+                    GHCatalogSpecialKey sp = _catalog.GetSpecialKey(target.Name);
+                    if (sp != null)
+                    {
+                        if (sp.Context != context)
+                            return GHKeyBindingCommandText.SpecialKeyDisplayName(sp.Name) + " works only " + ContextText(sp.Context) + ".";
+                        return null;
+                    }
+                    GHCatalogCommand c = _catalog.GetCommand(target.Name);
+                    if (c == null)
+                        return "There is no action called " + target.Name + ".";
+                    if (!GHKeyBindingCommandText.IsOffered(c))
+                        return GHKeyBindingCommandText.DisplayName(c.Name) + " is not available.";
+                    if (context != GHKeyContextKind.Play)
+                        return "Commands work only while playing.";
+                    return null;
+                }
+            case GHKeyTargetKind.Move:
+            case GHKeyTargetKind.Gui:
+                return null;
+            default:
+                return "Choose an action.";
+            }
+        }
+
+        private static string ContextText(GHKeyContextKind context)
+        {
+            switch (context)
+            {
+            case GHKeyContextKind.Location: return "while choosing a location";
+            case GHKeyContextKind.Direction: return "while choosing a direction";
+            default: return "while playing";
+            }
+        }
+
+        private static string CheckProtected(GHKeyBindingResolver before, GHKeyBindingResolver after)
+        {
+            GHKeyTarget hash = GHKeyTarget.FromName("#");
+            if (before.HasKeyboardKey(hash, GHKeyContextKind.Play) && !after.HasKeyboardKey(hash, GHKeyContextKind.Play))
+                return "The extended command prompt (#) must keep at least one key.";
+            GHKeyTarget menu = GHKeyTarget.FromGui(GHGuiAction.GameMenu);
+            if (before.HasKeyboardKey(menu, GHKeyContextKind.Play) && !after.HasKeyboardKey(menu, GHKeyContextKind.Play))
+                return "Game Menu must keep at least one key: it leads back to this screen.";
+            return null;
+        }
+
+        /* ---------- Commit and normalization ---------- */
+
+        private GHKeyBindingEditResult Commit(State next, EditTrace trace, GHKeyIdentity id, GHKeyContextKind context,
+            GHKeyBindingDisplay before, string fixedToast)
+        {
+            string reason;
+            if (!Normalize(next, out reason))
+                return GHKeyBindingEditResult.Refused(reason);
+            GHKeyBindingResolver current = Resolver;
+            GHKeyBindingResolver after = BuildResolver(next);
+            reason = CheckProtected(current, after);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+
+            GHKeyBindingEditResult result = new GHKeyBindingEditResult();
+            result.Succeeded = true;
+            result.Changed = true;
+            result.Key = id;
+            result.Context = context;
+            result.IsPending = _isRunningGame && !next.Engine.ContentEquals(_state.Engine);
+            result.Relocations.AddRange(trace.Relocations);
+            if (before != null)
+            {
+                result.DisplacedAction = before.HasAction && !GHKeyBindingResolver.IsAliasDefault(before) ? before.Action : default(GHKeyTarget);
+                result.Toast = BuildToast(id, context, before, after, trace);
+            }
+            else
+            {
+                result.Toast = fixedToast;
+            }
+
+            _undo.Add(_state);
+            _redo.Clear();
+            _state = next;
+            _resolver = after;
+            return result;
+        }
+
+        private string BuildToast(GHKeyIdentity id, GHKeyContextKind context, GHKeyBindingDisplay before, GHKeyBindingResolver after, EditTrace trace)
+        {
+            if (!before.HasAction || GHKeyBindingResolver.IsAliasDefault(before))
+                return null;
+            GHKeyBindingDisplay now = after.Resolve(id, context);
+            if (now.Action == before.Action)
+                return null;
+            string prev = GHKeyBindingCommandText.ActionDisplayName(before.Action, IsMac);
+            string text = KeyText(id) + " was " + prev + ".";
+            foreach (GHKeyBindingRelocation rel in trace.Relocations)
+            {
+                if (rel.Action == before.Action)
+                    return text + " " + prev + " moved to " + KeyText(rel.To) + ".";
+            }
+            GHKeyContextKind actionContext = before.Action.Kind == GHKeyTargetKind.Name ? GHKeyCode.ContextOfName(before.Action.Name) : context;
+            if (!after.HasKeyboardKey(before.Action, actionContext))
+                return text + " " + prev + " now has no key.";
+            return text;
+        }
+
+        private bool Normalize(State s, out string refusal)
+        {
+            PruneEngine(s);
+            PruneFrontend(s);
+            return NormalizeInternalKeys(s, out refusal);
+        }
+
+        /* The table the next game start builds, with or without keybindings.gnh */
+        private GHEngineKeyTable StartTable(State s, bool withEngine)
+        {
+            return GHKeyBindingResolver.BuildTable(_catalog, GHKeyBindingResolver.GuiScheme(s.ViKeys), s.OptionsFile, _restOnSpace,
+                withEngine ? s.Engine : null, null);
+        }
+
+        /* Drops engine bindings the defaults and the options file already give */
+        private void PruneEngine(State s)
+        {
+            GHEngineKeyTable baseTable = StartTable(s, false);
+            List<int> drop = new List<int>();
+            foreach (KeyValuePair<int, string> kv in s.Engine.Commands)
+            {
+                if (s.Engine.IsInternal(kv.Key))
+                    continue;
+                string cur = baseTable.GetCommand(kv.Key);
+                bool same = kv.Value == GHKeyCode.NothingTargetName ? cur == null : string.Equals(cur, kv.Value, StringComparison.Ordinal);
+                if (same)
+                    drop.Add(kv.Key);
+            }
+            foreach (int b in drop)
+                s.Engine.RemoveCommand(b);
+
+            List<string> dropSpecials = new List<string>();
+            foreach (KeyValuePair<string, int> kv in s.Engine.SpecialKeys)
+            {
+                if (baseTable.GetSpecialKey(kv.Key) == kv.Value)
+                    dropSpecials.Add(kv.Key);
+            }
+            foreach (string name in dropSpecials)
+                s.Engine.RemoveSpecialKey(name);
+        }
+
+        /* Drops frontend entries that repeat a key's built-in default or its engine binding */
+        private void PruneFrontend(State s)
+        {
+            if (s.Frontend.Count == 0)
+                return;
+            State bare = s.Clone();
+            bare.Frontend = new List<GHKeyMapEntry>();
+            GHKeyBindingResolver r = BuildResolver(bare);
+            List<GHKeyMapEntry> keep = new List<GHKeyMapEntry>();
+            foreach (GHKeyMapEntry e in s.Frontend)
+            {
+                GHKeyMapDefault def;
+                if ((e.Target.Kind == GHKeyTargetKind.Move || e.Target.Kind == GHKeyTargetKind.Gui)
+                    && GHKeyMapDefaults.TryGetDefault(e.Key, out def) && def.DisplayTarget == e.Target)
+                    continue;
+                if (e.Target.Kind == GHKeyTargetKind.Name && e.Key.IsClassic && !HasBlockingEntry(s, e.Key))
+                {
+                    GHKeyBindingDisplay d = r.Resolve(e.Key, GHKeyCode.ContextOfName(e.Target.Name));
+                    if (d.Action == e.Target && d.Layer == GHKeyBindingLayer.Engine)
+                        continue;
+                }
+                keep.Add(e);
+            }
+            s.Frontend = keep;
+        }
+
+        /* Gives an internal key to each offered command that has no usable byte while it needs one (the screen took
+           its last key, or a frontend entry names it), and releases internal keys no longer needed */
+        private bool NormalizeInternalKeys(State s, out string refusal)
+        {
+            refusal = null;
+            GHEngineKeyTable baseTable = StartTable(s, false);
+            GHEngineKeyTable eff = StartTable(s, true);
+            HashSet<string> named = new HashSet<string>(StringComparer.Ordinal);
+            foreach (GHKeyMapEntry e in s.Frontend)
+            {
+                if (e.Target.Kind == GHKeyTargetKind.Name && _catalog.IsCommand(e.Target.Name) && !_catalog.IsSpecialKey(e.Target.Name))
+                    named.Add(e.Target.Name);
+            }
+
+            foreach (int ib in s.Engine.InternalKeys)
+            {
+                string cmd;
+                if (!s.Engine.TryGetCommand(ib, out cmd) || !NeedsInternalKey(cmd, eff, baseTable, named, ib))
+                {
+                    s.Engine.RemoveCommand(ib);
+                    eff = StartTable(s, true);
+                }
+            }
+
+            foreach (GHCatalogCommand c in _catalog.Commands)
+            {
+                if (!GHKeyBindingCommandText.IsOffered(c) || _catalog.IsSpecialKey(c.Name) || s.Engine.InternalKeyOf(c.Name) != 0)
+                    continue;
+                if (!NeedsInternalKey(c.Name, eff, baseTable, named, 0))
+                    continue;
+                int ib = GHInternalKeys.Allocate(_catalog, eff);
+                if (ib == 0)
+                {
+                    refusal = NoInternalKeysLeftText;
+                    return false;
+                }
+                s.Engine.SetCommand(ib, c.Name, true);
+                eff.BindKey(ib, c.Name, GHBindingOrigin.ThisScreen);
+            }
+            return true;
+        }
+
+        private static bool NeedsInternalKey(string command, GHEngineKeyTable eff, GHEngineKeyTable baseTable, HashSet<string> named, int ownInternal)
+        {
+            ICollection<int> exclude = ownInternal != 0 ? new int[] { ownInternal } : null;
+            if (eff.UsableByte(command, exclude) != 0)
+                return false;
+            return baseTable.UsableByte(command) != 0 || named.Contains(command);
+        }
+
+        private GHKeyBindingResolver BuildResolver(State s)
+        {
+            GHKeyBindingResolverInput input = new GHKeyBindingResolverInput();
+            input.Catalog = _catalog;
+            input.DefaultViKeys = s.ViKeys;
+            input.RunningScheme = _isRunningGame ? _runningScheme : null;
+            input.RestOnSpace = _restOnSpace;
+            input.OptionsFile = s.OptionsFile;
+            input.EngineBindings = s.Engine;
+            input.RunningEngineBindings = _isRunningGame ? _runningEngine : null;
+            input.FrontendEntries = s.Frontend;
+            input.Platform = _platform;
+            input.GripBridgeActive = _gripBridgeActive;
+            input.Steam = _steam;
+            return new GHKeyBindingResolver(input);
+        }
+
+        private string KeyText(GHKeyIdentity id)
+        {
+            return GHKeyBindingCommandText.KeyDisplayText(id, IsMac);
+        }
+
+        private static string FrontendText(List<GHKeyMapEntry> entries)
+        {
+            return GHKeyBindingFile.FormatKeymapText(entries, "\n");
+        }
+    }
+}

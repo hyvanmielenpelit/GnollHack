@@ -47,6 +47,14 @@ namespace GnollHackX.Pages.Game
             UpdateButtonShortcutLabels(RootGrid);
         }
 
+        /* Main thread: rebuilds the shortcut labels of the buttons and the More Commands list after the key map has
+           changed */
+        public void RefreshKeyBindingShortcutLabels()
+        {
+            GHApp.InitializeMoreCommandButtons(UseSimpleCmdLayout);
+            DoUpdateButtonShortcutLabels();
+        }
+
         private void UpdateButtonShortcutLabels(View view)
         {
             if (view == null)
@@ -149,6 +157,8 @@ namespace GnollHackX.Pages.Game
                 return true;
 
             bool handled = false;
+            /* A non-ASCII character on a US letter key answers questions and selects menu items as that letter */
+            int positionalLetter = key > 0x7F ? GHApp.CurrentKeyIdentity.PositionalLetter : 0;
             if (LoadingGrid.IsVisible || key == 13 || !GHApp.IsPageOnTopOfModalNavigationStack(this))
             {
                 /* Nothing */
@@ -183,9 +193,14 @@ namespace GnollHackX.Pages.Game
                 YnButton_Pressed(null, null, key);
                 handled = true;
             }
+            else if (YnGrid.IsVisible && positionalLetter != 0 && !string.IsNullOrWhiteSpace(_ynResponses) && _ynResponses.Contains((char)positionalLetter))
+            {
+                YnButton_Pressed(null, null, positionalLetter);
+                handled = true;
+            }
             else if (MenuGrid.IsVisible && !MenuCountGrid.IsVisible)
             {
-                char c = (char)key;
+                char c = (char)(positionalLetter != 0 ? positionalLetter : key);
                 if(key == 27 && MenuCancelButton.IsEnabled)
                 {
                     PressMenuCancelButton();
@@ -281,13 +296,10 @@ namespace GnollHackX.Pages.Game
 
                     if (key != 0)
                     {
-                        if (isMeta)
-                            GenericButton_Clicked(null, null, GHUtils.Meta(key));
-                        else if (isCtrl)
-                            GenericButton_Clicked(null, null, GHUtils.Ctrl(key));
-                        else
-                            GenericButton_Clicked(null, null, key);
-
+                        GHKeyIdentity id = GHApp.CurrentKeyIdentity;
+                        if (id.IsEmpty)
+                            id = GHKeyIdentity.FromCharacter(key, isCtrl, isMeta, false, GHPhysicalKey.None);
+                        SendKeyToGamePath(id);
                         handled = true;
                     }
                 }
@@ -318,8 +330,8 @@ namespace GnollHackX.Pages.Game
             }
             else if (IsRadialMenuOpen)
             {
-                /* The radial menu takes every key while it is open */
-                HandleRadialSpecialKey(key);
+                /* The radial menu takes every key while it is open; keypad keys act as the keys they are with Num Lock off */
+                HandleRadialSpecialKey(KeypadKeyAsNavigationKey(key));
                 handled = true;
             }
             else if (TipView.IsVisible && (key == GHSpecialKey.Escape || key == GHSpecialKey.Enter || key == GHSpecialKey.Space))
@@ -506,31 +518,21 @@ namespace GnollHackX.Pages.Game
             }
             else if (!MenuGrid.IsVisible && !PopupGrid.IsVisible && !GetLineGrid.IsVisible && !YnGrid.IsVisible && !TextGrid.IsVisible && !PopupGrid.IsVisible && !ReplayGrid.IsVisible)
             {
-                if (MoreCommandsGrid.IsVisible && !MoreCommandsFilterEntry.IsFocused)
+                GHKeyIdentity id = GHApp.CurrentKeyIdentity;
+                if (id.IsEmpty)
+                    id = GHApp.KeyIdentityOfSpecialKey(key, isCtrl, isMeta, isShift, GHPhysicalKey.None);
+
+                if (key >= GHSpecialKey.NumberPad0 && key <= GHSpecialKey.NumberPad9
+                    && ((MoreCommandsGrid.IsVisible && MoreCommandsFilterEntry.IsFocused) || (ForceAllMessages && MessageFilterEntry.IsFocused)))
+                {
+                    /* Not handled: a keypad digit reaches the focused filter as its digit character */
+                }
+                else if (MoreCommandsGrid.IsVisible && !MoreCommandsFilterEntry.IsFocused)
                 {
                     CommandCanvas_Pressed(null, null);
                 }
-                else if (key == GHConstants.GameMenuKeyboardShortcut)
-                {
-                    OpenGameMenu();
-                    handled = true;
-                }
-                else if ((isCtrl || isMeta) && (key == GHSpecialKey.Number0 || key == GHSpecialKey.NumberPad0))
-                {
-                    SetZoomNormalInCurrentMode();
-                    handled = true;
-                }
-                else if ((isCtrl || isMeta) && (key == GHSpecialKey.Decimal))
-                {
-                    ToggleZoomMiniButton_Clicked(null, null);
-                    handled = true;
-                }
-                else if ((isCtrl || isMeta) && (key == GHSpecialKey.Add || key == GHSpecialKey.Subtract))
-                {
-                    ZoomInOutInCurrentMode(key == GHSpecialKey.Subtract, isMeta);
-                    handled = true;
-                }
-                else if (ForceAllMessages)
+                else if (ForceAllMessages && (key == GHSpecialKey.Up || key == GHSpecialKey.Down || key == GHSpecialKey.PageUp || key == GHSpecialKey.PageDown
+                    || key == GHSpecialKey.Home || key == GHSpecialKey.End || key == GHSpecialKey.Space))
                 {
                     if (key == GHSpecialKey.Up)
                         ScrollMessages(120);
@@ -548,44 +550,138 @@ namespace GnollHackX.Pages.Game
                         ScrollMessages(1200);
                     handled = true;
                 }
+                else if (!ForceAllMessages && !PlayingReplay && (key == GHSpecialKey.Enter || key == GHSpecialKey.Space) && IsGetPosCursor())
+                {
+                    /* Main or keypad Enter, or Space, picks the position */
+                    GenericButton_Clicked(null, null, '.');
+                    handled = true;
+                }
+                else if (RunKeyOnUiThread(id))
+                {
+                    handled = true;
+                }
+                else if (ForceAllMessages)
+                {
+                    /* Other keys do nothing while all messages are shown */
+                    handled = true;
+                }
                 else if (!PlayingReplay)
                 {
-                    int resp = 0;
                     if (key == GHSpecialKey.Escape)
-                        resp = GHConstants.CancelChar;
-                    else if (key == GHSpecialKey.Left)
-                        resp = isCtrl == isMeta ? -4 : isCtrl ? -7 : -1;
-                    else if (key == GHSpecialKey.Right)
-                        resp = isCtrl == isMeta ? -6 : isCtrl ? -9 : -3;
-                    else if (key == GHSpecialKey.Up)
-                        resp = isCtrl == isMeta ? -8 : isCtrl ? -7 : -9;
-                    else if (key == GHSpecialKey.Down)
-                        resp = isCtrl == isMeta ? -2 : isCtrl ? -1 : -3;
-                    else if (key == GHSpecialKey.UpLeft)
-                        resp = -7;
-                    else if (key == GHSpecialKey.UpRight)
-                        resp = -9;
-                    else if (key == GHSpecialKey.DownLeft)
-                        resp = -1;
-                    else if (key == GHSpecialKey.DownRight)
-                        resp = -3;
-                    else if (key >= GHSpecialKey.NumberPad1 && key <= GHSpecialKey.NumberPad9)
-                        resp = -1 - (key - GHSpecialKey.NumberPad1);
-                    else if (isMeta && key >= GHSpecialKey.A && key <= GHSpecialKey.Z)
-                        resp = GHUtils.Meta((isShift ? (int)'A' : (int)'a') + (int)key - (int)GHSpecialKey.A);
-                    else if ((key == GHSpecialKey.Enter || key == GHSpecialKey.Space) && IsGetPosCursor())
-                        resp = '.';
-
-                    if (resp != 0)
                     {
-                        if (isShift && resp <= -1 && resp >= -9)
-                            GenericButton_Clicked(null, null, -100 - (int)nh_keyfunc.NHKF_RUN);
-                        GenericButton_Clicked(null, null, resp);
+                        GenericButton_Clicked(null, null, GHConstants.CancelChar);
+                        handled = true;
+                    }
+                    else if (!id.IsEmpty && !id.IsPassThrough)
+                    {
+                        EnqueueKeyboardKey(id);
                         handled = true;
                     }
                 }
             }
             return handled;
+        }
+
+        /* The keypad digits as the navigation keys they type with Num Lock off */
+        private static GHSpecialKey KeypadKeyAsNavigationKey(GHSpecialKey key)
+        {
+            switch (key)
+            {
+            case GHSpecialKey.NumberPad1:
+                return GHSpecialKey.End;
+            case GHSpecialKey.NumberPad2:
+                return GHSpecialKey.Down;
+            case GHSpecialKey.NumberPad3:
+                return GHSpecialKey.PageDown;
+            case GHSpecialKey.NumberPad4:
+                return GHSpecialKey.Left;
+            case GHSpecialKey.NumberPad6:
+                return GHSpecialKey.Right;
+            case GHSpecialKey.NumberPad7:
+                return GHSpecialKey.Home;
+            case GHSpecialKey.NumberPad8:
+                return GHSpecialKey.Up;
+            case GHSpecialKey.NumberPad9:
+                return GHSpecialKey.PageUp;
+            default:
+                return key;
+            }
+        }
+
+        /* A key on the game path: run or dropped at once when the key map makes it an interface action or
+           nothing, else queued for the game thread */
+        private void SendKeyToGamePath(GHKeyIdentity id)
+        {
+            if (id.IsEmpty)
+                return;
+            if (!RunKeyOnUiThread(id))
+                EnqueueKeyboardKey(id);
+        }
+
+        /* Runs the key's interface action, or drops the key, when the key map says so; returns whether it did */
+        private bool RunKeyOnUiThread(GHKeyIdentity id)
+        {
+            if (id.IsEmpty)
+                return false;
+
+            GHGuiAction action;
+            bool drop;
+            if (!GHKeyMapResolver.Current.IsHandledOnUiThread(id, GHApp.KeyBindingsEngineSupport, out action, out drop))
+                return false;
+            if (!drop)
+                RunGuiKeyAction(action);
+            return true;
+        }
+
+        private void RunGuiKeyAction(GHGuiAction action)
+        {
+            switch (action)
+            {
+            case GHGuiAction.GameMenu:
+                OpenGameMenu();
+                break;
+            case GHGuiAction.ZoomReset:
+                SetZoomNormalInCurrentMode();
+                break;
+            case GHGuiAction.Minimap:
+                ToggleZoomMiniButton_Clicked(null, null);
+                break;
+            case GHGuiAction.ZoomIn:
+                ZoomInOutInCurrentMode(false, false);
+                break;
+            case GHGuiAction.ZoomOut:
+                ZoomInOutInCurrentMode(true, false);
+                break;
+            case GHGuiAction.ZoomInFine:
+                ZoomInOutInCurrentMode(false, true);
+                break;
+            case GHGuiAction.ZoomOutFine:
+                ZoomInOutInCurrentMode(true, true);
+                break;
+            default:
+                break;
+            }
+        }
+
+        /* Queues a key press for the game thread, which resolves it into codes when it reads it. Hides the number
+           pad as GenericButton_Clicked does, judged by the codes the key sends outside prompts. */
+        private void EnqueueKeyboardKey(GHKeyIdentity id)
+        {
+            int[] codes = new int[2];
+            int count = GHKeyMapResolver.Current.Resolve(id, GHKeyReadKind.None, null, GHApp.KeyBindingsEngineSupport, null, codes);
+            int i;
+            for (i = 0; i < count; i++)
+            {
+                int resp = codes[i];
+                if (!((resp >= '0' && resp <= '9') || (resp <= -1 && resp >= -19)))
+                {
+                    ShowNumberPad = false;
+                    break;
+                }
+            }
+
+            GHGame curGame = GHApp.CurrentGHGame;
+            curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.KeyboardKey, id));
         }
 
 #if WINDOWS

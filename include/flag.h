@@ -407,6 +407,8 @@ struct instance_flags {
     boolean in_dumplog;    /* doing the dumplog right now? */
     boolean dumping_ai_snapshot; /* doing the AI snapshot dump right now? */
     boolean in_parse;      /* is a command being parsed? */
+    boolean in_getpos;     /* is getpos() reading a key? */
+    boolean in_getdir;     /* is getdir_ex() reading a direction key? */
 
     /* stuff that is related to options and/or user or platform preferences
      */

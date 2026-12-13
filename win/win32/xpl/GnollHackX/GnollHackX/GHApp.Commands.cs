@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Threading;
 #if GNH_MAUI
 using GnollHackM;
@@ -11,7 +12,8 @@ using Xamarin.Essentials;
 namespace GnollHackX
 {
     /* Commands and their input: the key-to-command map, the shortcut and command buttons, their descriptions and
-       defaults, and the controller command pickers built from them */
+       defaults, and the controller command pickers built from them; the key binding catalog, keymap.gnh, and the
+       running game's command table and key input state */
     public static partial class GHApp
     {
         private static KeyMap[] _tempKeyMapArray = new KeyMap[256];
@@ -19,6 +21,449 @@ namespace GnollHackX
         private static KeyMap[] _keyMapArray = new KeyMap[256];
 
         private static KeyMap[] KeyMapArray { get { return Interlocked.CompareExchange(ref _keyMapArray, null, null); } set { Interlocked.Exchange(ref _keyMapArray, value); } }
+
+        /* True when the native library has the key binding exports */
+        public static bool KeyBindingsEngineSupport
+        {
+            get
+            {
+                IGnollHackService gnollHackService = GnollHackService;
+                return gnollHackService != null && gnollHackService.KeyBindingsEngineSupport;
+            }
+        }
+
+        /* ---------- Key bindings: the catalog, keymap.gnh and the running game's tables ---------- */
+
+        private static GHKeyBindingCatalog _keyBindingCatalog = null;
+        private static int _keyBindingCatalogFailed = 0;
+
+        /* The engine's key binding catalog, parsed on first use; any thread; null when the native library lacks the
+           key binding exports or the catalog cannot be read */
+        public static GHKeyBindingCatalog KeyBindingCatalog
+        {
+            get
+            {
+                GHKeyBindingCatalog catalog = Interlocked.CompareExchange(ref _keyBindingCatalog, null, null);
+                if (catalog != null || Interlocked.CompareExchange(ref _keyBindingCatalogFailed, 0, 0) != 0)
+                    return catalog;
+
+                IGnollHackService gnollHackService = GnollHackService;
+                if (gnollHackService == null || !gnollHackService.KeyBindingsEngineSupport)
+                    return null;
+
+                string error = null;
+                try
+                {
+                    string text = gnollHackService.GetKeyBindingCatalog();
+                    if (text != null && GHKeyBindingCatalog.TryParse(text, out catalog, out error))
+                    {
+                        Interlocked.CompareExchange(ref _keyBindingCatalog, catalog, null);
+                        return Interlocked.CompareExchange(ref _keyBindingCatalog, null, null);
+                    }
+                    if (text == null)
+                        error = "The native library returned no key binding catalog.";
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+                Interlocked.Exchange(ref _keyBindingCatalogFailed, 1);
+                MaybeWriteGHLog("KeyBindingCatalog: " + error);
+                return null;
+            }
+        }
+
+        /* The files of the key bindings in the GnollHack data directory */
+        public static string OptionsFilePath
+        {
+            get { return Path.Combine(GHPath, GHKeyBindingFile.OptionsFileName); }
+        }
+
+        public static string KeyBindingsFilePath
+        {
+            get { return Path.Combine(GHPath, GHKeyBindingFile.KeyBindingsFileName); }
+        }
+
+        public static string KeymapFilePath
+        {
+            get { return Path.Combine(GHPath, GHKeyBindingFile.KeymapFileName); }
+        }
+
+        private static readonly object _keyMapLock = new object();
+        private static bool _keyMapLoaded = false; /* under _keyMapLock */
+
+        /* Raised on the main thread after ApplyKeyMap has put a new frontend key map in use */
+        public static event Action KeyBindingsChanged;
+
+        /* Loads keymap.gnh into GHKeyMapResolver.Current unless it is loaded already or ApplyKeyMap has set one; any
+           thread */
+        public static void EnsureKeyMapLoaded()
+        {
+            lock (_keyMapLock)
+            {
+                if (_keyMapLoaded)
+                    return;
+                _keyMapLoaded = true;
+                try
+                {
+                    GHKeymapFileReadResult result = GHKeyBindingFile.ReadKeymapFile(KeymapFilePath);
+                    if (result.Diagnostics != null)
+                    {
+                        foreach (string diagnostic in result.Diagnostics)
+                            MaybeWriteGHLog(GHKeyBindingFile.KeymapFileName + ": " + diagnostic);
+                    }
+                    GHKeyMapResolver.Current = GHKeyMapResolver.Create(result.Entries);
+                }
+                catch (Exception ex)
+                {
+                    MaybeWriteGHLog("EnsureKeyMapLoaded: " + ex.Message);
+                }
+                Interlocked.Exchange(ref _gameMenuKeyDisplayText, null);
+            }
+        }
+
+        /* Puts a frontend key map in use, refreshes the game page's shortcut labels and raises KeyBindingsChanged, both
+           on the main thread; any thread */
+        public static void ApplyKeyMap(GHKeyMapResolver map)
+        {
+            lock (_keyMapLock)
+            {
+                _keyMapLoaded = true;
+                GHKeyMapResolver.Current = map;
+                Interlocked.Exchange(ref _gameMenuKeyDisplayText, null);
+            }
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try
+                {
+                    CurrentGamePage?.RefreshKeyBindingShortcutLabels();
+                    Action handler = KeyBindingsChanged;
+                    if (handler != null)
+                        handler();
+                }
+                catch (Exception ex)
+                {
+                    ReportCaughtException(ex);
+                }
+            });
+        }
+
+        private static string _gameMenuKeyDisplayText = null;
+
+        /* The key that opens the game menu, as the screen writes it ("F10"): the first keymap.gnh entry that does,
+           else a built-in default that still does; "" when no key does */
+        public static string GameMenuKeyDisplayText
+        {
+            get
+            {
+                string text = Interlocked.CompareExchange(ref _gameMenuKeyDisplayText, null, null);
+                if (text == null)
+                {
+                    text = FindGameMenuKeyDisplayText();
+                    Interlocked.Exchange(ref _gameMenuKeyDisplayText, text);
+                }
+                return text;
+            }
+        }
+
+        private static string FindGameMenuKeyDisplayText()
+        {
+            GHKeyMapResolver map = GHKeyMapResolver.Current;
+            bool engineSupport = KeyBindingsEngineSupport;
+            if (engineSupport)
+            {
+                foreach (GHKeyMapEntry e in map.Entries)
+                {
+                    if (e.Target.Kind == GHKeyTargetKind.Gui && e.Target.Gui == GHGuiAction.GameMenu && OpensGameMenu(map, e.Key, true))
+                        return GHKeyBindingCommandText.KeyDisplayText(e.Key, IsMacOS);
+                }
+            }
+
+            GHKeyIdentity f10 = GHKeyIdentity.FromNamed(GHNamedKey.F10, GHKeyModifiers.None, GHPhysicalKey.None);
+            if (OpensGameMenu(map, f10, engineSupport))
+                return GHKeyBindingCommandText.KeyDisplayText(f10, IsMacOS);
+            foreach (GHKeyIdentity id in GHKeyMapDefaults.GetDefaultKeys())
+            {
+                if (OpensGameMenu(map, id, engineSupport))
+                    return GHKeyBindingCommandText.KeyDisplayText(id, IsMacOS);
+            }
+            return "";
+        }
+
+        private static bool OpensGameMenu(GHKeyMapResolver map, GHKeyIdentity id, bool engineSupport)
+        {
+            GHGuiAction action;
+            bool drop;
+            return map.IsHandledOnUiThread(id, engineSupport, out action, out drop) && !drop && action == GHGuiAction.GameMenu;
+        }
+
+        /* What the game thread knows of the running game's key bindings; replaced as a whole */
+        private sealed class GHLiveKeyBindings
+        {
+            public readonly WeakReference<GHGame> Game;
+            public readonly GHLiveCommandTable Table;
+            public readonly GHKeyBindingsEngineState State;
+            public readonly GHEngineBindings RunningEngineBindings;
+            public readonly int[] SpecialKeys; /* the effective Cmd.spkeys[] the game started with, by NHKF; null without a catalog */
+
+            public GHLiveKeyBindings(GHGame game, GHLiveCommandTable table, GHKeyBindingsEngineState state, GHEngineBindings runningEngineBindings, int[] specialKeys)
+            {
+                Game = new WeakReference<GHGame>(game);
+                Table = table;
+                State = state;
+                RunningEngineBindings = runningEngineBindings;
+                SpecialKeys = specialKeys;
+            }
+
+            public bool BelongsTo(GHGame game)
+            {
+                GHGame g;
+                return game != null && Game.TryGetTarget(out g) && ReferenceEquals(g, game);
+            }
+        }
+
+        private static GHLiveKeyBindings _liveKeyBindings = null;
+
+        private static GHLiveKeyBindings LiveKeyBindings
+        {
+            get { return Interlocked.CompareExchange(ref _liveKeyBindings, null, null); }
+            set { Interlocked.Exchange(ref _liveKeyBindings, value); }
+        }
+
+        /* The running game's, or null when no game is running */
+        private static GHLiveKeyBindings CurrentLiveKeyBindings
+        {
+            get
+            {
+                GHLiveKeyBindings live = LiveKeyBindings;
+                return live != null && live.BelongsTo(CurrentGHGame) ? live : null;
+            }
+        }
+
+        /* The running game's command table; null when no game is running or the native library lacks the key
+           binding exports */
+        public static GHLiveCommandTable LiveCommandTable
+        {
+            get
+            {
+                GHLiveKeyBindings live = CurrentLiveKeyBindings;
+                return live != null ? live.Table : null;
+            }
+        }
+
+        /* The running game's movement scheme, raw key input state and Cmd.serialno, as the game thread last read them;
+           null when no game is running or the native library lacks the key binding exports */
+        public static GHKeyBindingsEngineState KeyBindingsEngineState
+        {
+            get
+            {
+                GHLiveKeyBindings live = CurrentLiveKeyBindings;
+                return live != null ? live.State : null;
+            }
+        }
+
+        /* A copy of keybindings.gnh as the running game loaded it; null when no game is running */
+        public static GHEngineBindings RunningEngineBindings
+        {
+            get
+            {
+                GHLiveKeyBindings live = CurrentLiveKeyBindings;
+                return live != null && live.RunningEngineBindings != null ? live.RunningEngineBindings.Clone() : null;
+            }
+        }
+
+        /* The command the running game binds to a byte; null for none or when no game is running */
+        public static string GetLiveCommandName(int b)
+        {
+            GHLiveCommandTable table = LiveCommandTable;
+            return table != null ? table.GetCommandName(b) : null;
+        }
+
+        /* The byte a command runs from while playing in the running game (bytes the scheme owns, Vi-keys count digits
+           and play special key bytes skipped; a printable one preferred); 0 when it has none or no game is running */
+        public static int GetCommandByte(string commandName)
+        {
+            GHLiveCommandTable table = LiveCommandTable;
+            return table != null ? table.GetUsableCommandByte(commandName) : 0;
+        }
+
+        /* Game thread, on GUI_CMD_REPORT_COMMANDS 0: a game is starting, and the previous game's tables no longer apply */
+        public static void ResetLiveKeyBindings()
+        {
+            LiveKeyBindings = null;
+            EnsureKeyMapLoaded();
+        }
+
+        /* Game thread, on GUI_CMD_REPORT_COMMANDS 1: reads the command table and the key input state, the options file
+           and keybindings.gnh the game started with, and publishes them */
+        public static void ReadLiveKeyBindings(GHGame game)
+        {
+            EnsureKeyMapLoaded();
+            IGnollHackService gnollHackService = GnollHackService;
+            if (game == null || gnollHackService == null || !gnollHackService.KeyBindingsEngineSupport)
+            {
+                LiveKeyBindings = null;
+                return;
+            }
+
+            try
+            {
+                GHKeyBindingCatalog catalog = KeyBindingCatalog;
+                byte[] state24 = new byte[GHKeyBindingsEngineState.StateLength];
+                if (!gnollHackService.GetKeyInputState(state24))
+                    state24 = null;
+                string[] names = ReadBoundCommandNames(gnollHackService);
+                GHMovementScheme scheme = GHMovementScheme.FromInputState(state24);
+
+                GHOptionsFileBindings optionsFile = GHOptionsFileBindings.Empty;
+                GHEngineBindings engine = new GHEngineBindings();
+                try
+                {
+                    optionsFile = GHKeyBindingFile.ReadOptionsFileBindings(OptionsFilePath, catalog);
+                }
+                catch (Exception ex)
+                {
+                    MaybeWriteGHLog("ReadLiveKeyBindings: " + GHKeyBindingFile.OptionsFileName + ": " + ex.Message);
+                }
+                try
+                {
+                    engine = GHKeyBindingFile.ReadKeyBindingsFile(KeyBindingsFilePath, catalog).Bindings;
+                }
+                catch (Exception ex)
+                {
+                    MaybeWriteGHLog("ReadLiveKeyBindings: " + GHKeyBindingFile.KeyBindingsFileName + ": " + ex.Message);
+                }
+
+                /* rest_on_space is an engine option the frontend does not read; the live table shows its effect */
+                bool restOnSpace = string.Equals(names[' '], "wait", StringComparison.Ordinal);
+                int[] specialKeys = null;
+                if (catalog != null)
+                {
+                    GHEngineKeyTable predicted = GHKeyBindingResolver.BuildTable(catalog, GHKeyBindingResolver.GuiScheme(DefaultVIKeys),
+                        optionsFile, restOnSpace, engine, scheme);
+                    specialKeys = predicted.GetSpecialKeys();
+#if DEBUG
+                    CheckPredictedEngineTable(predicted, names, optionsFile, scheme);
+#endif
+                }
+
+                GHKeyBindingsEngineState state = state24 != null ? new GHKeyBindingsEngineState(state24) : null;
+                GHMovementScheme tableScheme = scheme ?? GHKeyBindingResolver.EffectiveScheme(null, optionsFile, DefaultVIKeys);
+                GHLiveCommandTable table = new GHLiveCommandTable(names, catalog, tableScheme, specialKeys, state != null ? state.SerialNumber : 0);
+                LiveKeyBindings = new GHLiveKeyBindings(game, table, state, engine, specialKeys);
+            }
+            catch (Exception ex)
+            {
+                LiveKeyBindings = null;
+                MaybeWriteGHLog("ReadLiveKeyBindings: " + ex.Message);
+            }
+        }
+
+        /* Game thread: notes a key input state just read for the game; when Cmd.serialno has changed (an O change of
+           number_pad), re-reads the command table and publishes the new state. Does nothing for another game's or no
+           tables. */
+        public static void NoteKeyInputState(GHGame game, byte[] state24)
+        {
+            GHLiveKeyBindings live = LiveKeyBindings;
+            if (live == null || !live.BelongsTo(game) || state24 == null || state24.Length < GHKeyBindingsEngineState.StateLength)
+                return;
+            int serial = GHKeyBindingsEngineState.SerialNumberOf(state24);
+            if (live.State != null && live.State.SerialNumber == serial)
+                return;
+
+            IGnollHackService gnollHackService = GnollHackService;
+            if (gnollHackService == null)
+                return;
+            try
+            {
+                GHKeyBindingsEngineState state = new GHKeyBindingsEngineState(state24);
+                string[] names = ReadBoundCommandNames(gnollHackService);
+                GHLiveCommandTable table = new GHLiveCommandTable(names, live.Table != null ? live.Table.Catalog : KeyBindingCatalog,
+                    state.Scheme, live.SpecialKeys, serial);
+                LiveKeyBindings = new GHLiveKeyBindings(game, table, state, live.RunningEngineBindings, live.SpecialKeys);
+            }
+            catch (Exception ex)
+            {
+                MaybeWriteGHLog("NoteKeyInputState: " + ex.Message);
+            }
+        }
+
+        /* Game thread: whether the game has published tables that a changed key input state would update */
+        public static bool HasLiveKeyBindings(GHGame game)
+        {
+            GHLiveKeyBindings live = LiveKeyBindings;
+            return live != null && live.BelongsTo(game);
+        }
+
+        /* The lookups the key map resolver uses for the game; null when the game has no tables */
+        public static IGHKeyResolveLookups GetKeyResolveLookups(GHGame game)
+        {
+            GHLiveKeyBindings live = LiveKeyBindings;
+            return live != null && live.BelongsTo(game) ? live.Table : null;
+        }
+
+        private static string[] ReadBoundCommandNames(IGnollHackService gnollHackService)
+        {
+            string[] names = new string[256];
+            int key;
+            for (key = 1; key < 256; key++)
+                names[key] = gnollHackService.GetBoundCommandName(key);
+            return names;
+        }
+
+#if DEBUG
+        /* Compares the engine table predicted from the catalog, the scheme, the options file and keybindings.gnh with
+           the running game's, and the predicted scheme with the engine's; logs mismatches */
+        private static void CheckPredictedEngineTable(GHEngineKeyTable predicted, string[] names, GHOptionsFileBindings optionsFile, GHMovementScheme liveScheme)
+        {
+            int mismatches = 0;
+            int b;
+            for (b = 1; b < 256; b++)
+            {
+                string expected = predicted.GetCommand(b);
+                if (!string.Equals(expected, names[b], StringComparison.Ordinal))
+                {
+                    mismatches++;
+                    if (mismatches <= 20)
+                        Debug.WriteLine("Key bindings self-check: byte " + b + ": predicted " + (expected ?? "(none)") + ", engine " + (names[b] ?? "(none)"));
+                }
+            }
+            if (mismatches > 20)
+                Debug.WriteLine("Key bindings self-check: " + mismatches + " command mismatches in all");
+
+            GHMovementScheme expectedScheme = GHKeyBindingResolver.EffectiveScheme(null, optionsFile, DefaultVIKeys);
+            if (liveScheme == null)
+            {
+                Debug.WriteLine("Key bindings self-check: no key input state from the engine");
+            }
+            else if (!GHKeyBindingResolver.SameScheme(expectedScheme, liveScheme))
+            {
+                Debug.WriteLine("Key bindings self-check: predicted scheme num_pad " + expectedScheme.NumPad + " mode " + expectedScheme.NumPadMode
+                    + ", engine num_pad " + liveScheme.NumPad + " mode " + liveScheme.NumPadMode);
+            }
+            else
+            {
+                int i;
+                for (i = 0; i < 10; i++)
+                {
+                    if (expectedScheme.GetDirchar(i) != liveScheme.GetDirchar(i))
+                    {
+                        Debug.WriteLine("Key bindings self-check: dirchars[" + i + "] predicted " + expectedScheme.GetDirchar(i) + ", engine " + liveScheme.GetDirchar(i));
+                        break;
+                    }
+                }
+                for (i = 0; i < 8; i++)
+                {
+                    if (expectedScheme.GetAlphadirchar(i) != liveScheme.GetAlphadirchar(i))
+                    {
+                        Debug.WriteLine("Key bindings self-check: alphadirchars[" + i + "] predicted " + expectedScheme.GetAlphadirchar(i) + ", engine " + liveScheme.GetAlphadirchar(i));
+                        break;
+                    }
+                }
+            }
+        }
+#endif
 
         public static int MapCommand(int c)
         {
@@ -456,5 +901,102 @@ namespace GnollHackX
     {
         public int MappedCommand;
         public IntPtr FunctionPointer;
+    }
+
+    /* The engine's key input state (LibGetKeyInputState): byte 0 the read flags, byte 1 the scheme flags, bytes 2-11
+       Cmd.dirchars, 12-19 the first eight of Cmd.alphadirchars, 20-23 Cmd.serialno little-endian. Immutable. */
+    public sealed class GHKeyBindingsEngineState
+    {
+        public const int StateLength = 24;
+
+        private readonly byte[] _state;
+
+        public GHMovementScheme Scheme { get; }
+        public int SerialNumber { get; }
+
+        public GHKeyBindingsEngineState(byte[] state24)
+        {
+            if (state24 == null || state24.Length < StateLength)
+                throw new ArgumentException("The key input state must be " + StateLength + " bytes long.", nameof(state24));
+            _state = new byte[StateLength];
+            Array.Copy(state24, _state, StateLength);
+            Scheme = GHMovementScheme.FromInputState(_state);
+            SerialNumber = SerialNumberOf(_state);
+        }
+
+        /* A copy of the 24 bytes */
+        public byte[] GetRawState()
+        {
+            return (byte[])_state.Clone();
+        }
+
+        /* Cmd.serialno of a key input state; 0 for a missing or short state */
+        public static int SerialNumberOf(byte[] state24)
+        {
+            if (state24 == null || state24.Length < StateLength)
+                return 0;
+            return state24[20] | (state24[21] << 8) | (state24[22] << 16) | (state24[23] << 24);
+        }
+    }
+
+    /* The running game's Cmd.commands[] by command name (LibGetBoundCommandName), with the scheme and the play special
+       key bytes that decide which of a command's bytes it runs from while playing. Immutable. */
+    public sealed class GHLiveCommandTable : IGHKeyResolveLookups
+    {
+        private readonly string[] _names;
+        private readonly ICollection<int> _playSpecialKeyBytes;
+
+        public GHKeyBindingCatalog Catalog { get; }
+        public GHMovementScheme Scheme { get; }
+        public int SerialNumber { get; }
+
+        /* names: 256 entries by byte, null for none; specialKeys: Cmd.spkeys[] by NHKF, or null when unknown */
+        public GHLiveCommandTable(string[] names, GHKeyBindingCatalog catalog, GHMovementScheme scheme, int[] specialKeys, int serialNumber)
+        {
+            _names = new string[256];
+            if (names != null)
+                Array.Copy(names, _names, Math.Min(names.Length, 256));
+            Catalog = catalog;
+            Scheme = scheme;
+            SerialNumber = serialNumber;
+            _playSpecialKeyBytes = catalog != null && specialKeys != null ? catalog.PlaySpecialKeyBytes(specialKeys, scheme) : new HashSet<int>();
+        }
+
+        /* The command bound to a byte; null for none */
+        public string GetCommandName(int b)
+        {
+            return b > 0 && b <= 255 ? _names[b] : null;
+        }
+
+        /* The bytes bound to a command, ascending */
+        public List<int> BytesOf(string commandName)
+        {
+            List<int> result = new List<int>();
+            if (string.IsNullOrEmpty(commandName))
+                return result;
+            int b;
+            for (b = 1; b <= 255; b++)
+            {
+                if (string.Equals(_names[b], commandName, StringComparison.Ordinal))
+                    result.Add(b);
+            }
+            return result;
+        }
+
+        /* Whether the byte is a play special key's byte in the scheme, which the engine takes before the command table */
+        public bool IsPlaySpecialKeyByte(int b)
+        {
+            return _playSpecialKeyBytes.Contains(b);
+        }
+
+        public int GetUsableCommandByte(string commandName)
+        {
+            return GHMovementSchemes.ChooseUsableByte(BytesOf(commandName), Scheme, _playSpecialKeyBytes);
+        }
+
+        public int GetSpecialKeyNhkf(string specialKeyName)
+        {
+            return Catalog != null ? Catalog.GetSpecialKeyNhkf(specialKeyName) : -1;
+        }
     }
 }

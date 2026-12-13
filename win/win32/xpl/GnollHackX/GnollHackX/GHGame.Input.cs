@@ -59,43 +59,120 @@ namespace GnollHackX
             }
 
             RequestQueue.Enqueue(new GHRequest(this, GHRequestType.GetChar));
+            RefreshKeyInputState();
+            int res = 0;
             int savedKeyWait = BeginKeyWait(kind);
             try
             {
-                while (_inputBufferLocation < 0)
+                /* A keyboard key that resolves to no code is dropped, and the wait goes on */
+                do
                 {
-                    Thread.Sleep(GHConstants.PollingInterval);
-                    PollResponseQueue();
-                    if (FastForwardGameOver)
+                    while (_inputBufferLocation < 0)
                     {
-                        if (IsRecording)
+                        Thread.Sleep(GHConstants.PollingInterval);
+                        PollResponseQueue();
+                        if (FastForwardGameOver)
                         {
-                            RecordFunctionCall(RecordedFunctionID.GetChar, 0);
+                            if (IsRecording)
+                            {
+                                RecordFunctionCall(RecordedFunctionID.GetChar, 0);
+                            }
+                            return 0;
                         }
-                        return 0;
                     }
-                }
+                } while (!TakeInputCode(kind, out res));
             }
             finally
             {
                 EndKeyWait(savedKeyWait);
-            }
-            int res = 0;
-            if (_inputBufferLocation >= 0)
-            {
-                res = _inputBuffer[0];
-                for (int i = 1; i <= _inputBufferLocation; i++)
-                {
-                    _inputBuffer[i - 1] = _inputBuffer[i];
-                }
-                _inputBuffer[_inputBufferLocation] = 0;
-                _inputBufferLocation--;
             }
             if (IsRecording)
             {
                 RecordFunctionCall(RecordedFunctionID.GetChar, res);
             }
             return res;
+        }
+
+        private readonly int[] _resolvedKeyCodes = new int[2];   /* game thread */
+        private readonly byte[] _keyInputState = new byte[GHKeyBindingsEngineState.StateLength]; /* game thread */
+
+        /* Game thread: takes the first entry of the input buffer as the code the read returns. A keyboard key is
+           resolved in the context of the read: with no code it is dropped and false is returned; with two codes the
+           second goes to the front of the buffer. */
+        private bool TakeInputCode(GHKeyWaitKind kind, out int code)
+        {
+            GHKeyIdentity identity;
+            int first = RemoveFirstInputEntry(out identity);
+            if (first != KeyboardKeyPlaceholder)
+            {
+                code = first;
+                return true;
+            }
+
+            int count = ResolveKeyboardKey(identity, kind, _resolvedKeyCodes);
+            if (count <= 0)
+            {
+                code = 0;
+                return false;
+            }
+            if (count > 1)
+                InsertFirstInputCode(_resolvedKeyCodes[1]);
+            code = _resolvedKeyCodes[0];
+            return true;
+        }
+
+        /* Game thread: the codes of a keyboard key in a read of this kind, with the engine's key input state read now */
+        private int ResolveKeyboardKey(GHKeyIdentity identity, GHKeyWaitKind kind, int[] codes)
+        {
+            bool engineSupport = GHApp.KeyBindingsEngineSupport;
+            byte[] state24 = engineSupport && ReadKeyInputState() ? _keyInputState : null;
+            try
+            {
+                return GHKeyMapResolver.Current.Resolve(identity, ToKeyReadKind(kind), state24, engineSupport, GHApp.GetKeyResolveLookups(this), codes);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("ResolveKeyboardKey: " + ex.Message);
+                return 0;
+            }
+        }
+
+        private static GHKeyReadKind ToKeyReadKind(GHKeyWaitKind kind)
+        {
+            switch (kind)
+            {
+                case GHKeyWaitKind.PosKey:
+                    return GHKeyReadKind.PosKey;
+                case GHKeyWaitKind.GetChar:
+                    return GHKeyReadKind.GetChar;
+                case GHKeyWaitKind.Direction:
+                    return GHKeyReadKind.Direction;
+                case GHKeyWaitKind.YnFunction:
+                    return GHKeyReadKind.YnFunction;
+                case GHKeyWaitKind.UiWait:
+                    return GHKeyReadKind.UiWait;
+                default:
+                    return GHKeyReadKind.None;
+            }
+        }
+
+        /* Game thread: reads the engine's key input state into _keyInputState; GHApp re-reads the command table when
+           Cmd.serialno has changed */
+        private bool ReadKeyInputState()
+        {
+            IGnollHackService gnollHackService = GHApp.GnollHackService;
+            if (gnollHackService == null || !gnollHackService.GetKeyInputState(_keyInputState))
+                return false;
+            GHApp.NoteKeyInputState(this, _keyInputState);
+            return true;
+        }
+
+        /* Game thread, before a key wait: keeps the published key input state current, so that a number_pad change made
+           with O is followed even when no keyboard key is read */
+        private void RefreshKeyInputState()
+        {
+            if (GHApp.HasLiveKeyBindings(this))
+                ReadKeyInputState();
         }
 
         public int ClientCallback_nh_poskey(out int x, out int y, out int mod)
@@ -127,52 +204,47 @@ namespace GnollHackX
             }
 
             RequestQueue.Enqueue(new GHRequest(this, GHRequestType.PosKey));
+            RefreshKeyInputState();
+            int res = GHConstants.CancelChar;
             int savedKeyWait = BeginKeyWait(GHKeyWaitKind.PosKey);
             try
             {
-                while (_inputBufferLocation < 0)
+                /* A keyboard key that resolves to no code is dropped, and the wait goes on */
+                do
                 {
-                    if (_touchLocSet)
+                    while (_inputBufferLocation < 0)
                     {
-                        _touchLocSet = false;
-                        /* A cursor move belongs to a getpos() that accepts one: a hover while the hover flag is up, a click off the cursor while an area is aimed; one that outlived it is dropped, as the main command loop would take it for a click */
-                        if (_touchLocMod == (int)NhGetPosMods.ClickMoveCursor && !IsHoverEnabledActive && !IsTargetingAreaActive)
-                            continue;
-                        x = _touchLocX;
-                        y = _touchLocY;
-                        mod = _touchLocMod;
-                        if (IsRecording)
+                        if (_touchLocSet)
                         {
-                            RecordFunctionCall(RecordedFunctionID.PosKey, x, y, mod, 0);
+                            _touchLocSet = false;
+                            /* A cursor move belongs to a getpos() that accepts one: a hover while the hover flag is up, a click off the cursor while an area is aimed; one that outlived it is dropped, as the main command loop would take it for a click */
+                            if (_touchLocMod == (int)NhGetPosMods.ClickMoveCursor && !IsHoverEnabledActive && !IsTargetingAreaActive)
+                                continue;
+                            x = _touchLocX;
+                            y = _touchLocY;
+                            mod = _touchLocMod;
+                            if (IsRecording)
+                            {
+                                RecordFunctionCall(RecordedFunctionID.PosKey, x, y, mod, 0);
+                            }
+                            return 0;
                         }
-                        return 0;
-                    }
-                    Thread.Sleep(GHConstants.PollingInterval);
-                    PollResponseQueue();
-                    if (FastForwardGameOver)
-                    {
-                        if (IsRecording)
+                        Thread.Sleep(GHConstants.PollingInterval);
+                        PollResponseQueue();
+                        if (FastForwardGameOver)
                         {
-                            RecordFunctionCall(RecordedFunctionID.PosKey, x, y, mod, 0);
+                            if (IsRecording)
+                            {
+                                RecordFunctionCall(RecordedFunctionID.PosKey, x, y, mod, 0);
+                            }
+                            return 0;
                         }
-                        return 0;
                     }
-                }
+                } while (!TakeInputCode(GHKeyWaitKind.PosKey, out res));
             }
             finally
             {
                 EndKeyWait(savedKeyWait);
-            }
-            int res = GHConstants.CancelChar;
-            if (_inputBufferLocation >= 0)
-            {
-                res = _inputBuffer[0];
-                for (int i = 1; i <= _inputBufferLocation; i++)
-                {
-                    _inputBuffer[i - 1] = _inputBuffer[i];
-                }
-                _inputBuffer[_inputBufferLocation] = 0;
-                _inputBufferLocation--;
             }
             if (IsRecording)
             {

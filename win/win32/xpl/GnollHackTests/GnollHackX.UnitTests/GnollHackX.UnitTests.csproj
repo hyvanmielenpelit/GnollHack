@@ -104,6 +104,28 @@
     <Compile Include="..\..\GnollHackM\GHSentryOptionsInternals.cs" Link="Shared\GHSentryOptionsInternals.cs" />
     <Compile Include="..\..\GnollHackM\GHSentryRelease.cs" Link="Shared\GHSentryRelease.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHCloudRules.cs" Link="Shared\GHCloudRules.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHPhysicalKey.cs" Link="Shared\GHPhysicalKey.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyIdentity.cs" Link="Shared\GHKeyIdentity.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyCode.cs" Link="Shared\GHKeyCode.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHMovementSchemes.cs" Link="Shared\GHMovementSchemes.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyMapDefaults.cs" Link="Shared\GHKeyMapDefaults.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHGuiKeyBindings.cs" Link="Shared\GHGuiKeyBindings.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyMapResolver.cs" Link="Shared\GHKeyMapResolver.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardGeometry.cs" Link="Shared\GHKeyboardGeometry.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardLayout.cs" Link="Shared\GHKeyboardLayout.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardLayouts.Data.cs" Link="Shared\GHKeyboardLayouts.Data.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardViewLayout.cs" Link="Shared\GHKeyboardViewLayout.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCatalog.cs" Link="Shared\GHKeyBindingCatalog.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingFile.cs" Link="Shared\GHKeyBindingFile.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHInternalKeys.cs" Link="Shared\GHInternalKeys.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingResolver.cs" Link="Shared\GHKeyBindingResolver.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingEditor.cs" Link="Shared\GHKeyBindingEditor.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingTemplates.cs" Link="Shared\GHKeyBindingTemplates.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCommandText.cs" Link="Shared\GHKeyBindingCommandText.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="TestData\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

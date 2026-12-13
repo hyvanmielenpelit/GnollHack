@@ -1,0 +1,187 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<gnh:CustomModalPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:gnh="clr-namespace:GnollHackM"
+             xmlns:controls="clr-namespace:GnollHackM"
+             BackgroundColor="Black"
+             x:Class="GnollHackM.KeyBindingsPage"
+             Appearing="ContentPage_Appearing"
+             Disappearing="ContentPage_Disappearing">
+    
+        <Grid x:Name="RootGrid">
+            <gnh:BackgroundView x:Name="bkgView" BackgroundStyle="Automatic" BackgroundBitmap="AutoMenuBackground" BorderStyle="Simple" HorizontalOptions="Fill" VerticalOptions="Fill"/>
+            <Grid x:Name="MainGrid" RowSpacing="4" HorizontalOptions="Fill" VerticalOptions="Fill">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Label Grid.Row="0" x:Name="HeaderLabel" Text="Key Bindings" HorizontalOptions="Center" VerticalOptions="Start" HorizontalTextAlignment="Center" FontSize="22" TextColor="Black" FontFamily="Immortal"/>
+
+                <!-- Toolbar -->
+                <StackLayout Grid.Row="1" x:Name="ToolbarLayout" Orientation="Horizontal" Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Label x:Name="LayoutLabel" Text="Keyboard:" FontFamily="Underwood" FontSize="14" TextColor="Black" VerticalOptions="Center" />
+                    <Picker x:Name="LayoutPicker" Title="Select keyboard layout" FontFamily="Underwood" FontSize="13" TextColor="Black" TitleColor="Black"
+                            WidthRequest="220" BackgroundColor="Transparent" VerticalOptions="Center" SelectedIndexChanged="LayoutPicker_SelectedIndexChanged" />
+                    <Picker x:Name="SizePicker" Title="Select keyboard size" FontFamily="Underwood" FontSize="13" TextColor="Black" TitleColor="Black"
+                            WidthRequest="120" BackgroundColor="Transparent" VerticalOptions="Center" SelectedIndexChanged="SizePicker_SelectedIndexChanged" />
+                    <controls:CustomImageButton x:Name="TemplatesButton" Text="Templates..." FontSize="13" WidthRequest="110" HeightRequest="36" FontFamily="Diablo"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="TemplatesButton_Clicked" />
+                    <controls:CustomImageButton x:Name="UndoButton" Text="Undo" FontSize="13" WidthRequest="70" HeightRequest="36" FontFamily="Diablo"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="UndoButton_Clicked" />
+                    <controls:CustomImageButton x:Name="RedoButton" Text="Redo" FontSize="13" WidthRequest="70" HeightRequest="36" FontFamily="Diablo"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="RedoButton_Clicked" />
+                    <controls:CustomImageButton x:Name="KeyboardViewButton" Text="Keyboard" FontSize="13" WidthRequest="90" HeightRequest="36" FontFamily="Diablo" IsVisible="False"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="KeyboardViewButton_Clicked" />
+                    <controls:CustomImageButton x:Name="ActionsViewButton" Text="Actions" FontSize="13" WidthRequest="90" HeightRequest="36" FontFamily="Diablo" IsVisible="False"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="ActionsViewButton_Clicked" />
+                </StackLayout>
+
+                <!-- Notes: layout notes, the controller note and the pending line -->
+                <StackLayout Grid.Row="2" x:Name="NotesLayout" Spacing="0" HorizontalOptions="Center">
+                    <Label x:Name="KeyboardNoteLabel" Text="" IsVisible="False" FontFamily="Underwood" FontSize="13" TextColor="Black" HorizontalTextAlignment="Center" HorizontalOptions="Center" />
+                    <Label x:Name="PendingLabel" Text="Changes marked with a clock take effect when you next start or load a game." IsVisible="False"
+                           FontFamily="Underwood" FontSize="13" TextColor="Black" HorizontalTextAlignment="Center" HorizontalOptions="Center" />
+                </StackLayout>
+
+                <!-- Selectors -->
+                <StackLayout Grid.Row="3" x:Name="SelectorsLayout" Spacing="2" HorizontalOptions="Fill">
+                    <StackLayout Orientation="Horizontal" Spacing="6" HorizontalOptions="Start">
+                        <Label Text="Movement keys:" FontFamily="Underwood" FontSize="14" TextColor="Black" VerticalOptions="Center" x:Name="MovementLabel" />
+                        <Picker x:Name="MovementPicker" Title="Select movement keys" FontFamily="Underwood" FontSize="13" TextColor="Black" TitleColor="Black"
+                                WidthRequest="190" BackgroundColor="Transparent" VerticalOptions="Center" SelectedIndexChanged="MovementPicker_SelectedIndexChanged" />
+                        <Label x:Name="MovementNoteLabel" Text="" FontFamily="Underwood" FontSize="13" TextColor="Black" VerticalOptions="Center" />
+                    </StackLayout>
+                    <StackLayout Orientation="Horizontal" Spacing="4" HorizontalOptions="Start" x:Name="ContextLayout">
+                        <Label Text="Context:" FontFamily="Underwood" FontSize="14" TextColor="Black" VerticalOptions="Center" x:Name="ContextLabel" />
+                    </StackLayout>
+                    <StackLayout Orientation="Horizontal" Spacing="4" HorizontalOptions="Start" x:Name="LayerLayout">
+                        <Label Text="Layer:" FontFamily="Underwood" FontSize="14" TextColor="Black" VerticalOptions="Center" x:Name="LayerLabel" />
+                    </StackLayout>
+                </StackLayout>
+
+                <!-- The drawn keyboard and the action panel -->
+                <Grid Grid.Row="4" x:Name="ContentGrid" ColumnSpacing="8" HorizontalOptions="Fill" VerticalOptions="Fill">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <controls:OverlayCanvasView Grid.Column="0" x:Name="KeyboardCanvas" CanvasType="General" EnableTouchEvents="True"
+                            HorizontalOptions="Fill" VerticalOptions="Fill" PaintSurface="KeyboardCanvas_PaintSurface" Touch="KeyboardCanvas_Touch" />
+                    <Grid Grid.Column="1" x:Name="ActionPanel" MaximumWidthRequest="380" RowSpacing="4" HorizontalOptions="Fill" VerticalOptions="Fill">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Entry Grid.Row="0" x:Name="SearchEntry" Placeholder="Search actions" PlaceholderColor="Gray" TextColor="Black" BackgroundColor="Transparent"
+                               FontFamily="LatoRegular" FontSize="15" Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" TextChanged="SearchEntry_TextChanged" />
+                        <StackLayout Grid.Row="1" Orientation="Horizontal" Spacing="4" HorizontalOptions="Start">
+                            <controls:CustomImageButton x:Name="FilterAllButton" Text="All" FontSize="12" WidthRequest="70" HeightRequest="32" FontFamily="Diablo"
+                                    BackgroundColor="Transparent" TextColor="White" Clicked="FilterButton_Clicked" />
+                            <controls:CustomImageButton x:Name="FilterChangedButton" Text="Changed" FontSize="12" WidthRequest="90" HeightRequest="32" FontFamily="Diablo"
+                                    BackgroundColor="Transparent" TextColor="White" Clicked="FilterButton_Clicked" />
+                            <controls:CustomImageButton x:Name="FilterNoKeyButton" Text="No key" FontSize="12" WidthRequest="80" HeightRequest="32" FontFamily="Diablo"
+                                    BackgroundColor="Transparent" TextColor="White" Clicked="FilterButton_Clicked" />
+                        </StackLayout>
+                        <CollectionView Grid.Row="2" x:Name="ActionsView" SelectionMode="None" ItemSizingStrategy="MeasureAllItems" BackgroundColor="Transparent"
+                                        HorizontalOptions="Fill" VerticalOptions="Fill" />
+                    </Grid>
+                </Grid>
+
+                <!-- Details bar -->
+                <StackLayout Grid.Row="5" x:Name="DetailsLayout" Spacing="2" HorizontalOptions="Fill">
+                    <Label x:Name="DetailsTitleLabel" Text="Select a key or an action." FontFamily="Underwood" FontSize="15" TextColor="Black" LineBreakMode="TailTruncation" />
+                    <Label x:Name="DetailsTextLabel" Text="" FontFamily="Underwood" FontSize="13" TextColor="Black" />
+                    <StackLayout Orientation="Horizontal" Spacing="6" HorizontalOptions="Start">
+                        <controls:CustomImageButton x:Name="ChangeButton" Text="Change..." FontSize="12" WidthRequest="100" HeightRequest="32" FontFamily="Diablo"
+                                BackgroundColor="Transparent" TextColor="White" Clicked="ChangeButton_Clicked" />
+                        <controls:CustomImageButton x:Name="AddKeyButton" Text="Add key..." FontSize="12" WidthRequest="100" HeightRequest="32" FontFamily="Diablo"
+                                BackgroundColor="Transparent" TextColor="White" Clicked="AddKeyButton_Clicked" />
+                        <controls:CustomImageButton x:Name="ClearButton" Text="Clear" FontSize="12" WidthRequest="80" HeightRequest="32" FontFamily="Diablo"
+                                BackgroundColor="Transparent" TextColor="White" Clicked="ClearButton_Clicked" />
+                        <controls:CustomImageButton x:Name="RestoreButton" Text="Restore default" FontSize="12" WidthRequest="140" HeightRequest="32" FontFamily="Diablo"
+                                BackgroundColor="Transparent" TextColor="White" Clicked="RestoreButton_Clicked" />
+                        <controls:CustomImageButton x:Name="ShowInActionsButton" Text="Show in Actions" FontSize="12" WidthRequest="140" HeightRequest="32" FontFamily="Diablo" IsVisible="False"
+                                BackgroundColor="Transparent" TextColor="White" Clicked="ShowInActionsButton_Clicked" />
+                        <Label x:Name="DefaultLabel" Text="" FontFamily="Underwood" FontSize="13" TextColor="Black" VerticalOptions="Center" />
+                        <Label x:Name="SourceLabel" Text="" FontFamily="Underwood" FontSize="13" TextColor="Black" VerticalOptions="Center" />
+                    </StackLayout>
+                </StackLayout>
+
+                <!-- Options-file banner -->
+                <StackLayout Grid.Row="6" x:Name="LegacyBannerLayout" Orientation="Horizontal" Spacing="8" HorizontalOptions="Fill" IsVisible="False">
+                    <Label x:Name="LegacyBannerLabel" Text="" FontFamily="Underwood" FontSize="13" TextColor="Black" VerticalOptions="Center" HorizontalOptions="Fill" />
+                    <controls:CustomImageButton x:Name="MoveHereButton" Text="Move them here" FontSize="12" WidthRequest="150" HeightRequest="32" FontFamily="Diablo"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="MoveHereButton_Clicked" />
+                </StackLayout>
+
+                <!-- Footer -->
+                <Grid Grid.Row="7" x:Name="FooterGrid" ColumnSpacing="10" HorizontalOptions="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <controls:CustomImageButton Grid.Column="0" x:Name="ResetButton" Text="Reset to Defaults..." FontSize="15" WidthRequest="210" HeightRequest="50" FontFamily="Diablo"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="ResetButton_Clicked" />
+                    <controls:CustomImageButton Grid.Column="1" x:Name="DoneButton" Text="Done" FontSize="16" WidthRequest="160" HeightRequest="50" FontFamily="Diablo"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="DoneButton_Clicked" />
+                </Grid>
+            </Grid>
+
+            <!-- Toast with Undo and Swap -->
+            <Grid x:Name="ToastGrid" IsVisible="False" HorizontalOptions="Center" VerticalOptions="End" Margin="10,0,10,70">
+                <Border x:Name="ToastFrame" BackgroundColor="{x:Static gnh:GHColors.MsgBoxDarkModeBkgColor}" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
+                    <StackLayout Orientation="Horizontal" Spacing="8">
+                        <Label x:Name="ToastLabel" Text="" FontFamily="Underwood" FontSize="14" TextColor="White" VerticalOptions="Center" />
+                        <controls:CustomImageButton x:Name="ToastUndoButton" Text="Undo" FontSize="12" WidthRequest="70" HeightRequest="32" FontFamily="Diablo"
+                                BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="ToastUndoButton_Clicked" />
+                        <controls:CustomImageButton x:Name="ToastSwapButton" Text="Swap" FontSize="12" WidthRequest="70" HeightRequest="32" FontFamily="Diablo"
+                                BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="ToastSwapButton_Clicked" />
+                    </StackLayout>
+                </Border>
+            </Grid>
+
+            <!-- In-page popup: templates, template preview, action picker, key code entry and key capture -->
+            <Grid x:Name="PopupGrid" HorizontalOptions="Fill" VerticalOptions="Fill" BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" IsVisible="False">
+                <Grid x:Name="PopupBackdrop" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Fill">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="PopupBackdrop_Tapped" />
+                    </Grid.GestureRecognizers>
+                </Grid>
+                <Grid x:Name="PopupContainer" WidthRequest="560" Margin="10" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Border x:Name="PopupFrame" BackgroundColor="{x:Static gnh:GHColors.MsgBoxLightModeBkgColor}" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Fill" VerticalOptions="Center">
+                        <StackLayout Spacing="6" HorizontalOptions="Fill" VerticalOptions="Center">
+                            <Label x:Name="PopupTitleLabel" Text="" FontFamily="Immortal" FontSize="20" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="{x:Static gnh:GHColors.TitleGoldColor}" />
+                            <Label x:Name="PopupMessageLabel" Text="" FontFamily="Underwood" FontSize="15" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="White" />
+                            <Entry x:Name="PopupEntry" IsVisible="False" Placeholder="" PlaceholderColor="Gray" TextColor="White" BackgroundColor="{x:Static gnh:GHColors.PopupEntryBkgColor}"
+                                   FontFamily="LatoRegular" FontSize="16" Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                                   TextChanged="PopupEntry_TextChanged" Completed="PopupEntry_Completed" />
+                            <ScrollView x:Name="PopupScrollView" HeightRequest="300" HorizontalOptions="Fill">
+                                <StackLayout x:Name="PopupListLayout" Spacing="2" HorizontalOptions="Fill" />
+                            </ScrollView>
+                            <StackLayout Orientation="Horizontal" Spacing="8" HorizontalOptions="Center">
+                                <controls:CustomImageButton x:Name="PopupOkButton" Text="OK" FontSize="16" WidthRequest="150" HeightRequest="50" FontFamily="Diablo"
+                                        BackgroundColor="Transparent" TextColor="White" Clicked="PopupOkButton_Clicked" />
+                                <controls:CustomImageButton x:Name="PopupCancelButton" Text="Cancel" FontSize="16" WidthRequest="150" HeightRequest="50" FontFamily="Diablo"
+                                        BackgroundColor="Transparent" TextColor="White" Clicked="PopupCancelButton_Clicked" />
+                            </StackLayout>
+                        </StackLayout>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- FileDialogView is inserted here at run time (GHFileDialogHost). Keep MessagePopupView the last child, so that a popup stays above it. -->
+            <controls:MessagePopupView x:Name="MessagePopup" />
+        </Grid>
+    
+</gnh:CustomModalPage>
