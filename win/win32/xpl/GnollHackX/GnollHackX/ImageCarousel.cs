@@ -206,13 +206,9 @@ namespace GnollHackX
             }
         }
 
-        private bool _initialDraw = true;
-
+        /* Paints even while stopped: after a size change the surface starts empty */
         private void Base_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
         {
-            if (!_initialDraw && !TimerIsOn)
-                return;
-
             if (FPSDebug)
             {
                 if (!_fpsStopwatch.IsRunning)
@@ -385,7 +381,6 @@ namespace GnollHackX
                     textPaint.DrawTextOnCanvas(canvas, fpsText, textX, textY);
                 }
             }
-            _initialDraw = false;
         }
 
         private int GetFirstBitmapIndex()

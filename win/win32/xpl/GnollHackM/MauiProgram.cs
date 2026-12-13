@@ -580,33 +580,7 @@ public static class MauiProgram
                                     {
                                         var window = dialogFragment.Dialog?.Window;
                                         if (window != null)
-                                        {
-                                            if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
-                                            {
-#pragma warning disable CA1416 // Supported on: 'android' 30.0 and later
-                                                window!.SetDecorFitsSystemWindows(false);
-                                                window!.InsetsController?.Hide(WindowInsets.Type.SystemBars());
-                                                if (window!.InsetsController != null)
-                                                    window!.InsetsController.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
-#pragma warning restore CA1416 // Supported on: 'android' 30.0 and later
-                                            }
-                                            else
-                                            {
-#pragma warning disable CS0618 // Type or member is obsolete
-                                                SystemUiFlags systemUiVisibility = (SystemUiFlags)window!.DecorView.SystemUiVisibility;
-                                                systemUiVisibility |= SystemUiFlags.HideNavigation;
-                                                systemUiVisibility |= SystemUiFlags.Immersive;
-                                                window!.DecorView.SystemUiVisibility = (StatusBarVisibility)systemUiVisibility;
-#pragma warning restore CS0618 // Type or member is obsolete
-                                            }
-
-                                            if (GHApp.Edge2Edge)
-                                            {
-                                                // WORKAROUND(WA-MAUI-0012): Insets padded despite SafeAreaEdges None
-                                                AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(window!.DecorView, new BypassInsetsListener());
-                                                window!.DecorView.RequestApplyInsets();
-                                            }
-                                        }
+                                            ApplyDialogWindowSystemBars(window);
                                         var dialog = dialogFragment.Dialog;
                                         if (dialog != null)
                                         {
@@ -624,6 +598,10 @@ public static class MauiProgram
                                             dialogFragment.Dialog.KeyPress -= AndroidDialogKeyPress;
                                     }
                                 }
+                            }, (fragmentManager, fragment) =>
+                            {
+                                if (fragment is AndroidX.Fragment.App.DialogFragment dialogFragment && dialogFragment.Dialog?.Window is Android.Views.Window window)
+                                    ApplyDialogWindowSystemBars(window);
                             }), false);
                         }
                     });
@@ -788,6 +766,37 @@ public static class MauiProgram
 
 #if ANDROID
     // WORKAROUND(WA-MAUI-0013): Modal pages on Android lose the activity's immersive mode and key handling
+    /* Before Dialog.show the window's insets controller is a pending one; Android 12 and later replay it before the window is added */
+    private static void ApplyDialogWindowSystemBars(Android.Views.Window window)
+    {
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+        {
+#pragma warning disable CA1416 // Supported on: 'android' 30.0 and later
+            window!.SetDecorFitsSystemWindows(false);
+            window!.InsetsController?.Hide(WindowInsets.Type.SystemBars());
+            if (window!.InsetsController != null)
+                window!.InsetsController.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+#pragma warning restore CA1416 // Supported on: 'android' 30.0 and later
+        }
+        else
+        {
+#pragma warning disable CS0618 // Type or member is obsolete
+            SystemUiFlags systemUiVisibility = (SystemUiFlags)window!.DecorView.SystemUiVisibility;
+            systemUiVisibility |= SystemUiFlags.HideNavigation;
+            systemUiVisibility |= SystemUiFlags.Immersive;
+            window!.DecorView.SystemUiVisibility = (StatusBarVisibility)systemUiVisibility;
+#pragma warning restore CS0618 // Type or member is obsolete
+        }
+
+        if (GHApp.Edge2Edge)
+        {
+            // WORKAROUND(WA-MAUI-0012): Insets padded despite SafeAreaEdges None
+            AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(window!.DecorView, new BypassInsetsListener());
+            window!.DecorView.RequestApplyInsets();
+        }
+    }
+
+    // WORKAROUND(WA-MAUI-0013): Modal pages on Android lose the activity's immersive mode and key handling
     public static void AndroidDialogKeyPress(object sender, DialogKeyEventArgs e)
     {
         e.Handled = false;
@@ -799,8 +808,14 @@ public static class MauiProgram
 
 #if ANDROID
 // WORKAROUND(WA-MAUI-0013): Modal pages on Android lose the activity's immersive mode and key handling
-public class MyFragmentLifecycleCallbacks(Action<AndroidX.Fragment.App.FragmentManager, AndroidX.Fragment.App.Fragment> fragmentCallback) : AndroidX.Fragment.App.FragmentManager.FragmentLifecycleCallbacks
+public class MyFragmentLifecycleCallbacks(Action<AndroidX.Fragment.App.FragmentManager, AndroidX.Fragment.App.Fragment> fragmentCallback,
+    Action<AndroidX.Fragment.App.FragmentManager, AndroidX.Fragment.App.Fragment> viewCreatedCallback = null) : AndroidX.Fragment.App.FragmentManager.FragmentLifecycleCallbacks
 {
+    public override void OnFragmentViewCreated(AndroidX.Fragment.App.FragmentManager fm, AndroidX.Fragment.App.Fragment f, Android.Views.View v, Android.OS.Bundle savedInstanceState)
+    {
+        viewCreatedCallback?.Invoke(fm, f);
+        base.OnFragmentViewCreated(fm, f, v, savedInstanceState);
+    }
     public override void OnFragmentStarted(AndroidX.Fragment.App.FragmentManager fm, AndroidX.Fragment.App.Fragment f)
     {
         fragmentCallback?.Invoke(fm, f);

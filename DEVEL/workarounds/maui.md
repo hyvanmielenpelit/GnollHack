@@ -446,7 +446,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-10-23
-- Code: `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.OnCreate`); `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.BypassInsetsListener`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, modal DialogFragment `BypassInsetsListener` registration); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`BypassInsetsListener`)
+- Code: `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.OnCreate`); `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.BypassInsetsListener`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`ApplyDialogWindowSystemBars`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`BypassInsetsListener`)
 - Remove when: With `SafeAreaEdges="None"` alone, main and modal pages extend under the cutout and system bars on Android 15 and later in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
 - Related: WA-MAUI-0008, WA-MAUI-0013
 
@@ -482,8 +482,8 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unknown
 - Upstream status: unreported
-- Last checked: 2026-11-17
-- Code: `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Android `OnCreate` registering `MyFragmentLifecycleCallbacks`, which calls `GHAndroidWindowCallback.Install`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MyFragmentLifecycleCallbacks`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`AndroidDialogKeyPress`); `win/win32/xpl/GnollHackM/Platforms/Android/GHAndroidWindowCallback.cs` (`GHAndroidWindowCallback`)
+- Last checked: 2026-12-13
+- Code: `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Android `OnCreate` registering `MyFragmentLifecycleCallbacks`, which calls `GHAndroidWindowCallback.Install`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MyFragmentLifecycleCallbacks`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`ApplyDialogWindowSystemBars`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`AndroidDialogKeyPress`); `win/win32/xpl/GnollHackM/Platforms/Android/GHAndroidWindowCallback.cs` (`GHAndroidWindowCallback`)
 - Remove when: MAUI's modal DialogFragment windows follow the activity's system bar visibility and pass key, joystick motion and touch events to the activity in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
 - Related: WA-MAUI-0012
 
@@ -501,7 +501,12 @@ manager, runs on every start and stop of a DialogFragment. While the fragment is
 hides the system bars of the dialog's window (WindowInsetsController on API 30 and later,
 the legacy immersive flags below) and subscribes `AndroidDialogKeyPress`, which passes key
 presses to `PlatformService.HandleOnKeyDown`; it unsubscribes when the fragment is removed.
-It also calls `GHAndroidWindowCallback.Install`, which wraps the dialog window's callback
+It also hides the bars when the fragment's view is created, before `DialogFragment.onStart`
+shows the dialog, so that on Android 12 and later, and with the legacy flags on Android 8 to
+10, the window is added already requesting hidden bars. Hiding them only after the show let
+the bars appear for a moment and resized the activity's window and the dialog's window twice,
+which made the page's slide-in stutter on a Galaxy A52s. The started callback also calls
+`GHAndroidWindowCallback.Install`, which wraps the dialog window's callback
 once, so the window's key, generic motion and touch events go to `GHAndroidGamepad` as the
 activity's do; the events the gamepad does not consume continue to the dialog, and its key
 events to `AndroidDialogKeyPress`.
@@ -517,6 +522,7 @@ events to `AndroidDialogKeyPress`.
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | unverified | No upstream issue found.
 - 2026-11-17 | Microsoft.Maui.Controls 11.0.10 | unverified | Extended to the game controller's key and joystick motion events and to touch events through `GHAndroidWindowCallback`; not tested on a device until runbook check M1 passes.
+- 2026-12-13 | Microsoft.Maui.Controls 11.0.20 | unverified | Bars also hidden before the dialog is shown; not tested on a device until runbook check M1 of android_menu_page_stutter passes.
 
 ## WA-MAUI-0014: Fill-aligned ScrollView measures at the full constraint on Android
 
