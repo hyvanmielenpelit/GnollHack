@@ -22,6 +22,7 @@ namespace GnollHackX
         public static Color MsgBoxLightModeBkgColor = Color.FromRgba(0.11, 0.11, 0.11, 0.85);
         public static Color PickerDarkModeBkgColor = Color.FromRgba(1.0, 1.0, 1.0, (double)0x22 / 255.0);
         public static Color PickerLightModeBkgColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x22 / 255.0);
+        public static Color PopupEntryBkgColor = Color.FromRgba(0.0, 0.0, 0.0, (double)0x40 / 255.0);
         public static Color MsgFilterFrameBkgColor = Color.FromRgba(0.10, 0.10, 0.10, 0.90);
         public static Color MsgFilterEntryBkgColor = Color.FromRgba(1, 1, 1, 0.05);
         public static Color MoreCommandsFilterEntryBkgColor = Color.FromRgba(1, 1, 1, 0.06);

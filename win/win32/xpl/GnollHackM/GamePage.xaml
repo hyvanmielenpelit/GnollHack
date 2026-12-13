@@ -239,7 +239,7 @@
                                         WidthRequest="180"
                                         Margin="1"
                                         TextColor="White"
-                                        BackgroundColor="#40000000"
+                                        BackgroundColor="{x:Static gnh:GHColors.PopupEntryBkgColor}"
                                         TitleColor="Gray"
                                         Title="Count"
                                         />
@@ -249,7 +249,7 @@
                                     FontFamily="Underwood"
                                     FontSize="15" 
                                     TextColor="White"
-                                    BackgroundColor="#40000000"
+                                    BackgroundColor="{x:Static gnh:GHColors.PopupEntryBkgColor}"
                                     PropertyChanged="MenuEntry_PropertyChanged"
                                     Margin="1"
                                     PlaceholderColor="Gray" Placeholder="Count" 
@@ -306,7 +306,7 @@
                                 </Label.GestureRecognizers>
                             </Label>
                             <StackLayout Spacing="6" Orientation="Horizontal" HorizontalOptions="Center">
-                                <Entry x:Name="GetLineEntryText" WidthRequest="320" HorizontalOptions="Center" Placeholder="Enter the text here" PlaceholderColor="Gray" TextColor="White" BackgroundColor="#40000000"
+                                <Entry x:Name="GetLineEntryText" WidthRequest="320" HorizontalOptions="Center" Placeholder="Enter the text here" PlaceholderColor="Gray" TextColor="White" BackgroundColor="{x:Static gnh:GHColors.PopupEntryBkgColor}"
                                        Keyboard="Plain" HorizontalTextAlignment="Center" FontSize="20" TextChanged="GetLineEntryText_TextChanged" Completed="GetLineEntryText_Completed" />
                                 <controls:CustomImageButton x:Name="GetLineQuestionMarkButton" IsVisible="False" Text="?" FontSize="18" WidthRequest="50" HeightRequest="50" FontFamily="Diablo" HorizontalOptions="Start" VerticalOptions="Center" 
                                             BackgroundColor="Transparent" TextColor="White"
@@ -470,7 +470,7 @@
                             </Picker>
 
                             <StackLayout Orientation="Horizontal" HorizontalOptions="Center">
-                                <Entry x:Name="GotoTurnEntryText" Keyboard="Numeric" MaximumWidthRequest="360" HorizontalOptions="Fill" Placeholder="Enter the turn here" PlaceholderColor="Gray" TextColor="White" BackgroundColor="#40000000"
+                                <Entry x:Name="GotoTurnEntryText" Keyboard="Numeric" MaximumWidthRequest="360" HorizontalOptions="Fill" Placeholder="Enter the turn here" PlaceholderColor="Gray" TextColor="White" BackgroundColor="{x:Static gnh:GHColors.PopupEntryBkgColor}"
                                        HorizontalTextAlignment="Center" FontSize="20" FontFamily="Underwood" MaxLength="255" Completed="GotoTurnEntryText_Completed" />
                             </StackLayout>
                             <Grid ColumnSpacing="6" WidthRequest="360" HorizontalOptions="Center" VerticalOptions="Center">
