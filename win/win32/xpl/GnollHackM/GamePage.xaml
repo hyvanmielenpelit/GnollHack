@@ -239,7 +239,7 @@
                                         WidthRequest="180"
                                         Margin="1"
                                         TextColor="White"
-                                        BackgroundColor="#303030"
+                                        BackgroundColor="#40000000"
                                         TitleColor="Gray"
                                         Title="Count"
                                         />
@@ -249,7 +249,7 @@
                                     FontFamily="Underwood"
                                     FontSize="15" 
                                     TextColor="White"
-                                    BackgroundColor="{x:Static gnh:GHColors.PickerDarkModeBkgColor}"
+                                    BackgroundColor="#40000000"
                                     PropertyChanged="MenuEntry_PropertyChanged"
                                     Margin="1"
                                     PlaceholderColor="Gray" Placeholder="Count" 
