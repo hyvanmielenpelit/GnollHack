@@ -485,7 +485,9 @@ mattacku(struct monst *mtmp)
 
     if (!ranged)
         nomul(0);
-    if (DEADMONSTER(mtmp) || (Underwater && !is_swimmer(mtmp->data)))
+    if (DEADMONSTER(mtmp))
+        return 1;
+    if (Underwater && !is_swimmer(mtmp->data))
         return 0;
 
     if (M_AP_TYPE(mtmp) != M_AP_NOTHING && youseeit && distmin(u.ux, u.uy, mtmp->mx, mtmp->my) <= 1)
@@ -659,7 +661,7 @@ mattacku(struct monst *mtmp)
             }
             newsym(u.ux, u.uy);
         }
-        return 0;
+        return DEADMONSTER(mtmp) ? 1 : 0;
     }
 
     /* hero might be a mimic, concealed via #monster */
@@ -1052,7 +1054,11 @@ mattacku(struct monst *mtmp)
                             else
                                 missmu(mtmp, (tmp == j), mattk);
 
+                            if (sum[i] == 2 || sum[i] == 3 || DEADMONSTER(mtmp))
+                                break;
                         }
+                        if (sum[i] == 2 || sum[i] == 3 || DEADMONSTER(mtmp))
+                            break;
                     }
                 } 
                 else
@@ -1372,7 +1378,7 @@ mattacku(struct monst *mtmp)
             }
         }
 
-        if (sum[i] == 2)
+        if (sum[i] == 2 || DEADMONSTER(mtmp))
             return 1; /* attacker dead */
         if (sum[i] == 3)
             break; /* attacker teleported, no more attacks */

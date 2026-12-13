@@ -41,7 +41,7 @@ never be committed — see the Critical Rules above.
 When in wizard mode, special commands become available:
 - `^V` (Ctrl+V): Teleport to any level.
 - `^W` (Ctrl+W): Wish for any object.
-- `^G` (Ctrl+G): Create any monster.
+- `M-m` (Alt+M) or `#wizgenesis`: Create any monster.
 - `^I` (Ctrl+I): Identify all items.
 - `^F` (Ctrl+F): Map the entire level.
 

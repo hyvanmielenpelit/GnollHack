@@ -2282,6 +2282,9 @@ dog_move(struct monst *mtmp, int after)
         }
     }
 
+    if (DEADMONSTER(mtmp))
+        return 2;
+
     debugprint_pos();
 
 newdogpos:
@@ -2304,7 +2307,8 @@ newdogpos:
                     (int)mtmp->mnum, (int)mtmp->mx, (int)mtmp->my, (int)mtmp->mux, (int)mtmp->muy, (int)u.ux, (int)u.uy,
                     is_peaceful(mtmp) != 0, is_tame(mtmp) != 0, is_blinded(mtmp) != 0, is_crazed(mtmp) != 0, is_confused(mtmp) != 0, 
                     Conflict != 0, Displaced != 0, Invisib != 0);
-                (void) mattacku(mtmp);
+                if (mattacku(mtmp))
+                    return 2;
                 return 0;
             }
             if (!m_in_out_region(mtmp, nix, niy))

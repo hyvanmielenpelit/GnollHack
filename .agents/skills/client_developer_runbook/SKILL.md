@@ -118,7 +118,8 @@ Keep an agent session's steps out of the middle of a device session.
   `client_gamepad_testing` deploy output.
 - The starting state: which page, which kind of game, which setting.
 - For wizard mode, the character and commands, with the exact keys: `^W` to wish for an item,
-  `^G` to create a monster, `^V` to teleport between levels (see `debugging_gnollhack`).
+  `M-m` (Alt+M, or `#wizgenesis`) to create a monster, `^V` to teleport between levels (see
+  `debugging_gnollhack`).
 
 **Do** and **Expect** name what the person presses and sees, using the labels the app prints. Check
 UI text against the XAML or C# rather than from memory. Check something unchanged only when you can name

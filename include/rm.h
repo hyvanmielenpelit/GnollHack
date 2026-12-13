@@ -1651,7 +1651,7 @@ extern dlevel_t level; /* structure describing the current level */
         debugprint("remove_monster at <%d,%d>: Line %d in %s", x, y, __LINE__, basefilename(__FILE__)); \
         if (!level.monsters[x][y]) \
         { \
-            silent_impossible("No monster to remove at <%d,%d>", x, y); \
+            silent_impossible("No monster to remove at <%d,%d> in %s", x, y, basefilename(__FILE__)); \
         } \
         else if (level.monsters[x][y]->wormno == 0 && !is_tailed_long_worm(level.monsters[x][y]->data) && (level.monsters[x][y]->mx != (x) || level.monsters[x][y]->my != (y))) \
         { \

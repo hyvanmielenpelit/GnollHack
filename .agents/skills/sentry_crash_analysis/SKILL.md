@@ -788,7 +788,7 @@ file:
 | Crash Context                    | Reproducibility | How to Test                                                   |
 |----------------------------------|-----------------|---------------------------------------------------------------|
 | Level generation (`mklev=1`)     | **Possible**    | Generate many levels of the implicated type in wizard mode (`^V` to teleport to levels repeatedly) |
-| Specific items/monsters          | **Possible**    | Use wizard mode: `^W` (wish) for items, `^G` (create) for monsters, then perform the implicated action |
+| Specific items/monsters          | **Possible**    | Use wizard mode: `^W` (wish) for items, `M-m` / `#wizgenesis` (create) for monsters, then perform the implicated action |
 | Shop interactions                | **Possible**    | Wish for items, find a shop via `^V`, and perform the implicated shop operation |
 | Save/restore corruption          | **Unlikely**    | Requires the specific corrupted save file; suggest adding validation code instead |
 | App lifecycle (background/resume)| **Possible**    | Minimize and restore the app during gameplay, especially during critical operations |
