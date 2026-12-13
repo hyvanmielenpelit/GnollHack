@@ -96,8 +96,7 @@ namespace GnollHackX.Pages.Game
         {
             bool isDarkMode = GHApp.DarkMode;
             lblHeader.TextColor = isDarkMode ? GHColors.White : GHColors.Black;
-            if (isDarkMode)
-                DeveloperPopupFrame.BackgroundColor = GHColors.MsgBoxDarkModeBkgColor;
+            DeveloperPopupFrame.BackgroundColor = isDarkMode ? GHColors.MsgBoxDarkModeBkgColor : GHColors.MsgBoxLightModeBkgColor;
             bkgView.InvalidateSurface();
         }
 

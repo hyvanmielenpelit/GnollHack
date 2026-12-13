@@ -3444,6 +3444,8 @@ namespace GnollHackX.Pages.Game
             MenuCountCaption.Text = (MenuCountEntry.IsVisible ? "Type" : "Select") + " Count for " + menuItemMainText;
             MenuCountOkButton.IsEnabled = true;
             MenuCountCancelButton.IsEnabled = true;
+            /* Black would only darken the Dark Mode marble behind the menu, so the frame takes the message box color */
+            MenuCountFrame.BackgroundColor = GHApp.DarkMode ? GHColors.MsgBoxDarkModeBkgColor : GHColors.SemiTransparentDarkenedFrameBackgroundColor;
             MenuCountGrid.IsVisible = true;
             if(MenuCountEntry.IsVisible && isTouch)
             {

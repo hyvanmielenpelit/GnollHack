@@ -136,6 +136,7 @@ namespace GnollHackX.Pages.MainScreen
             if (GHApp.DarkMode)
             {
                 lblHeader.TextColor = GHColors.White;
+                WaitPopupFrame.BackgroundColor = GHColors.MsgBoxDarkModeBkgColor;
             }
             SetChildrenDarkModeTextColor(MainLayout, GHApp.DarkMode);
 

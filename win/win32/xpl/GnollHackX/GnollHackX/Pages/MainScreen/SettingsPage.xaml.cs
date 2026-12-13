@@ -275,6 +275,7 @@ namespace GnollHackX.Pages.MainScreen
                 PopupFrame.BackgroundColor = GHColors.MsgBoxDarkModeBkgColor;
                 PickerListFrame.BackgroundColor = GHColors.MsgBoxDarkModeBkgColor;
             }
+            TextFrame.BackgroundColor = GetTextFrameBackgroundColor(isDarkMode);
 
             RefreshRatePicker.ItemsSource = BuildMapRefreshRateItems(GetMapFpsListRefreshRate(), GHApp.UsePlatformRenderLoop);
 
@@ -3822,12 +3823,20 @@ namespace GnollHackX.Pages.MainScreen
                     PopupFrame.BackgroundColor = GHColors.MsgBoxLightModeBkgColor;
                     PickerListFrame.BackgroundColor = GHColors.MsgBoxLightModeBkgColor;
                 }
+                TextFrame.BackgroundColor = GetTextFrameBackgroundColor(e.Value);
+                MessagePopup.UpdateDarkMode();
 
                 if (_gameMenuPage != null)
                 {
                     _gameMenuPage.UpdateDarknessMode();
                 }
             }
+        }
+
+        /* Black would only darken the Dark Mode marble behind the page, so the frame takes the message box color */
+        private static Color GetTextFrameBackgroundColor(bool isDarkMode)
+        {
+            return isDarkMode ? GHColors.MsgBoxDarkModeBkgColor : GHColors.SemiTransparentDarkenedFrameBackgroundColor;
         }
 
         private void TextEntry_Completed(object sender, EventArgs e)

@@ -62,10 +62,13 @@ namespace GnollHackX.Controls
             Unloaded += OnUnloaded;
 #endif
             IsVisible = false;
-            if (GHApp.DarkMode)
-            {
-                MessagePopupFrame.BackgroundColor = GHColors.MsgBoxDarkModeBkgColor;
-            }
+            UpdateDarkMode();
+        }
+
+        /* Also called on every show, so that a popup created before a Dark Mode change follows it */
+        public void UpdateDarkMode()
+        {
+            MessagePopupFrame.BackgroundColor = GHApp.DarkMode ? GHColors.MsgBoxDarkModeBkgColor : GHColors.MsgBoxLightModeBkgColor;
         }
 
         public bool IsPopupOpen => IsVisible;
@@ -243,6 +246,7 @@ namespace GnollHackX.Controls
             MessagePopupCancelButton.IsVisible = false;
             _savedFramePadding = MessagePopupFrame.Padding;
             MessagePopupFrame.Padding = new Thickness(12, 18, 12, 30);
+            UpdateDarkMode();
             IsVisible = true;
         }
 
@@ -301,6 +305,7 @@ namespace GnollHackX.Controls
             }
 
             ResetGamepadFocus();
+            UpdateDarkMode();
             IsVisible = true;
             MessagePopupScrollView.ScrollToAsync(0, 0, false);
             return _messagePopupTcs.Task;
@@ -363,6 +368,7 @@ namespace GnollHackX.Controls
             }
 
             ResetGamepadFocus();
+            UpdateDarkMode();
             IsVisible = true;
             MessagePopupScrollView.ScrollToAsync(0, 0, false);
             return _messagePopupTcs.Task;
