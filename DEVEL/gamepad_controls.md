@@ -325,8 +325,8 @@ menu follow the same rules:
 | B | Cancel, close, back |
 | X | Menus and the count dialog: OK (accept the selection). getline: the list |
 | Y | Menus: All / None (select or unselect every item, in menus that select several). Count dialog: All. getline: reopen the Steam keyboard |
-| L1 / R1 | Menus: jump between sections |
-| L2 / R2 | Menus: first or last row |
+| L1 / R1 | Menus: jump between sections. Count dialog: -10 / +10 |
+| L2 / R2 | Menus: first or last row. Count dialog: -100 / +100 |
 | Menu | Pick up, Pick & Stash and Take out menus: stash the focused item or not (toggle its stash mark) |
 | View | Pick up, Pick & Stash and Take out menus: Stash all / None (select every item to be stashed, or unselect every item). Inventory menus: close |
 
@@ -344,6 +344,10 @@ being edited, A, B, L1/R1 and L2/R2 act on that press too.
 Smaller in-game states:
 
 - **Tips:** A shows the next tip, B skips the rest.
+- **The count dialog** (hold A on a menu row with a stack): D-pad Up/Down and the left stick change the count
+  by 1, D-pad Left/Right and L1/R1 by 10, and L2/R2 by 100, once per pull, from 0 to the stack's size. An
+  increase leaves All selected. Y selects All, A or X confirms, B cancels. The number takes no other
+  controller input, and no keyboard opens.
 - **The touch More Commands canvas:** L1/R1 and D-pad Left/Right page, B closes it. No command can
   be picked there; the Actions radial reaches the same commands.
 - **The number pad, and waits for a key the game has no controller context for:** only B, which

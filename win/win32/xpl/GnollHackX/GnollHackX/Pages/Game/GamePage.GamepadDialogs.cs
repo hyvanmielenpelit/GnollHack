@@ -546,19 +546,21 @@ namespace GnollHackX.Pages.Game
             switch (button)
             {
                 case GHGamepadButton.DPadLeft:
+                case GHGamepadButton.LB:
                     if (isStep)
                         AdjustGamepadMenuCount(-10);
                     break;
                 case GHGamepadButton.DPadRight:
+                case GHGamepadButton.RB:
                     if (isStep)
                         AdjustGamepadMenuCount(10);
                     break;
-                case GHGamepadButton.LB:
-                    if (isStep)
+                case GHGamepadButton.LT:
+                    if (isPress)
                         AdjustGamepadMenuCount(-100);
                     break;
-                case GHGamepadButton.RB:
-                    if (isStep)
+                case GHGamepadButton.RT:
+                    if (isPress)
                         AdjustGamepadMenuCount(100);
                     break;
                 case GHGamepadButton.Y:
@@ -581,7 +583,7 @@ namespace GnollHackX.Pages.Game
             }
         }
 
-        /* Changes the count by delta within 0..MaxCount; "All" counts as MaxCount */
+        /* Changes the count by delta within 0..MaxCount; "All" counts as MaxCount and stays on an increase */
         private void AdjustGamepadMenuCount(int delta)
         {
             GHMenuItem item = _countMenuItem;
@@ -594,6 +596,8 @@ namespace GnollHackX.Pages.Game
                 if (n < 2)
                     return;
                 int index = CountPicker.SelectedIndex;
+                if (index == 0 && delta > 0)
+                    return;
                 int value = index == 0 ? max : index < 0 ? 0 : index - 1;
                 value = Math.Max(0, Math.Min(max, value + delta));
                 CountPicker.SelectedIndex = Math.Min(n - 1, value + 1);
@@ -1312,6 +1316,9 @@ namespace GnollHackX.Pages.Game
                     hints.Add(new GHGamepadHint(GHGamepadButton.A, "OK", false));
                     hints.Add(new GHGamepadHint(GHGamepadButton.Y, "All", false));
                     hints.Add(new GHGamepadHint(GHGamepadButton.B, "Cancel", false));
+                    hints.Add(GHGamepadHint.Pair(GHGamepadButton.DPadDown, GHGamepadButton.DPadUp, "±1"));
+                    hints.Add(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, "±10"));
+                    hints.Add(GHGamepadHint.Pair(GHGamepadButton.LT, GHGamepadButton.RT, "±100"));
                     break;
                 case GHGamepadDialogContext.Menu:
                     AddMenuGamepadHints(hints);
