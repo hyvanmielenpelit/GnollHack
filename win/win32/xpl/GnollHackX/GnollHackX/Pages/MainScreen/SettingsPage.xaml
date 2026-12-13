@@ -842,8 +842,15 @@
                                     FontSize="15"
                                     VerticalOptions="Center" 
                                     HorizontalOptions="Start" />
-                                <Entry Grid.Column="1" x:Name="EngraveQuickEntry" MaxLength="{x:Static gnh:GHConstants.MaxEngraveQuickTextLength}" HorizontalOptions="End" VerticalOptions="Center" Placeholder="Enter engrave text" PlaceholderColor="Gray"
-                                    Keyboard="Plain" TextColor="Black" FontFamily="DejaVuSansMono" FontSize="15" BackgroundColor="Transparent" HorizontalTextAlignment="End" WidthRequest="175" />
+                                <StackLayout Grid.Column="1" Orientation="Horizontal" Spacing="4" HorizontalOptions="End" VerticalOptions="Center">
+                                    <Entry x:Name="EngraveQuickEntry" MaxLength="{x:Static gnh:GHConstants.MaxEngraveQuickTextLength}" HorizontalOptions="End" VerticalOptions="Center" Placeholder="Enter engrave text" PlaceholderColor="Gray"
+                                        Keyboard="Plain" TextColor="Black" FontFamily="DejaVuSansMono" FontSize="15" BackgroundColor="Transparent" HorizontalTextAlignment="End" WidthRequest="135" />
+                                    <controls:CustomImageButton x:Name="EngraveQuickRecentButton" Text="&#x25BC;" FontSize="14" WidthRequest="36" HeightRequest="35" FontFamily="DejaVuSansMono"
+                                        BackgroundColor="Transparent" TextColor="White"
+                                        Clicked="EngraveQuickRecentButton_Clicked"
+                                        VerticalOptions="Center"
+                                        HorizontalOptions="End" />
+                                </StackLayout>
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Quick Engrave Style"
@@ -2554,9 +2561,14 @@
                             <ScrollView x:Name="PickerListScrollView" HorizontalOptions="Fill">
                                 <StackLayout x:Name="PickerListLayout" Spacing="2" HorizontalOptions="Fill" />
                             </ScrollView>
+                            <controls:CustomImageButton x:Name="PickerListCloseButton" IsVisible="False" Text="Close" FontSize="19" WidthRequest="170" HeightRequest="50" Margin="0,4,0,0" FontFamily="Diablo"
+                                        HorizontalOptions="Center" BackgroundColor="Transparent" TextColor="White"
+                                        Clicked="PickerListCloseButton_Clicked" />
                         </StackLayout>
                     </Frame>
                 </Grid>
+                <gnh:GamepadHintCanvasView x:Name="PickerListHintCanvas" IsVisible="False" InputTransparent="True" HeightRequest="40"
+                                           HorizontalOptions="Fill" VerticalOptions="End" PaintSurface="PickerListHintCanvas_PaintSurface" />
                 <Grid.GestureRecognizers>
                     <TapGestureRecognizer />
                 </Grid.GestureRecognizers>

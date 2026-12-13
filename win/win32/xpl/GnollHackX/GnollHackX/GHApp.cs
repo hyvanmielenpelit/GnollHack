@@ -1856,6 +1856,34 @@ namespace GnollHackX
         public static int MirroredMiddleMouseCommand { get { return Interlocked.CompareExchange(ref _middleMouseCommand, 0, 0); } set { Interlocked.Exchange(ref _middleMouseCommand, value); } }
         public static string MirroredEngraveQuickText { get { return Interlocked.CompareExchange(ref _engraveQuickText, null, null); } set { Interlocked.Exchange(ref _engraveQuickText, value); } }
         public static int MirroredEngraveQuickStyle { get { return Interlocked.CompareExchange(ref _engraveQuickStyle, 0, 0); } set { Interlocked.Exchange(ref _engraveQuickStyle, value); } }
+
+        /* The quick engrave texts the player has set, newest first, kept on this device only. UI thread only. */
+        private static GHTextHistory _engraveQuickTextHistory;
+        public static GHTextHistory EngraveQuickTextHistory
+        {
+            get
+            {
+                if (_engraveQuickTextHistory == null)
+                {
+                    bool stored = Preferences.ContainsKey("EngraveQuickTextHistory");
+                    _engraveQuickTextHistory = GHTextHistory.Parse(Preferences.Get("EngraveQuickTextHistory", ""), GHConstants.MaxEngraveQuickTextHistoryCount);
+                    if (!stored && _engraveQuickTextHistory.Add(Preferences.Get("EngraveQuickText", "")))
+                        SaveEngraveQuickTextHistory();
+                }
+                return _engraveQuickTextHistory;
+            }
+        }
+
+        public static void RecordEngraveQuickText(string value)
+        {
+            if (EngraveQuickTextHistory.Add(value))
+                SaveEngraveQuickTextHistory();
+        }
+
+        public static void SaveEngraveQuickTextHistory()
+        {
+            Preferences.Set("EngraveQuickTextHistory", EngraveQuickTextHistory.Serialize());
+        }
         public static bool MirroredMetricSystem { get { return Interlocked.CompareExchange(ref _metricSystem, 0, 0) != 0; } set { Interlocked.Exchange(ref _metricSystem, value ? 1 : 0); } }
 
         private static int _useGZipForReplays = GHConstants.GZipIsDefaultReplayCompression ? 1 : 0;

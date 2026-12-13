@@ -34,6 +34,7 @@ namespace GnollHackX
         public const int BUFSZ = 256;
         public const int UTF8BUFSZ = 256 * 4;
         public const int MaxEngraveQuickTextLength = 95; /* PL_ESIZ */
+        public const int MaxEngraveQuickTextHistoryCount = 20;
         public const int MaxXlogUserNameLength = 31;
         public const int MaxSpellHotbarSlots = 24; /* MAX_SPELL_HOTBAR_SLOTS in include/spell.h */
 

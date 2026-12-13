@@ -715,20 +715,28 @@ namespace GnollHackX
                     Interlocked.Exchange(ref _roleMiddleClickCommand, cmd_param2);
                     break;
                 case (int)gui_command_types.GUI_CMD_REPORT_ENGRAVE_QUICK_TEXT:
-                    GHApp.MirroredEngraveQuickText = cmd_str != null ? cmd_str : "";
-                    MainThread.BeginInvokeOnMainThread(() =>
+                    if (!PlayingReplay)
                     {
-                        /* Setting the compound option in the game should change the setting in GUI, too */
-                        Preferences.Set("EngraveQuickText", cmd_str != null ? cmd_str : "");
-                    });
+                        string engraveQuickText = cmd_str != null ? cmd_str : "";
+                        GHApp.MirroredEngraveQuickText = engraveQuickText;
+                        MainThread.BeginInvokeOnMainThread(() =>
+                        {
+                            /* Setting the compound option in the game should change the setting in GUI, too */
+                            Preferences.Set("EngraveQuickText", engraveQuickText);
+                            GHApp.RecordEngraveQuickText(engraveQuickText);
+                        });
+                    }
                     break;
                 case (int)gui_command_types.GUI_CMD_REPORT_ENGRAVE_QUICK_STYLE:
-                    GHApp.MirroredEngraveQuickStyle = cmd_param;
-                    MainThread.BeginInvokeOnMainThread(() =>
+                    if (!PlayingReplay)
                     {
-                        /* Setting the compound option in the game should change the setting in GUI, too */
-                        Preferences.Set("EngraveQuickStyle", cmd_param);
-                    });
+                        GHApp.MirroredEngraveQuickStyle = cmd_param;
+                        MainThread.BeginInvokeOnMainThread(() =>
+                        {
+                            /* Setting the compound option in the game should change the setting in GUI, too */
+                            Preferences.Set("EngraveQuickStyle", cmd_param);
+                        });
+                    }
                     break;
                 case (int)gui_command_types.GUI_CMD_TOGGLE_QUICK_ZAP_WAND:
                     SetQuickZapWand(cmd_param, cmd_param2, cmd_str);

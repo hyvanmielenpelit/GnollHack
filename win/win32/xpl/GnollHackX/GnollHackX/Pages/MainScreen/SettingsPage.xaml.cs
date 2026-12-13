@@ -1027,6 +1027,7 @@ namespace GnollHackX.Pages.MainScreen
 
             GHApp.MirroredEngraveQuickText = EngraveQuickEntry.Text;
             Preferences.Set("EngraveQuickText", EngraveQuickEntry.Text);
+            GHApp.RecordEngraveQuickText(EngraveQuickEntry.Text);
             if (_gameMenuPage != null)
                 _gamePage.SetEngraveQuickText(EngraveQuickEntry.Text);
 
@@ -2263,6 +2264,7 @@ namespace GnollHackX.Pages.MainScreen
             }
 
             EngraveQuickEntry.Text = engravequick;
+            UpdateEngraveQuickRecentButton();
             if (engraveqstyle >= 0 && engraveqstyle < EngraveQuickPicker.Items?.Count)
                 EngraveQuickPicker.SelectedIndex = engraveqstyle;
 

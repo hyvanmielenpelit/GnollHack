@@ -21,13 +21,18 @@ namespace GnollHackX.Pages.MainScreen
 {
     /* A on a picker with the controller: a radial for commands, which have icons, on PickerRadialCanvas, eight per page;
        a scrolling list popup for a plain list of GamepadPickerListMinItems or more; nothing for a shorter list, which A
-       steps. Everything runs on the UI thread. */
+       steps. The same list popup shows the recent quick engrave texts. Everything runs on the UI thread. */
     public partial class SettingsPage : IGHGamepadFrameTickPage
     {
         private const int GamepadPickerListMinItems = 2;
         private const double PickerListRowHeight = 36.0;
         private const double PickerListMaxVisibleRows = 8.5;        /* half a row shows at an edge, so a longer list plainly scrolls */
         private const double PickerListVerticalMargin = 140.0;      /* of the page, for the caption, frame and padding */
+        private const double PickerListCloseButtonHeight = 60.0;    /* the button, its margin and the spacing above it */
+        private const double PickerListHintRowHeight = 40.0;        /* PickerListHintCanvas's XAML height, at 100% */
+        private const float PickerListHintFontSize = 13f;
+        private const int PickerListHintMinimumCount = 2;
+        private const double PickerListRemoveWidth = 44.0;          /* the remove target at a row's end */
         private const int PickerListLayoutWaitMilliseconds = 40;
         private const int PickerListMaxLayoutWaits = 10;
         private const float PickerRadialTapSlopDips = 12f;          /* a touch that moves farther is a drag */
@@ -39,6 +44,12 @@ namespace GnollHackX.Pages.MainScreen
         private SKPoint _pickerRadialTouchStart;
         private bool _pickerRadialTouchDragged;
         private GHGamepadPageNavigator.Layer _pickerListLayer;
+
+        /* The controller hints at the bottom of the screen while the list popup is open */
+        private readonly List<GHGamepadHint> _pickerListHints = new List<GHGamepadHint>();
+        private readonly List<GHGamepadHint> _pickerListPaintHints = new List<GHGamepadHint>();
+        private GHGamepadHintRenderer _pickerListHintRenderer;
+        private bool _pickerListHintsSubscribed;
 
         /* Buttons held while a selector was open; their later events do not reach the page once it closes */
         private readonly bool[] _gamepadPickerHeld = new bool[(int)GHGamepadButton.Count];
@@ -78,64 +89,259 @@ namespace GnollHackX.Pages.MainScreen
             PickerListGrid.PropertyChanged += GamepadOverlay_PropertyChanged;
         }
 
+        /* A row of the list popup. Remove, when set, adds a remove target at the row's end and makes X remove too. */
+        private sealed class SettingsListRow
+        {
+            public string Text;
+            public bool IsCurrent;
+            public bool IsAction;       /* an action rather than a value, in red */
+            public string FontFamily;   /* null for Underwood */
+            public Action Choose;
+            public Action Remove;
+        }
+
         private void OpenPickerList(Picker picker, string title)
         {
-            _pickerListLayer.Clear();
-            PickerListLayout.Children.Clear();
+            List<SettingsListRow> rows = new List<SettingsListRow>();
             int count = picker.Items.Count;
-            int selected = picker.SelectedIndex;
-            View selectedRow = null;
             int i;
             for (i = 0; i < count; i++)
             {
                 int index = i;
-                Label text = new Label();
-                text.Text = picker.Items[i];
-                text.FontFamily = "Underwood";
-                text.FontSize = 17;
-                text.TextColor = i == selected ? GHColors.LightGreen : GHColors.White;
-                text.VerticalOptions = LayoutOptions.Center;
-                text.Margin = new Thickness(24, 0, 8, 0);
-                Grid row = new Grid();
-                row.HeightRequest = PickerListRowHeight;
-                row.BackgroundColor = GHColors.Transparent;     /* hit-tested across the row, not only on its text */
-                if (i == selected)
-                {
-                    Label marker = new Label();
-                    marker.Text = ((char)0x2022).ToString();
-                    marker.FontFamily = "LatoRegular";
-                    marker.FontSize = 17;
-                    marker.TextColor = GHColors.LightGreen;
-                    marker.HorizontalOptions = LayoutOptions.Start;
-                    marker.VerticalOptions = LayoutOptions.Center;
-                    marker.Margin = new Thickness(8, 0, 0, 0);
-                    row.Children.Add(marker);
-                }
-                row.Children.Add(text);
-                Action choose = () => ChoosePickerListItem(picker, index);
-#if GNH_AVALONIA
-                // WORKAROUND(WA-AVALONIA-0024): ACM raises a tap when the pointer goes down
-                AddPickerListRowPointer(row, choose);
-#else
-                TapGestureRecognizer tap = new TapGestureRecognizer();
-                tap.Tapped += (s, e) => choose();
-                row.GestureRecognizers.Add(tap);
-#endif
-                PickerListLayout.Children.Add(row);
-                _pickerListLayer.Add(row, choose, null);
-                if (i == selected)
-                    selectedRow = row;
+                SettingsListRow row = new SettingsListRow();
+                row.Text = picker.Items[i];
+                row.IsCurrent = i == picker.SelectedIndex;
+                row.Choose = () => ChoosePickerListItem(picker, index);
+                rows.Add(row);
             }
+            OpenSettingsList(title, rows, false, false, -1);
+        }
+
+        /* The first focus is on the row at focusIndex, else on the current row, else on the first. An open list is
+           rebuilt in place. canRemove adds X to the controller hints; showClose shows the Close button, for a list
+           that touch and mouse open too. */
+        private void OpenSettingsList(string title, IList<SettingsListRow> rows, bool canRemove, bool showClose, int focusIndex)
+        {
+            bool wasOpen = PickerListGrid.IsVisible;
+            _pickerListLayer.Clear();
+            PickerListLayout.Children.Clear();
+#if GNH_AVALONIA
+            _pickerListPressedRow = null;
+#endif
+            View currentRow = null;
+            View focusRow = null;
+            int i;
+            for (i = 0; i < rows.Count; i++)
+            {
+                View row = CreateSettingsListRow(rows[i]);
+                PickerListLayout.Children.Add(row);
+                if (rows[i].IsCurrent && currentRow == null)
+                    currentRow = row;
+                if (i == focusIndex)
+                    focusRow = row;
+            }
+            PickerListCloseButton.IsVisible = showClose;
+            if (showClose)
+                _pickerListLayer.AddButton(PickerListCloseButton);
+            View initialRow = focusRow ?? currentRow;
 
             PickerListCaption.Text = title ?? "";
+            _pickerListHints.Clear();
+            _pickerListHints.Add(new GHGamepadHint(GHGamepadButton.A, "Select", false));
+            if (canRemove)
+                _pickerListHints.Add(new GHGamepadHint(GHGamepadButton.X, "Remove", false));
+            _pickerListHints.Add(new GHGamepadHint(GHGamepadButton.B, "Close", false));
+            if (!_pickerListHintsSubscribed)
+            {
+                GHGamepadService.StateChanged += PickerListGamepadService_StateChanged;
+                _pickerListHintsSubscribed = true;
+            }
+            RefreshPickerListHints();
             double rowPitch = PickerListRowHeight + PickerListLayout.Spacing;
-            double available = RootGrid.Height > PickerListVerticalMargin ? RootGrid.Height - PickerListVerticalMargin : PickerListRowHeight;
-            PickerListScrollView.HeightRequest = Math.Min(available, Math.Min(count, PickerListMaxVisibleRows) * rowPitch);
-            _pickerListLayer.SetInitialFocus(selectedRow);
-            PickerListGrid.IsVisible = true;
-            AppUtils.PlayMenuSelectSound();
-            if (selectedRow != null)
-                ScrollPickerListAfterLayout(selectedRow);
+            /* The frame is centered, so the hint strip's height stays free at both ends */
+            double margin = PickerListVerticalMargin + (showClose ? PickerListCloseButtonHeight : 0.0)
+                + (PickerListHintCanvas.IsVisible ? 2.0 * PickerListHintCanvas.HeightRequest : 0.0);
+            double available = RootGrid.Height > margin ? RootGrid.Height - margin : PickerListRowHeight;
+            PickerListScrollView.HeightRequest = Math.Min(available, Math.Min(rows.Count, PickerListMaxVisibleRows) * rowPitch);
+            _pickerListLayer.SetInitialFocus(initialRow);
+            if (wasOpen)
+            {
+                _pickerListLayer.FocusInitial();
+                _gamepadNavigator.RefreshVisuals();
+            }
+            else
+            {
+                PickerListGrid.IsVisible = true;
+                AppUtils.PlayMenuSelectSound();
+            }
+            if (initialRow != null)
+                ScrollPickerListAfterLayout(initialRow);
+        }
+
+        private View CreateSettingsListRow(SettingsListRow item)
+        {
+            Grid row = new Grid();
+            row.HeightRequest = PickerListRowHeight;
+            row.ColumnSpacing = 0;
+            row.BackgroundColor = GHColors.Transparent;
+
+            Grid chooseArea = new Grid();
+            chooseArea.BackgroundColor = GHColors.Transparent;  /* hit-tested across the area, not only on its text */
+            if (item.IsCurrent)
+            {
+                Label marker = new Label();
+                marker.Text = ((char)0x2022).ToString();
+                marker.FontFamily = "LatoRegular";
+                marker.FontSize = 17;
+                marker.TextColor = GHColors.LightGreen;
+                marker.HorizontalOptions = LayoutOptions.Start;
+                marker.VerticalOptions = LayoutOptions.Center;
+                marker.Margin = new Thickness(8, 0, 0, 0);
+                chooseArea.Children.Add(marker);
+            }
+            Label text = new Label();
+            text.Text = item.Text;
+            text.FontFamily = item.FontFamily ?? "Underwood";
+            text.FontSize = 17;
+            text.TextColor = item.IsAction ? GHColors.BrighterRed : item.IsCurrent ? GHColors.LightGreen : GHColors.White;
+            text.VerticalOptions = LayoutOptions.Center;
+            text.LineBreakMode = LineBreakMode.TailTruncation;
+            text.MaxLines = 1;
+            text.Margin = new Thickness(24, 0, 8, 0);
+            chooseArea.Children.Add(text);
+            row.Children.Add(chooseArea);
+            AddSettingsListTap(chooseArea, item.Choose);
+
+            GHGamepadFocusList.EntryOptions options = null;
+            if (item.Remove != null)
+            {
+                ColumnDefinition textColumn = new ColumnDefinition();
+                textColumn.Width = GridLength.Star;
+                ColumnDefinition removeColumn = new ColumnDefinition();
+                removeColumn.Width = new GridLength(PickerListRemoveWidth);
+                row.ColumnDefinitions.Add(textColumn);
+                row.ColumnDefinitions.Add(removeColumn);
+
+                Grid removeArea = new Grid();
+                removeArea.BackgroundColor = GHColors.Transparent;
+                Label cross = new Label();
+                cross.Text = ((char)0x00D7).ToString();
+                cross.FontFamily = "LatoRegular";
+                cross.FontSize = 20;
+                cross.TextColor = GHColors.White;
+                cross.HorizontalOptions = LayoutOptions.Center;
+                cross.VerticalOptions = LayoutOptions.Center;
+                removeArea.Children.Add(cross);
+                Grid.SetColumn(removeArea, 1);
+                row.Children.Add(removeArea);
+                AddSettingsListTap(removeArea, item.Remove);
+
+                options = new GHGamepadFocusList.EntryOptions();
+                options.Secondary = item.Remove;
+            }
+            _pickerListLayer.Add(row, item.Choose, null, null, options);
+            return row;
+        }
+
+        private void AddSettingsListTap(View view, Action action)
+        {
+#if GNH_AVALONIA
+            // WORKAROUND(WA-AVALONIA-0024): ACM raises a tap when the pointer goes down
+            AddPickerListRowPointer(view, action);
+#else
+            TapGestureRecognizer tap = new TapGestureRecognizer();
+            tap.Tapped += (s, e) => action();
+            view.GestureRecognizers.Add(tap);
+#endif
+        }
+
+        private void EngraveQuickRecentButton_Clicked(object sender, EventArgs e)
+        {
+            if (PickerListGrid.IsVisible || WaitLayout.IsVisible)
+                return;
+            OpenEngraveQuickHistoryList(-1);
+        }
+
+        /* The recent quick engrave texts, newest first, with Clear History last */
+        private void OpenEngraveQuickHistoryList(int focusIndex)
+        {
+            GHTextHistory history = GHApp.EngraveQuickTextHistory;
+            if (history.Count == 0)
+            {
+                ClosePickerList();
+                return;
+            }
+            string current = EngraveQuickEntry.Text?.Trim();
+            List<SettingsListRow> rows = new List<SettingsListRow>(history.Count + 1);
+            int i;
+            for (i = 0; i < history.Count; i++)
+            {
+                string value = history.Items[i];
+                int index = i;
+                SettingsListRow row = new SettingsListRow();
+                row.Text = value;
+                row.FontFamily = "DejaVuSansMono";
+                row.IsCurrent = string.Equals(value, current, StringComparison.OrdinalIgnoreCase);
+                row.Choose = () => ChooseEngraveQuickHistoryItem(value);
+                row.Remove = () => RemoveEngraveQuickHistoryItem(value, index);
+                rows.Add(row);
+            }
+            SettingsListRow clear = new SettingsListRow();
+            clear.Text = "Clear History";
+            clear.IsAction = true;
+            clear.Choose = ClearEngraveQuickHistory;
+            rows.Add(clear);
+            OpenSettingsList("Recent Engrave Texts", rows, true, true, focusIndex);
+        }
+
+        private void ChooseEngraveQuickHistoryItem(string value)
+        {
+            EngraveQuickEntry.Text = value;
+            AppUtils.PlayButtonClickedSound();
+            ClosePickerList();
+        }
+
+        private void RemoveEngraveQuickHistoryItem(string value, int index)
+        {
+            if (!PickerListGrid.IsVisible || !GHApp.EngraveQuickTextHistory.Remove(value))
+                return;
+            GHApp.SaveEngraveQuickTextHistory();
+            AppUtils.PlayButtonClickedSound();
+            UpdateEngraveQuickRecentButton();
+            OpenEngraveQuickHistoryList(Math.Min(index, GHApp.EngraveQuickTextHistory.Count - 1));
+        }
+
+        private async void ClearEngraveQuickHistory()
+        {
+            try
+            {
+                AppUtils.PlayButtonClickedSound();
+                ClosePickerList();
+                bool clear = await ShowMessagePopupAsync("Clear History", "Remove all recent engrave texts from this device?", "Clear", "Cancel");
+                if (!clear)
+                    return;
+                GHApp.EngraveQuickTextHistory.Clear();
+                GHApp.SaveEngraveQuickTextHistory();
+                UpdateEngraveQuickRecentButton();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* Enabled while there is a history; a controller focus on the disabled button moves to the text field */
+        private void UpdateEngraveQuickRecentButton()
+        {
+            bool enabled = GHApp.EngraveQuickTextHistory.Count > 0;
+            if (EngraveQuickRecentButton.IsEnabled == enabled)
+                return;
+            EngraveQuickRecentButton.IsEnabled = enabled;
+            if (!enabled && _gamepadNavigator.Main.Focus.FocusedView == EngraveQuickRecentButton)
+            {
+                _gamepadNavigator.Main.Focus.SetFocus(EngraveQuickEntry);
+                _gamepadNavigator.RefreshVisuals();
+            }
         }
 
         private async void ScrollPickerListAfterLayout(View row)
@@ -172,6 +378,13 @@ namespace GnollHackX.Pages.MainScreen
             PickerListGrid.IsVisible = false;
             _pickerListLayer.Clear();
             PickerListLayout.Children.Clear();
+            _pickerListHints.Clear();
+            PickerListHintCanvas.IsVisible = false;
+            if (_pickerListHintsSubscribed)
+            {
+                GHGamepadService.StateChanged -= PickerListGamepadService_StateChanged;
+                _pickerListHintsSubscribed = false;
+            }
 #if GNH_AVALONIA
             _pickerListPressedRow = null;
 #endif
@@ -183,6 +396,76 @@ namespace GnollHackX.Pages.MainScreen
         private void PickerListBackdrop_Tapped(object sender, EventArgs e)
         {
             ClosePickerList();
+        }
+
+        private void PickerListCloseButton_Clicked(object sender, EventArgs e)
+        {
+            AppUtils.PlayButtonClickedSound();
+            ClosePickerList();
+        }
+
+        private void PickerListGamepadService_StateChanged()
+        {
+            RefreshPickerListHints();
+        }
+
+        /* Shown while the list is open and the controller is the active input */
+        private void RefreshPickerListHints()
+        {
+            bool show = _pickerListHints.Count > 0 && GHGamepadService.IsActive;
+            double hintHeight = Math.Round(PickerListHintRowHeight * GHApp.GamepadHintScale);
+            if (PickerListHintCanvas.HeightRequest != hintHeight)
+                PickerListHintCanvas.HeightRequest = hintHeight;
+            if (PickerListHintCanvas.IsVisible != show)
+                PickerListHintCanvas.IsVisible = show;
+            if (show)
+                PickerListHintCanvas.InvalidateSurface();
+        }
+
+        /* One line centered at the bottom, dropping the last hints while the row needs two lines */
+        private void PickerListHintCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
+        {
+            SKCanvas canvas = e.Surface.Canvas;
+            canvas.Clear(SKColors.Transparent);
+            if (_pickerListHints.Count == 0)
+                return;
+            if (_pickerListHintRenderer == null)
+            {
+                GHGamepadHintRenderer created = new GHGamepadHintRenderer();
+                created.LabelTypeface = GHApp.LatoRegular;
+                created.BoldTypeface = GHApp.LatoBold;
+                _pickerListHintRenderer = created;
+            }
+            GHGamepadHintRenderer renderer = _pickerListHintRenderer;
+            int pixelWidth = e.Info.Width;
+            int pixelHeight = e.Info.Height;
+            double dipWidth = PickerListHintCanvas.Width;
+            float scale;
+            if (dipWidth > 0 && pixelWidth > 0)
+                scale = (float)(pixelWidth / dipWidth);
+            else
+                scale = GHApp.DisplayDensity > 0 ? GHApp.DisplayDensity : 1.0f;
+
+            renderer.UseTextBlobCaching = GHApp.UseTextBlobCaching;
+            float baseFontSize = PickerListHintFontSize * scale;
+            float fontSize = baseFontSize * GHApp.GamepadHintScale;
+            float maxWidth = pixelWidth - 2f * fontSize * GHGamepadHintRenderer.BackingPadOfFont;
+            GHGamepadStyle style = GHGamepadService.Style;
+            _pickerListPaintHints.Clear();
+            _pickerListPaintHints.AddRange(_pickerListHints);
+            renderer.LayoutRow(_pickerListPaintHints, style, fontSize, maxWidth);
+            while (renderer.LineCount > 1 && _pickerListPaintHints.Count > PickerListHintMinimumCount)
+            {
+                _pickerListPaintHints.RemoveAt(_pickerListPaintHints.Count - 1);
+                renderer.LayoutRow(_pickerListPaintHints, style, fontSize, maxWidth);
+            }
+            if (renderer.LineCount > 1)
+                renderer.LayoutRowWithin(_pickerListPaintHints, style, fontSize, baseFontSize, maxWidth, 1);
+            if (renderer.LineCount == 0)
+                return;
+
+            float bottomY = pixelHeight * 0.5f + renderer.RowHeight * 0.5f;
+            renderer.DrawRow(canvas, _pickerListPaintHints, style, pixelWidth * 0.5f, bottomY, 1.0f, true);
         }
 
 #if GNH_AVALONIA
@@ -445,6 +728,10 @@ namespace GnollHackX.Pages.MainScreen
             _pickerRadialRenderer = null;
             if (renderer != null)
                 renderer.Dispose();
+            GHGamepadHintRenderer hintRenderer = _pickerListHintRenderer;
+            _pickerListHintRenderer = null;
+            if (hintRenderer != null)
+                hintRenderer.Dispose();
         }
 
         private void HidePickerRadialCanvas()

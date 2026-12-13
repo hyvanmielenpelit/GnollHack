@@ -912,7 +912,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-11-05
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/SettingsPage.Pickers.cs` (`SettingsPage.OpenPickerList`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/SettingsPage.Pickers.cs` (`SettingsPage.AddSettingsListTap`)
 - Remove when: ACM raises a single tap when the pointer comes up, as MAUI's other platforms do, in a release GnollHack uses, and Verify removal passes.
 
 **Symptom.** In the controller's list popup on Settings, putting a finger on a row to scroll
@@ -924,12 +924,14 @@ MAUI's Android, iOS and WinUI handlers raise it after the pointer comes up.
 
 **Workaround.** On Avalonia the list rows use a `PointerGestureRecognizer` and choose a row
 when the pointer comes up over the row it went down on, within 12 DIP. A touch that scrolls the
-list is captured by the `ScrollViewer`, so its release never reaches the row.
+list is captured by the `ScrollViewer`, so its release never reaches the row. The remove target
+"×" of a row in the Recent Engrave Texts list works the same way.
 
-**Verify removal.** In `SettingsPage.OpenPickerList`, use the `TapGestureRecognizer` branch on
+**Verify removal.** In `SettingsPage.AddSettingsListTap`, use the `TapGestureRecognizer` branch on
 Avalonia too. Package the Linux build and deploy it to the Steam Deck. In Settings, open Grid
 Opacity's list with the controller's A, then drag the list with a finger starting on a row: the
-list must scroll, and nothing may be chosen. A tap on a row must still choose it.
+list must scroll, and nothing may be chosen. A tap on a row must still choose it. In the list that
+Quick Engrave Text's ▼ button opens, a drag starting on a "×" must not remove the entry.
 
 Checks:
 - 2026-11-02 | Avalonia.Controls.Maui 11.0.0-rc.2.26287.618 | still-needed | Read in the decompiled `AvaloniaGesturePlatformManager.OnPointerPressed`. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui for TapGestureRecognizer.
