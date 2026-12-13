@@ -36,6 +36,7 @@ namespace GnollHackX.Pages.Game
             SizeChanged += GamePage_SizeChanged;
             PropertyChanged += GamePage_PropertyChanged;
             GetLineEntryText.Focused += GetLineEntryText_Focused;
+            MenuCountEntry.Focused += MenuCountEntry_Focused;
 
             _mainPage = mainPage;
             _gnollHackService = GHApp.GnollHackService;

@@ -3414,6 +3414,8 @@ namespace GnollHackX.Pages.Game
                     MenuCountEntry.Text = _countMenuItem.MaxCount.ToString();
                 else
                     MenuCountEntry.Text = _countMenuItem.Count.ToString();
+                _menuCountDialogSerial++;
+                _menuCountInitialSelectionPending = true;
             }
             else
             {
@@ -3422,6 +3424,7 @@ namespace GnollHackX.Pages.Game
                 CountPicker.IsVisible = true;
                 MenuCountEntry.IsVisible = false;
                 MenuCountEntry.IsEnabled = false;
+                _menuCountInitialSelectionPending = false;
                 _countPickList.Clear();
                 _countPickList.Add(new GHNumberPickItem(-1, "All"));
                 int countselindex = -1;
@@ -4474,7 +4477,12 @@ namespace GnollHackX.Pages.Game
                     else
                     {
                         MenuCountEntry.TextColor = GHColors.Red;
-                        MenuCountEntry.Focus();
+                        /* The rejected text is selected, so the next typing replaces it */
+                        _menuCountInitialSelectionPending = true;
+                        if (MenuCountEntry.IsFocused)
+                            MenuCountEntry_Focused(MenuCountEntry, null);
+                        else
+                            MenuCountEntry.Focus();
                         MenuCountOkButton.IsEnabled = true;
                         MenuCountCancelButton.IsEnabled = true;
                         return;
@@ -4496,6 +4504,7 @@ namespace GnollHackX.Pages.Game
                 MenuCountEntry.Unfocus();
             if (CountPicker.IsVisible)
                 CountPicker.Unfocus();
+            _menuCountInitialSelectionPending = false;
             MenuCountGrid.IsVisible = false;
             MenuCountEntry.IsEnabled = false;
         }
@@ -4510,6 +4519,7 @@ namespace GnollHackX.Pages.Game
                 MenuCountEntry.Unfocus();
             if (CountPicker.IsVisible)
                 CountPicker.Unfocus();
+            _menuCountInitialSelectionPending = false;
             MenuCountGrid.IsVisible = false;
             MenuCountEntry.IsEnabled = false;
         }
@@ -4532,6 +4542,36 @@ namespace GnollHackX.Pages.Game
             }
         }
 
+        private void MenuCountEntry_Focused(object sender, FocusEventArgs e)
+        {
+            if (!_menuCountInitialSelectionPending)
+                return;
+            _menuCountInitialSelectionPending = false;
+            int dialogSerial = _menuCountDialogSerial;
+            /* Runs after the platform has placed the caret for the tap that focused the entry */
+            Action apply = () =>
+            {
+                if (dialogSerial == _menuCountDialogSerial && MenuCountGrid.IsVisible && MenuCountEntry.IsVisible)
+                    SelectMenuCountEntryText();
+            };
+#if GNH_MAUI
+            if (Dispatcher == null || !Dispatcher.Dispatch(apply))
+                apply();
+#else
+            Device.BeginInvokeOnMainThread(apply);
+#endif
+        }
+
+        private void SelectMenuCountEntryText()
+        {
+            string text = MenuCountEntry.Text;
+            int length = text == null ? 0 : text.Length;
+            // WORKAROUND(WA-AVALONIA-0028): ACM's entry does not report caret moves back to the Entry
+            MenuCountEntry.SelectionLength = 0;
+            MenuCountEntry.CursorPosition = 0;
+            MenuCountEntry.SelectionLength = length;
+        }
+
         private void ResetMenuCanvasTouchState()
         {
             MenuTouchDictionary.Clear();
@@ -4543,5 +4583,9 @@ namespace GnollHackX.Pages.Game
         }
 
         private int _menuCountNumber = -1;
+        /* The count entry's text is selected on its first focus after the dialog opens, so typing replaces it */
+        private bool _menuCountInitialSelectionPending = false;
+        /* Counts count dialog openings, so that a dispatched selection acts only on the dialog that queued it */
+        private int _menuCountDialogSerial = 0;
     }
 }
