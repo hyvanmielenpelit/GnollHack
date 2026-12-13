@@ -279,6 +279,17 @@ namespace GnollHackX.UnitTests
             Assert.Equal(expected, GHItemTwinkle.GetRhythm(always, ordinary, coin, small, noticed));
         }
 
+        [Theory]
+        [InlineData(true, GHItemTwinkle.RhythmFast, false)]
+        [InlineData(true, GHItemTwinkle.RhythmSlow, false)]
+        [InlineData(true, GHItemTwinkle.RhythmVerySlow, true)]
+        [InlineData(false, GHItemTwinkle.RhythmVerySlow, false)]
+        [InlineData(false, GHItemTwinkle.RhythmFast, false)]
+        public void IsInCoinBudget_OnlyVerySlowCoinTwinkles(bool coin, int rhythm, bool expected)
+        {
+            Assert.Equal(expected, GHItemTwinkle.IsInCoinBudget(coin, rhythm));
+        }
+
         [Fact]
         public void GetUnnoticedTwinkleLimit_CoinsTwiceOthersUpToTheBudget()
         {
@@ -593,6 +604,8 @@ namespace GnollHackX.UnitTests
                 if (GHItemTwinkle.IsCoinQuantitySmall(i % 4))
                     sink += 1f;
                 sink += GHItemTwinkle.GetUnnoticedTwinkleLimit((i & 1) != 0);
+                if (GHItemTwinkle.IsInCoinBudget((i & 1) != 0, i % GHItemTwinkle.RhythmCount))
+                    sink += 1f;
                 sink += GHItemTwinkle.IncrementCount((byte)(i & 0xFF));
                 bool special = GHItemTwinkle.IsSpecialQuality((byte)(i & 1), 0, 0, (byte)(i & 2))
                     || GHItemTwinkle.IsAlwaysTwinkleMaterial((byte)(i % (int)obj_material_types.MAX_MATERIAL_TYPES));

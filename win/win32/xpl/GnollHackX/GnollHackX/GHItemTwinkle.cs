@@ -29,7 +29,7 @@ namespace GnollHackX
         public const int CoinUnnoticedTwinkles = 2;  /* coins count as noticed after this many twinkles */
         public const int MaxActiveTwinkles = 4;      /* backstop; the spacing below already keeps it to one */
         public const int MinStartSpacingTicks = 30;  /* at most two new twinkles a second on screen */
-        public const int CoinStartSpacingTicks = 120; /* at most one new coin twinkle every 2 s on screen */
+        public const int CoinStartSpacingTicks = 120; /* at most one new very slow coin twinkle every 2 s on screen */
         public const long SmallCoinMaxQuantity = 2;  /* small coin art, when the tile cannot be measured */
         public const int NativeTileWidth = 64;
         public const int SmallMaxArea = 260, SmallMaxLength = 40;    /* native tile pixels */
@@ -202,6 +202,12 @@ namespace GnollHackX
         public static bool IsCoinQuantitySmall(long quantity)
         {
             return quantity <= SmallCoinMaxQuantity;
+        }
+
+        /* Coin twinkles on the very slow rhythm share the coin budget; an unnoticed coin's first twinkles do not */
+        public static bool IsInCoinBudget(bool coin, int rhythm)
+        {
+            return coin && rhythm == RhythmVerySlow;
         }
 
         /* Twinkles shown before an item counts as noticed: fewer for coins, which can fill whole rooms */

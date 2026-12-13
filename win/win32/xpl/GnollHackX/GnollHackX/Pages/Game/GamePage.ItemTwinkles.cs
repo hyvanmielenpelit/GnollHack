@@ -17,7 +17,7 @@ namespace GnollHackX.Pages.Game
         /* Item twinkles; everything below is used on the map's paint thread only */
         private struct ItemTwinkleState { public long Cycle; public byte Count; public bool Drawing; }
         private struct ItemSpriteRecord { public ObjectDataItem Item; public bool HFlip, VFlip; public int Sheet; public SKRect Source; public SKRect Dest; }
-        private struct ItemTwinkleCandidate { public uint Key; public int MapX, MapY; public SKRect Opaque; public long Cycle; public int Phase; public bool IsNew; public byte Count; public bool IsCoin; }
+        private struct ItemTwinkleCandidate { public uint Key; public int MapX, MapY; public SKRect Opaque; public long Cycle; public int Phase; public bool IsNew; public byte Count; public bool InCoinBudget; }
 
         private readonly Dictionary<uint, ItemTwinkleState> _itemTwinkleStates = new Dictionary<uint, ItemTwinkleState>(1024);
         private readonly Dictionary<long, TileOpacity> _itemTileOpacity = new Dictionary<long, TileOpacity>(512);
@@ -242,7 +242,7 @@ namespace GnollHackX.Pages.Game
             c.Phase = phase;
             c.IsNew = !continuing;
             c.Count = st.Count;
-            c.IsCoin = coin;
+            c.InCoinBudget = GHItemTwinkle.IsInCoinBudget(coin, GHItemTwinkle.GetCycleRhythm(cycle));
         }
 
         private void DrawItemTwinkles(SKCanvas canvas, long twinkleTick, float width, double ticksPerFrame)
@@ -266,7 +266,7 @@ namespace GnollHackX.Pages.Game
                 else if (GHItemTwinkle.IsAdmissionPhase(c.Phase, ticksPerFrame))
                 {
                     int d = Math.Max(Math.Abs(c.MapX - _local_ux), Math.Abs(c.MapY - _local_uy));
-                    if (c.IsCoin)
+                    if (c.InCoinBudget)
                     {
                         if (d < nearestCoinDistance)
                         {
@@ -282,7 +282,7 @@ namespace GnollHackX.Pages.Game
                 }
             }
 
-            /* A coin starts only when no other item is due, and within the coin budget */
+            /* A very slow coin twinkle starts only when no other item is due, and within the coin budget */
             bool coinStart = false;
             if (nearest < 0 && nearestCoin >= 0
                 && twinkleTick - _lastCoinTwinkleStartTick >= GHItemTwinkle.CoinStartSpacingTicks)
