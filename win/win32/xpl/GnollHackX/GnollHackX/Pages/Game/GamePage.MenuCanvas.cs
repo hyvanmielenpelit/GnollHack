@@ -4454,6 +4454,30 @@ namespace GnollHackX.Pages.Game
             }
         }
 
+        /* Sets the count dialog's row to count; a zero count unselects the row */
+        private void SetCountMenuItemCount(int count)
+        {
+            GHMenuItem mi = _countMenuItem;
+            if (mi == null)
+                return;
+            mi.Count = count;
+            if (MenuCanvas.SelectionHow == SelectionMode.Multiple)
+            {
+                mi.Selected = count != 0;
+            }
+            else if (MenuCanvas.SelectionHow == SelectionMode.Single && count == 0)
+            {
+                var menuItems = MenuCanvas.MenuItems;
+                int selectionIndex = MenuCanvas.SelectionIndex;
+                if (menuItems != null && selectionIndex >= 0 && selectionIndex < menuItems.Count && menuItems[selectionIndex] == mi)
+                {
+                    MenuCanvas.SelectionIndex = -1;
+                    MenuOKButton.IsEnabled = false;
+                }
+            }
+            MenuCanvas.InvalidateSurface();
+        }
+
         private void MenuCountOkButton_Clicked(object sender, EventArgs e)
         {
             if (PlayingReplay)
@@ -4469,10 +4493,8 @@ namespace GnollHackX.Pages.Game
                     bool res = int.TryParse(str, out value);
                     if (res)
                     {
-                        if (value < 0 || value > _countMenuItem.MaxCount)
-                            _countMenuItem.Count = -1;
-                        else
-                            _countMenuItem.Count = value;
+                        /* Below zero is zero, above the stack is All */
+                        SetCountMenuItemCount(value < 0 ? 0 : value > _countMenuItem.MaxCount ? -1 : value);
                     }
                     else
                     {
@@ -4494,8 +4516,7 @@ namespace GnollHackX.Pages.Game
                     {
                         //lock (MenuCanvas.MenuItemLock)
                         {
-                            _countMenuItem.Count = _countPickList[CountPicker.SelectedIndex].Number;
-                            _countMenuItem.Selected = _countMenuItem.Count != 0;
+                            SetCountMenuItemCount(_countPickList[CountPicker.SelectedIndex].Number);
                         }
                     }
                 }
