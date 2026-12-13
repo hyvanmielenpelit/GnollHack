@@ -1253,6 +1253,12 @@ namespace GnollHackX
             BackgroundSaveInProgress = false;
             FmodService?.Resume();
             MaybeWriteGHLog("GHApp.HandleResume: FmodService.Resume returned", true, GHConstants.SentryGnollHackGeneralCategoryName);
+            /* Sound-source deletes queued during the transitions are drained on the engine thread, which owns the list */
+            if (FmodService != null && FmodService.HasPendingAmbientDeletes)
+            {
+                GHGame resumedGame = CurrentGHGame;
+                resumedGame?.ResponseQueue.Enqueue(new GHResponse(resumedGame, GHRequestType.DrainPendingAmbientDeletes));
+            }
             if (!UsePlatformRenderLoop)
                 PlatformService?.OverrideAnimatorDuration();
 

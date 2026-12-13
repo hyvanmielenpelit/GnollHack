@@ -124,6 +124,7 @@ namespace GnollHackX
         SetSpellHotbarAutoAdd,
         SetSpellHotbarAutoAddInitial,
         PrintTransientMessage,
+        DrainPendingAmbientDeletes,
     }
 
     public struct AddContextMenuData

@@ -16,6 +16,9 @@ namespace GnollHackX
         void Resume();
         void ReleaseAllGameSoundInstances(bool doUpdate = true);
         void ReleaseAllUISoundInstances(bool doUpdate = true);
+        void ReleaseEngineTrackedSoundInstances();
+        bool HasPendingAmbientDeletes { get; }
+        void DrainPendingAmbientDeletes();
         void ClearLoadableSoundBanks();
         Task AddLoadableSoundBank(string fullFilePath, int subType, bool isResource, bool readToMemory);
         void LoadBanks(sound_bank_loading_type loadingType);

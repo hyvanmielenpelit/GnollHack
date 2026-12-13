@@ -1042,6 +1042,9 @@ namespace GnollHackX.Unknown
         public List<GHSoundInstance> effectAmbientInstances = new List<GHSoundInstance>();
         public List<GHSoundInstance> ambientList = new List<GHSoundInstance>();
 
+        /* Sound-source deletes that arrived while every FMOD entry was refused */
+        private readonly ConcurrentQueue<UInt64> _pendingAmbientDeletes = new ConcurrentQueue<UInt64>();
+
         /* Modified from the UI thread */
         public List<GHSoundInstance> uiMusicInstances = new List<GHSoundInstance>();
         public List<GHSoundInstance> uiInstances = new List<GHSoundInstance>();
@@ -2177,6 +2180,7 @@ namespace GnollHackX.Unknown
             }
             try
             {
+                DrainPendingAmbientDeletesCore();
                 if (eventPath == null || eventPath == "")
                 {
                     soundSourceId = 0;
@@ -2224,49 +2228,140 @@ namespace GnollHackX.Unknown
             }
         }
 
+        /* The instance must not outlive its engine sound source, so a delete is also made while the mixer
+           is suspended, and one refused during a lifecycle transition is queued */
         public int DeleteAmbientSound(UInt64 soundSourceId)
         {
-            if (!TryEnterFmodMonitor())
+            if (soundSourceId == 0)
                 return 1;
+
+            if (!TryEnterFmodMonitor() && !TryEnterFmodForBanks())
+            {
+                if (!Initialized)
+                    return 1;
+                _pendingAmbientDeletes.Enqueue(soundSourceId);
+                return 0;
+            }
             try
             {
-                if (soundSourceId == 0)
-                    return 1;
-
-                RESULT res;
-                bool found = false;
-                GHSoundInstance ghinstance = null;
-                int listidx = -1;
-                //lock (_eventInstanceLock)
-                {
-                    for (int i = 0; i < ambientList.Count; i++)
-                    {
-                        if (ambientList[i].guid == soundSourceId)
-                        {
-                            found = true;
-                            listidx = i;
-                            ghinstance = ambientList[i];
-                            break;
-                        }
-                    }
-                    if (!found || ghinstance == null || listidx == -1)
-                        return 1;
-                    ambientList.RemoveAt(listidx);
-                    if (ghinstance.stopped == false)
-                    {
-                        ghinstance.stopped = true;
-                        ghinstance.instance.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                    }
-                }
-
-                res = _system.update();
-                res = ghinstance.instance.release();
-                return 0;
+                DrainPendingAmbientDeletesCore();
+                return DeleteAmbientSoundCore(soundSourceId);
             }
             finally
             {
                 ExitFmodMonitor();
             }
+        }
+
+        /* Called only while an FMOD entry is held */
+        private int DeleteAmbientSoundCore(UInt64 soundSourceId)
+        {
+            bool found = false;
+            GHSoundInstance ghinstance = null;
+            int listidx = -1;
+            //lock (_eventInstanceLock)
+            {
+                for (int i = 0; i < ambientList.Count; i++)
+                {
+                    if (ambientList[i].guid == soundSourceId)
+                    {
+                        found = true;
+                        listidx = i;
+                        ghinstance = ambientList[i];
+                        break;
+                    }
+                }
+                if (!found || ghinstance == null || listidx == -1)
+                    return 1;
+                ambientList.RemoveAt(listidx);
+                if (ghinstance.stopped == false)
+                {
+                    ghinstance.stopped = true;
+                    ghinstance.instance.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+                }
+            }
+
+            /* While suspended, the stop and release wait in the command buffer for the first update after the resume */
+            if (!MixerSuspended)
+                _system.update();
+            ghinstance.instance.release();
+            return 0;
+        }
+
+        /* Called only on the engine thread, which alone touches ambientList, while an FMOD entry is held */
+        private void DrainPendingAmbientDeletesCore()
+        {
+            UInt64 pendingId;
+            while (_pendingAmbientDeletes.TryDequeue(out pendingId))
+                DeleteAmbientSoundCore(pendingId);
+        }
+
+        public bool HasPendingAmbientDeletes { get { return !_pendingAmbientDeletes.IsEmpty; } }
+
+        /* Called only on the engine thread */
+        public void DrainPendingAmbientDeletes()
+        {
+            if (_pendingAmbientDeletes.IsEmpty)
+                return;
+            if (!TryEnterFmodMonitor() && !TryEnterFmodForBanks())
+                return;
+            try
+            {
+                DrainPendingAmbientDeletesCore();
+            }
+            finally
+            {
+                ExitFmodMonitor();
+            }
+        }
+
+        /* Releases the sound sources and the occupation and effect loops, which only the engine's own calls end */
+        public void ReleaseEngineTrackedSoundInstances()
+        {
+            if (!EnterFmodForBanksWaiting())
+            {
+                if (Initialized)
+                    GHApp.MaybeWriteGHLog("FmodService.ReleaseEngineTrackedSoundInstances: FMOD entry refused; instances not released.", true, GHConstants.SentryGnollHackGeneralCategoryName);
+                return;
+            }
+            int sourceCount = 0;
+            int loopCount = 0;
+            try
+            {
+                /* The instances of pending deletes are in ambientList and are released below */
+                UInt64 pendingId;
+                while (_pendingAmbientDeletes.TryDequeue(out pendingId))
+                {
+                }
+
+                sourceCount = ambientList.Count;
+                List<GHSoundInstance>[] listoflists = { ambientList, occupationAmbientInstances, effectAmbientInstances };
+                foreach (List<GHSoundInstance> list in listoflists)
+                {
+                    foreach (GHSoundInstance ghsi in list)
+                    {
+                        if (list != ambientList && !ghsi.stopped && ghsi.normalSoundVolume > 0.0f)
+                            loopCount++;
+                        if (!ghsi.stopped)
+                        {
+                            ghsi.stopped = true;
+                            ghsi.instance.stop(STOP_MODE.IMMEDIATE);
+                        }
+                        ghsi.instance.release();
+                    }
+                    list.Clear();
+                }
+
+                if (!MixerSuspended)
+                    _system.update();
+            }
+            finally
+            {
+                ExitFmodMonitor();
+            }
+
+            if (sourceCount + loopCount > 0)
+                GHApp.MaybeWriteGHLog("FmodService.ReleaseEngineTrackedSoundInstances: released " + sourceCount + " sound-source and " + loopCount + " occupation or effect instance(s).", true, GHConstants.SentryGnollHackGeneralCategoryName);
         }
 
         public int SetAmbientSoundVolume(UInt64 soundSourceId, float soundVolume)
@@ -2275,6 +2370,7 @@ namespace GnollHackX.Unknown
                 return 1;
             try
             {
+                DrainPendingAmbientDeletesCore();
                 if (soundSourceId == 0)
                     return 1;
 

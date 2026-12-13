@@ -297,6 +297,9 @@ namespace GnollHackX
                     case GHRequestType.TallyRealTime:
                         RequestTallyRealTime();
                         break;
+                    case GHRequestType.DrainPendingAmbientDeletes:
+                        GHApp.FmodService?.DrainPendingAmbientDeletes();
+                        break;
                     case GHRequestType.UseLongerMessageHistory:
                         if (_useLongerMessageHistory != response.ResponseBoolValue)
                         {

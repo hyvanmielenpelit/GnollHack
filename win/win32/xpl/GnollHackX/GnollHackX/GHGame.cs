@@ -110,6 +110,10 @@ namespace GnollHackX
             }
             GHApp.MaybeWriteGHLog("ExitHack: " + status, true, GHConstants.SentryGnollHackCallbackCategoryName);
 
+            /* No engine-tracked loop outlives the engine */
+            if (status != (int)exit_hack_types.EXITHACK_EXITTHREAD)
+                GHApp.FmodService?.ReleaseEngineTrackedSoundInstances();
+
             switch (status)
             {
                 case (int)exit_hack_types.EXITHACK_EXITTHREAD: /* Just forcing the exit of the GnollHack thread before exiting the app; do nothing */

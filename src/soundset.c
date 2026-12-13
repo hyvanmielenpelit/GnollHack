@@ -19064,6 +19064,8 @@ relink_sound_sources(boolean ghostly)
                 prev->next = ss->next;
             else
                 sound_base = ss->next;
+            if (delete_ambient_ghsound != 0)
+                delete_ambient_ghsound(ss);
             free((genericptr_t) ss);
             /* prev stays the same */
         }
