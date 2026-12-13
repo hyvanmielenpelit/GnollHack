@@ -277,7 +277,9 @@ namespace GnollHackX
             Interlocked.Exchange(ref _refreshRateSampled, 0);
 #elif ANDROID
             /* Re-query the actual display rate directly */
-            PlatformRefreshRate = DisplayInfoAndroid.GetRefreshRateHz();
+            /* Once measured, the Choreographer cadence follows rate changes itself */
+            if (Interlocked.CompareExchange(ref _choreographerRefreshMeasured, 0, 0) == 0)
+                PlatformRefreshRate = DisplayInfoAndroid.GetRefreshRateHz();
 #elif GNH_AVALONIA
             /* GHAvaloniaDeviceDisplay and GHAvaloniaFrameLoop already push the measured values */
 #endif

@@ -345,6 +345,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHGcPauseTracker.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHStartupTimeline.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHMapFps.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHVsyncPeriodEstimator.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHItemTwinkle.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHLeftSideButtons.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadTypes.cs" />
@@ -739,6 +740,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFileDialogBehavior.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFileDialogHost.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHMapFps.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHVsyncPeriodEstimator.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHItemTwinkle.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHLeftSideButtons.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadTypes.cs" />

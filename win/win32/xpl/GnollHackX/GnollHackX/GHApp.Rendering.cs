@@ -143,6 +143,16 @@ namespace GnollHackX
         //private static ValueAnimator _platformAnimator = null;
         private static ChoreographerFrameTicker _platformTicker = null;
         private static int _platformClockAnchorCounter = 0;
+        /* Choreographer frame times; UI thread only */
+        private static readonly GHVsyncPeriodEstimator _choreographerRefreshEstimator = new GHVsyncPeriodEstimator();
+        /* Display.RefreshRate at startup, before any measurement */
+        private static float _reportedAndroidRefreshRate = 0.0f;
+        /* 1 once the estimator has published; any thread */
+        private static int _choreographerRefreshMeasured = 0;
+        /* UI thread only */
+        private static bool _measuredRefreshRateCompared = false;
+        /* Callbacks with a game page since the estimate last changed; UI thread only */
+        private static int _stableRefreshCallbacks = 0;
 #elif IOS
         private static DisplayLinkTicker _platformTicker = null;
         private static int _refreshRateSampled = 0;
@@ -192,8 +202,13 @@ namespace GnollHackX
 #elif ANDROID
             GHPresentFeedback.Register(new PresentFeedbackAndroid());
             _platformTicker = new ChoreographerFrameTicker();
+            _choreographerRefreshEstimator.Reset();
+            Interlocked.Exchange(ref _choreographerRefreshMeasured, 0);
+            _measuredRefreshRateCompared = false;
+            _stableRefreshCallbacks = 0;
             _platformTicker.Start(frameTimeNanos =>
             {
+                UpdateChoreographerRefreshRate(frameTimeNanos);
                 if (GHFrameTimeline.IsEnabled)
                 {
                     /* frameTimeNanos is System.nanoTime; re-anchored about once a second */
@@ -210,7 +225,8 @@ namespace GnollHackX
             });
 
             /* Cache the actual display refresh rate (MAUI may report an incorrect value) */
-            PlatformRefreshRate = DisplayInfoAndroid.GetRefreshRateHz();
+            _reportedAndroidRefreshRate = DisplayInfoAndroid.GetRefreshRateHz();
+            PlatformRefreshRate = _reportedAndroidRefreshRate;
 #elif IOS
             GHPresentFeedback.Register(new PresentFeedbackiOS());
             _platformTicker = new DisplayLinkTicker();
@@ -237,6 +253,44 @@ namespace GnollHackX
             Interlocked.Exchange(ref _avaloniaLoopActive, 1);
 #endif
         }
+
+#if ANDROID
+        /* Publishes the Choreographer cadence, snapped to a standard rate, as PlatformRefreshRate once measured.
+           UI thread. */
+        private static void UpdateChoreographerRefreshRate(long frameTimeNanos)
+        {
+            if (IsSuspended)
+            {
+                _choreographerRefreshEstimator.Reset();
+                _stableRefreshCallbacks = 0;
+                return;
+            }
+            if (_choreographerRefreshEstimator.AddFrame(frameTimeNanos))
+            {
+                /* A panel's true rate is not exactly its nominal one, so the estimate can round one off */
+                PlatformRefreshRate = GHMapFps.SnapRefreshRate((int)Math.Round(_choreographerRefreshEstimator.Published));
+                Interlocked.Exchange(ref _choreographerRefreshMeasured, 1);
+                _stableRefreshCallbacks = 0;
+                return;
+            }
+            if (_measuredRefreshRateCompared || _choreographerRefreshEstimator.Published <= 0.0f || CurrentGamePage == null)
+                return;
+            if (++_stableRefreshCallbacks < GHVsyncPeriodEstimator.WindowSize)
+                return;
+
+            _measuredRefreshRateCompared = true;
+            float hz = _choreographerRefreshEstimator.Published;
+            float reported = _reportedAndroidRefreshRate;
+            if (GHMapFps.SnapRefreshRate((int)Math.Round(hz)) != GHMapFps.SnapRefreshRate((int)Math.Round(reported)))
+            {
+                string text = "Refresh rate: measured "
+                    + hz.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                    + " Hz, display reported "
+                    + reported.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " Hz";
+                Task.Run(() => MaybeWriteGHLog(text, true, GHConstants.SentryGnollHackGeneralCategoryName));
+            }
+        }
+#endif
 
 #if GNH_AVALONIA
         private static int _avaloniaLoopActive = 0;
