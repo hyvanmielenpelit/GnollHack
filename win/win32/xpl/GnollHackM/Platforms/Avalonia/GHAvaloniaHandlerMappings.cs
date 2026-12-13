@@ -5,6 +5,7 @@ using GnollHackX;
 using Microsoft.Maui;
 using Microsoft.Maui.Graphics;
 using AcmButtonHandler = Avalonia.Controls.Maui.Handlers.ButtonHandler;
+using AcmEntryHandler = Avalonia.Controls.Maui.Handlers.EntryHandler;
 using AcmPickerHandler = Avalonia.Controls.Maui.Handlers.PickerHandler;
 using AcmScrollViewHandler = Avalonia.Controls.Maui.Handlers.ScrollViewHandler;
 
@@ -19,6 +20,7 @@ namespace GnollHackM
         {
             AcmButtonHandler.Mapper.AppendToMapping(nameof(IView.Background), MapButtonDisabledBackground);
             AcmPickerHandler.Mapper.AppendToMapping(nameof(ITextStyle.TextColor), MapPickerColors);
+            AcmEntryHandler.Mapper.AppendToMapping(nameof(ITextStyle.TextColor), MapEntryFocusedBorder);
             AcmScrollViewHandler.Mapper.AppendToMapping(nameof(IContentView.Content), MapScrollBarSpace);
         }
 
@@ -94,6 +96,23 @@ namespace GnollHackM
                 else
                     resources[key] = ToBrush(textColor);
             }
+        }
+
+        /* A light-text entry's focused border in GHEntryInkColors' dark-box accent, as the other builds draw it; ACM's
+           entry theme otherwise draws it in the theme accent whatever the entry's background. ACM already sets the
+           caret to the text color. */
+        private const string EntryFocusedBorderKey = "EntryBorderBrushFocused";
+
+        private static void MapEntryFocusedBorder(AcmEntryHandler handler, IEntry entry)
+        {
+            Avalonia.Controls.TextBox textBox = ((IElementHandler)handler).PlatformView as Avalonia.Controls.TextBox;
+            if (textBox == null)
+                return;
+
+            if (GHEntryInkColors.IsLightText(((ITextStyle)entry).TextColor))
+                textBox.Resources[EntryFocusedBorderKey] = ToBrush(GHEntryInkColors.DarkBoxAccent);
+            else
+                textBox.Resources.Remove(EntryFocusedBorderKey);
         }
 
         private static void SetBrush(Avalonia.Controls.IResourceDictionary resources, Color color, params string[] keys)

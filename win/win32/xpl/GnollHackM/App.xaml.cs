@@ -16,6 +16,7 @@ public partial class App : Application
 	{
 		InitializeComponent();
 
+        GHEntryInkColors.Register();
 #if WINDOWS
         Microsoft.Maui.Handlers.PickerHandler.Mapper.AppendToMapping(nameof(IPicker.Title), MapPickerTitleToPlaceholder);
         Microsoft.Maui.Handlers.PickerHandler.Mapper.AppendToMapping(nameof(IPicker.TitleColor), MapPickerTitleToPlaceholder);
