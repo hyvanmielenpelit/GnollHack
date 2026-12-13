@@ -53,10 +53,16 @@ namespace GnollHackX.Pages.Game
             _gamePage = gamePage;
             _replayEnteredName = replayEnteredPlayerName;
 
+            /* The entry backgrounds of SettingsPage, which shares this page's background */
             if(GHApp.DarkMode)
             {
                 WhatNameLabel.TextColor = GHColors.White;
                 eName.TextColor = GHColors.White;
+                eName.BackgroundColor = GHColors.PickerDarkModeBkgColor;
+            }
+            else
+            {
+                eName.BackgroundColor = GHColors.PickerLightModeBkgColor;
             }
 
             if (!string.IsNullOrWhiteSpace(modeName))

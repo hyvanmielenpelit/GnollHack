@@ -249,7 +249,7 @@
                                     FontFamily="Underwood"
                                     FontSize="15" 
                                     TextColor="White"
-                                    BackgroundColor="#303030"
+                                    BackgroundColor="{x:Static gnh:GHColors.PickerDarkModeBkgColor}"
                                     PropertyChanged="MenuEntry_PropertyChanged"
                                     Margin="1"
                                     PlaceholderColor="Gray" Placeholder="Count" 
