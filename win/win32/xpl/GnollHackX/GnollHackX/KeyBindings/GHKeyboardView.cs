@@ -14,10 +14,11 @@ namespace GnollHackX
 {
     /* Paints the Key Bindings screen's drawn keyboard from a GHKeyboardViewLayout and the keycap states: the beveled
        chassis with a recessed well per key cluster, beveled caps with an opaque lower edge (a latched or held modifier
-       pushed in), category bands, corner characters, action names on one or two lines, direction arrows and the state
-       marks (lock on the hovered or selected key, hatch, changed dot, pending clock, "as A" badge), the highlight of
-       the selected action's keys, the selected key as a solid cap with inverted text and the hover. Keeps its paints,
-       fonts, cap and well paths and bevel shaders between paints. UI thread only. */
+       pushed in), a category band and tint on each cap with an action, flat darker caps for the free keys, corner
+       characters, action names on one or two lines, direction arrows and the state marks (lock on the hovered or
+       selected key, hatch, changed dot, pending clock, "as A" badge), the highlight of the selected action's keys,
+       the selected key as a solid cap with inverted text and the hover. Keeps its paints, fonts, cap and well paths
+       and bevel shaders between paints. UI thread only. */
     public sealed class GHKeyboardView : IDisposable
     {
         private const float CapRadius = 5f;
@@ -40,7 +41,8 @@ namespace GnollHackX
         private static readonly SKColor WellShadeLight = new SKColor(0x1C, 0x14, 0x0E);
         private static readonly SKColor WellRimLight = new SKColor(0x5E, 0x50, 0x44);
         private static readonly SKColor CapLight = new SKColor(0xF2, 0xEA, 0xD8);
-        private static readonly SKColor CapFreeLight = new SKColor(0xE8, 0xDF, 0xCB);
+        private static readonly SKColor CapFreeLight = new SKColor(0xBD, 0xB3, 0xA1);
+        private static readonly SKColor FreeOutlineLight = new SKColor(0x8E, 0x86, 0x79);
         private static readonly SKColor CapModifierLight = new SKColor(0xD8, 0xCD, 0xB6);
         private static readonly SKColor CapDimLight = new SKColor(0xE2, 0xD8, 0xC3);
         private static readonly SKColor CapPressedLight = new SKColor(0xC9, 0xBB, 0x9E);
@@ -60,7 +62,8 @@ namespace GnollHackX
         private static readonly SKColor WellShadeDark = new SKColor(0x00, 0x00, 0x00);
         private static readonly SKColor WellRimDark = new SKColor(0x30, 0x30, 0x33);
         private static readonly SKColor CapDark = new SKColor(0x3A, 0x3A, 0x40);
-        private static readonly SKColor CapFreeDark = new SKColor(0x33, 0x33, 0x38);
+        private static readonly SKColor CapFreeDark = new SKColor(0x29, 0x29, 0x2E);
+        private static readonly SKColor FreeOutlineDark = new SKColor(0x42, 0x42, 0x49);
         private static readonly SKColor CapModifierDark = new SKColor(0x4A, 0x4A, 0x52);
         private static readonly SKColor CapDimDark = new SKColor(0x2C, 0x2C, 0x31);
         private static readonly SKColor CapPressedDark = new SKColor(0x5C, 0x5C, 0x68);
@@ -430,6 +433,27 @@ namespace GnollHackX
             canvas.DrawRoundRect(outline, ChassisRadius - 0.5f, ChassisRadius - 0.5f, _stroke);
         }
 
+        /* A cap with an action: its face is its cap color this far toward its category color, its lower edge and its
+           outline the edge color this far toward it. On the light theme the movement arrows are the movement color this
+           far toward the text color, to keep their contrast on the tinted face. */
+        private const float CapTintLight = 0.22f;
+        private const float CapTintDark = 0.30f;
+        private const float EdgeTint = 0.5f;
+        private const float OutlineTint = 0.35f;
+        private const float ArrowDarkenLight = 0.3f;
+        /* The secondary text color on a tinted face is this far toward the text color */
+        private const float SecondaryOnTint = 0.4f;
+
+        /* A color moved toward another by amount (0..1) */
+        private static SKColor Blend(SKColor c, SKColor toward, float amount)
+        {
+            return new SKColor(
+                (byte)(c.Red + (toward.Red - c.Red) * amount),
+                (byte)(c.Green + (toward.Green - c.Green) * amount),
+                (byte)(c.Blue + (toward.Blue - c.Blue) * amount),
+                c.Alpha);
+        }
+
         /* A color moved toward white by amount (0..1) */
         private static SKColor Lighten(SKColor c, float amount)
         {
@@ -452,6 +476,12 @@ namespace GnollHackX
             bool free = state != null && state.Has(GHKeyCapFlags.Free);
             bool locked = state != null && (state.Has(GHKeyCapFlags.SchemeKey) || state.Has(GHKeyCapFlags.CountDigit));
             bool blocked = reserved || unavailable;
+            /* A free key is a flat, darker cap with no lower edge and no bevel */
+            bool recessed = free && !modifier && !blocked && !focused;
+            bool tinted = highlighted && !focused;
+            /* The category tint, which a highlighted or selected key does not have */
+            bool hasCategory = state != null && state.HasCategory && !tinted && !focused;
+            SKColor category = hasCategory ? CategoryColor(state.Category) : SKColors.Empty;
 
             SKColor capColor = darkMode ? CapDark : CapLight;
             if (modifier)
@@ -462,12 +492,25 @@ namespace GnollHackX
                 capColor = darkMode ? CapFreeDark : CapFreeLight;
             if (pressed)
                 capColor = darkMode ? CapPressedDark : CapPressedLight;
+            if (hasCategory)
+                capColor = Blend(capColor, category, darkMode ? CapTintDark : CapTintLight);
             if (hovered && !focused)
                 capColor = Lighten(capColor, darkMode ? 0.12f : 0.35f);
             SKColor textColor = darkMode ? TextDark : TextLight;
             SKColor secondaryColor = darkMode ? SecondaryTextDark : SecondaryTextLight;
             SKColor accent = darkMode ? AccentDark : AccentLight;
             SKColor edgeColor = darkMode ? EdgeDark : EdgeLight;
+            SKColor outlineColor = edgeColor;
+            if (hasCategory)
+            {
+                outlineColor = Blend(edgeColor, category, OutlineTint);
+                edgeColor = Blend(edgeColor, category, EdgeTint);
+                secondaryColor = Blend(secondaryColor, textColor, SecondaryOnTint);
+            }
+            else if (recessed)
+            {
+                outlineColor = darkMode ? FreeOutlineDark : FreeOutlineLight;
+            }
             SKColor selectedFill = darkMode ? SelectedFillDark : SelectedFillLight;
             if (focused)
             {
@@ -475,8 +518,8 @@ namespace GnollHackX
                 textColor = darkMode ? SelectedTextDark : SelectedTextLight;
                 secondaryColor = textColor;
                 edgeColor = darkMode ? SelectedEdgeDark : SelectedEdgeLight;
+                outlineColor = edgeColor;
             }
-            bool tinted = highlighted && !focused;
 
             /* An opaque lower edge: the cap's shape edge DIPs lower, under the face. A pressed modifier has none, and its
                face and everything on it is drawn that much lower. */
@@ -485,7 +528,7 @@ namespace GnollHackX
             {
                 canvas.Translate(0f, edge);
             }
-            else if (edge > 0f)
+            else if (edge > 0f && !recessed)
             {
                 canvas.Translate(0f, edge);
                 _fill.Color = edgeColor;
@@ -495,7 +538,7 @@ namespace GnollHackX
 
             _fill.Color = capColor;
             canvas.DrawPath(path, _fill);
-            if (!focused && bevel != null)
+            if (!focused && !recessed && bevel != null)
             {
                 _bevel.Shader = bevel;
                 canvas.DrawPath(path, _bevel);
@@ -533,7 +576,7 @@ namespace GnollHackX
                 canvas.Restore();
             }
 
-            _stroke.Color = tinted ? accent : edgeColor;
+            _stroke.Color = tinted ? accent : outlineColor;
             _stroke.StrokeWidth = tinted ? 1.5f : 1f;
             canvas.DrawPath(path, _stroke);
 
@@ -584,7 +627,8 @@ namespace GnollHackX
             /* Body: a direction arrow or the action's short name on one or two lines */
             if (state != null && state.IsMove)
             {
-                SKColor arrowColor = focused ? textColor : darkMode ? ArrowDark : CategoryColor(GHKeyBindingCategory.Movement);
+                SKColor arrowColor = focused ? textColor : darkMode ? ArrowDark
+                    : Blend(CategoryColor(GHKeyBindingCategory.Movement), TextLight, ArrowDarkenLight);
                 DrawArrows(canvas, cap, state.MoveDir, state.MoveMode, arrowColor);
             }
             else if (!string.IsNullOrEmpty(cap.Label))
