@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -54,11 +55,17 @@ namespace GnollHackX.Pages.MainScreen
            padding on each side and a 12 DIP allowance for the scroll bar */
         private const double ActionListChrome = 2.0 + 24.0 + 12.0;
         private const int ListRebindDelayMilliseconds = 150;
+        private const uint ContentFadeMilliseconds = 150;
+        private const int ContentFadeFallbackMilliseconds = 600;
+        private const int ContentFadeFrameDelayMilliseconds = 16;
         private const double ContentMargin = 24.0;
         private const double CommandButtonHeight = 36.0;
         private const double FooterButtonHeight = 44.0;
         private const double DoneButtonMinWidth = 160.0;
         private const double MinCanvasHeight = 120.0;
+        /* Roughly the height above, beside and under the keyboard in the two-column form: the title, the command bar,
+           a note, the selectors, the legend, the inspector and the footer */
+        private const double InitialChromeHeightEstimate = 540.0;
         private const double InspectorTextHeight = 64.0;
         private const double InspectorPadding = 14.0;
         private const double InspectorOneRowMinWidth = 760.0;
@@ -104,12 +111,12 @@ namespace GnollHackX.Pages.MainScreen
 
         private readonly GamePage _gamePage;
         private readonly GHKeyBindingCatalog _catalog;
-        private readonly GHKeyBindingEditor _editor;
+        private GHKeyBindingEditor _editor;
         private readonly bool _isMac;
         private readonly bool _openedWithController;
         private GHKeyboardView _keyboardView = new GHKeyboardView();
         private readonly List<GHKeyboardLayout> _layoutChoices = new List<GHKeyboardLayout>();
-        private readonly ObservableCollection<KeyBindingsListItem> _items = new ObservableCollection<KeyBindingsListItem>();
+        private readonly KeyBindingsItemCollection _items = new KeyBindingsItemCollection();
         private readonly List<KeyBindingsListItem> _allItems = new List<KeyBindingsListItem>();
         private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
 
@@ -145,6 +152,10 @@ namespace GnollHackX.Pages.MainScreen
         private double _contentSide = 0;
         private int _listRebindSerial = 0;
         private Label _emptyLabel;
+        private View _emptyView;
+        private bool _loadApplied = false;
+        private bool _columnSettled = false;
+        private bool _contentShown = false;
         private double _pageHeight = 0;
 
         private PopupMode _popupMode = PopupMode.None;
@@ -172,6 +183,7 @@ namespace GnollHackX.Pages.MainScreen
 
             BuildChrome();
             ApplyDarkMode();
+            ContentGrid.Opacity = 0;
             KeyboardCanvas.MousePointer += KeyboardCanvas_MousePointer;
             ActionsView.ItemTemplate = new KeyBindingsListTemplateSelector(this);
             KeyBindingsActionRowView.RowWidth = ActionPanelWidth - ActionListChrome;
@@ -180,15 +192,116 @@ namespace GnollHackX.Pages.MainScreen
             InitializeLayouts();
             InitializeSelectors();
             InitializeGamepadNavigation();
+            SetInitialCanvasHeight();
 
-            if (_catalog != null)
-                _editor = CreateEditor(_catalog);
+            /* Editing waits for the files to be read; Close before that saves nothing, since there is no editor */
+            SetEditingAvailable(false);
+            StartLoading();
+        }
 
+        /* ---------- Loading ---------- */
+
+        /* What the editor is built from: the app and engine state is read here, on the UI thread */
+        private sealed class LoadInputs
+        {
+            public GHKeyBindingCatalog Catalog;
+            public bool Mac;
+            public string OptionsFilePath;
+            public string KeyBindingsFilePath;
+            public string KeymapFilePath;
+            public GHKeyBindingsEngineState EngineState;
+            public bool RestOnSpace;
+            public bool DefaultViKeys;
+            public GHEngineBindings RunningEngineBindings;
+            public GHKeyBindingPlatform Platform;
+            public bool GamepadBridgeActive;
+            public bool Steam;
+        }
+
+        private sealed class LoadResult
+        {
+            public GHKeyBindingEditor Editor;
+            public List<KeyBindingsListItem> Items;
+        }
+
+        /* Reads the binding files and builds the editor and the action rows on a worker thread, then applies them on
+           the UI thread unless the page is closing by then */
+        private void StartLoading()
+        {
+            if (_catalog == null)
+            {
+                ApplyLoad(null);
+                return;
+            }
+            LoadInputs inputs = GatherLoadInputs();
+            Task.Run(() =>
+            {
+                LoadResult result = null;
+                try
+                {
+                    result = Load(inputs);
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                }
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    try
+                    {
+                        ApplyLoad(result);
+                    }
+                    catch (Exception ex)
+                    {
+                        GHApp.ReportCaughtException(ex);
+                        ShowContent();
+                    }
+                });
+            });
+        }
+
+        private LoadInputs GatherLoadInputs()
+        {
+            LoadInputs inputs = new LoadInputs();
+            inputs.Catalog = _catalog;
+            inputs.Mac = _isMac;
+            inputs.OptionsFilePath = GHApp.OptionsFilePath;
+            inputs.KeyBindingsFilePath = GHApp.KeyBindingsFilePath;
+            inputs.KeymapFilePath = GHApp.KeymapFilePath;
+            inputs.EngineState = GHApp.KeyBindingsEngineState;
+            bool isRunningGame = inputs.EngineState != null;
+            if (!isRunningGame && _gamePage != null)
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: opened from a game that has published no key input state");
+            inputs.RestOnSpace = isRunningGame && string.Equals(GHApp.GetLiveCommandName(' '), "wait", StringComparison.Ordinal);
+            inputs.DefaultViKeys = Preferences.Get("DefaultVIKeys", false);
+            inputs.RunningEngineBindings = isRunningGame ? GHApp.RunningEngineBindings : null;
+            inputs.Platform = CurrentPlatform();
+            inputs.GamepadBridgeActive = GHGamepadKeyMap.BridgeActive;
+            inputs.Steam = GHApp.IsSteam;
+            return inputs;
+        }
+
+        /* Worker thread: touches no UI and no app state other than the inputs */
+        private static LoadResult Load(LoadInputs inputs)
+        {
+            LoadResult result = new LoadResult();
+            result.Editor = CreateEditor(inputs);
+            if (result.Editor != null)
+                result.Items = CreateActionItems(inputs.Catalog, inputs.Mac);
+            return result;
+        }
+
+        private void ApplyLoad(LoadResult result)
+        {
+            if (_closing)
+                return;
+            _editor = result != null ? result.Editor : null;
             if (_editor == null)
             {
-                ActionsView.EmptyView = null;
                 SetEditingAvailable(false);
                 ShowNote("Key bindings cannot be changed with this version of the game library.");
+                _loadApplied = true;
+                TryShowContent();
                 return;
             }
 
@@ -198,24 +311,130 @@ namespace GnollHackX.Pages.MainScreen
                 ShowNote("A keyboard is needed to change key bindings.");
             }
             else
+            {
+                SetEditingAvailable(true);
                 ShowLayoutNote();
+            }
 
             PendingBar.IsVisible = _editor.IsRunningGame;
-            BuildActionItems();
+            _allItems.Clear();
+            if (result.Items != null)
+                _allItems.AddRange(result.Items);
+            ActionsView.EmptyView = _emptyView;
             BuildLegend();
             RefreshAll();
+            _loadApplied = true;
+            TryShowContent();
+        }
+
+        /* The content area fades in once the load is applied and the keyboard column has its final height, a frame
+           later; ContentFadeFallbackMilliseconds after the page appears it fades in regardless */
+        private void TryShowContent()
+        {
+            if (_loadApplied && _columnSettled)
+                ShowContent();
+        }
+
+        private async void ShowContent()
+        {
+            try
+            {
+                if (_contentShown)
+                    return;
+                _contentShown = true;
+                await Task.Delay(ContentFadeFrameDelayMilliseconds);
+#if GNH_MAUI
+                await ContentGrid.FadeToAsync(1.0, ContentFadeMilliseconds);
+#else
+                await ContentGrid.FadeTo(1.0, ContentFadeMilliseconds);
+#endif
+                ContentGrid.Opacity = 1.0;
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ContentGrid.Opacity = 1.0;
+            }
+        }
+
+        private async void ShowContentLater()
+        {
+            try
+            {
+                await Task.Delay(ContentFadeFallbackMilliseconds);
+                ShowContent();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ContentGrid.Opacity = 1.0;
+            }
+        }
+
+        /* The keyboard's first height from the best estimate of the page's size, so that the first layout is close */
+        private void SetInitialCanvasHeight()
+        {
+            double width = 0;
+            double height = 0;
+            try
+            {
+                if (_gamePage != null && _gamePage.CurrentPageWidth > 0)
+                {
+                    width = _gamePage.CurrentPageWidth;
+                    height = _gamePage.CurrentPageHeight;
+                }
+                else
+                {
+#if GNH_MAUI
+                    Application app = Application.Current;
+                    if (app != null && app.Windows.Count > 0 && app.Windows[0] != null)
+                    {
+                        width = app.Windows[0].Width;
+                        height = app.Windows[0].Height;
+                    }
+#else
+                    Page main = Application.Current != null ? Application.Current.MainPage : null;
+                    if (main != null)
+                    {
+                        width = main.Width;
+                        height = main.Height;
+                    }
+#endif
+                }
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: estimating the page size: " + ex.Message);
+                width = 0;
+            }
+            if (width <= 0 || height <= 0 || double.IsNaN(width) || double.IsNaN(height) || _layout == null)
+                return;
+
+            bool narrow = width < NarrowWidth;
+            double side = FrameBandInnerEdge * FrameScale(width, height) + ContentMargin;
+            double column = narrow ? width - 2 * side : width - 2 * side - ActionPanelWidth - 16;
+            if (column <= 0)
+                return;
+            GHKeyboardGeometry geometry = narrow ? GHKeyboardGeometry.Create(_layout.FormFactor, GHKeyboardSize.Compact, _isMac) : _geometry;
+            if (geometry == null)
+                return;
+            double canvas = GHKeyboardViewLayout.PreferredHeight((float)column, geometry);
+            if (!narrow)
+                canvas = Math.Min(canvas, height - InitialChromeHeightEstimate);
+            KeyboardCanvas.HeightRequest = Math.Max(MinCanvasHeight, Math.Floor(canvas));
         }
 
         /* ---------- Setup ---------- */
 
-        private GHKeyBindingEditor CreateEditor(GHKeyBindingCatalog catalog)
+        private static GHKeyBindingEditor CreateEditor(LoadInputs inputs)
         {
+            GHKeyBindingCatalog catalog = inputs.Catalog;
             GHOptionsFileBindings optionsFile = GHOptionsFileBindings.Empty;
             GHEngineBindings engine = new GHEngineBindings();
             List<GHKeyMapEntry> entries = new List<GHKeyMapEntry>();
             try
             {
-                optionsFile = GHKeyBindingFile.ReadOptionsFileBindings(GHApp.OptionsFilePath, catalog);
+                optionsFile = GHKeyBindingFile.ReadOptionsFileBindings(inputs.OptionsFilePath, catalog);
             }
             catch (Exception ex)
             {
@@ -223,7 +442,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             try
             {
-                engine = GHKeyBindingFile.ReadKeyBindingsFile(GHApp.KeyBindingsFilePath, catalog).Bindings;
+                engine = GHKeyBindingFile.ReadKeyBindingsFile(inputs.KeyBindingsFilePath, catalog).Bindings;
             }
             catch (Exception ex)
             {
@@ -231,24 +450,20 @@ namespace GnollHackX.Pages.MainScreen
             }
             try
             {
-                entries = GHKeyBindingFile.ReadKeymapFile(GHApp.KeymapFilePath).Entries;
+                entries = GHKeyBindingFile.ReadKeymapFile(inputs.KeymapFilePath).Entries;
             }
             catch (Exception ex)
             {
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: " + GHKeyBindingFile.KeymapFileName + ": " + ex.Message);
             }
 
-            GHKeyBindingsEngineState state = GHApp.KeyBindingsEngineState;
+            GHKeyBindingsEngineState state = inputs.EngineState;
             bool isRunningGame = state != null;
-            if (!isRunningGame && _gamePage != null)
-                GHApp.MaybeWriteGHLog("KeyBindingsPage: opened from a game that has published no key input state");
-            bool restOnSpace = isRunningGame && string.Equals(GHApp.GetLiveCommandName(' '), "wait", StringComparison.Ordinal);
-            bool defaultViKeys = Preferences.Get("DefaultVIKeys", false);
             try
             {
-                return new GHKeyBindingEditor(catalog, optionsFile, engine, entries, defaultViKeys, restOnSpace, isRunningGame,
-                    isRunningGame ? state.Scheme : null, isRunningGame ? GHApp.RunningEngineBindings : null, CurrentPlatform(),
-                    GHGamepadKeyMap.BridgeActive, GHApp.IsSteam);
+                return new GHKeyBindingEditor(catalog, optionsFile, engine, entries, inputs.DefaultViKeys, inputs.RestOnSpace, isRunningGame,
+                    isRunningGame ? state.Scheme : null, inputs.RunningEngineBindings, inputs.Platform,
+                    inputs.GamepadBridgeActive, inputs.Steam);
             }
             catch (Exception ex)
             {
@@ -512,7 +727,7 @@ namespace GnollHackX.Pages.MainScreen
             clear.HorizontalOptions = LayoutOptions.Center;
             clear.Clicked += EmptyClear_Clicked;
             empty.Children.Add(clear);
-            ActionsView.EmptyView = empty;
+            _emptyView = empty;
         }
 
         private void EmptyClear_Clicked(object sender, EventArgs e)
@@ -1460,9 +1675,10 @@ namespace GnollHackX.Pages.MainScreen
             new KeyValuePair<string, GHGuiAction>("zoommini", GHGuiAction.Minimap),
         };
 
-        private void BuildActionItems()
+        /* The rows of the action list by category; touches no UI, so it runs on the loading thread */
+        private static List<KeyBindingsListItem> CreateActionItems(GHKeyBindingCatalog catalog, bool mac)
         {
-            _allItems.Clear();
+            List<KeyBindingsListItem> result = new List<KeyBindingsListItem>();
             List<KeyBindingsListItem> actions = new List<KeyBindingsListItem>();
 
             GHMoveDir[] dirs = { GHMoveDir.N, GHMoveDir.NE, GHMoveDir.E, GHMoveDir.SE, GHMoveDir.S, GHMoveDir.SW, GHMoveDir.W, GHMoveDir.NW };
@@ -1470,10 +1686,10 @@ namespace GnollHackX.Pages.MainScreen
             foreach (GHMoveMode mode in modes)
             {
                 foreach (GHMoveDir dir in dirs)
-                    actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromMove(dir, mode), _catalog, _isMac, null));
+                    actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromMove(dir, mode), catalog, mac, null));
             }
-            actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromMove(GHMoveDir.Up, GHMoveMode.Step), _catalog, _isMac, null));
-            actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromMove(GHMoveDir.Down, GHMoveMode.Step), _catalog, _isMac, null));
+            actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromMove(GHMoveDir.Up, GHMoveMode.Step), catalog, mac, null));
+            actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromMove(GHMoveDir.Down, GHMoveMode.Step), catalog, mac, null));
 
             HashSet<string> zoomCommands = new HashSet<string>(StringComparer.Ordinal);
             foreach (GHGuiAction gui in GHGuiKeyBindings.AllActions)
@@ -1481,26 +1697,26 @@ namespace GnollHackX.Pages.MainScreen
                 List<GHKeyTarget> also = new List<GHKeyTarget>();
                 foreach (KeyValuePair<string, GHGuiAction> z in ZoomPairs)
                 {
-                    if (z.Value == gui && _catalog.IsCommand(z.Key))
+                    if (z.Value == gui && catalog.IsCommand(z.Key))
                     {
                         also.Add(GHKeyTarget.FromName(z.Key));
                         zoomCommands.Add(z.Key);
                     }
                 }
-                actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromGui(gui), _catalog, _isMac, also));
+                actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromGui(gui), catalog, mac, also));
             }
 
-            foreach (GHCatalogCommand c in _catalog.Commands)
+            foreach (GHCatalogCommand c in catalog.Commands)
             {
-                if (!GHKeyBindingCommandText.IsOffered(c) || zoomCommands.Contains(c.Name) || _catalog.IsSpecialKey(c.Name))
+                if (!GHKeyBindingCommandText.IsOffered(c) || zoomCommands.Contains(c.Name) || catalog.IsSpecialKey(c.Name))
                     continue;
-                actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromName(c.Name), _catalog, _isMac, null, c.Description));
+                actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromName(c.Name), catalog, mac, null, c.Description));
             }
-            foreach (GHCatalogSpecialKey s in _catalog.SpecialKeys)
+            foreach (GHCatalogSpecialKey s in catalog.SpecialKeys)
             {
                 if (!s.IsNamed)
                     continue;
-                actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromName(s.Name), _catalog, _isMac, null));
+                actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromName(s.Name), catalog, mac, null));
             }
 
             Array categories = Enum.GetValues(typeof(GHKeyBindingCategory));
@@ -1511,9 +1727,10 @@ namespace GnollHackX.Pages.MainScreen
                     continue;
                 if (category != GHKeyBindingCategory.Movement)
                     inCategory.Sort((a, b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase));
-                _allItems.Add(KeyBindingsListItem.ForHeader(category));
-                _allItems.AddRange(inCategory);
+                result.Add(KeyBindingsListItem.ForHeader(category));
+                result.AddRange(inCategory);
             }
+            return result;
         }
 
         private GHKeyBindingResolver DefaultResolver()
@@ -1584,19 +1801,16 @@ namespace GnollHackX.Pages.MainScreen
                 shown.Add(item);
             }
 
+            FilterSegments.SelectedIndex = (int)_filter;
+            if (_emptyLabel != null)
+                _emptyLabel.Text = searching ? "No actions match \"" + search + "\"" : "No actions match this filter";
+
             bool same = shown.Count == _items.Count;
             int i;
             for (i = 0; same && i < shown.Count; i++)
                 same = ReferenceEquals(shown[i], _items[i]);
             if (!same)
-            {
-                _items.Clear();
-                foreach (KeyBindingsListItem item in shown)
-                    _items.Add(item);
-            }
-            FilterSegments.SelectedIndex = (int)_filter;
-            if (_emptyLabel != null)
-                _emptyLabel.Text = searching ? "No actions match \"" + search + "\"" : "No actions match this filter";
+                _items.ReplaceAll(shown);
         }
 
         private void SearchEntry_TextChanged(object sender, TextChangedEventArgs e)
@@ -2589,6 +2803,11 @@ namespace GnollHackX.Pages.MainScreen
                 height = Math.Max(MinCanvasHeight, Math.Floor(height));
                 if (Math.Abs(KeyboardCanvas.HeightRequest - height) >= 0.5)
                     KeyboardCanvas.HeightRequest = height;
+                if (!_columnSettled && (_narrow || ContentGrid.Height > 0))
+                {
+                    _columnSettled = true;
+                    TryShowContent();
+                }
             }
             finally
             {
@@ -2852,6 +3071,8 @@ namespace GnollHackX.Pages.MainScreen
             }
 #endif
             _gamepadNavigator.Attach();
+            if (!_contentShown)
+                ShowContentLater();
         }
 
         private void ContentPage_Disappearing(object sender, EventArgs e)
@@ -3155,6 +3376,24 @@ namespace GnollHackX.Pages.MainScreen
             Color? titleColor = null,
 #endif
             bool acceptEnterSpaceForOkCancel = false) => MessagePopup.ShowMessagePopupAsync(title, message, okButtonText, cancelButtonText, titleColor, acceptEnterSpaceForOkCancel);
+    }
+
+    /* The shown rows of the action list; ReplaceAll changes them with one Reset notification */
+    public sealed class KeyBindingsItemCollection : ObservableCollection<KeyBindingsListItem>
+    {
+        public void ReplaceAll(IEnumerable<KeyBindingsListItem> items)
+        {
+            CheckReentrancy();
+            Items.Clear();
+            if (items != null)
+            {
+                foreach (KeyBindingsListItem item in items)
+                    Items.Add(item);
+            }
+            OnPropertyChanged(new PropertyChangedEventArgs("Count"));
+            OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        }
     }
 
     /* A row of the action list: a category header or an action with its keys */
