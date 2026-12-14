@@ -17384,7 +17384,7 @@ play_simple_player_sound_with_flags(enum monster_sound_types sound_type, unsigne
     immediateinfo.ghsound = soundid;
     immediateinfo.volume = min(1.0f, max((float)context.global_minimum_volume, volume));
     immediateinfo.sound_type = IMMEDIATE_SOUND_SFX;
-    immediateinfo.play_group = SOUND_PLAY_GROUP_NORMAL;
+    immediateinfo.play_group = SOUND_PLAY_GROUP_LONG;
     immediateinfo.play_flags = play_flags;
 
     if (soundid > GHSOUND_NONE && immediateinfo.volume > GENERAL_SOUND_CUTOFF_VOLUME)
