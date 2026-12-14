@@ -228,6 +228,35 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void CtrlAltWithNoTextKeepsCtrlAndAlt()
+        {
+            GHKeyIdentity id = GHKeyIdentity.From(GHPhysicalKey.KeyD, "", false, true, true);
+            Assert.Equal(GHKeyModifiers.Ctrl | GHKeyModifiers.Alt, id.Modifiers);
+            Assert.Equal((int)'d', id.CodePoint);
+            Assert.False(GHKeyIdentity.IsAltGr(id, true, true));
+        }
+
+        [Fact]
+        public void IsAltGrOnlyForACharacterTypedWithCtrlAndAlt()
+        {
+            /* AltGr+4 on a Finnish layout types $ */
+            GHKeyIdentity dollar = GHKeyIdentity.From(GHPhysicalKey.Digit4, "$", false, true, true);
+            Assert.True(GHKeyIdentity.IsAltGr(dollar, true, true));
+            Assert.False(GHKeyIdentity.IsAltGr(dollar, true, false));
+            Assert.False(GHKeyIdentity.IsAltGr(dollar, false, true));
+
+            GHKeyIdentity empty = GHKeyIdentity.From(GHPhysicalKey.KeyD, "", false, true, true);
+            Assert.False(GHKeyIdentity.IsAltGr(empty, true, true));
+
+            GHKeyIdentity control = GHKeyIdentity.From(GHPhysicalKey.KeyD, "\x04", false, true, true);
+            Assert.Equal(GHKeyModifiers.Ctrl | GHKeyModifiers.Alt, control.Modifiers);
+            Assert.False(GHKeyIdentity.IsAltGr(control, true, true));
+
+            GHKeyIdentity named = GHKeyIdentity.From(GHPhysicalKey.F5, null, false, true, true);
+            Assert.False(GHKeyIdentity.IsAltGr(named, true, true));
+        }
+
+        [Fact]
         public void LockAndLanguageKeysTypeNothing()
         {
             Assert.True(GHKeyIdentity.From(GHPhysicalKey.CapsLock, null, false, false, false).IsPassThrough);

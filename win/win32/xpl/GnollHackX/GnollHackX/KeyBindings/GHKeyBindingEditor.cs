@@ -87,6 +87,8 @@ namespace GnollHackX
     public sealed class GHKeyBindingEditor
     {
         public const string NoInternalKeysLeftText = "No internal keys are left. Give one of the commands that have no key a key first.";
+        public const string ReqMenuNeedsPrefixText = "Request a menu works only on a key that is also a movement prefix.";
+        public const string ReqMenuName = "reqmenu";
 
         private static readonly GHKeyContextKind[] PromptContexts = { GHKeyContextKind.Play, GHKeyContextKind.Location, GHKeyContextKind.Direction };
 
@@ -320,9 +322,24 @@ namespace GnollHackX
         /* Called after the page has written the files (and commented out the moved options-file lines) */
         public void MarkSaved()
         {
+            MarkEngineSaved();
+            MarkFrontendSaved();
             _state.MigratedLines.Clear();
             _saved = _state.Clone();
+        }
+
+        /* Called as soon as keybindings.gnh is written: EngineLayerChanged becomes false, and the other layers keep
+           their own state, so a later failed write leaves NeedsSave true for them alone */
+        public void MarkEngineSaved()
+        {
+            _saved.Engine = _state.Engine.Clone();
             _engineRewrite = false;
+        }
+
+        /* Called as soon as keymap.gnh is written: FrontendLayerChanged becomes false */
+        public void MarkFrontendSaved()
+        {
+            _saved.Frontend = new List<GHKeyMapEntry>(_state.Frontend);
             _frontendRewrite = false;
         }
 
@@ -443,6 +460,7 @@ namespace GnollHackX
             }
 
             int b = id.IsClassic ? id.ClassicByte : -1;
+            List<GHCatalogSpecialKey> leaving = new List<GHCatalogSpecialKey>();
             if (b > 0)
             {
                 string t;
@@ -460,12 +478,54 @@ namespace GnollHackX
                     {
                         next.Engine.RemoveSpecialKey(s.Name);
                         changed = true;
+                        if (sb == b)
+                            leaving.Add(s);
                     }
                 }
             }
             if (!changed)
                 return GHKeyBindingEditResult.NoChange();
-            return Commit(next, new EditTrace(), id, context, before, null);
+            GHEngineKeyTable restored = StartTable(next, true);
+            GHKeyBindingEditResult result = Commit(next, new EditTrace(), id, context, before, null);
+            if (result.Succeeded)
+            {
+                string lost = LostKeysNote(r, Resolver, restored, leaving, b);
+                if (lost != null)
+                {
+                    result.Toast = result.Toast == null ? lost : result.Toast + " " + lost;
+                    result.Notes.Add(lost);
+                }
+            }
+            return result;
+        }
+
+        /* "Pray lost F." for each action that had the key a special key returned to; with " Pray now has no key." when
+           that was its last key. Null when no action lost a key. */
+        private string LostKeysNote(GHKeyBindingResolver before, GHKeyBindingResolver after, GHEngineKeyTable restored,
+            List<GHCatalogSpecialKey> returned, int from)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (GHCatalogSpecialKey s in returned)
+            {
+                int nb = restored.GetSpecialKey(s.Nhkf);
+                if (nb <= 0 || nb == from)
+                    continue;
+                GHKeyIdentity key = GHKeyIdentity.FromClassicByte(nb);
+                if (key.IsEmpty)
+                    continue;
+                GHKeyBindingDisplay was = before.Resolve(key, s.Context);
+                GHKeyBindingDisplay now = after.Resolve(key, s.Context);
+                if (!was.HasAction || was.Action == now.Action || was.Action == GHKeyTarget.FromName(s.Name))
+                    continue;
+                string name = GHKeyBindingCommandText.ActionDisplayName(was.Action, IsMac);
+                if (sb.Length > 0)
+                    sb.Append(' ');
+                sb.Append(name).Append(" lost ").Append(KeyText(key)).Append('.');
+                GHKeyContextKind actionContext = was.Action.Kind == GHKeyTargetKind.Name ? GHKeyCode.ContextOfName(was.Action.Name) : s.Context;
+                if (!after.HasKeyboardKey(was.Action, actionContext))
+                    sb.Append(' ').Append(name).Append(" now has no key.");
+            }
+            return sb.Length > 0 ? sb.ToString() : null;
         }
 
         /* Exchanges the actions of two keys in a context */
@@ -483,7 +543,8 @@ namespace GnollHackX
             GHKeyTarget actB = r.Resolve(b, context).Action;
             if (actA == actB)
                 return GHKeyBindingEditResult.NoChange();
-            reason = CheckSwapTarget(r, a, actB, context) ?? CheckSwapTarget(r, b, actA, context);
+            reason = CheckSwapTarget(r, a, actB, context) ?? CheckSwapTarget(r, b, actA, context)
+                ?? CheckSpecialKeyStays(r, a, actA, b, actB, context) ?? CheckSpecialKeyStays(r, b, actB, a, actA, context);
             if (reason != null)
                 return GHKeyBindingEditResult.Refused(reason);
 
@@ -501,6 +562,23 @@ namespace GnollHackX
             if (target.Kind == GHKeyTargetKind.None || target.Kind == GHKeyTargetKind.Nothing)
                 return null;
             return CheckKey(r, id, ContextsOf(target, context)) ?? CheckTarget(target, context);
+        }
+
+        /* A special key of the engine layer cannot leave its classic key for an empty key the engine does not read (an
+           extended key or one with a built-in default): it would stay where it is, and the swap would only add it */
+        private string CheckSpecialKeyStays(GHKeyBindingResolver r, GHKeyIdentity from, GHKeyTarget action, GHKeyIdentity to,
+            GHKeyTarget otherAction, GHKeyContextKind context)
+        {
+            if (action.Kind != GHKeyTargetKind.Name || !_catalog.IsSpecialKey(action.Name))
+                return null;
+            if (otherAction.Kind != GHKeyTargetKind.None && otherAction.Kind != GHKeyTargetKind.Nothing)
+                return null;
+            if (r.Resolve(from, context).Layer != GHKeyBindingLayer.Engine)
+                return null;
+            if (to.IsClassic && !GHKeyBindingResolver.HasDefault(to))
+                return null;
+            return GHKeyBindingCommandText.SpecialKeyDisplayName(action.Name) + " stays on a key the game reads, so it can't be swapped with "
+                + KeyText(to) + ".";
         }
 
         private string SetOrClear(State s, GHKeyIdentity id, GHKeyContextKind context, GHKeyTarget target, EditTrace trace)
@@ -668,23 +746,35 @@ namespace GnollHackX
         /* ---------- Edit primitives ---------- */
 
         /* Sets a command or special key on a classic key in the engine layer when no frontend movement or key: entry
-           sits on the key, else a frontend entry. Specials displaced from the key are relocated. */
+           sits on the key, else a frontend entry. Specials displaced from the key are relocated; reqmenu follows a
+           prefix that leaves the key they shared. */
         private string ApplyAction(State s, GHKeyIdentity id, GHKeyContextKind context, GHKeyTarget target, EditTrace trace)
         {
             int b = id.IsClassic ? id.ClassicByte : -1;
+            GHEngineKeyTable start = StartTable(s, true);
+            if (target.Kind == GHKeyTargetKind.Name && context == GHKeyContextKind.Play && IsCommandBehindSpecialKey(target.Name, start))
+                return CheckCommandBehindSpecialKey(target.Name, start) ?? ApplyFrontend(s, id, context, target, trace);
             if (target.Kind != GHKeyTargetKind.Name || b <= 0 || HasBlockingEntry(s, id) || GHKeyBindingResolver.HasDefault(id)
-                || IsLockedIn(b, context, StartTable(s, true).Scheme))
+                || IsLockedIn(b, context, start.Scheme) || (context == GHKeyContextKind.Play && start.IsClickOrTravelByte(b)))
                 return ApplyFrontend(s, id, context, target, trace);
 
+            GHCatalogSpecialKey targetSpecial = _catalog.GetSpecialKey(target.Name);
+            bool targetIsReqMenu = targetSpecial != null && targetSpecial.Nhkf == GHKeyBindingCatalog.NhkfReqMenu;
+            if (targetIsReqMenu && context == GHKeyContextKind.Play && !start.IsPrefixByte(b))
+                return ReqMenuNeedsPrefixText;
+
             List<GHCatalogSpecialKey> displaced = new List<GHCatalogSpecialKey>();
-            foreach (GHCatalogSpecialKey sp in StartTable(s, true).SpecialKeysOn(b, context))
+            foreach (GHCatalogSpecialKey sp in start.AllSpecialKeysOn(b, context))
             {
-                if (sp.Name != target.Name)
+                if (sp.Name == target.Name)
+                    continue;
+                if (context != GHKeyContextKind.Play || IsDisplacedInPlay(sp, targetSpecial, start))
                     displaced.Add(sp);
             }
 
+            int oldTargetByte = targetSpecial != null ? start.GetSpecialKey(targetSpecial.Nhkf) : 0;
             RemoveFrontendEntries(s, e => e.Key == id && (e.AppliesAlways || (e.Target.Kind == GHKeyTargetKind.Name && e.AppliesIn(context))));
-            if (_catalog.IsSpecialKey(target.Name))
+            if (targetSpecial != null)
                 s.Engine.SetSpecialKey(target.Name, b);
             else
                 s.Engine.SetCommand(b, target.Name, false);
@@ -701,7 +791,55 @@ namespace GnollHackX
                     trace.Relocations.Add(new GHKeyBindingRelocation(GHKeyTarget.FromName(sp.Name), context, id, to));
                 }
             }
+
+            if (context == GHKeyContextKind.Play && targetSpecial != null && !targetIsReqMenu && GHKeyBindingCatalog.IsPrefix(targetSpecial.Nhkf)
+                && oldTargetByte > 0 && oldTargetByte != b && start.IsReqMenuEffective()
+                && start.GetSpecialKey(GHKeyBindingCatalog.NhkfReqMenu) == oldTargetByte && !StartTable(s, true).IsReqMenuEffective())
+            {
+                s.Engine.SetSpecialKey(ReqMenuName, b);
+                trace.Relocations.Add(new GHKeyBindingRelocation(GHKeyTarget.FromName(ReqMenuName), context,
+                    GHKeyIdentity.FromClassicByte(oldTargetByte), id));
+            }
             return null;
+        }
+
+        /* Whether a special key on the byte of an edit while playing has to leave it. The keys of ch2spkeys() are
+           taken in table order, the first one only: an active one is in the way of anything, and an inactive one is in
+           the way of a later key of that range. reqmenu stays with a prefix and leaves with anything else; a new
+           reqmenu leaves the prefix alone. Any other key leaves when rhack() or parse() acts on it. */
+        private static bool IsDisplacedInPlay(GHCatalogSpecialKey sp, GHCatalogSpecialKey target, GHEngineKeyTable start)
+        {
+            int[] spkeys = start.GetSpecialKeys();
+            bool effective = GHKeyBindingCatalog.IsEffectiveInPlay(sp.Nhkf, spkeys, start.Scheme);
+            bool spInChain = sp.Nhkf >= GHKeyBindingCatalog.NhkfRun && sp.Nhkf <= GHKeyBindingCatalog.NhkfClickPole;
+            if (target != null && target.Nhkf == GHKeyBindingCatalog.NhkfReqMenu)
+                return !spInChain && effective;
+            if (sp.Nhkf == GHKeyBindingCatalog.NhkfReqMenu)
+                return effective && (target == null || !GHKeyBindingCatalog.IsPrefix(target.Nhkf));
+            if (spInChain && target != null && target.Nhkf >= GHKeyBindingCatalog.NhkfRun && target.Nhkf <= GHKeyBindingCatalog.NhkfClickPole
+                && sp.Nhkf < target.Nhkf)
+                return true;
+            return effective;
+        }
+
+        /* A name that is both a command and a special key of play that rhack() never acts on (redraw): BINDINGS binds
+           the special key, so only a frontend entry, which sends the special key's byte, can reach the command */
+        private bool IsCommandBehindSpecialKey(string name, GHEngineKeyTable table)
+        {
+            GHCatalogSpecialKey sp = _catalog.GetSpecialKey(name);
+            return sp != null && sp.Context == GHKeyContextKind.Play && _catalog.IsCommand(name)
+                && !GHKeyBindingCatalog.IsEffectiveInPlay(sp.Nhkf, table.GetSpecialKeys(), table.Scheme);
+        }
+
+        /* Null when the special key's byte runs the command while playing, so that a frontend entry reaches it */
+        private string CheckCommandBehindSpecialKey(string name, GHEngineKeyTable table)
+        {
+            int rb = table.GetSpecialKey(name);
+            if (rb > 0 && string.Equals(table.GetCommand(rb), name, StringComparison.Ordinal)
+                && table.Scheme.IsUsableInPlay(rb, table.PlaySpecialKeyBytes()))
+                return null;
+            string keyText = rb > 0 ? GHKeyBindingCommandText.ClassicKeyDisplayText(rb, IsMac) : "its own key";
+            return GHKeyBindingCommandText.DisplayName(name) + " can be given another key only while " + keyText + " runs it.";
         }
 
         /* A frontend entry; a special key whose classic key the entry hides and that has no other key in that context

@@ -12,21 +12,33 @@ using PathSink = SkiaSharp.SKPath;
 
 namespace GnollHackX
 {
-    /* Paints the Key Bindings screen's drawn keyboard from a GHKeyboardViewLayout and the keycap states: the chassis
-       with its block wells, beveled caps with a bottom shadow, category bands, corner characters, action names on one
-       or two lines, direction arrows and the state marks (lock on the hovered or selected key, hatch, changed dot,
-       pending clock, "as A" badge), the highlight of the selected action's keys, the selected key's outline and the
-       hover. Keeps its paints, fonts, cap paths and bevel shaders between paints. UI thread only. */
+    /* Paints the Key Bindings screen's drawn keyboard from a GHKeyboardViewLayout and the keycap states: the beveled
+       chassis with a recessed well per key cluster, beveled caps with an opaque lower edge (a latched or held modifier
+       pushed in), category bands, corner characters, action names on one or two lines, direction arrows and the state
+       marks (lock on the hovered or selected key, hatch, changed dot, pending clock, "as A" badge), the highlight of
+       the selected action's keys, the selected key's outline and the hover. Keeps its paints, fonts, cap and well paths
+       and bevel shaders between paints. UI thread only. */
     public sealed class GHKeyboardView : IDisposable
     {
         private const float CapRadius = 5f;
         private const float ChassisRadius = 8f;
         private const float BlockRadius = 5f;
         private const float ArrowStrokeWidth = 1.5f;
+        /* A cap's lower edge is min(MaxCapEdge, CapEdgeGapFactor x gap) high, so it never closes the gap */
+        private const float MaxCapEdge = 2.5f;
+        private const float CapEdgeGapFactor = 0.6f;
+        /* The chassis bevel: a second line this far inside the outline, in the chassis color this far toward white */
+        private const float ChassisBevelInset = 1.5f;
+        private const float ChassisBevelLighten = 0.25f;
+        /* The handle length of a cubic quarter circle, per radius */
+        private const float CurveKappa = 0.5523f;
 
         private static readonly SKColor ChassisLight = new SKColor(0x30, 0x25, 0x1C);
         private static readonly SKColor WellLight = new SKColor(0x3B, 0x2E, 0x24);
         private static readonly SKColor ChassisOutlineLight = new SKColor(0x1C, 0x14, 0x0E);
+        /* A well's inner lines: darker along its top and left edges, lighter along its bottom and right edges */
+        private static readonly SKColor WellShadeLight = new SKColor(0x1C, 0x14, 0x0E);
+        private static readonly SKColor WellRimLight = new SKColor(0x5E, 0x50, 0x44);
         private static readonly SKColor CapLight = new SKColor(0xF2, 0xEA, 0xD8);
         private static readonly SKColor CapFreeLight = new SKColor(0xE8, 0xDF, 0xCB);
         private static readonly SKColor CapModifierLight = new SKColor(0xD8, 0xCD, 0xB6);
@@ -37,11 +49,12 @@ namespace GnollHackX
         private static readonly SKColor SecondaryTextLight = new SKColor(0x6B, 0x5D, 0x4D);
         private static readonly SKColor AccentLight = new SKColor(0xB0, 0x70, 0x00);
         private static readonly SKColor ChangedLight = new SKColor(0xC0, 0x80, 0x00);
-        private static readonly SKColor ShadowLight = new SKColor(0x00, 0x00, 0x00, 0x66);
 
         private static readonly SKColor ChassisDark = new SKColor(0x0E, 0x0E, 0x0E);
         private static readonly SKColor WellDark = new SKColor(0x16, 0x16, 0x16);
         private static readonly SKColor ChassisOutlineDark = new SKColor(0x05, 0x05, 0x05);
+        private static readonly SKColor WellShadeDark = new SKColor(0x00, 0x00, 0x00);
+        private static readonly SKColor WellRimDark = new SKColor(0x30, 0x30, 0x33);
         private static readonly SKColor CapDark = new SKColor(0x3A, 0x3A, 0x40);
         private static readonly SKColor CapFreeDark = new SKColor(0x33, 0x33, 0x38);
         private static readonly SKColor CapModifierDark = new SKColor(0x4A, 0x4A, 0x52);
@@ -52,7 +65,6 @@ namespace GnollHackX
         private static readonly SKColor SecondaryTextDark = new SKColor(0xA8, 0xA8, 0xB0);
         private static readonly SKColor AccentDark = new SKColor(0xFF, 0xD0, 0x40);
         private static readonly SKColor ChangedDark = new SKColor(0xFF, 0xD0, 0x40);
-        private static readonly SKColor ShadowDark = new SKColor(0x00, 0x00, 0x00, 0x99);
         private static readonly SKColor ArrowDark = new SKColor(0x9C, 0xCF, 0xFF);
 
         /* The bevel drawn over a cap's fill: lighter at the top, slightly darker at the bottom edge */
@@ -72,10 +84,14 @@ namespace GnollHackX
         private readonly GHSkiaFontPaint _text = new GHSkiaFontPaint();
         private bool _disposed;
 
-        /* Built for _cacheLayout: one path per cap in layout order, and one bevel shader per cap top and bottom */
-        private GHKeyboardViewLayout _cacheLayout;
+        /* Built for a geometry at a size, which fix every cap's and well's place whatever the labels: one path per cap in
+           layout order, one path per well, and one bevel shader per cap top and bottom */
+        private GHKeyboardGeometry _cacheGeometry;
+        private float _cacheWidth = -1f;
+        private float _cacheHeight = -1f;
         private bool _cacheDarkMode;
         private readonly List<SKPath> _capPaths = new List<SKPath>();
+        private readonly List<SKPath> _wellPaths = new List<SKPath>();
         private readonly Dictionary<long, SKShader> _bevels = new Dictionary<long, SKShader>();
 
         public GHKeyboardView()
@@ -97,7 +113,7 @@ namespace GnollHackX
             _bevel.Shader = null;
             ClearPaths();
             ClearBevels();
-            _cacheLayout = null;
+            _cacheGeometry = null;
             _fill.Dispose();
             _stroke.Dispose();
             _bevel.Dispose();
@@ -165,6 +181,7 @@ namespace GnollHackX
             canvas.Save();
             canvas.Scale(scale, scale);
             PaintChassis(canvas, layout, darkMode);
+            float edge = Math.Min(MaxCapEdge, CapEdgeGapFactor * layout.Gap);
             IReadOnlyList<GHKeyCapLayout> caps = layout.Caps;
             int i;
             for (i = 0; i < caps.Count && i < _capPaths.Count; i++)
@@ -175,14 +192,18 @@ namespace GnollHackX
                     states.TryGetValue(cap.Key, out state);
                 bool isHighlighted = highlighted != null && highlighted.Contains(cap.Key);
                 bool isPressed = pressedModifiers != null && pressedModifiers.Contains(cap.Key);
-                PaintCap(canvas, layout, cap, _capPaths[i], state, isHighlighted, isPressed, cap.Key == focus, cap.Key == hover, darkMode);
+                PaintCap(canvas, layout, cap, _capPaths[i], state, isHighlighted, isPressed, cap.Key == focus, cap.Key == hover, edge,
+                    darkMode);
             }
             canvas.Restore();
         }
 
+        /* The paths are rebuilt when the geometry or the size changes, not for a new layout of the same geometry and
+           size, which only has other texts */
         private void EnsureCache(GHKeyboardViewLayout layout, bool darkMode)
         {
-            if (!ReferenceEquals(layout, _cacheLayout))
+            if (!ReferenceEquals(layout.Geometry, _cacheGeometry) || layout.Width != _cacheWidth || layout.Height != _cacheHeight
+                || _capPaths.Count != layout.Caps.Count || _wellPaths.Count != layout.Wells.Count)
             {
                 ClearPaths();
                 ClearBevels();
@@ -190,7 +211,12 @@ namespace GnollHackX
                 int i;
                 for (i = 0; i < caps.Count; i++)
                     _capPaths.Add(CreateCapPath(caps[i], CapRadius));
-                _cacheLayout = layout;
+                IReadOnlyList<GHKeyboardWell> wells = layout.Wells;
+                for (i = 0; i < wells.Count; i++)
+                    _wellPaths.Add(CreateWellPath(wells[i], BlockRadius));
+                _cacheGeometry = layout.Geometry;
+                _cacheWidth = layout.Width;
+                _cacheHeight = layout.Height;
                 _cacheDarkMode = darkMode;
             }
             else if (darkMode != _cacheDarkMode)
@@ -206,6 +232,9 @@ namespace GnollHackX
             for (i = 0; i < _capPaths.Count; i++)
                 _capPaths[i].Dispose();
             _capPaths.Clear();
+            for (i = 0; i < _wellPaths.Count; i++)
+                _wellPaths[i].Dispose();
+            _wellPaths.Clear();
         }
 
         private void ClearBevels()
@@ -260,22 +289,111 @@ namespace GnollHackX
             sink.Close();
         }
 
-        /* The panel behind the keys: the darker chassis shows as gaps between the slightly lighter block wells */
+        private static SKPath CreateWellPath(GHKeyboardWell well, float radius)
+        {
+#if GNH_MAUI && !SKIASHARP_3119
+            using (SKPathBuilder sink = new SKPathBuilder())
+            {
+                AddWellShape(sink, well, radius);
+                return sink.Snapshot();
+            }
+#else
+            SKPath path = new SKPath();
+            AddWellShape(path, well, radius);
+            return path;
+#endif
+        }
+
+        /* Each of the well's contours with its corners rounded to radius, or to half the shorter edge beside a corner */
+        private static void AddWellShape(PathSink sink, GHKeyboardWell well, float radius)
+        {
+            IReadOnlyList<float[]> contours = well.Contours;
+            int ci;
+            for (ci = 0; ci < contours.Count; ci++)
+            {
+                float[] c = contours[ci];
+                int n = c.Length / 2;
+                if (n < 3)
+                    continue;
+                sink.MoveTo((c[0] + c[2]) / 2f, (c[1] + c[3]) / 2f);
+                int step;
+                for (step = 1; step <= n; step++)
+                {
+                    int i = step % n;
+                    int p = (i + n - 1) % n;
+                    int q = (i + 1) % n;
+                    float x = c[2 * i];
+                    float y = c[2 * i + 1];
+                    float inX = x - c[2 * p];
+                    float inY = y - c[2 * p + 1];
+                    float outX = c[2 * q] - x;
+                    float outY = c[2 * q + 1] - y;
+                    float inLength = (float)Math.Sqrt(inX * inX + inY * inY);
+                    float outLength = (float)Math.Sqrt(outX * outX + outY * outY);
+                    if (inLength <= 0f || outLength <= 0f)
+                    {
+                        sink.LineTo(x, y);
+                        continue;
+                    }
+                    float r = Math.Min(radius, Math.Min(inLength, outLength) / 2f);
+                    inX /= inLength;
+                    inY /= inLength;
+                    outX /= outLength;
+                    outY /= outLength;
+                    float ax = x - inX * r;
+                    float ay = y - inY * r;
+                    float bx = x + outX * r;
+                    float by = y + outY * r;
+                    sink.LineTo(ax, ay);
+                    float handle = r * CurveKappa;
+                    sink.CubicTo(ax + inX * handle, ay + inY * handle, bx - outX * handle, by - outY * handle, bx, by);
+                }
+                sink.Close();
+            }
+        }
+
+        /* The panel behind the keys: a dark plate with a lighter bevel line inside its outline, and a recessed well
+           around each cluster of keys, darker along its top and left inner edges and lighter along its bottom and right */
         private void PaintChassis(SKCanvas canvas, GHKeyboardViewLayout layout, bool darkMode)
         {
             SKRect chassis = new SKRect(layout.ChassisLeft, layout.ChassisTop, layout.ChassisRight, layout.ChassisBottom);
             if (chassis.Width <= 0f || chassis.Height <= 0f)
                 return;
-            _fill.Color = darkMode ? ChassisDark : ChassisLight;
+            SKColor chassisColor = darkMode ? ChassisDark : ChassisLight;
+            _fill.Color = chassisColor;
             canvas.DrawRoundRect(chassis, ChassisRadius, ChassisRadius, _fill);
 
-            _fill.Color = darkMode ? WellDark : WellLight;
-            IReadOnlyList<GHKeyboardBlockArea> blocks = layout.Blocks;
-            int i;
-            for (i = 0; i < blocks.Count; i++)
+            float bevel = 0.5f + ChassisBevelInset;
+            if (chassis.Width > 2f * bevel && chassis.Height > 2f * bevel)
             {
-                GHKeyboardBlockArea b = blocks[i];
-                canvas.DrawRoundRect(new SKRect(b.Left, b.Top, b.Right, b.Bottom), BlockRadius, BlockRadius, _fill);
+                _stroke.Color = Lighten(chassisColor, ChassisBevelLighten);
+                _stroke.StrokeWidth = 1f;
+                SKRect inner = new SKRect(chassis.Left + bevel, chassis.Top + bevel, chassis.Right - bevel, chassis.Bottom - bevel);
+                float innerRadius = Math.Max(0f, ChassisRadius - bevel);
+                canvas.DrawRoundRect(inner, innerRadius, innerRadius, _stroke);
+            }
+
+            SKColor well = darkMode ? WellDark : WellLight;
+            SKColor shade = darkMode ? WellShadeDark : WellShadeLight;
+            SKColor rim = darkMode ? WellRimDark : WellRimLight;
+            int i;
+            for (i = 0; i < _wellPaths.Count; i++)
+            {
+                SKPath path = _wellPaths[i];
+                _fill.Color = well;
+                canvas.DrawPath(path, _fill);
+                /* The outline moved half a DIP down and right, clipped to the well, leaves a 1 DIP line on its top and
+                   left inner edges; moved up and left, on its bottom and right */
+                canvas.Save();
+                canvas.ClipPath(path, SKClipOperation.Intersect, true);
+                _stroke.StrokeWidth = 1f;
+                _stroke.Color = shade;
+                canvas.Translate(0.5f, 0.5f);
+                canvas.DrawPath(path, _stroke);
+                _stroke.Color = rim;
+                canvas.Translate(-1f, -1f);
+                canvas.DrawPath(path, _stroke);
+                canvas.Restore();
             }
 
             _stroke.Color = darkMode ? ChassisOutlineDark : ChassisOutlineLight;
@@ -294,8 +412,9 @@ namespace GnollHackX
                 c.Alpha);
         }
 
+        /* edge is the height of the cap's lower edge */
         private void PaintCap(SKCanvas canvas, GHKeyboardViewLayout layout, GHKeyCapLayout cap, SKPath path, GHKeyCapState state,
-            bool highlighted, bool pressed, bool focused, bool hovered, bool darkMode)
+            bool highlighted, bool pressed, bool focused, bool hovered, float edge, bool darkMode)
         {
             bool modifier = state != null && state.Has(GHKeyCapFlags.Modifier);
             bool reserved = state != null && state.Has(GHKeyCapFlags.Reserved);
@@ -319,13 +438,20 @@ namespace GnollHackX
             SKColor secondaryColor = darkMode ? SecondaryTextDark : SecondaryTextLight;
             SKColor accent = darkMode ? AccentDark : AccentLight;
 
-            /* A 1 DIP shadow under the bottom edge, outside the cap */
+            /* An opaque lower edge: the cap's shape edge DIPs lower, under the face. A pressed modifier has none, and its
+               face and everything on it is drawn that much lower. */
             canvas.Save();
-            canvas.ClipPath(path, SKClipOperation.Difference, true);
-            canvas.Translate(0f, 1f);
-            _fill.Color = darkMode ? ShadowDark : ShadowLight;
-            canvas.DrawPath(path, _fill);
-            canvas.Restore();
+            if (pressed)
+            {
+                canvas.Translate(0f, edge);
+            }
+            else if (edge > 0f)
+            {
+                canvas.Translate(0f, edge);
+                _fill.Color = darkMode ? EdgeDark : EdgeLight;
+                canvas.DrawPath(path, _fill);
+                canvas.Translate(0f, -edge);
+            }
 
             _fill.Color = capColor;
             canvas.DrawPath(path, _fill);
@@ -444,6 +570,7 @@ namespace GnollHackX
                     canvas.DrawRoundRect(r, CapRadius + 1f, CapRadius + 1f, _stroke);
                 }
             }
+            canvas.Restore();
         }
 
         private void DrawLock(SKCanvas canvas, float x, float y, float size, SKColor color)

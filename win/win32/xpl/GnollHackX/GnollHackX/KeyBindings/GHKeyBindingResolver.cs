@@ -128,6 +128,9 @@ namespace GnollHackX
        key and context with the precedence the game uses. Immutable. */
     public sealed class GHKeyBindingResolver
     {
+        /* The owner of a classic key whose byte is one of the eight unnamed travel and click keys while playing */
+        public const string ClickAndTravelOwner = "The game uses this key for map clicks and travel";
+
         private static readonly GHKeyContextKind[] PromptContexts = { GHKeyContextKind.Play, GHKeyContextKind.Location, GHKeyContextKind.Direction };
 
         private readonly GHKeyBindingResolverInput _input;
@@ -188,9 +191,17 @@ namespace GnollHackX
             get { return _catalog; }
         }
 
+        /* A copy that shares nothing mutable with the resolver */
         public GHKeyBindingResolverInput Input
         {
-            get { return _input.Clone(); }
+            get
+            {
+                GHKeyBindingResolverInput copy = _input.Clone();
+                copy.EngineBindings = _input.EngineBindings != null ? _input.EngineBindings.Clone() : null;
+                copy.RunningEngineBindings = _input.RunningEngineBindings != null ? _input.RunningEngineBindings.Clone() : null;
+                copy.FrontendEntries = _input.FrontendEntries != null ? new List<GHKeyMapEntry>(_input.FrontendEntries) : null;
+                return copy;
+            }
         }
 
         /* The scheme the screen shows: the running game's, else the options file's, else the Default Vi-Keys setting's */
@@ -281,8 +292,9 @@ namespace GnollHackX
         /* ---------- Per key ---------- */
 
         /* The precedence of a key press: a frontend entry (keymap.gnh is resolved before the engine sees the key), then
-           the movement scheme for a classic byte it owns, then a built-in default (sent instead of the classic byte),
-           then the engine binding of the classic byte, then the positional letter */
+           while playing a byte of the eight travel and click keys (reserved), then the movement scheme for a classic
+           byte it owns, then a built-in default (sent instead of the classic byte), then the engine binding of the
+           classic byte, then the positional letter */
         public GHKeyBindingDisplay Resolve(GHKeyIdentity id, GHKeyContextKind context)
         {
             GHKeyBindingDisplay d = new GHKeyBindingDisplay();
@@ -362,6 +374,15 @@ namespace GnollHackX
                     }
                 }
                 MarkChanged(d);
+                return d;
+            }
+
+            if (context == GHKeyContextKind.Play && b > 0 && !hasDefault && _effectiveTable.IsClickOrTravelByte(b))
+            {
+                d.Flags |= GHKeyBindingFlags.Reserved;
+                d.ReservedOwner = ClickAndTravelOwner;
+                d.DefaultAction = default(GHKeyTarget);
+                d.DefaultSource = GHKeyBindingSource.None;
                 return d;
             }
 

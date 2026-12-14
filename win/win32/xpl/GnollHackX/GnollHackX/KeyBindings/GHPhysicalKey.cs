@@ -1,4 +1,7 @@
 using System;
+#if GNH_MAUI
+using GnollHackM;
+#endif
 
 namespace GnollHackX
 {
@@ -762,6 +765,28 @@ namespace GnollHackX
         public static bool IsKeypad(GHPhysicalKey key)
         {
             return key >= GHPhysicalKey.Numpad0 && key <= GHPhysicalKey.NumpadEqual;
+        }
+
+        /* The special key a keypad key types with Num Lock off: the digits and Decimal as the navigation keys printed
+           on them, keypad 5 as itself; None for a keypad key Num Lock does not change and for any other key */
+        public static GHSpecialKey KeypadAsNavigation(GHPhysicalKey key)
+        {
+            switch (key)
+            {
+            case GHPhysicalKey.Numpad0: return GHSpecialKey.Insert;
+            case GHPhysicalKey.Numpad1: return GHSpecialKey.End;
+            case GHPhysicalKey.Numpad2: return GHSpecialKey.Down;
+            case GHPhysicalKey.Numpad3: return GHSpecialKey.PageDown;
+            case GHPhysicalKey.Numpad4: return GHSpecialKey.Left;
+            case GHPhysicalKey.Numpad5: return GHSpecialKey.NumberPad5;
+            case GHPhysicalKey.Numpad6: return GHSpecialKey.Right;
+            case GHPhysicalKey.Numpad7: return GHSpecialKey.Home;
+            case GHPhysicalKey.Numpad8: return GHSpecialKey.Up;
+            case GHPhysicalKey.Numpad9: return GHSpecialKey.PageUp;
+            case GHPhysicalKey.NumpadDecimal: return GHSpecialKey.Delete;
+            default:
+                return GHSpecialKey.None;
+            }
         }
 
         /* Letters, digits, punctuation, the international keys and Space */

@@ -352,10 +352,11 @@ namespace GnollHackX
             return commandName != null && _commands.TryGetValue(commandName, out t) ? t.Category : GHKeyBindingCategory.Other;
         }
 
-        /* Whether the screen offers the command: not CMD_NOT_AVAILABLE, and not shell, suspend or deletesavedgame */
+        /* Whether the screen offers the command: not CMD_NOT_AVAILABLE or CASUALMODECMD, and not shell, suspend or
+           deletesavedgame */
         public static bool IsOffered(GHCatalogCommand command)
         {
-            if (command == null || command.IsNotAvailable)
+            if (command == null || command.IsNotAvailable || command.IsCasualMode)
                 return false;
             return Array.IndexOf(_notOffered, command.Name) < 0;
         }
@@ -467,16 +468,20 @@ namespace GnollHackX
             case GHKeyTargetKind.Gui:
                 return GuiDisplayName(action.Gui);
             case GHKeyTargetKind.Key:
-                {
-                    GHKeyIdentity id = GHKeyIdentity.FromClassicByte(action.Byte);
-                    string text = id.IsEmpty ? action.Byte.ToString(CultureInfo.InvariantCulture) : KeyDisplayText(id, mac);
-                    return "Send key " + text;
-                }
+                return "Send " + KeyPhrase(action.Byte, mac);
             case GHKeyTargetKind.Nothing:
                 return "Nothing";
             default:
                 return "";
             }
+        }
+
+        /* "key Alt+!" for a key code: the key that types the byte, or the decimal code when no key does */
+        public static string KeyPhrase(int code, bool mac)
+        {
+            GHKeyIdentity id = GHKeyIdentity.FromClassicByte(code);
+            string text = id.IsEmpty ? code.ToString(CultureInfo.InvariantCulture) : KeyDisplayText(id, mac);
+            return "key " + text;
         }
 
         /* The keycap name of an interface action, at most MaxShortNameLength characters */

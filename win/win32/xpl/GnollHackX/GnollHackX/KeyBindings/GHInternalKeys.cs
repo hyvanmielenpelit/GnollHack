@@ -5,9 +5,11 @@ namespace GnollHackX
 {
     /* The pool of internal keys: bytes no keyboard key of the default bindings produces, given to a command that has
        lost every byte it can run from, so that its buttons and frontend entries still reach it. Candidates in order:
-       0x9F, 0x90, 0xA0-0xAF, 0xBA-0xC0, 0xDB-0xDF. A candidate is skipped when it is a default key of any catalog row
-       (commands, extra defaults, special keys named or not), when its unctrl() or unmeta() is '<' or '>' (rhack()
-       passes it to movecmd(), which sets u.dz), or when the effective table binds it. */
+       0x9F, 0x90, 0xA0-0xAB, 0xAD-0xAF, 0xBB-0xC0, 0xDB-0xDF. 0xAC (M-,) and 0xBA (M-:) are not candidates:
+       keybindings.gnh writes them in three digits like an internal key, and a user's binding there must not read back
+       as one. A candidate is skipped when it is a default key of any catalog row (commands, extra defaults, special
+       keys named or not), when its unctrl() or unmeta() is '<' or '>' (rhack() passes it to movecmd(), which sets
+       u.dz), or when the effective table binds it. */
     public static class GHInternalKeys
     {
         private static readonly int[] _candidates = BuildCandidates();
@@ -19,8 +21,11 @@ namespace GnollHackX
             list.Add(0x90);
             int b;
             for (b = 0xA0; b <= 0xAF; b++)
-                list.Add(b);
-            for (b = 0xBA; b <= 0xC0; b++)
+            {
+                if (b != 0xAC)
+                    list.Add(b);
+            }
+            for (b = 0xBB; b <= 0xC0; b++)
                 list.Add(b);
             for (b = 0xDB; b <= 0xDF; b++)
                 list.Add(b);

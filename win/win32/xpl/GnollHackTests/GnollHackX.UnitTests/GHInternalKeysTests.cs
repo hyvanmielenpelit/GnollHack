@@ -13,11 +13,12 @@ namespace GnollHackX.UnitTests
         }
 
         /* The free candidates with the snapshot's defaults. The snapshot is the GNH_MOBILE build, which has no
-           commands on M(':'), M(';') and M('_') (0xBA, 0xBB, 0xDF), so those three are free besides the fourteen of a
-           build with the desktop tile commands: 0x9F, 0x90, 0xA0-0xA6, 0xA8, 0xA9, 0xBD, 0xC0 and 0xDB. */
+           commands on M(';') and M('_') (0xBB, 0xDF), so those two are free besides the fourteen of a build with the
+           desktop tile commands: 0x9F, 0x90, 0xA0-0xA6, 0xA8, 0xA9, 0xBD, 0xC0 and 0xDB. M(':') (0xBA) is not a
+           candidate. */
         private static readonly int[] ExpectedFree =
         {
-            0x9F, 0x90, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA8, 0xA9, 0xBA, 0xBB, 0xBD, 0xC0, 0xDB, 0xDF,
+            0x9F, 0x90, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA8, 0xA9, 0xBB, 0xBD, 0xC0, 0xDB, 0xDF,
         };
 
         private static IEnumerable<GHMovementScheme> AllSchemes()
@@ -37,12 +38,43 @@ namespace GnollHackX.UnitTests
             Assert.Equal(0x9F, c[0]);
             Assert.Equal(0x90, c[1]);
             Assert.Equal(0xA0, c[2]);
-            Assert.Equal(0xAF, c[17]);
-            Assert.Equal(0xBA, c[18]);
-            Assert.Equal(0xC0, c[24]);
-            Assert.Equal(0xDB, c[25]);
+            Assert.Equal(0xAB, c[13]);
+            Assert.Equal(0xAD, c[14]);
+            Assert.Equal(0xAF, c[16]);
+            Assert.Equal(0xBB, c[17]);
+            Assert.Equal(0xC0, c[22]);
+            Assert.Equal(0xDB, c[23]);
             Assert.Equal(0xDF, c[c.Count - 1]);
-            Assert.Equal(30, c.Count);
+            Assert.Equal(28, c.Count);
+            Assert.False(GHInternalKeys.IsCandidate(0xAC));
+            Assert.False(GHInternalKeys.IsCandidate(0xBA));
+        }
+
+        /* keybindings.gnh writes an internal key in three digits; a key a keyboard types must never look like one */
+        [Fact]
+        public void KeyboardCandidates_AreNotWrittenInThreeDigits()
+        {
+            foreach (int c in GHInternalKeys.Candidates)
+            {
+                if (GHKeyIdentity.FromClassicByte(c).IsEmpty)
+                    continue;
+                string text = GHKeyCode.ClassicToText(c);
+                bool threeDigits = text.Length == 3 && char.IsDigit(text[0]) && char.IsDigit(text[1]) && char.IsDigit(text[2]);
+                Assert.False(threeDigits, "0x" + c.ToString("X2") + " is written as " + text);
+            }
+        }
+
+        [Fact]
+        public void BindingOnAltComma_LoadsAsAnOrdinaryBinding()
+        {
+            GHKeyBindingsFileReadResult r = GHKeyBindingFile.ParseKeyBindingsText("BINDINGS=172:open\n", Catalog);
+            Assert.Empty(r.Diagnostics);
+            Assert.False(r.NeedsRewrite);
+            Assert.Empty(r.MovedInternalCommands);
+            string t;
+            Assert.True(r.Bindings.TryGetCommand(0xAC, out t));
+            Assert.Equal("open", t);
+            Assert.False(r.Bindings.IsInternal(0xAC));
         }
 
         [Fact]

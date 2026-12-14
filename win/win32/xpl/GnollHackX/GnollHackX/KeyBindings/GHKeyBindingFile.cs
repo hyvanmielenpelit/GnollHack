@@ -697,9 +697,10 @@ namespace GnollHackX
             return ParseKeyBindingsText(File.ReadAllText(path, Utf8NoBom), catalog);
         }
 
-        /* Reads keybindings.gnh. Lines that are not BINDINGS, unknown names and menu commands are dropped. A command on
-           a three-digit internal-key byte is an internal key; one whose byte has become a default key of the catalog
-           is dropped and reported in MovedInternalCommands. */
+        /* Reads keybindings.gnh. Lines that are not BINDINGS, unknown names and menu commands are dropped, and so is any
+           binding on a byte of the eight travel and click keys, which rhack() takes before the binding. A command on a
+           three-digit internal-key byte is an internal key; one whose byte has become a default key of the catalog is
+           dropped and reported in MovedInternalCommands. */
         public static GHKeyBindingsFileReadResult ParseKeyBindingsText(string text, GHKeyBindingCatalog catalog)
         {
             GHEngineBindings bindings = new GHEngineBindings();
@@ -707,6 +708,7 @@ namespace GnollHackX
             List<string> moved = new List<string>();
             bool rewrite = false;
             ICollection<int> defaults = catalog != null ? catalog.AllDefaultKeyBytes() : new HashSet<int>();
+            ICollection<int> clickBytes = catalog != null ? catalog.ClickAndTravelKeyBytes() : new HashSet<int>();
 
             foreach (ConfigStatement st in ReadStatements(text))
             {
@@ -741,6 +743,12 @@ namespace GnollHackX
                     }
                     string keyText = item.Substring(0, colon).Trim(' ', '\t');
                     string target = item.Substring(colon + 1).Trim(' ', '\t');
+                    if (clickBytes.Contains(key))
+                    {
+                        diagnostics.Add(LinePrefix(st.FirstLine) + "the game uses " + keyText + " for map clicks and travel: " + item.Trim());
+                        rewrite = true;
+                        continue;
+                    }
                     GHBindingTargetKind kind = catalog != null ? catalog.ClassifyTarget(target) : GHBindingTargetKind.Unknown;
                     switch (kind)
                     {
@@ -928,8 +936,8 @@ namespace GnollHackX
         {
             byte[] original = File.ReadAllBytes(path);
             byte[] changed = CommentOutLines(original, lineNumbers, note);
-            WriteAllBytesAtomic(path + BackupSuffix, original);
-            WriteAllBytesAtomic(path, changed);
+            GHAtomicFile.WriteAllBytes(path + BackupSuffix, original, null);
+            GHAtomicFile.WriteAllBytes(path, changed, null);
         }
 
         public static string CommentOutLines(string text, ICollection<int> lineNumbers, string note)
@@ -978,51 +986,6 @@ namespace GnollHackX
                 lineNo++;
             }
             return ms.ToArray();
-        }
-
-        /* Writes bytes to a temp file beside path, flushed, and moves it over path */
-        private static void WriteAllBytesAtomic(string path, byte[] bytes)
-        {
-            string tmp = path + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + GHAtomicFile.TempSuffix;
-            try
-            {
-                using (FileStream fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
-                {
-                    fs.Write(bytes, 0, bytes.Length);
-                    fs.Flush(true);
-                }
-                if (File.Exists(path))
-                {
-                    try
-                    {
-                        File.Replace(tmp, path, null);
-                    }
-                    catch (PlatformNotSupportedException)
-                    {
-                        File.Delete(path);
-                        File.Move(tmp, path);
-                    }
-                }
-                else
-                {
-                    File.Move(tmp, path);
-                }
-            }
-            catch
-            {
-                try
-                {
-                    if (File.Exists(tmp))
-                        File.Delete(tmp);
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
-                throw;
-            }
         }
 
         private static bool IsThreeDigits(string s)

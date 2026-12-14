@@ -1688,7 +1688,7 @@ namespace GnollHackX.Unknown
             {
                 if (!_keyBindingsEngineProbed)
                 {
-                    _keyBindingsEngineProbed = true;
+                    /* Probed is set once the probe has finished; a concurrent caller probes too */
                     try
                     {
                         LibGetKeyBindingCatalog(null, 0);
@@ -1700,6 +1700,10 @@ namespace GnollHackX.Unknown
                     catch (DllNotFoundException)
                     {
                         _keyBindingsEngineMissing = true;
+                    }
+                    finally
+                    {
+                        _keyBindingsEngineProbed = true;
                     }
                 }
                 return !_keyBindingsEngineMissing;

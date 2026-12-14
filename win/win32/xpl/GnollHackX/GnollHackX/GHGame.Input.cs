@@ -95,6 +95,7 @@ namespace GnollHackX
 
         private readonly int[] _resolvedKeyCodes = new int[2];   /* game thread */
         private readonly byte[] _keyInputState = new byte[GHKeyBindingsEngineState.StateLength]; /* game thread */
+        private bool _keyResolveExceptionReported = false; /* game thread; one report per game */
 
         /* Game thread: takes the first entry of the input buffer as the code the read returns. A keyboard key is
            resolved in the context of the read: with no code it is dropped and false is returned; with two codes the
@@ -121,7 +122,8 @@ namespace GnollHackX
             return true;
         }
 
-        /* Game thread: the codes of a keyboard key in a read of this kind, with the engine's key input state read now */
+        /* Game thread: the codes of a keyboard key in a read of this kind, with the engine's key input state read now.
+           A resolver exception drops the key; the first one in a game is reported. */
         private int ResolveKeyboardKey(GHKeyIdentity identity, GHKeyWaitKind kind, int[] codes)
         {
             bool engineSupport = GHApp.KeyBindingsEngineSupport;
@@ -133,6 +135,11 @@ namespace GnollHackX
             catch (Exception ex)
             {
                 Debug.WriteLine("ResolveKeyboardKey: " + ex.Message);
+                if (!_keyResolveExceptionReported)
+                {
+                    _keyResolveExceptionReported = true;
+                    GHApp.ReportCaughtException(ex);
+                }
                 return 0;
             }
         }

@@ -899,6 +899,13 @@ namespace GnollHackX.Droid
 
             GHSpecialKey spkey = SpecialKeyOf(physicalKey);
             GHNamedKey namedKey = GHKeyIdentity.NamedKeyOf(physicalKey);
+            if (!e.IsNumLockOn && GHPhysicalKeys.IsKeypad(physicalKey))
+            {
+                /* With Num Lock off a keypad key types its navigation key; its identity stays the keypad key */
+                GHSpecialKey navigationKey = GHPhysicalKeys.KeypadAsNavigation(physicalKey);
+                if (navigationKey != GHSpecialKey.None)
+                    spkey = navigationKey;
+            }
             if (spkey == GHSpecialKey.None)
             {
                 spkey = SpecialKeyOfKeyCode(keyCode);

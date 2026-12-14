@@ -217,7 +217,7 @@
                                 </ContentView>
                                 <controls:GHSegmentedControl Grid.Row="1" x:Name="FilterSegments" HorizontalOptions="Start" SelectedIndexChanged="FilterSegments_SelectedIndexChanged" />
                                 <CollectionView Grid.Row="2" x:Name="ActionsView" SelectionMode="None" ItemSizingStrategy="MeasureAllItems" BackgroundColor="Transparent"
-                                                HorizontalOptions="Fill" VerticalOptions="Fill" />
+                                                VerticalScrollBarVisibility="Always" HorizontalOptions="Fill" VerticalOptions="Fill" />
                             </Grid>
                         </Grid>
                     </ContentView>
@@ -237,14 +237,19 @@
                 </Grid>
             </Grid>
 
-            <!-- Toast with Undo and Swap -->
+            <!-- Toast with Undo and Swap; the text wraps, and the toast's maximum width is set in code. A hidden button's margin takes no room. -->
             <Grid x:Name="ToastGrid" IsVisible="False" HorizontalOptions="Center" VerticalOptions="End" Margin="10,0,10,70">
                 <Frame x:Name="ToastFrame" BackgroundColor="{x:Static gnh:GHColors.MsgBoxDarkModeBkgColor}" BorderColor="Black" CornerRadius="10" HorizontalOptions="Center" VerticalOptions="Center">
-                    <StackLayout Orientation="Horizontal" Spacing="8">
-                        <Label x:Name="ToastLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="White" VerticalOptions="Center" />
-                        <controls:GHFlatButton x:Name="ToastUndoButton" Text="Undo" VerticalOptions="Center" Clicked="ToastUndoButton_Clicked" />
-                        <controls:GHFlatButton x:Name="ToastSwapButton" Text="Swap" VerticalOptions="Center" Clicked="ToastSwapButton_Clicked" />
-                    </StackLayout>
+                    <Grid x:Name="ToastContentGrid" ColumnSpacing="0" RowSpacing="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" x:Name="ToastLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="White" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                        <controls:GHFlatButton Grid.Column="1" x:Name="ToastUndoButton" Text="Undo" Margin="8,0,0,0" VerticalOptions="Center" Clicked="ToastUndoButton_Clicked" />
+                        <controls:GHFlatButton Grid.Column="2" x:Name="ToastSwapButton" Text="Swap" Margin="8,0,0,0" VerticalOptions="Center" Clicked="ToastSwapButton_Clicked" />
+                    </Grid>
                 </Frame>
             </Grid>
 

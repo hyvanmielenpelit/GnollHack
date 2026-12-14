@@ -14,8 +14,8 @@ namespace GnollHackX.Controls
 {
     /* A row of mutually exclusive choices in one rounded outline, with dividers between the segments. The selected
        segment is filled with the accent color and its text is bold in the contrasting color; the others are
-       transparent. On desktop a hovered segment is shaded. Segments can be hidden. Built in code from a Grid, a Border
-       (MAUI) or Frame (Xamarin), Labels and tap gestures. UI thread only. */
+       transparent. On desktop a hovered segment is shaded. Segments can be hidden, and marked with a dot at their top
+       right. Built in code from a Grid, a Border (MAUI) or Frame (Xamarin), Labels and tap gestures. UI thread only. */
     public sealed class GHSegmentedControl : ContentView
     {
         public const double DesktopSegmentHeight = 36;
@@ -23,13 +23,17 @@ namespace GnollHackX.Controls
         public const double OutlineCornerRadius = 6;
         public const double SegmentTextPadding = 16;
         public const double SegmentFontSize = 14;
+        public const double MarkerSize = 5;
+        private const double MarkerMargin = 3;
 
         private sealed class Segment
         {
             public View Container;
             public Label Label;
             public BoxView Divider;
+            public BoxView Marker;
             public bool Visible = true;
+            public bool Marked;
         }
 
         private readonly Grid _grid = new Grid();
@@ -201,6 +205,22 @@ namespace GnollHackX.Controls
             UpdateVisuals();
         }
 
+        public bool IsSegmentMarked(int index)
+        {
+            return index >= 0 && index < _segments.Count && _segments[index].Marked;
+        }
+
+        /* A marked segment shows a MarkerSize dot at its top right, in the accent color, or in the accent's text color on
+           the selected segment; the dot takes no room and lets taps through */
+        public void SetSegmentMarked(int index, bool marked)
+        {
+            if (index < 0 || index >= _segments.Count || _segments[index].Marked == marked)
+                return;
+            Segment s = _segments[index];
+            s.Marked = marked;
+            s.Marker.IsVisible = s.Visible && s.Marked;
+        }
+
         private void Build()
         {
             _grid.Children.Clear();
@@ -275,9 +295,23 @@ namespace GnollHackX.Controls
 #endif
                 UIUtils.SetViewCursorOnHandler(container, GameCursorType.Info);
 
+                BoxView marker = new BoxView();
+                marker.WidthRequest = MarkerSize;
+                marker.HeightRequest = MarkerSize;
+                marker.CornerRadius = new CornerRadius(MarkerSize / 2);
+                marker.HorizontalOptions = LayoutOptions.End;
+                marker.VerticalOptions = LayoutOptions.Start;
+                marker.Margin = new Thickness(0, MarkerMargin, MarkerMargin, 0);
+                marker.InputTransparent = true;
+                marker.IsVisible = false;
+                segment.Marker = marker;
+
                 _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                Grid.SetColumn(container, column++);
+                Grid.SetColumn(container, column);
+                Grid.SetColumn(marker, column);
+                column++;
                 _grid.Children.Add(container);
+                _grid.Children.Add(marker);
                 _segments.Add(segment);
             }
             UpdateVisibility();
@@ -330,6 +364,7 @@ namespace GnollHackX.Controls
             {
                 Segment s = _segments[i];
                 s.Container.IsVisible = s.Visible;
+                s.Marker.IsVisible = s.Visible && s.Marked;
                 if (s.Divider != null)
                     s.Divider.IsVisible = s.Visible && seenVisible;
                 if (s.Visible)
@@ -375,6 +410,7 @@ namespace GnollHackX.Controls
                 s.Container.BackgroundColor = selected ? accent : i == _hoverIndex ? hover : GHColors.Transparent;
                 s.Label.TextColor = selected ? accentText : text;
                 s.Label.FontFamily = selected ? "LatoBold" : "LatoRegular";
+                s.Marker.Color = selected ? accentText : accent;
             }
         }
     }

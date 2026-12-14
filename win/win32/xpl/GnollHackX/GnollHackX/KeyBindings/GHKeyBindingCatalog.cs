@@ -10,12 +10,12 @@ namespace GnollHackX
     public sealed class GHCatalogCommand
     {
         public string Name { get; }
-        public int Flags { get; }
+        public ulong Flags { get; }
         public int DefaultKey { get; }      /* 0 for none */
         public string Description { get; }
         public int Index { get; }           /* position in extcmdlist */
 
-        public GHCatalogCommand(string name, int flags, int defaultKey, string description, int index)
+        public GHCatalogCommand(string name, ulong flags, int defaultKey, string description, int index)
         {
             Name = name;
             Flags = flags;
@@ -32,6 +32,12 @@ namespace GnollHackX
         public bool IsNotAvailable
         {
             get { return (Flags & GHKeyBindingCatalog.CmdNotAvailable) != 0; }
+        }
+
+        /* Runs only in casual, explore or wizard mode */
+        public bool IsCasualMode
+        {
+            get { return (Flags & GHKeyBindingCatalog.CasualModeCmd) != 0; }
         }
 
         public override string ToString()
@@ -143,11 +149,12 @@ namespace GnollHackX
         public const int FormatVersion = 1;
 
         /* extcmdlist flags (include/func_tab.h) */
-        public const int IfBuried = 0x0001;
-        public const int Autocomplete = 0x0002;
-        public const int WizModeCmd = 0x0004;
-        public const int GeneralCmd = 0x0008;
-        public const int CmdNotAvailable = 0x0010;
+        public const ulong IfBuried = 0x0001;
+        public const ulong Autocomplete = 0x0002;
+        public const ulong WizModeCmd = 0x0004;
+        public const ulong GeneralCmd = 0x0008;
+        public const ulong CmdNotAvailable = 0x0010;
+        public const ulong CasualModeCmd = 0x0400;
 
         /* nh_keyfunc values (include/flag.h) the engine tests by number */
         public const int NhkfEsc = 0;
@@ -278,9 +285,10 @@ namespace GnollHackX
                 {
                 case "C":
                     {
-                        int flags, key;
+                        ulong flags;
+                        int key;
                         if (f.Length < 4 || f[1].Length == 0
-                            || !int.TryParse(f[2], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out flags)
+                            || !ulong.TryParse(f[2], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out flags)
                             || !TryParseKey(f[3], out key))
                         {
                             error = "Malformed command record on line " + (lineNo + 1).ToString(CultureInfo.InvariantCulture) + ".";
@@ -444,6 +452,73 @@ namespace GnollHackX
             return false;
         }
 
+        /* The keys after which rhack() reads a second key: run, rush, fight and the no-pickup keys (with number_pad
+           also run.numpad and fight.numpad, as IsActiveInPlay says) */
+        public static bool IsPrefix(int nhkf)
+        {
+            return nhkf == NhkfRun || nhkf == NhkfRun2 || nhkf == NhkfRush || nhkf == NhkfFight || nhkf == NhkfFight2
+                || nhkf == NhkfNoPickup || nhkf == NhkfRunNoPickup;
+        }
+
+        /* ch2spkeys(b, NHKF_RUN, NHKF_CLICKPOLE): the first special key of that range whose byte is b; -1 for none.
+           rhack() acts on that key alone, and when the scheme turns it off the byte goes to the command table. */
+        public static int FirstChainKey(int[] spkeys, int b)
+        {
+            if (spkeys == null || b <= 0 || b > 255)
+                return -1;
+            int i;
+            for (i = NhkfRun; i <= NhkfClickPole && i < spkeys.Length; i++)
+            {
+                if (spkeys[i] == b)
+                    return i;
+            }
+            return -1;
+        }
+
+        /* rhack() reads reqmenu only after a prefix, on the byte of that prefix: true when reqmenu's byte is one rhack()
+           takes as an active prefix in the scheme */
+        public static bool IsReqMenuEffective(int[] spkeys, GHMovementScheme scheme)
+        {
+            if (spkeys == null || NhkfReqMenu >= spkeys.Length)
+                return false;
+            int k = FirstChainKey(spkeys, spkeys[NhkfReqMenu]);
+            return k >= 0 && IsPrefix(k) && IsActiveInPlay(k, scheme);
+        }
+
+        /* Whether rhack() or parse() acts on the special key while playing: IsActiveInPlay, reqmenu only when
+           IsReqMenuEffective, and of the keys of ch2spkeys() only the first on its byte */
+        public static bool IsEffectiveInPlay(int nhkf, int[] spkeys, GHMovementScheme scheme)
+        {
+            if (spkeys == null || nhkf < 0 || nhkf >= spkeys.Length)
+                return false;
+            int b = spkeys[nhkf];
+            if (b <= 0 || b > 255 || !IsActiveInPlay(nhkf, scheme))
+                return false;
+            if (nhkf == NhkfReqMenu)
+                return IsReqMenuEffective(spkeys, scheme);
+            if (nhkf >= NhkfRun && nhkf <= NhkfClickPole)
+                return FirstChainKey(spkeys, b) == nhkf;
+            return true;
+        }
+
+        /* One of the eight unnamed travel and click keys the GUI sends while playing; no BINDINGS line can move them */
+        public static bool IsClickOrTravelKey(GHCatalogSpecialKey s)
+        {
+            return s != null && !s.IsNamed && s.Nhkf >= NhkfRun && s.Nhkf <= NhkfClickPole;
+        }
+
+        /* The bytes of the eight unnamed travel and click keys */
+        public ICollection<int> ClickAndTravelKeyBytes()
+        {
+            HashSet<int> result = new HashSet<int>();
+            foreach (GHCatalogSpecialKey s in _specialKeys)
+            {
+                if (IsClickOrTravelKey(s) && s.DefaultKey > 0)
+                    result.Add(s.DefaultKey);
+            }
+            return result;
+        }
+
         /* The bytes of the special keys a command cannot run from while playing, for an effective spkeys table
            indexed by NHKF and a scheme */
         public ICollection<int> PlaySpecialKeyBytes(int[] spkeys, GHMovementScheme scheme)
@@ -453,13 +528,9 @@ namespace GnollHackX
                 return result;
             foreach (GHCatalogSpecialKey s in _specialKeys)
             {
-                if (s.Context != GHKeyContextKind.Play || s.Nhkf >= spkeys.Length)
+                if (s.Context != GHKeyContextKind.Play || !IsEffectiveInPlay(s.Nhkf, spkeys, scheme))
                     continue;
-                if (!IsActiveInPlay(s.Nhkf, scheme))
-                    continue;
-                int b = spkeys[s.Nhkf];
-                if (b > 0 && b <= 255)
-                    result.Add(b);
+                result.Add(spkeys[s.Nhkf]);
             }
             return result;
         }
@@ -751,8 +822,8 @@ namespace GnollHackX
             return GHMovementSchemes.ChooseUsableByte(bytes, _scheme, PlaySpecialKeyBytes());
         }
 
-        /* The named special keys of a context whose byte is b; in Play only those rhack() and parse() take in the
-           current scheme */
+        /* The named special keys of a context whose byte is b; in Play only those rhack() and parse() act on in the
+           current scheme (GHKeyBindingCatalog.IsEffectiveInPlay) */
         public List<GHCatalogSpecialKey> SpecialKeysOn(int b, GHKeyContextKind context)
         {
             List<GHCatalogSpecialKey> result = new List<GHCatalogSpecialKey>();
@@ -762,11 +833,45 @@ namespace GnollHackX
             {
                 if (!s.IsNamed || s.Context != context || s.Nhkf >= _spkeys.Length || _spkeys[s.Nhkf] != b)
                     continue;
-                if (context == GHKeyContextKind.Play && !GHKeyBindingCatalog.IsActiveInPlay(s.Nhkf, _scheme))
+                if (context == GHKeyContextKind.Play && !GHKeyBindingCatalog.IsEffectiveInPlay(s.Nhkf, _spkeys, _scheme))
                     continue;
                 result.Add(s);
             }
             return result;
+        }
+
+        /* The named special keys of a context whose byte is b, whether the scheme turns them on or not */
+        public List<GHCatalogSpecialKey> AllSpecialKeysOn(int b, GHKeyContextKind context)
+        {
+            List<GHCatalogSpecialKey> result = new List<GHCatalogSpecialKey>();
+            if (b <= 0 || b > 255)
+                return result;
+            foreach (GHCatalogSpecialKey s in _catalog.SpecialKeys)
+            {
+                if (s.IsNamed && s.Context == context && s.Nhkf < _spkeys.Length && _spkeys[s.Nhkf] == b)
+                    result.Add(s);
+            }
+            return result;
+        }
+
+        /* Whether rhack() takes b as one of the eight unnamed travel and click keys: the first key of ch2spkeys() on b */
+        public bool IsClickOrTravelByte(int b)
+        {
+            int k = GHKeyBindingCatalog.FirstChainKey(_spkeys, b);
+            return k >= 0 && GHKeyBindingCatalog.IsClickOrTravelKey(_catalog.GetSpecialKeyByNhkf(k));
+        }
+
+        /* Whether rhack() takes b as an active prefix, so that reqmenu works on it */
+        public bool IsPrefixByte(int b)
+        {
+            int k = GHKeyBindingCatalog.FirstChainKey(_spkeys, b);
+            return k >= 0 && GHKeyBindingCatalog.IsPrefix(k) && GHKeyBindingCatalog.IsActiveInPlay(k, _scheme);
+        }
+
+        /* Whether reqmenu works in the current scheme: its byte is also an active prefix's */
+        public bool IsReqMenuEffective()
+        {
+            return GHKeyBindingCatalog.IsReqMenuEffective(_spkeys, _scheme);
         }
 
         /* Whether any special key, named or not, has the byte */

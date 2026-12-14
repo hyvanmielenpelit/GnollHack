@@ -5,8 +5,8 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers the drawn keyboard's geometry: it is aligned to the top left on its chassis, labels fit their caps on one
-       or two lines and corner texts are never ellipsized at the largest and smallest page sizes, and hit tests find a
-       cap at its center and nothing on a gap */
+       or two lines and corner texts are never ellipsized at the largest and smallest page sizes, hit tests find a
+       cap at its center and nothing on a gap, and the chassis has one well per cluster of touching keys */
     public class GHKeyboardViewLayoutTests
     {
         /* A generous width per character, wider than the app's proportional fonts */
@@ -196,6 +196,119 @@ namespace GnollHackX.UnitTests
             GHKeyboardViewLayout compact = GHKeyboardViewLayout.Build(640f, 360f,
                 GHKeyboardGeometry.Create(GHKeyboardFormFactor.Iso, GHKeyboardSize.Compact), Measure);
             Assert.Equal(2, compact.Blocks.Count);
+        }
+
+        private static GHKeyboardWell WellOf(GHKeyboardViewLayout layout, GHPhysicalKey key)
+        {
+            foreach (GHKeyboardWell w in layout.Wells)
+            {
+                foreach (GHPhysicalKey k in w.Keys)
+                {
+                    if (k == key)
+                        return w;
+                }
+            }
+            return null;
+        }
+
+        [Theory]
+        [InlineData(GHKeyboardFormFactor.Ansi, false)]
+        [InlineData(GHKeyboardFormFactor.Iso, false)]
+        [InlineData(GHKeyboardFormFactor.Iso, true)]
+        public void FullKeyboardHasAWellPerKeyCluster(GHKeyboardFormFactor formFactor, bool mac)
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(formFactor, GHKeyboardSize.Full, mac);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(1024f, 640f, geometry, Measure);
+
+            /* Esc, F1-F4, F5-F8, F9-F12, the main block, the print-screen row, the six navigation keys, the arrows and
+               the keypad */
+            Assert.Equal(9, layout.Wells.Count);
+            int keys = 0;
+            foreach (GHKeyboardWell w in layout.Wells)
+            {
+                keys += w.Keys.Count;
+                Assert.NotEmpty(w.Contours);
+                Assert.True(w.Left >= layout.ChassisLeft && w.Right <= layout.ChassisRight
+                    && w.Top >= layout.ChassisTop && w.Bottom <= layout.ChassisBottom, w.Keys[0] + "'s well is outside the chassis");
+            }
+            Assert.Equal(geometry.Keys.Count, keys);
+
+            Assert.Equal(1, WellOf(layout, GHPhysicalKey.Escape).Keys.Count);
+            Assert.Equal(4, WellOf(layout, GHPhysicalKey.F5).Keys.Count);
+            Assert.Same(WellOf(layout, GHPhysicalKey.KeyA), WellOf(layout, GHPhysicalKey.Enter));
+            Assert.Same(WellOf(layout, GHPhysicalKey.KeyA), WellOf(layout, GHPhysicalKey.ControlRight));
+            Assert.Equal(3, WellOf(layout, GHPhysicalKey.PrintScreen).Keys.Count);
+            Assert.Equal(6, WellOf(layout, GHPhysicalKey.Insert).Keys.Count);
+            Assert.True(WellOf(layout, GHPhysicalKey.KeyA).IsRectangle);
+            Assert.True(WellOf(layout, GHPhysicalKey.Numpad5).IsRectangle);
+
+            /* The arrows' well is an inverted T: one contour with eight corners */
+            GHKeyboardWell arrows = WellOf(layout, GHPhysicalKey.ArrowUp);
+            Assert.Equal(4, arrows.Keys.Count);
+            Assert.False(arrows.IsRectangle);
+            Assert.Equal(1, arrows.Contours.Count);
+            Assert.Equal(16, arrows.Contours[0].Length);
+
+            GHKeyCapLayout up;
+            GHKeyCapLayout left;
+            Assert.True(layout.TryGetCap(GHPhysicalKey.ArrowUp, out up));
+            Assert.True(layout.TryGetCap(GHPhysicalKey.ArrowLeft, out left));
+            float[] c = arrows.Contours[0];
+            bool hasNotchCorner = false;
+            int i;
+            for (i = 0; i < c.Length; i += 2)
+            {
+                /* The concave corner left of the up arrow: at the up arrow's cell's left edge, above the left arrow */
+                if (c[i] < up.Left && c[i] > left.Left && c[i + 1] < left.Top && c[i + 1] > up.Top)
+                    hasNotchCorner = true;
+            }
+            Assert.True(hasNotchCorner, "the arrows' well has no corner beside the up arrow");
+        }
+
+        [Fact]
+        public void CompactKeyboardWellsStayInsideTheirBlocks()
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Iso, GHKeyboardSize.Compact);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(640f, 360f, geometry, Measure);
+
+            /* The main block is one well; the function row's four key groups are one each */
+            Assert.Equal(5, layout.Wells.Count);
+            int mainWells = 0;
+            foreach (GHKeyboardWell w in layout.Wells)
+            {
+                Assert.True(w.IsRectangle, w.Keys[0] + "'s well is not a rectangle");
+                foreach (GHPhysicalKey key in w.Keys)
+                {
+                    GHKeyCapLayout cap;
+                    Assert.True(layout.TryGetCap(key, out cap));
+                    Assert.Equal(w.Block, cap.Block);
+                    Assert.True(cap.Left >= w.Left && cap.Right <= w.Right && cap.Top >= w.Top && cap.Bottom <= w.Bottom,
+                        key + " is outside its well");
+                }
+                if (w.Block == GHKeyboardBlock.Main)
+                    mainWells++;
+            }
+            Assert.Equal(1, mainWells);
+        }
+
+        [Fact]
+        public void OutlineOfAnLIsOneContourOfSixCorners()
+        {
+            List<float[]> rects = new List<float[]>
+            {
+                new float[] { 0f, 0f, 20f, 10f },
+                new float[] { 0f, 10f, 10f, 20f },
+            };
+            List<float[]> outline = GHKeyboardViewLayout.OutlineOf(rects);
+            Assert.Single(outline);
+            Assert.Equal(12, outline[0].Length);
+
+            List<float[]> apart = GHKeyboardViewLayout.OutlineOf(new List<float[]>
+            {
+                new float[] { 0f, 0f, 10f, 10f },
+                new float[] { 20f, 0f, 30f, 10f },
+            });
+            Assert.Equal(2, apart.Count);
         }
 
         [Fact]
@@ -399,6 +512,7 @@ namespace GnollHackX.UnitTests
             GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(0f, 0f, geometry, Measure);
             Assert.Empty(layout.Caps);
             Assert.Empty(layout.Blocks);
+            Assert.Empty(layout.Wells);
             Assert.Equal(GHPhysicalKey.None, layout.HitTest(1f, 1f));
         }
     }

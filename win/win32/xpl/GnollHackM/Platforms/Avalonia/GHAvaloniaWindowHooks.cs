@@ -234,11 +234,16 @@ namespace GnollHackM
         /* A close the user asked for goes through the game's own flow, as on Windows. Programmatic closes pass: they
            are the Exit button's shutdown. So does a close from the operating system, which cannot wait for a prompt;
            Main saves the game once the lifetime ends. A replay has nothing to save. Unlike Windows this does not
-           depend on focus: a window manager can close an unfocused window. */
+           depend on focus: a window manager can close an unfocused window. Without a game, the modal pages that
+           implement ISavesOnAppExit save first. */
         private static void OnWindowClosing(object sender, Avalonia.Controls.WindowClosingEventArgs e)
         {
             if (e.IsProgrammatic || e.CloseReason != Avalonia.Controls.WindowCloseReason.WindowClosing)
+            {
+                if (GHApp.CurrentGamePage == null)
+                    SavesOnAppExit.SaveModalPages();
                 return;
+            }
 
             if (BeginUserClose(sender as AvWindow))
                 e.Cancel = true;
@@ -295,6 +300,7 @@ namespace GnollHackM
                     return true;
                 }
 
+                SavesOnAppExit.SaveModalPages();
                 MainPage curMainPage = GHApp.CurrentMainPage;
                 if (curMainPage != null)
                 {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GnollHackM;
 using Xunit;
 
 namespace GnollHackX.UnitTests
@@ -238,6 +239,27 @@ namespace GnollHackX.UnitTests
             Assert.True(GHPhysicalKeys.IsKeypad(GHPhysicalKey.NumpadEnter));
             Assert.False(GHPhysicalKeys.IsKeypad(GHPhysicalKey.NumLock));
             Assert.False(GHPhysicalKeys.IsKeypad(GHPhysicalKey.Digit0));
+        }
+
+        [Fact]
+        public void KeypadAsNavigationGivesTheKeysPrintedOnTheKeypad()
+        {
+            Assert.Equal(GHSpecialKey.Up, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad8));
+            Assert.Equal(GHSpecialKey.Down, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad2));
+            Assert.Equal(GHSpecialKey.Left, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad4));
+            Assert.Equal(GHSpecialKey.Right, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad6));
+            Assert.Equal(GHSpecialKey.Home, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad7));
+            Assert.Equal(GHSpecialKey.End, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad1));
+            Assert.Equal(GHSpecialKey.PageUp, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad9));
+            Assert.Equal(GHSpecialKey.PageDown, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad3));
+            Assert.Equal(GHSpecialKey.Insert, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad0));
+            Assert.Equal(GHSpecialKey.NumberPad5, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Numpad5));
+            Assert.Equal(GHSpecialKey.Delete, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.NumpadDecimal));
+
+            Assert.Equal(GHSpecialKey.None, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.NumpadAdd));
+            Assert.Equal(GHSpecialKey.None, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.NumpadEnter));
+            Assert.Equal(GHSpecialKey.None, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.Digit8));
+            Assert.Equal(GHSpecialKey.None, GHPhysicalKeys.KeypadAsNavigation(GHPhysicalKey.ArrowUp));
         }
 
         [Fact]

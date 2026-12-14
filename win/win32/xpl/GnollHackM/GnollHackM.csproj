@@ -458,6 +458,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Performance\GHThermalProbe.cs" />
     <None Remove="..\GnollHackX\GnollHackX\IFmodService.cs" />
     <None Remove="..\GnollHackX\GnollHackX\ICloseablePage.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\ISavesOnAppExit.cs" />
     <None Remove="..\GnollHackX\GnollHackX\IThreadSafeView.cs" />
     <None Remove="..\GnollHackX\GnollHackX\ImageCarousel.cs" />
     <None Remove="..\GnollHackX\GnollHackX\MapData.cs" />
@@ -875,6 +876,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Performance\GHUiThreadProbe.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Performance\GHThermalProbe.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\ICloseablePage.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\ISavesOnAppExit.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\IThreadSafeView.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\IFmodService.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\ImageCarousel.cs" />

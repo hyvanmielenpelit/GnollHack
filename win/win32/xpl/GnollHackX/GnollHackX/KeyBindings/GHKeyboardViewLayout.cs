@@ -78,6 +78,37 @@ namespace GnollHackX
         public float Bottom { get; internal set; }
     }
 
+    /* A recessed well on the chassis around one cluster of touching keys of a block, in DIPs: the union of the keys'
+       grid cells grown by half a gap. Each contour is a closed outline of corner points x0, y0, x1, y1, ..., clockwise
+       on the screen, with only horizontal and vertical edges; the arrow keys' well is an inverted T. */
+    public sealed class GHKeyboardWell
+    {
+        private readonly List<GHPhysicalKey> _keys = new List<GHPhysicalKey>();
+        private readonly List<float[]> _contours = new List<float[]>();
+
+        public GHKeyboardBlock Block { get; internal set; }
+        public float Left { get; internal set; }
+        public float Top { get; internal set; }
+        public float Right { get; internal set; }
+        public float Bottom { get; internal set; }
+
+        public IReadOnlyList<GHPhysicalKey> Keys { get { return _keys; } }
+        public IReadOnlyList<float[]> Contours { get { return _contours; } }
+
+        /* One contour with four corners */
+        public bool IsRectangle { get { return _contours.Count == 1 && _contours[0].Length == 8; } }
+
+        internal void AddKey(GHPhysicalKey key)
+        {
+            _keys.Add(key);
+        }
+
+        internal void AddContour(float[] corners)
+        {
+            _contours.Add(corners);
+        }
+    }
+
     /* The drawn keyboard's geometry in DIPs, apart from the painting: the chassis behind the keys, the key unit that
        fits the area, each cap's rectangle and the texts with their font sizes. The keyboard is aligned to the top left.
        A label is set at the largest size from the key's size down to MinLabelSize at which it fits on one line or
@@ -108,10 +139,20 @@ namespace GnollHackX
         private const float BandTextGap = 0.5f;
         /* Lato Bold is about this much wider than Lato Regular, for corners measured with the label measure */
         private const float CornerWidthFactor = 1.06f;
+        /* Keys of a block this close in key units share a well: one gap at the nominal gap, so that the grouping depends
+           only on the geometry */
+        private const float WellTouchDistance = GapFactor + 0.001f;
+
+        /* Outline edge directions, clockwise on the screen with y downward; a right turn adds one */
+        private const int DirRight = 0;
+        private const int DirDown = 1;
+        private const int DirLeft = 2;
+        private const int DirUp = 3;
 
         private readonly List<GHKeyCapLayout> _caps = new List<GHKeyCapLayout>();
         private readonly Dictionary<GHPhysicalKey, GHKeyCapLayout> _byKey = new Dictionary<GHPhysicalKey, GHKeyCapLayout>();
         private readonly List<GHKeyboardBlockArea> _blocks = new List<GHKeyboardBlockArea>();
+        private readonly List<GHKeyboardWell> _wells = new List<GHKeyboardWell>();
 
         public float Width { get; private set; }
         public float Height { get; private set; }
@@ -132,6 +173,8 @@ namespace GnollHackX
 
         public IReadOnlyList<GHKeyCapLayout> Caps { get { return _caps; } }
         public IReadOnlyList<GHKeyboardBlockArea> Blocks { get { return _blocks; } }
+        /* One well per cluster of touching keys, in the order of each cluster's first key in the geometry */
+        public IReadOnlyList<GHKeyboardWell> Wells { get { return _wells; } }
 
         private GHKeyboardViewLayout()
         {
@@ -285,7 +328,255 @@ namespace GnollHackX
             }
 
             layout.AddBlockAreas(half);
+            layout.AddWells(half);
             return layout;
+        }
+
+        /* One well per cluster of keys of a block whose grid cells are within WellTouchDistance of each other; its
+           outline is the union of the cells grown by grow, an ISO Enter's cell being its L */
+        private void AddWells(float grow)
+        {
+            IReadOnlyList<GHKeyboardKeyGeometry> keys = Geometry.Keys;
+            int n = keys.Count;
+            int[] parent = new int[n];
+            int i, j;
+            for (i = 0; i < n; i++)
+                parent[i] = i;
+            for (i = 0; i < n; i++)
+            {
+                for (j = i + 1; j < n; j++)
+                {
+                    if (keys[i].Block == keys[j].Block && CellsTouch(keys[i], keys[j]))
+                    {
+                        int a = FindRoot(parent, i);
+                        int b = FindRoot(parent, j);
+                        if (a != b)
+                            parent[b] = a;
+                    }
+                }
+            }
+
+            List<int> roots = new List<int>();
+            List<List<int>> groups = new List<List<int>>();
+            for (i = 0; i < n; i++)
+            {
+                int root = FindRoot(parent, i);
+                int index = roots.IndexOf(root);
+                if (index < 0)
+                {
+                    roots.Add(root);
+                    groups.Add(new List<int>());
+                    index = groups.Count - 1;
+                }
+                groups[index].Add(i);
+            }
+
+            foreach (List<int> group in groups)
+            {
+                GHKeyboardWell well = new GHKeyboardWell();
+                List<float[]> cells = new List<float[]>();
+                foreach (int k in group)
+                {
+                    GHKeyboardKeyGeometry g = keys[k];
+                    well.AddKey(g.Key);
+                    well.Block = g.Block;
+                    float l = OffsetX + g.X * Unit - grow;
+                    float t = OffsetY + g.Y * Unit - grow;
+                    float r = OffsetX + g.Right * Unit + grow;
+                    float btm = OffsetY + g.Bottom * Unit + grow;
+                    if (g.Shape == GHKeyboardKeyShape.IsoEnter)
+                    {
+                        float split = OffsetY + (g.Y + 1f) * Unit;
+                        cells.Add(new float[] { l, t, r, split + grow });
+                        cells.Add(new float[] { OffsetX + (g.X + GHKeyboardKeyGeometry.IsoEnterLowerInset) * Unit - grow, split, r, btm });
+                    }
+                    else
+                    {
+                        cells.Add(new float[] { l, t, r, btm });
+                    }
+                }
+                well.Left = float.MaxValue;
+                well.Top = float.MaxValue;
+                well.Right = float.MinValue;
+                well.Bottom = float.MinValue;
+                foreach (float[] c in cells)
+                {
+                    well.Left = Math.Min(well.Left, c[0]);
+                    well.Top = Math.Min(well.Top, c[1]);
+                    well.Right = Math.Max(well.Right, c[2]);
+                    well.Bottom = Math.Max(well.Bottom, c[3]);
+                }
+                foreach (float[] contour in OutlineOf(cells))
+                    well.AddContour(contour);
+                _wells.Add(well);
+            }
+        }
+
+        /* Whether two keys' grid cells are within WellTouchDistance of each other on both axes */
+        private static bool CellsTouch(GHKeyboardKeyGeometry a, GHKeyboardKeyGeometry b)
+        {
+            float dx = Math.Max(0f, Math.Max(a.X, b.X) - Math.Min(a.Right, b.Right));
+            float dy = Math.Max(0f, Math.Max(a.Y, b.Y) - Math.Min(a.Bottom, b.Bottom));
+            return dx <= WellTouchDistance && dy <= WellTouchDistance;
+        }
+
+        private static int FindRoot(int[] parent, int i)
+        {
+            while (parent[i] != i)
+            {
+                parent[i] = parent[parent[i]];
+                i = parent[i];
+            }
+            return i;
+        }
+
+        /* The outline of a union of rectangles { left, top, right, bottom } as closed contours of corner points,
+           clockwise on the screen. The rectangles' edges cut the plane into a grid; every side of a covered grid cell
+           that faces an uncovered one is an outline edge, directed with the inside on its right, and the edges are
+           chained into loops with the points between collinear edges dropped. */
+        public static List<float[]> OutlineOf(IList<float[]> rects)
+        {
+            List<float[]> result = new List<float[]>();
+            List<float> xs = new List<float>();
+            List<float> ys = new List<float>();
+            foreach (float[] r in rects)
+            {
+                if (r[2] <= r[0] || r[3] <= r[1])
+                    continue;
+                xs.Add(r[0]);
+                xs.Add(r[2]);
+                ys.Add(r[1]);
+                ys.Add(r[3]);
+            }
+            SortDistinct(xs);
+            SortDistinct(ys);
+            int nx = xs.Count;
+            int ny = ys.Count;
+            if (nx < 2 || ny < 2)
+                return result;
+
+            bool[,] covered = new bool[nx - 1, ny - 1];
+            int i, j;
+            for (i = 0; i < nx - 1; i++)
+            {
+                float cx = (xs[i] + xs[i + 1]) / 2f;
+                for (j = 0; j < ny - 1; j++)
+                {
+                    float cy = (ys[j] + ys[j + 1]) / 2f;
+                    foreach (float[] r in rects)
+                    {
+                        if (cx > r[0] && cx < r[2] && cy > r[1] && cy < r[3])
+                        {
+                            covered[i, j] = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            /* Each edge is { from vertex, to vertex, direction }; a vertex is iy * nx + ix */
+            List<int[]> edges = new List<int[]>();
+            Dictionary<int, List<int>> outgoing = new Dictionary<int, List<int>>();
+            for (i = 0; i < nx - 1; i++)
+            {
+                for (j = 0; j < ny - 1; j++)
+                {
+                    if (!covered[i, j])
+                        continue;
+                    if (j == 0 || !covered[i, j - 1])
+                        AddEdge(edges, outgoing, j * nx + i, j * nx + i + 1, DirRight);
+                    if (i == nx - 2 || !covered[i + 1, j])
+                        AddEdge(edges, outgoing, j * nx + i + 1, (j + 1) * nx + i + 1, DirDown);
+                    if (j == ny - 2 || !covered[i, j + 1])
+                        AddEdge(edges, outgoing, (j + 1) * nx + i + 1, (j + 1) * nx + i, DirLeft);
+                    if (i == 0 || !covered[i - 1, j])
+                        AddEdge(edges, outgoing, (j + 1) * nx + i, j * nx + i, DirUp);
+                }
+            }
+
+            bool[] used = new bool[edges.Count];
+            int e;
+            for (e = 0; e < edges.Count; e++)
+            {
+                if (used[e])
+                    continue;
+                int start = edges[e][0];
+                int firstDir = edges[e][2];
+                List<int> corners = new List<int>();
+                int current = e;
+                while (true)
+                {
+                    used[current] = true;
+                    int v = edges[current][1];
+                    int d = edges[current][2];
+                    if (v == start)
+                    {
+                        if (d != firstDir)
+                            corners.Add(v);
+                        break;
+                    }
+                    int next = NextEdge(v, d, edges, outgoing, used);
+                    if (next < 0)
+                        break;
+                    if (edges[next][2] != d)
+                        corners.Add(v);
+                    current = next;
+                }
+                if (corners.Count < 4)
+                    continue;
+                float[] contour = new float[corners.Count * 2];
+                int c;
+                for (c = 0; c < corners.Count; c++)
+                {
+                    contour[2 * c] = xs[corners[c] % nx];
+                    contour[2 * c + 1] = ys[corners[c] / nx];
+                }
+                result.Add(contour);
+            }
+            return result;
+        }
+
+        private static void AddEdge(List<int[]> edges, Dictionary<int, List<int>> outgoing, int from, int to, int dir)
+        {
+            List<int> list;
+            if (!outgoing.TryGetValue(from, out list))
+            {
+                list = new List<int>();
+                outgoing[from] = list;
+            }
+            list.Add(edges.Count);
+            edges.Add(new int[] { from, to, dir });
+        }
+
+        /* The unused edge leaving a vertex, turning right before going straight before turning left, so that cells
+           touching only at a corner get separate loops */
+        private static int NextEdge(int vertex, int dir, List<int[]> edges, Dictionary<int, List<int>> outgoing, bool[] used)
+        {
+            List<int> list;
+            if (!outgoing.TryGetValue(vertex, out list))
+                return -1;
+            int[] preferred = { (dir + 1) % 4, dir, (dir + 3) % 4 };
+            foreach (int want in preferred)
+            {
+                foreach (int index in list)
+                {
+                    if (!used[index] && edges[index][2] == want)
+                        return index;
+                }
+            }
+            return -1;
+        }
+
+        /* Sorts the values and drops those within 0.01 of the one before */
+        private static void SortDistinct(List<float> values)
+        {
+            values.Sort();
+            int i;
+            for (i = values.Count - 1; i > 0; i--)
+            {
+                if (values[i] - values[i - 1] < 0.01f)
+                    values.RemoveAt(i);
+            }
         }
 
         /* One area per block present: the union of its keys' grid cells grown by half a gap */

@@ -295,7 +295,30 @@ namespace GnollHackM
         {
             if (e == null || e.PhysicalKey == PhysicalKey.None)
                 return GHPhysicalKey.None;
-            return GHPhysicalKeys.FromAvaloniaName(e.PhysicalKey.ToString());
+            int index = (int)e.PhysicalKey;
+            GHPhysicalKey[] table = _physicalKeyTable;
+            return index >= 0 && index < table.Length ? table[index] : GHPhysicalKey.None;
+        }
+
+        /* GHPhysicalKey by Avalonia's PhysicalKey value, from the enum names, built once */
+        private static readonly GHPhysicalKey[] _physicalKeyTable = BuildPhysicalKeyTable();
+
+        private static GHPhysicalKey[] BuildPhysicalKeyTable()
+        {
+            PhysicalKey[] values = Enum.GetValues<PhysicalKey>();
+            int max = 0;
+            foreach (PhysicalKey value in values)
+            {
+                if ((int)value > max)
+                    max = (int)value;
+            }
+            GHPhysicalKey[] table = new GHPhysicalKey[max + 1];
+            foreach (PhysicalKey value in values)
+            {
+                if ((int)value >= 0)
+                    table[(int)value] = GHPhysicalKeys.FromAvaloniaName(value.ToString());
+            }
+            return table;
         }
 
         /* The character a key types with the current Shift and without Alt, or null when unknown. On macOS,

@@ -268,6 +268,13 @@ namespace GnollHackX
             return FromCharacter(cp, ctrl, alt, shift, code);
         }
 
+        /* Whether a press with Ctrl and Alt held is AltGr: From read its text as a character without Ctrl and Alt */
+        public static bool IsAltGr(GHKeyIdentity identity, bool ctrl, bool alt)
+        {
+            return ctrl && alt && identity.NamedKey == GHNamedKey.None && identity.CodePoint > 0
+                && (identity.Modifiers & (GHKeyModifiers.Ctrl | GHKeyModifiers.Alt)) == 0;
+        }
+
         public static GHKeyIdentity FromNamed(GHNamedKey key, GHKeyModifiers mods, GHPhysicalKey code)
         {
             if (key == GHNamedKey.None)

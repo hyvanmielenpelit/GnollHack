@@ -343,9 +343,7 @@ namespace GnollHackX
                     GHEngineKeyTable predicted = GHKeyBindingResolver.BuildTable(catalog, GHKeyBindingResolver.GuiScheme(DefaultVIKeys),
                         optionsFile, restOnSpace, engine, scheme);
                     specialKeys = predicted.GetSpecialKeys();
-#if DEBUG
                     CheckPredictedEngineTable(predicted, names, optionsFile, scheme);
-#endif
                 }
 
                 GHKeyBindingsEngineState state = state24 != null ? new GHKeyBindingsEngineState(state24) : null;
@@ -412,58 +410,73 @@ namespace GnollHackX
             return names;
         }
 
-#if DEBUG
-        /* Compares the engine table predicted from the catalog, the scheme, the options file and keybindings.gnh with
-           the running game's, and the predicted scheme with the engine's; logs mismatches */
+        /* Game thread, once per game start: compares the engine table predicted from the catalog, the scheme, the
+           options file and keybindings.gnh with the running game's, and the predicted scheme with the engine's. Debug
+           output lists the mismatches; any mismatch also writes one log line and adds one Sentry breadcrumb. Never
+           throws. */
         private static void CheckPredictedEngineTable(GHEngineKeyTable predicted, string[] names, GHOptionsFileBindings optionsFile, GHMovementScheme liveScheme)
         {
-            int mismatches = 0;
-            int b;
-            for (b = 1; b < 256; b++)
+            try
             {
-                string expected = predicted.GetCommand(b);
-                if (!string.Equals(expected, names[b], StringComparison.Ordinal))
+                string firstCommandMismatch = null;
+                string schemeMismatch = null;
+                int mismatches = 0;
+                int b;
+                for (b = 1; b < 256; b++)
                 {
-                    mismatches++;
-                    if (mismatches <= 20)
-                        Debug.WriteLine("Key bindings self-check: byte " + b + ": predicted " + (expected ?? "(none)") + ", engine " + (names[b] ?? "(none)"));
+                    string expected = predicted.GetCommand(b);
+                    if (!string.Equals(expected, names[b], StringComparison.Ordinal))
+                    {
+                        mismatches++;
+                        string text = "byte " + b + ": predicted " + (expected ?? "(none)") + ", engine " + (names[b] ?? "(none)");
+                        if (firstCommandMismatch == null)
+                            firstCommandMismatch = text;
+                        if (mismatches <= 20)
+                            Debug.WriteLine("Key bindings self-check: " + text);
+                    }
                 }
-            }
-            if (mismatches > 20)
-                Debug.WriteLine("Key bindings self-check: " + mismatches + " command mismatches in all");
+                if (mismatches > 20)
+                    Debug.WriteLine("Key bindings self-check: " + mismatches + " command mismatches in all");
 
-            GHMovementScheme expectedScheme = GHKeyBindingResolver.EffectiveScheme(null, optionsFile, DefaultVIKeys);
-            if (liveScheme == null)
-            {
-                Debug.WriteLine("Key bindings self-check: no key input state from the engine");
-            }
-            else if (!GHKeyBindingResolver.SameScheme(expectedScheme, liveScheme))
-            {
-                Debug.WriteLine("Key bindings self-check: predicted scheme num_pad " + expectedScheme.NumPad + " mode " + expectedScheme.NumPadMode
-                    + ", engine num_pad " + liveScheme.NumPad + " mode " + liveScheme.NumPadMode);
-            }
-            else
-            {
-                int i;
-                for (i = 0; i < 10; i++)
+                GHMovementScheme expectedScheme = GHKeyBindingResolver.EffectiveScheme(null, optionsFile, DefaultVIKeys);
+                if (liveScheme == null)
                 {
-                    if (expectedScheme.GetDirchar(i) != liveScheme.GetDirchar(i))
+                    schemeMismatch = "no key input state from the engine";
+                }
+                else if (!GHKeyBindingResolver.SameScheme(expectedScheme, liveScheme))
+                {
+                    schemeMismatch = "predicted scheme num_pad " + expectedScheme.NumPad + " mode " + expectedScheme.NumPadMode
+                        + ", engine num_pad " + liveScheme.NumPad + " mode " + liveScheme.NumPadMode;
+                }
+                else
+                {
+                    int i;
+                    for (i = 0; i < 10 && schemeMismatch == null; i++)
                     {
-                        Debug.WriteLine("Key bindings self-check: dirchars[" + i + "] predicted " + expectedScheme.GetDirchar(i) + ", engine " + liveScheme.GetDirchar(i));
-                        break;
+                        if (expectedScheme.GetDirchar(i) != liveScheme.GetDirchar(i))
+                            schemeMismatch = "dirchars[" + i + "] predicted " + expectedScheme.GetDirchar(i) + ", engine " + liveScheme.GetDirchar(i);
+                    }
+                    for (i = 0; i < 8 && schemeMismatch == null; i++)
+                    {
+                        if (expectedScheme.GetAlphadirchar(i) != liveScheme.GetAlphadirchar(i))
+                            schemeMismatch = "alphadirchars[" + i + "] predicted " + expectedScheme.GetAlphadirchar(i) + ", engine " + liveScheme.GetAlphadirchar(i);
                     }
                 }
-                for (i = 0; i < 8; i++)
-                {
-                    if (expectedScheme.GetAlphadirchar(i) != liveScheme.GetAlphadirchar(i))
-                    {
-                        Debug.WriteLine("Key bindings self-check: alphadirchars[" + i + "] predicted " + expectedScheme.GetAlphadirchar(i) + ", engine " + liveScheme.GetAlphadirchar(i));
-                        break;
-                    }
-                }
+                if (schemeMismatch != null)
+                    Debug.WriteLine("Key bindings self-check: " + schemeMismatch);
+
+                if (mismatches == 0 && schemeMismatch == null)
+                    return;
+                string summary = "Key bindings self-check: " + mismatches + " command mismatches"
+                    + (firstCommandMismatch != null ? ", first " + firstCommandMismatch : "")
+                    + (schemeMismatch != null ? "; " + schemeMismatch : "");
+                MaybeWriteGHLog(summary, true, GHConstants.SentryGnollHackGeneralCategoryName);
+            }
+            catch (Exception ex)
+            {
+                MaybeWriteGHLog("Key bindings self-check: " + ex.Message);
             }
         }
-#endif
 
         public static int MapCommand(int c)
         {

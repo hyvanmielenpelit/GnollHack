@@ -395,6 +395,7 @@ public static class MauiProgram
                                 else
                                 {
                                     GHApp.AddSentryBreadcrumb("AppWindow.Closing: Closing window, Windowed Mode: " + GHApp.WindowedMode, GHConstants.SentryGnollHackGeneralCategoryName);
+                                    SavesOnAppExit.SaveModalPages();
                                     var curMainPage = GHApp.CurrentMainPage;
                                     if (curMainPage != null && winFocus)
                                     {
@@ -1389,7 +1390,10 @@ public class KeyboardHook
         if (!string.IsNullOrEmpty(character) && character.Length > 0)
         {
             int key = character[0];
-            bool handled = GHApp.SendKeyPress(key, ctrl, alt, GHKeyIdentity.From(physical, character, shift, ctrl, alt));
+            GHKeyIdentity charIdentity = GHKeyIdentity.From(physical, character, shift, ctrl, alt);
+            /* An AltGr character goes to the pages without Ctrl and Alt, as its identity does */
+            bool altGr = GHKeyIdentity.IsAltGr(charIdentity, ctrl, alt);
+            bool handled = GHApp.SendKeyPress(key, ctrl && !altGr, alt && !altGr, charIdentity);
             GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress Default: '" + character + "', Handled: " + handled);
             return handled;
         }
@@ -1397,8 +1401,9 @@ public class KeyboardHook
         if (ctrl)
         {
             /* Ctrl with a key that types nothing, such as a digit or most symbols: the character the key types
-               without Ctrl */
-            GHKeyIdentity identity = GHKeyIdentity.From(physical, CharacterOf((uint)vkCode, (uint)scanCode, shift, false, false, false), shift, true, alt);
+               without Ctrl; with Alt too, no text, so that the identity keeps Ctrl and Alt */
+            string baseText = alt ? null : CharacterOf((uint)vkCode, (uint)scanCode, shift, false, false, false);
+            GHKeyIdentity identity = GHKeyIdentity.From(physical, baseText, shift, true, alt);
             GHSpecialKey charKey = CharacterSpecialKeyOf(vkCode, scanCode);
             if (charKey != GHSpecialKey.None)
                 return GHApp.SendSpecialKeyPress(charKey, true, alt, shift, identity);
