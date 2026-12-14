@@ -67,14 +67,25 @@ namespace GnollHackX.Pages.MainScreen
         private const double FooterButtonHeight = 44.0;
         private const double DoneButtonMinWidth = 160.0;
         private const double MinCanvasHeight = 120.0;
-        /* Roughly the height above, beside and under the keyboard in the two-column form: the title, the command bar,
-           a note, the selectors, the legend, the inspector and the footer */
-        private const double InitialChromeHeightEstimate = 540.0;
-        private const double InspectorTextHeight = 64.0;
-        /* A second line of the inspector's action text */
-        private const double InspectorExtraLineHeight = 18.0;
-        private const double InspectorPadding = 14.0;
+        /* Roughly the height above, beside and under the keyboard in the two-column form: the command bar with the
+           title, a note, the selectors, the legend, the inspector and the footer */
+        private const double InitialChromeHeightEstimate = 424.0;
+        /* Between the title and the pickers when they share a row, in addition to the command bar's column spacing */
+        private const double TitleInRowGap = 8.0;
+        /* Under the title when it has a row of its own */
+        private const double TitleRowBottomMargin = 12.0;
+        /* Above the command buttons when they have a row of their own, in the one-view form */
+        private const double CommandBarRowGap = 8.0;
+        /* Width left free when deciding whether the title fits in the pickers' row */
+        private const double TitleFitAllowance = 8.0;
+        /* The inspector line's row when the buttons are under it */
+        private const double InspectorLineHeight = 28.0;
+        private const double InspectorPadding = 10.0;
+        /* The width from which the inspector's buttons are beside the line, and the extra width for their glyphs */
         private const double InspectorOneRowMinWidth = 760.0;
+        private const double InspectorGlyphsWidth = 80.0;
+        private const double InspectorTitleFontSize = 15.0;
+        private const double InspectorFontSize = 14.0;
         private const double WideSegmentTextPadding = 16.0;
         private const double NarrowSegmentTextPadding = 10.0;
         private const double DisabledButtonOpacity = 0.5;
@@ -83,14 +94,16 @@ namespace GnollHackX.Pages.MainScreen
         /* GHSpecialKey names only A and Z of the letters */
         private const GHSpecialKey SpecialKeyY = GHSpecialKey.A + ('Y' - 'A');
 
-        /* The frame's corner bitmaps in bitmap pixels: the inner line of the straight frame band lies FrameBandInnerEdge
-           from the window edge, and the corner's inner edge is close to a quarter circle of CornerCurveRadius around
-           (CornerCurveCenterX, CornerCurveCenterY) */
+        /* Two spaces, a bullet and two spaces, between the parts of the inspector line */
+        private static readonly string InspectorSeparator = "  " + ((char)0x2022).ToString() + "  ";
+        /* The inspector buttons' glyphs: a pencil, a plus, a cross and an anticlockwise arrow */
+        private static readonly string ChangeGlyph = ((char)0x270E).ToString();
+        private static readonly string AddGlyph = "+";
+        private static readonly string ClearGlyph = ((char)0x2715).ToString();
+        private static readonly string RestoreGlyph = ((char)0x21BA).ToString();
+
+        /* The inner line of the frame's straight band lies FrameBandInnerEdge bitmap pixels from the window edge */
         private const double FrameBandInnerEdge = 31.0;
-        private const double CornerCurveCenterX = 18.5;
-        private const double CornerCurveCenterY = 20.8;
-        private const double CornerCurveRadius = 144.0;
-        private const double CornerClearance = 8.0;
 
         /* The layer segments in order; AltGr is hidden when the layout has no AltGr characters */
         private static readonly GHKeyboardLayer[] LayerOrder =
@@ -170,11 +183,11 @@ namespace GnollHackX.Pages.MainScreen
         private GHKeyBindingResolver _marksResolver;
         private GHKeyboardGeometry _marksGeometry;
         private GHKeyboardLayout _marksLayout;
-        /* The inspector's action line may take two lines: the window leaves room for one more line in the keyboard
-           column */
-        private bool _inspectorTwoLines = false;
+        /* The text of the inspector's key cap */
+        private Label _inspectorKeyLabel;
         private ActionFilter _filter = ActionFilter.All;
         private bool _narrow = false;
+        private bool _titleInRow = false;
         private bool _showActions = false;
         private bool _updatingPickers = false;
         private bool _closing = false;
@@ -200,7 +213,6 @@ namespace GnollHackX.Pages.MainScreen
         private bool _layoutPassQueued = false;
         private bool _columnLayoutDirty = false;
         private bool _viewModeApplied = false;
-        private double _passHeaderHeight = -1;
         private double _passContentWidth = -1;
         private double _passContentHeight = -1;
         private double _passLeftWidth = -1;
@@ -742,6 +754,8 @@ namespace GnollHackX.Pages.MainScreen
             InspectorCard.Content = null;
             InspectorCard.Content = KeyBindingsStyle.CreateBox(inspector, outline, KeyBindingsStyle.CardFill(dark), 8,
                 new Thickness(16, InspectorPadding, 16, InspectorPadding));
+            _inspectorKeyLabel = new Label();
+            InspectorKeyHost.Content = KeyBindingsStyle.CreateKeyCap(_inspectorKeyLabel, dark);
 
             View header = ActionHeaderBar.Content;
             ActionHeaderBar.Content = null;
@@ -792,6 +806,7 @@ namespace GnollHackX.Pages.MainScreen
             LayerHintLabel.Text = "Hold Shift, Ctrl or " + (_isMac ? "Option" : "Alt") + " to preview a layer";
 
             HeaderLabel.SizeChanged += (s, e) => QueueLayoutPass(false);
+            CommandButtonsLayout.SizeChanged += (s, e) => QueueLayoutPass(false);
             ContentGrid.SizeChanged += (s, e) => QueueLayoutPass(false);
             LeftColumn.SizeChanged += (s, e) => QueueLayoutPass(false);
         }
@@ -1127,10 +1142,10 @@ namespace GnollHackX.Pages.MainScreen
             Color text = GHSegmentedControl.BodyTextColor(dark);
             Color secondary = KeyBindingsStyle.SecondaryTextColor(dark);
             foreach (Label label in new Label[] { HeaderLabel, KeyboardNoteLabel, PendingLabel, LegacyBannerLabel, ContextLabel, LayerLabel,
-                InspectorTitleLabel, InspectorActionLabel, ActionsHeaderLabel })
+                ActionsHeaderLabel })
                 label.TextColor = text;
-            foreach (Label label in new Label[] { LayoutLabel, SizeLabel, MovementLabel, MovementNoteLabel, LayerHintLabel, InspectorContextLabel,
-                InspectorCaptionLabel })
+            foreach (Label label in new Label[] { LayoutLabel, SizeLabel, MovementLabel, MovementNoteLabel,
+                LayerHintLabel })
                 label.TextColor = secondary;
             foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, UndoButton, RedoButton, MoveHereButton, ChangeButton, AddKeyButton,
                 ClearButton, RestoreButton, ShowInActionsButton })
@@ -1960,9 +1975,8 @@ namespace GnollHackX.Pages.MainScreen
 
         /* ---------- Inspector ---------- */
 
-        /* The inspector card: a title line, an "action - description" line and a caption line with the default, the
-           source and the key's state, beside one row of buttons. The buttons keep their places; those that do not apply
-           are disabled. */
+        /* The inspector card: a key cap and one line with the action, the context and the details, beside one row of
+           buttons. The buttons keep their places; those that do not apply are disabled. */
         private void RefreshDetails()
         {
             RefreshLayerMarks();
@@ -1972,7 +1986,7 @@ namespace GnollHackX.Pages.MainScreen
                 InspectorCard.IsVisible = _selectedItem != null;
             if (_editor == null)
             {
-                SetInspectorText(null, null, "", null);
+                SetInspectorLine(null, null, false, new List<InspectorPart>());
                 SetInspectorButtons(false, false, false, false);
                 return;
             }
@@ -1982,7 +1996,12 @@ namespace GnollHackX.Pages.MainScreen
             {
                 string keys = item.KeysText.Length > 0 ? (item.Chips.Count == 1 ? "Key: " : "Keys: ") + item.KeysText : "No key";
                 string def = item.DefaultKeysText.Length > 0 ? "Default: " + item.DefaultKeysText : "Default: none";
-                SetInspectorText(item.Title, GHKeyBindingCommandText.CategoryDisplayName(item.Category), JoinParts(keys, item.Description), def);
+                List<InspectorPart> itemParts = new List<InspectorPart>();
+                AddInspectorPart(itemParts, GHKeyBindingCommandText.CategoryDisplayName(item.Category), true);
+                AddInspectorPart(itemParts, keys, false);
+                AddInspectorPart(itemParts, item.Description, false);
+                AddInspectorPart(itemParts, def, false);
+                SetInspectorLine(null, item.Title, false, itemParts);
                 SetInspectorButtons(false, editable, false, false);
                 return;
             }
@@ -1990,7 +2009,9 @@ namespace GnollHackX.Pages.MainScreen
             GHKeyCapState state;
             if (_selectedKey == GHPhysicalKey.None || !_states.TryGetValue(_selectedKey, out state))
             {
-                SetInspectorText(null, null, "Select a key on the keyboard or an action in the list.", null);
+                List<InspectorPart> hint = new List<InspectorPart>();
+                AddInspectorPart(hint, "Select a key on the keyboard or an action in the list.", true);
+                SetInspectorLine(null, null, false, hint);
                 SetInspectorButtons(false, false, false, false);
                 return;
             }
@@ -2002,44 +2023,63 @@ namespace GnollHackX.Pages.MainScreen
 
             if (state.Has(GHKeyCapFlags.Modifier))
             {
-                SetInspectorText(keyText, LayerCaption(), "A modifier key - click it to show its layer, or hold it.", null);
+                List<InspectorPart> modifierParts = new List<InspectorPart>();
+                AddInspectorPart(modifierParts, "Click it to show its layer, or hold it.", false);
+                SetInspectorLine(keyText, "Modifier key", false, modifierParts);
                 SetInspectorButtons(false, false, false, false);
                 return;
             }
             if (state.Has(GHKeyCapFlags.Reserved) || state.Has(GHKeyCapFlags.Unavailable))
             {
-                SetInspectorText(keyText, LayerCaption(), state.Has(GHKeyCapFlags.Reserved) ? "Reserved" : "Not available", state.LockReason);
+                /* A key with no identity shows only its base legend, so the layer is named */
+                List<InspectorPart> lockedParts = new List<InspectorPart>();
+                if (state.Identity.IsEmpty && _shownLayer != GHKeyboardLayer.None)
+                    AddInspectorPart(lockedParts, GHKeyboardViewStates.LayerDisplayName(_shownLayer, _isMac) + " layer",
+                        true);
+                AddInspectorPart(lockedParts, ContextDisplayName(_context), true);
+                AddInspectorPart(lockedParts, state.LockReason, false);
+                string lockedTitle = state.Has(GHKeyCapFlags.Reserved) ? "Reserved" : "Not available";
+                SetInspectorLine(keyText, lockedTitle, false, lockedParts);
                 SetInspectorButtons(false, false, false, false);
                 return;
             }
 
-            string action = d != null && d.HasAction ? GHKeyBindingCommandText.ActionDisplayName(d.Action, _isMac) : "(nothing)";
+            bool hasAction = d != null && d.HasAction;
+            /* The notes name a key without an action "(nothing)"; the title says "No action" */
+            string action = hasAction ? GHKeyBindingCommandText.ActionDisplayName(d.Action, _isMac) : "(nothing)";
+            string title = hasAction ? action : "No action";
             string description = d != null ? ActionDescription(d.Action) : null;
 
-            List<string> lines = new List<string>();
+            List<InspectorPart> parts = new List<InspectorPart>();
+            AddInspectorPart(parts, ContextDisplayName(_context), true);
+            if (state.LockReason != null)
+                AddInspectorPart(parts, state.LockReason + ".", false);
+            AddInspectorPart(parts, description, false);
             if (d != null)
             {
                 string def = d.DefaultAction.Kind != GHKeyTargetKind.None && d.DefaultAction.Kind != GHKeyTargetKind.Nothing
-                    ? GHKeyBindingCommandText.ActionDisplayName(d.DefaultAction, _isMac) : "(none)";
-                lines.Add("Default: " + def);
-                lines.Add("Source: " + SourceText(d));
+                    ? GHKeyBindingCommandText.ActionDisplayName(d.DefaultAction, _isMac) : "none";
+                AddInspectorPart(parts, "Default: " + def, false);
+                if (d.Source == GHKeyBindingSource.OptionsFile || d.Source == GHKeyBindingSource.ThisScreen
+                    || (d.Source == GHKeyBindingSource.Positional && !state.Has(GHKeyCapFlags.Positional)))
+                    AddInspectorPart(parts, "Source: " + SourceText(d), true);
             }
-            if (state.LockReason != null)
-                lines.Add(state.LockReason + ".");
             if (state.Has(GHKeyCapFlags.DefaultBehavior))
-                lines.Add(action + " is this key's default behavior.");
+                AddInspectorPart(parts, action + " is this key's default behavior.", false);
             if (state.Has(GHKeyCapFlags.Positional) && d != null)
-                lines.Add("Acts as the US letter " + char.ToUpperInvariant((char)d.PositionalLetter) + " on this key.");
+                AddInspectorPart(parts, "Acts as the US letter " + char.ToUpperInvariant((char)d.PositionalLetter)
+                    + " on this key.", false);
             if (d != null && (d.Flags & GHKeyBindingFlags.HiddenByFrontendEntry) != 0 && d.HiddenEngineAction.Kind != GHKeyTargetKind.None)
-                lines.Add(keyText + ": " + action + " here; " + GHKeyBindingCommandText.ActionDisplayName(d.HiddenEngineAction, _isMac)
-                    + " in prompts and from its button.");
+                AddInspectorPart(parts, keyText + ": " + action + " here; "
+                    + GHKeyBindingCommandText.ActionDisplayName(d.HiddenEngineAction, _isMac)
+                    + " in prompts and from its button.", false);
             if (state.Has(GHKeyCapFlags.Overridden))
-                lines.Add("This context's own binding overrides the key's movement.");
+                AddInspectorPart(parts, "This context's own binding overrides the key's movement.", false);
             if (state.Has(GHKeyCapFlags.Internal))
-                lines.Add("An internal key of the game.");
+                AddInspectorPart(parts, "An internal key of the game.", false);
             if (state.Has(GHKeyCapFlags.Pending))
-                lines.Add("Takes effect when you next start or load a game.");
-            SetInspectorText(keyText, LayerCaption(), JoinParts(action, description), string.Join("   ", lines.ToArray()));
+                AddInspectorPart(parts, "Takes effect when you next start or load a game.", false);
+            SetInspectorLine(keyText, title, !hasAction, parts);
 
             bool locked = state.Has(GHKeyCapFlags.SchemeKey) || state.Has(GHKeyCapFlags.CountDigit);
             bool isSpecial = d != null && d.Action.Kind == GHKeyTargetKind.Name && _catalog != null && _catalog.IsSpecialKey(d.Action.Name)
@@ -2048,41 +2088,81 @@ namespace GnollHackX.Pages.MainScreen
                 editable && state.Has(GHKeyCapFlags.Changed));
         }
 
-        /* "first - second", or the one that is not empty */
-        private static string JoinParts(string first, string second)
+        /* A part of the inspector line after the title; a muted part is drawn in the caption color */
+        private struct InspectorPart
         {
-            if (string.IsNullOrEmpty(second))
-                return first ?? "";
-            if (string.IsNullOrEmpty(first))
-                return second;
-            return first + " - " + second;
+            public string Text;
+            public bool Muted;
         }
 
-        /* With no title only the body line shows, centered in the card. The full texts are also given to screen
-           readers, since the lines are ellipsized. */
-        private void SetInspectorText(string title, string context, string body, string caption)
+        /* Adds a part unless its text is empty */
+        private static void AddInspectorPart(List<InspectorPart> parts, string text, bool muted)
         {
-            bool hasTitle = !string.IsNullOrEmpty(title);
-            InspectorTitleLabel.Text = title ?? "";
-            InspectorContextLabel.Text = context ?? "";
-            InspectorTitleLayout.IsVisible = hasTitle;
-            InspectorActionLabel.Text = body ?? "";
-            InspectorCaptionLabel.Text = caption ?? "";
-            InspectorCaptionLabel.IsVisible = hasTitle;
+            if (string.IsNullOrEmpty(text))
+                return;
+            InspectorPart part = new InspectorPart();
+            part.Text = text;
+            part.Muted = muted;
+            parts.Add(part);
+        }
+
+        /* The key cap, when keyText is not empty, and one line: the title in bold and the parts between bullets, ending
+           in an ellipsis when it does not fit. The full text is also given to screen readers and, on desktop, to the
+           line's tooltip. */
+        private void SetInspectorLine(string keyText, string title, bool titleMuted, List<InspectorPart> parts)
+        {
+            bool hasKey = !string.IsNullOrEmpty(keyText);
+            _inspectorKeyLabel.Text = hasKey ? keyText : "";
+            InspectorKeyHost.IsVisible = hasKey;
+
+            bool dark = GHApp.DarkMode;
+            Color body = GHSegmentedControl.BodyTextColor(dark);
+            Color caption = KeyBindingsStyle.SecondaryTextColor(dark);
+            FormattedString line = new FormattedString();
+            List<string> plain = new List<string>();
+            if (hasKey)
+                plain.Add(keyText);
+            if (!string.IsNullOrEmpty(title))
+            {
+                Span titleSpan = new Span();
+                titleSpan.Text = title;
+                titleSpan.FontFamily = "LatoBold";
+                titleSpan.FontSize = InspectorTitleFontSize;
+                titleSpan.TextColor = titleMuted ? caption : body;
+                line.Spans.Add(titleSpan);
+                plain.Add(title);
+            }
+            foreach (InspectorPart part in parts)
+            {
+                if (string.IsNullOrEmpty(part.Text))
+                    continue;
+                if (line.Spans.Count > 0)
+                {
+                    Span separator = new Span();
+                    separator.Text = InspectorSeparator;
+                    separator.FontFamily = "LatoRegular";
+                    separator.FontSize = InspectorFontSize;
+                    separator.TextColor = caption;
+                    line.Spans.Add(separator);
+                }
+                Span partSpan = new Span();
+                partSpan.Text = part.Text;
+                partSpan.FontFamily = "LatoRegular";
+                partSpan.FontSize = InspectorFontSize;
+                partSpan.TextColor = part.Muted ? caption : body;
+                line.Spans.Add(partSpan);
+                plain.Add(part.Text);
+            }
+            InspectorLineLabel.FormattedText = line;
+
+            string text = string.Join(", ", plain.ToArray());
 #if GNH_MAUI
-            SemanticProperties.SetDescription(InspectorActionLabel, body ?? "");
-            SemanticProperties.SetDescription(InspectorCaptionLabel, caption ?? "");
+            SemanticProperties.SetDescription(InspectorLineLabel, text);
+            if (GHApp.IsDesktop)
+                ToolTipProperties.SetText(InspectorLineLabel, text.Length > 0 ? text : null);
 #else
-            AutomationProperties.SetName(InspectorActionLabel, body ?? "");
-            AutomationProperties.SetName(InspectorCaptionLabel, caption ?? "");
+            AutomationProperties.SetName(InspectorLineLabel, text);
 #endif
-        }
-
-        /* "Shift layer, While playing" with a middle dot */
-        private string LayerCaption()
-        {
-            string layer = _shownLayer == GHKeyboardLayer.None ? "No modifier" : GHKeyboardViewStates.LayerDisplayName(_shownLayer, _isMac) + " layer";
-            return layer + " \u00B7 " + ContextDisplayName(_context);
         }
 
         private void SetInspectorButtons(bool change, bool addKey, bool clear, bool restore)
@@ -2093,9 +2173,10 @@ namespace GnollHackX.Pages.MainScreen
             RestoreButton.IsEnabled = restore;
         }
 
-        private static bool InspectorOneRow(double width)
+        /* The buttons show glyphs in the two-column form, which needs more width */
+        private bool InspectorOneRow(double width)
         {
-            return width >= InspectorOneRowMinWidth;
+            return width >= InspectorOneRowMinWidth + (_narrow ? 0 : InspectorGlyphsWidth);
         }
 
         private static double InspectorButtonHeight()
@@ -2103,26 +2184,23 @@ namespace GnollHackX.Pages.MainScreen
             return GHApp.IsDesktop ? GHFlatButton.DesktopHeight : GHFlatButton.TouchHeight;
         }
 
-        /* The text and the buttons share one row when the card is wide enough, else the buttons go under the text; with
-           twoLines the action line may wrap onto a second line, which the text row has room for. The card's height
-           follows only from those, whatever is selected. */
-        private void ArrangeInspector(double width, bool twoLines)
+        /* The line and the buttons share one row, as high as a button, when the card is wide enough; else the buttons
+           go under the line, which gets a row of its own. The card's height follows only from those, whatever is
+           selected. */
+        private void ArrangeInspector(double width)
         {
             bool oneRow = InspectorOneRow(width);
             double buttonHeight = InspectorButtonHeight();
-            if (twoLines != _inspectorTwoLines)
-            {
-                _inspectorTwoLines = twoLines;
-                InspectorGrid.RowDefinitions[0].Height = new GridLength(InspectorTextRowHeight(twoLines));
-                InspectorActionLabel.MaxLines = twoLines ? 2 : 1;
-            }
+            double lineRowHeight = oneRow ? buttonHeight : InspectorLineHeight;
+            if (Math.Abs(InspectorGrid.RowDefinitions[0].Height.Value - lineRowHeight) > 0.5)
+                InspectorGrid.RowDefinitions[0].Height = new GridLength(lineRowHeight);
             if (oneRow)
             {
                 if (Grid.GetRow(InspectorButtonsLayout) != 0 || Grid.GetColumn(InspectorButtonsLayout) != 1)
                 {
                     Grid.SetRow(InspectorButtonsLayout, 0);
                     Grid.SetColumn(InspectorButtonsLayout, 1);
-                    Grid.SetColumnSpan(InspectorTextLayout, 1);
+                    Grid.SetColumnSpan(InspectorLineGrid, 1);
                     InspectorButtonsLayout.HorizontalOptions = LayoutOptions.End;
                     InspectorGrid.RowSpacing = 0;
                     InspectorGrid.RowDefinitions[1].Height = new GridLength(0);
@@ -2134,26 +2212,22 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     Grid.SetRow(InspectorButtonsLayout, 1);
                     Grid.SetColumn(InspectorButtonsLayout, 0);
-                    Grid.SetColumnSpan(InspectorTextLayout, 2);
+                    Grid.SetColumnSpan(InspectorLineGrid, 2);
                     InspectorButtonsLayout.HorizontalOptions = LayoutOptions.Start;
                     InspectorGrid.RowSpacing = 8;
                     InspectorGrid.RowDefinitions[1].Height = new GridLength(buttonHeight);
                 }
             }
-            double height = InspectorCardHeight(oneRow, buttonHeight, twoLines);
+            double height = InspectorCardHeight(oneRow, buttonHeight);
             if (Math.Abs(InspectorCard.HeightRequest - height) > 0.5)
                 InspectorCard.HeightRequest = height;
         }
 
-        private static double InspectorTextRowHeight(bool twoLines)
+        /* The button row with the line beside it, or the line's row, the gap and the button row under it; the padding
+           and the 1 DIP outline */
+        private static double InspectorCardHeight(bool oneRow, double buttonHeight)
         {
-            return InspectorTextHeight + (twoLines ? InspectorExtraLineHeight : 0);
-        }
-
-        /* The text row, the button row under it when there is one, the padding and the 1 DIP outline */
-        private static double InspectorCardHeight(bool oneRow, double buttonHeight, bool twoLines)
-        {
-            return InspectorTextRowHeight(twoLines) + (oneRow ? 0 : 8 + buttonHeight) + 2 * InspectorPadding + 2;
+            return (oneRow ? buttonHeight : InspectorLineHeight + 8 + buttonHeight) + 2 * InspectorPadding + 2;
         }
 
         private static string SourceText(GHKeyBindingDisplay d)
@@ -3471,7 +3545,8 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* Lays out for the settled sizes: the page's size, the frame margins and the keyboard column, each only when
-           what it depends on changed. A page below MinLayoutSide in either direction is skipped. */
+           what it depends on changed, and the title's place in every pass. A page below MinLayoutSide in either
+           direction is skipped. */
         private void RunLayoutPass()
         {
             _layoutPassQueued = false;
@@ -3482,16 +3557,14 @@ namespace GnollHackX.Pages.MainScreen
                 if (width < MinLayoutSide || height < MinLayoutSide || double.IsNaN(width) || double.IsNaN(height))
                     return;
                 bool pageChanged = width != _pageWidth || height != _pageHeight;
-                double header = HeaderLabel.Height;
-                if (pageChanged || header != _passHeaderHeight)
+                if (pageChanged)
                 {
                     _pageWidth = width;
                     _pageHeight = height;
-                    _passHeaderHeight = header;
                     ApplyFrameMargins();
-                }
-                if (pageChanged)
                     ApplyPageSize(width, height);
+                }
+                UpdateTitlePlacement();
 
                 double contentWidth = ContentGrid.Width;
                 double contentHeight = ContentGrid.Height;
@@ -3577,57 +3650,19 @@ namespace GnollHackX.Pages.MainScreen
             return Math.Max(0.1, Math.Min(10.0, Math.Sqrt(Math.Max(0.0, sx * sy))));
         }
 
-        /* How far from the top or bottom edge content at x DIPs from the side edge clears the corner ornament */
-        private static double CornerClearDistance(double x, double scale)
-        {
-            double r = CornerCurveRadius + CornerClearance / scale;
-            double dx = x / scale - CornerCurveCenterX;
-            if (dx >= r)
-                return 0;
-            return (CornerCurveCenterY + Math.Sqrt(r * r - dx * dx)) * scale;
-        }
-
-        /* How far from the side edge content at y DIPs from the top or bottom edge clears the corner ornament */
-        private static double CornerInset(double y, double scale)
-        {
-            double r = CornerCurveRadius + CornerClearance / scale;
-            double dy = y / scale - CornerCurveCenterY;
-            if (dy >= r)
-                return 0;
-            return (CornerCurveCenterX + Math.Sqrt(r * r - dy * dy)) * scale;
-        }
-
-        /* One content margin inside the frame's inner edge; the top area starts below the upper corner ornaments, the
-           content ends above the lower ones, and the footer buttons stay clear of them */
+        /* The frame band's inner line plus a content margin on every side */
         private void ApplyFrameMargins()
         {
             double width = _pageWidth;
             double height = _pageHeight;
             if (width <= 0 || height <= 0)
                 return;
-            double scale = FrameScale(width, height);
-            double band = FrameBandInnerEdge * scale;
+            double band = FrameBandInnerEdge * FrameScale(width, height);
             double side = band + ContentMargin;
             _contentSide = side;
-            double top = band + 8;
-            double bottom = band + 12;
-            Thickness padding = new Thickness(side, top, side, bottom);
+            Thickness padding = new Thickness(side, band + 8, side, band + 12);
             if (!MainGrid.Padding.Equals(padding))
                 MainGrid.Padding = padding;
-
-            double clear = CornerClearDistance(side, scale);
-            double titleHeight = HeaderLabel.Height > 0 ? HeaderLabel.Height : 32;
-            double topAreaStart = top + titleHeight + MainGrid.RowSpacing;
-            Thickness headerMargin = new Thickness(0, 0, 0, Math.Max(0, Math.Ceiling(clear - topAreaStart)));
-            if (!HeaderLabel.Margin.Equals(headerMargin))
-                HeaderLabel.Margin = headerMargin;
-
-            /* The footer buttons' lower outer corners are nearest the lower corner ornaments */
-            double contentEnd = bottom + FooterButtonHeight + MainGrid.RowSpacing;
-            double inset = Math.Max(0, Math.Ceiling(CornerInset(bottom, scale) - side));
-            Thickness footerMargin = new Thickness(inset, Math.Max(0, Math.Ceiling(clear - contentEnd)), inset, 0);
-            if (!FooterGrid.Margin.Equals(footerMargin))
-                FooterGrid.Margin = footerMargin;
         }
 
         /* The keyboard column's layout pass. The keyboard takes the column's full width and the height that width
@@ -3656,11 +3691,7 @@ namespace GnollHackX.Pages.MainScreen
                     legend = LegendLayout.IsVisible ? DesiredHeight(LegendLayout, width) : 0;
                     gaps = (LeftColumn.RowDefinitions.Count - 1) * LeftColumn.RowSpacing;
                 }
-                /* The inspector's action line gets a second line when the keyboard at its full height and the one-line
-                   card leave at least that much of the column empty */
-                bool twoLines = measured && ContentGrid.Height - selectors - legend - gaps - height
-                    - InspectorCardHeight(InspectorOneRow(width), InspectorButtonHeight(), false) >= InspectorExtraLineHeight;
-                ArrangeInspector(width, twoLines);
+                ArrangeInspector(width);
                 if (_geometry == null)
                     return;
                 if (measured)
@@ -3694,6 +3725,80 @@ namespace GnollHackX.Pages.MainScreen
 #endif
         }
 
+        /* The width a view asks for with no limits, with its own margin */
+        private static double DesiredWidth(View view)
+        {
+#if GNH_MAUI
+            Size size = view.Measure(double.PositiveInfinity, double.PositiveInfinity);
+            return size.Width;
+#else
+            SizeRequest request = view.Measure(double.PositiveInfinity, double.PositiveInfinity,
+                MeasureFlags.IncludeMargins);
+            return request.Request.Width;
+#endif
+        }
+
+        /* The title shares the pickers' row in the two-column form when the row has room for the title, every visible
+           picker on one line and the command buttons. A width that cannot be measured yet counts as no room. */
+        private bool TitleFitsInCommandRow()
+        {
+            if (_narrow || _pageWidth <= 0 || _contentSide <= 0)
+                return false;
+            double title = DesiredWidth(HeaderLabel) - HeaderLabel.Margin.HorizontalThickness;
+            double buttons = DesiredWidth(CommandButtonsLayout) - CommandButtonsLayout.Margin.HorizontalThickness;
+            if (title <= 0 || buttons <= 0)
+                return false;
+            double pickers = 0;
+            foreach (View group in new View[] { LayoutPickerGroup, SizePickerGroup, MovementPickerGroup })
+            {
+                if (!group.IsVisible)
+                    continue;
+                double width = DesiredWidth(group);
+                if (width <= 0)
+                    return false;
+                pickers += width;
+            }
+            if (pickers <= 0)
+                return false;
+            double available = _pageWidth - 2 * _contentSide;
+            double spacing = CommandBarGrid.ColumnSpacing;
+            double needed = title + TitleInRowGap + spacing + pickers + spacing + buttons + TitleFitAllowance;
+            return needed <= available;
+        }
+
+        private void UpdateTitlePlacement()
+        {
+            bool inRow = TitleFitsInCommandRow();
+            if (inRow == _titleInRow)
+                return;
+            _titleInRow = inRow;
+            ArrangeCommandBar();
+        }
+
+        /* The command bar's three forms. Two-column: the title at the left of the pickers' row, level with the picker
+           boxes, or centered in a row of its own above it, with the command buttons at the row's right end. One-view:
+           the title, the pickers and the command buttons each in a row. */
+        private void ArrangeCommandBar()
+        {
+            bool inRow = _titleInRow && !_narrow;
+            Grid.SetRow(HeaderLabel, inRow ? 1 : 0);
+            Grid.SetColumnSpan(HeaderLabel, inRow ? 1 : 3);
+            HeaderLabel.HorizontalOptions = inRow ? LayoutOptions.Start : LayoutOptions.Center;
+            HeaderLabel.VerticalOptions = inRow ? LayoutOptions.End : LayoutOptions.Start;
+            HeaderLabel.HeightRequest = inRow ? CommandButtonHeight : -1;
+            HeaderLabel.Margin = inRow ? new Thickness(0, 0, TitleInRowGap, 0)
+                : new Thickness(0, 0, 0, TitleRowBottomMargin);
+
+            Grid.SetColumn(PickersLayout, inRow ? 1 : 0);
+            Grid.SetColumnSpan(PickersLayout, _narrow ? 3 : (inRow ? 1 : 2));
+
+            Grid.SetRow(CommandButtonsLayout, _narrow ? 2 : 1);
+            Grid.SetColumn(CommandButtonsLayout, _narrow ? 0 : 2);
+            Grid.SetColumnSpan(CommandButtonsLayout, _narrow ? 3 : 1);
+            CommandButtonsLayout.HorizontalOptions = _narrow ? LayoutOptions.Start : LayoutOptions.End;
+            CommandButtonsLayout.Margin = _narrow ? new Thickness(0, CommandBarRowGap, 0, 0) : new Thickness(0);
+        }
+
         /* The selectors head the keyboard column in both forms, so the actions panel starts level with them. Below
            NarrowWidth one view shows at a time: the keyboard with the selectors and the inspector, scrolling, or the
            action list with the inspector of a selected action under it. */
@@ -3708,15 +3813,12 @@ namespace GnollHackX.Pages.MainScreen
                 caption.IsVisible = !_narrow;
             /* The one-view form always shows the compact keyboard */
             SizePickerGroup.IsVisible = !_narrow;
+            _titleInRow = TitleFitsInCommandRow();
+            ArrangeCommandBar();
             MoveLeftColumn(_narrow);
             MoveInspector(!_narrow || !_showActions);
             if (!_narrow)
             {
-                Grid.SetRow(CommandButtonsLayout, 0);
-                Grid.SetColumn(CommandButtonsLayout, 1);
-                Grid.SetColumnSpan(PickersLayout, 1);
-                CommandButtonsLayout.HorizontalOptions = LayoutOptions.End;
-
                 ContentGrid.ColumnDefinitions[1].Width = new GridLength(ActionPanelWidth);
                 ContentGrid.ColumnSpacing = 16;
                 Grid.SetRow(ActionPanel, 0);
@@ -3729,11 +3831,6 @@ namespace GnollHackX.Pages.MainScreen
             }
             else
             {
-                Grid.SetRow(CommandButtonsLayout, 1);
-                Grid.SetColumn(CommandButtonsLayout, 0);
-                Grid.SetColumnSpan(PickersLayout, 2);
-                CommandButtonsLayout.HorizontalOptions = LayoutOptions.Start;
-
                 ContentGrid.ColumnDefinitions[1].Width = new GridLength(0);
                 ContentGrid.ColumnSpacing = 0;
                 Grid.SetRow(ActionPanel, 0);
@@ -3743,6 +3840,11 @@ namespace GnollHackX.Pages.MainScreen
                 LeftScroll.IsVisible = !_showActions;
                 InspectorCard.IsVisible = !_showActions || _selectedItem != null;
             }
+            /* The inspector's buttons show glyphs in the two-column form only */
+            ChangeButton.Glyph = _narrow ? null : ChangeGlyph;
+            AddKeyButton.Glyph = _narrow ? null : AddGlyph;
+            ClearButton.Glyph = _narrow ? null : ClearGlyph;
+            RestoreButton.Glyph = _narrow ? null : RestoreGlyph;
             RefreshDetails();
             RequestLeftColumnLayout();
         }
@@ -5324,6 +5426,26 @@ namespace GnollHackX.Pages.MainScreen
             chip.VerticalOptions = LayoutOptions.Center;
             label.TextColor = muted ? SecondaryTextColor(dark) : GHSegmentedControl.BodyTextColor(dark);
             return chip;
+        }
+
+        /* The inspector's key cap: Lato Bold 14, centered in a box of radius 5 with the key chip's colors, at least
+           28 DIP wide and 28 DIP high */
+        public static View CreateKeyCap(Label label, bool dark)
+        {
+            label.FontFamily = "LatoBold";
+            label.FontSize = 14;
+            label.LineBreakMode = LineBreakMode.NoWrap;
+            label.HorizontalTextAlignment = TextAlignment.Center;
+            label.VerticalTextAlignment = TextAlignment.Center;
+            label.HorizontalOptions = LayoutOptions.Center;
+            label.VerticalOptions = LayoutOptions.Center;
+            label.TextColor = GHSegmentedControl.BodyTextColor(dark);
+            View cap = CreateBox(label, ChipStroke(false, dark), ChipFill(false, dark), 5, new Thickness(8, 0, 8, 0));
+            cap.MinimumWidthRequest = 28;
+            cap.HeightRequest = 28;
+            cap.HorizontalOptions = LayoutOptions.Start;
+            cap.VerticalOptions = LayoutOptions.Center;
+            return cap;
         }
 
         public static void SetChipStyle(View chip, Label label, bool muted, bool dark)

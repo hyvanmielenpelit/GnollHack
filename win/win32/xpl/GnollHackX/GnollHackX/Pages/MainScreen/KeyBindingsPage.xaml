@@ -9,12 +9,11 @@
              Disappearing="ContentPage_Disappearing">
     <gnh:CustomModalPage.Content>
         <Grid x:Name="RootGrid">
-            <gnh:BackgroundView x:Name="bkgView" BackgroundStyle="Automatic" BackgroundBitmap="AutoMenuBackground" BorderStyle="Simple" HorizontalOptions="Fill" VerticalOptions="Fill"/>
-            <!-- Title, top area, content and footer; the margins inside the frame are set in code. Shown once the
-                 background has painted. -->
+            <gnh:BackgroundView x:Name="bkgView" BackgroundStyle="Automatic" BackgroundBitmap="AutoMenuBackground" BorderStyle="Small" HorizontalOptions="Fill" VerticalOptions="Fill"/>
+            <!-- Top area, content and footer; the padding inside the frame is set in code. Shown once the background has
+                 painted. -->
             <Grid x:Name="MainGrid" RowSpacing="12" Opacity="0" HorizontalOptions="Fill" VerticalOptions="Fill">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
@@ -23,21 +22,23 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Label Grid.Row="0" x:Name="HeaderLabel" Text="Key Bindings" FontFamily="Diablo" FontSize="24" FontAttributes="Bold" TextColor="Black"
-                       HorizontalOptions="Center" VerticalOptions="Start" HorizontalTextAlignment="Center" />
-
                 <!-- Top area: command bar, movement note and information bars -->
-                <StackLayout Grid.Row="1" x:Name="TopStack" Spacing="12" HorizontalOptions="Fill">
-                    <Grid x:Name="CommandBarGrid" ColumnSpacing="16" RowSpacing="8" HorizontalOptions="Fill">
+                <StackLayout Grid.Row="0" x:Name="TopStack" Spacing="12" HorizontalOptions="Fill">
+                    <Grid x:Name="CommandBarGrid" ColumnSpacing="16" RowSpacing="0" HorizontalOptions="Fill">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <FlexLayout Grid.Row="0" Grid.Column="0" x:Name="PickersLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="End" AlignContent="Start" HorizontalOptions="Fill">
+                        <!-- The title: a row of its own here; at the left of the pickers' row when that row has room, placed in code -->
+                        <Label Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" x:Name="HeaderLabel" Text="Key Bindings" FontFamily="Diablo" FontSize="24" FontAttributes="Bold" TextColor="Black"
+                               Margin="0,0,0,12" LineBreakMode="NoWrap" HorizontalOptions="Center" VerticalOptions="Start" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        <FlexLayout Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" x:Name="PickersLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="End" AlignContent="Start" HorizontalOptions="Fill">
                             <StackLayout x:Name="LayoutPickerGroup" Spacing="4" Margin="0,0,12,0">
                                 <Label x:Name="LayoutLabel" Text="Keyboard" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
                                 <ContentView x:Name="LayoutPickerBox" HorizontalOptions="Start">
@@ -60,7 +61,7 @@
                                 </ContentView>
                             </StackLayout>
                         </FlexLayout>
-                        <StackLayout Grid.Row="0" Grid.Column="1" x:Name="CommandButtonsLayout" Orientation="Horizontal" Spacing="8" HorizontalOptions="End" VerticalOptions="End">
+                        <StackLayout Grid.Row="1" Grid.Column="2" x:Name="CommandButtonsLayout" Orientation="Horizontal" Spacing="8" HorizontalOptions="End" VerticalOptions="End">
                             <controls:GHSegmentedControl x:Name="ViewSegments" IsVisible="False" VerticalOptions="Center" SelectedIndexChanged="ViewSegments_SelectedIndexChanged" />
                             <controls:GHFlatButton x:Name="TemplatesButton" Text="Templates" VerticalOptions="Center" Clicked="TemplatesButton_Clicked" />
                             <controls:GHFlatButton x:Name="UndoButton" Text="Undo" VerticalOptions="Center" Clicked="UndoButton_Clicked" />
@@ -108,7 +109,7 @@
 
                 <!-- Content: the selectors, the keyboard, its legend and the inspector on the left, the actions panel on the right -->
                 <!-- Row 1 holds the inspector only under the action list of the one-view form -->
-                <Grid Grid.Row="2" x:Name="ContentGrid" ColumnSpacing="16" RowSpacing="0" HorizontalOptions="Fill" VerticalOptions="Fill">
+                <Grid Grid.Row="1" x:Name="ContentGrid" ColumnSpacing="16" RowSpacing="0" HorizontalOptions="Fill" VerticalOptions="Fill">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
@@ -148,27 +149,28 @@
                         <FlexLayout Grid.Row="2" x:Name="LegendLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Center" AlignContent="Start"
                                     HorizontalOptions="Fill" VerticalOptions="Start" />
 
-                        <!-- Inspector card: framed in code; a fixed-height row of text with the buttons beside it, or under it when the
-                             column is narrow; the buttons keep their places and are disabled when they do not apply -->
+                        <!-- Inspector card: framed in code; a key cap and one line of text with the buttons beside it, or under it
+                             when the column is narrow; the buttons keep their places and are disabled when they do not apply -->
                         <ContentView Grid.Row="3" x:Name="InspectorCard" HorizontalOptions="Fill" VerticalOptions="Start">
                             <Grid x:Name="InspectorGrid" ColumnSpacing="16" RowSpacing="0">
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="64" />
+                                    <RowDefinition Height="36" />
                                     <RowDefinition Height="0" />
                                 </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackLayout Grid.Row="0" Grid.Column="0" x:Name="InspectorTextLayout" Spacing="2" VerticalOptions="Center">
-                                    <StackLayout x:Name="InspectorTitleLayout" Orientation="Horizontal" Spacing="12">
-                                        <Label x:Name="InspectorTitleLabel" Text="" FontFamily="Immortal" FontSize="17" TextColor="Black" LineBreakMode="TailTruncation" VerticalOptions="Center" />
-                                        <Label x:Name="InspectorContextLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" VerticalOptions="Center" />
-                                    </StackLayout>
-                                    <Label x:Name="InspectorActionLabel" Text="Select a key on the keyboard or an action in the list." FontFamily="LatoRegular" FontSize="14" TextColor="Black"
-                                           LineBreakMode="TailTruncation" MaxLines="1" />
-                                    <Label x:Name="InspectorCaptionLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" MaxLines="1" />
-                                </StackLayout>
+                                <Grid Grid.Row="0" Grid.Column="0" x:Name="InspectorLineGrid" ColumnSpacing="0" VerticalOptions="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <!-- The key cap is built in code. A hidden view's margin takes no room. -->
+                                    <ContentView Grid.Column="0" x:Name="InspectorKeyHost" IsVisible="False" Margin="0,0,12,0" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" x:Name="InspectorLineLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="Black"
+                                           LineBreakMode="TailTruncation" MaxLines="1" VerticalOptions="Center" />
+                                </Grid>
                                 <StackLayout Grid.Row="0" Grid.Column="1" x:Name="InspectorButtonsLayout" Orientation="Horizontal" Spacing="8" VerticalOptions="Center" HorizontalOptions="End">
                                     <controls:GHFlatButton x:Name="ChangeButton" Text="Change" Clicked="ChangeButton_Clicked" />
                                     <controls:GHFlatButton x:Name="AddKeyButton" Text="Add" Clicked="AddKeyButton_Clicked" />
@@ -225,7 +227,7 @@
                 </Grid>
 
                 <!-- Footer: the destructive action on the left, the primary action on the right -->
-                <Grid Grid.Row="3" x:Name="FooterGrid" ColumnSpacing="16" HorizontalOptions="Fill">
+                <Grid Grid.Row="2" x:Name="FooterGrid" ColumnSpacing="16" HorizontalOptions="Fill">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />

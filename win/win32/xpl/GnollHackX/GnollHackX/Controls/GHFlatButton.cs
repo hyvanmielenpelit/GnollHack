@@ -14,7 +14,8 @@ namespace GnollHackX.Controls
     /* A flat outlined button in the look of GHSegmentedControl: Lato 14 in a rounded 1 DIP outline, its width from the
        text. On desktop a hovered button is shaded; a pressed one is shaded more. The accent style is filled with the
        accent color. A disabled button has no fill, its text and outline at half strength, and raises no Clicked. Built in code from a Border (MAUI)
-       or Frame (Xamarin), a Label and gestures. UI thread only. */
+       or Frame (Xamarin), a Label and gestures. An optional glyph of DejaVu Sans Mono goes left of the text, in its
+       color. UI thread only. */
     public sealed class GHFlatButton : ContentView
     {
         public const double DesktopHeight = 36;
@@ -23,8 +24,11 @@ namespace GnollHackX.Controls
         public const double TextPadding = 16;
         public const double ButtonFontSize = 14;
         public const double DisabledTextAlpha = 0.5;
+        public const double GlyphFontSize = 16;
+        public const double GlyphSpacing = 6;
 
         private readonly Label _label = new Label();
+        private readonly Label _glyph = new Label();
 #if GNH_MAUI
         private readonly Border _box = new Border();
 #else
@@ -49,6 +53,14 @@ namespace GnollHackX.Controls
             _label.LineBreakMode = LineBreakMode.NoWrap;
             _label.Margin = new Thickness(TextPadding, 0, TextPadding, 0);
             _label.InputTransparent = true;
+            _glyph.FontFamily = "DejaVuSansMono";
+            _glyph.FontSize = GlyphFontSize;
+            _glyph.LineBreakMode = LineBreakMode.NoWrap;
+            _glyph.VerticalTextAlignment = TextAlignment.Center;
+            _glyph.VerticalOptions = LayoutOptions.Center;
+            _glyph.InputTransparent = true;
+            _glyph.Margin = new Thickness(0, 0, GlyphSpacing, 0);
+            _glyph.IsVisible = false;
 #if GNH_MAUI
             _box.StrokeThickness = 1;
             _box.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(OutlineCornerRadius) };
@@ -93,6 +105,34 @@ namespace GnollHackX.Controls
         {
             get { return _label.Text; }
             set { _label.Text = value; }
+        }
+
+        /* A glyph left of the text; null or empty for none. A button that is given a glyph holds the glyph and the
+           text in a row; one that never is keeps the text alone. */
+        public string Glyph
+        {
+            get { return _glyph.Text; }
+            set
+            {
+                bool hasGlyph = !string.IsNullOrEmpty(value);
+                if (hasGlyph && _box.Content == _label)
+                {
+                    StackLayout row = new StackLayout();
+                    row.Orientation = StackOrientation.Horizontal;
+                    row.Spacing = 0;
+                    row.HorizontalOptions = LayoutOptions.Center;
+                    row.VerticalOptions = LayoutOptions.Center;
+                    row.InputTransparent = true;
+                    row.Margin = new Thickness(TextPadding, 0, TextPadding, 0);
+                    _box.Content = null;
+                    _label.Margin = new Thickness(0);
+                    row.Children.Add(_glyph);
+                    row.Children.Add(_label);
+                    _box.Content = row;
+                }
+                _glyph.Text = value;
+                _glyph.IsVisible = hasGlyph;
+            }
         }
 
         /* Filled with the accent color, for a primary action */
@@ -224,6 +264,7 @@ namespace GnollHackX.Controls
 #endif
             _box.BackgroundColor = fill;
             _label.TextColor = text;
+            _glyph.TextColor = text;
             _box.Opacity = IsEnabled && _isAccent && (_pressed || _hover) ? 0.85 : 1.0;
         }
     }

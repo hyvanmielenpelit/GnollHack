@@ -247,6 +247,19 @@ namespace GnollHackX.UnitTests
             Assert.False(GHKeyBindingResolver.IsReserved(KeyBindingTestData.F(3, GHKeyModifiers.Shift), GHKeyBindingPlatform.Linux, true, false, out owner));
             Assert.False(GHKeyBindingResolver.IsReserved(KeyBindingTestData.F(6), GHKeyBindingPlatform.Linux, true, false, out owner));
             Assert.True(GHKeyBindingResolver.IsReserved(KeyBindingTestData.F(12), GHKeyBindingPlatform.Windows, false, true, out owner));
+            Assert.True(GHKeyBindingResolver.IsReserved(KeyBindingTestData.F(12, GHKeyModifiers.Shift), GHKeyBindingPlatform.Windows, false, true, out owner));
+            Assert.True(GHKeyBindingResolver.IsReserved(KeyBindingTestData.F(12, GHKeyModifiers.Ctrl), GHKeyBindingPlatform.Linux, false, true, out owner));
+            Assert.True(GHKeyBindingResolver.IsReserved(KeyBindingTestData.F(12, GHKeyModifiers.Alt | GHKeyModifiers.Shift), GHKeyBindingPlatform.Windows, false, true, out owner));
+            Assert.False(GHKeyBindingResolver.IsReserved(KeyBindingTestData.F(12, GHKeyModifiers.Shift), GHKeyBindingPlatform.Windows, false, false, out owner));
+
+            GHKeyIdentity shiftTab = GHKeyIdentity.From(GHPhysicalKey.Tab, null, true, false, false);
+            GHKeyIdentity ctrlTab = GHKeyIdentity.From(GHPhysicalKey.Tab, null, false, true, false);
+            Assert.True(GHKeyBindingResolver.IsReserved(shiftTab, GHKeyBindingPlatform.Windows, false, true, out owner));
+            Assert.Contains("Steam", owner);
+            Assert.True(GHKeyBindingResolver.IsReserved(ctrlTab, GHKeyBindingPlatform.Linux, false, true, out owner));
+            Assert.Contains("Steam", owner);
+            Assert.True(GHKeyBindingResolver.IsReserved(shiftTab, GHKeyBindingPlatform.Windows, false, false, out owner));
+            Assert.Equal("Tab moves between controls", owner);
             Assert.True(GHKeyBindingResolver.IsReserved(Key(27), GHKeyBindingPlatform.Windows, false, false, out owner));
             Assert.True(GHKeyBindingResolver.IsReserved(Key(' '), GHKeyBindingPlatform.Windows, false, false, out owner));
 
@@ -258,6 +271,15 @@ namespace GnollHackX.UnitTests
             GHKeyIdentity ctrlAltA = GHKeyIdentity.FromCharacter('a', true, true, false, GHPhysicalKey.None);
             Assert.True(GHKeyBindingResolver.IsUnavailable(ctrlAltA, GHKeyBindingPlatform.Windows, out reason));
             Assert.False(GHKeyBindingResolver.IsUnavailable(ctrlAltA, GHKeyBindingPlatform.Linux, out reason));
+        }
+
+        [Fact]
+        public void RelocationSkipsSteamKeys()
+        {
+            GHKeyIdentity shiftF12 = KeyBindingTestData.F(12, GHKeyModifiers.Shift);
+            Assert.Contains(shiftF12, GHKeyBindingTemplates.RelocationCandidates(Key('q')));
+            Assert.True(GHKeyBindingTemplates.IsFree(KeyBindingTestData.Resolver(), shiftF12, GHKeyContextKind.Play));
+            Assert.False(GHKeyBindingTemplates.IsFree(KeyBindingTestData.Resolver(steam: true), shiftF12, GHKeyContextKind.Play));
         }
 
         [Fact]

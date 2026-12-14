@@ -821,9 +821,11 @@ namespace GnollHackX
         /* ---------- Reserved and unavailable keys ---------- */
 
         /* Escape, Enter, Tab, Backspace and Space keep their own handling; Alt+F4 closes the window; F2-F5 with no
-           modifier belong to the Steam Deck's grips while the grip key bridge is active; Steam keeps F12. Windows and
-           Command combinations, Alt+Tab and the keys an operating system keeps on Android and iOS (Back, Home, App
-           Switch, Globe, volume, power and media keys) never reach the game as key identities. */
+           modifier belong to the Steam Deck's grips while the grip key bridge is active. On Steam, F12 with any
+           modifiers belongs to Steam, as do Shift+Tab and Ctrl+Tab, which fold into Tab; GHApp.SendSpecialKeyPress
+           drops the same keys. Windows and Command combinations, Alt+Tab and the keys an operating system keeps on
+           Android and iOS (Back, Home, App Switch, Globe, volume, power and media keys) never reach the game as key
+           identities. */
         public static bool IsReserved(GHKeyIdentity id, GHKeyBindingPlatform platform, bool gripBridgeActive, bool steam, out string owner)
         {
             owner = null;
@@ -833,7 +835,12 @@ namespace GnollHackX
                 {
                 case 27: owner = "Escape closes menus and cancels prompts"; break;
                 case 13: owner = "Enter confirms"; break;
-                case 9: owner = "Tab moves between controls"; break;
+                case 9:
+                    if (steam)
+                        owner = "Tab moves between controls, and Steam keeps Shift+Tab and Ctrl+Tab";
+                    else
+                        owner = "Tab moves between controls";
+                    break;
                 case 8: owner = "Backspace edits text"; break;
                 case 32: owner = "Space is set by the Rest on Space option"; break;
                 default: owner = "The game keeps this key"; break;
@@ -850,7 +857,7 @@ namespace GnollHackX
                 owner = "The Steam Deck's back grips";
                 return true;
             }
-            if (steam && id.NamedKey == GHNamedKey.F12 && id.Modifiers == GHKeyModifiers.None)
+            if (steam && id.NamedKey == GHNamedKey.F12)
             {
                 owner = "Steam takes screenshots with F12";
                 return true;
