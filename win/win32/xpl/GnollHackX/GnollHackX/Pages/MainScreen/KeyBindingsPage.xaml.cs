@@ -50,6 +50,10 @@ namespace GnollHackX.Pages.MainScreen
         private const double NarrowWidth = 1024.0;
         private const int ToastMilliseconds = 8000;
         private const double ActionPanelWidth = 400.0;
+        /* Between the actions panel's width and its rows' width: the 1 DIP outline on each side, the list body's 12 DIP
+           padding on each side and a 12 DIP allowance for the scroll bar */
+        private const double ActionListChrome = 2.0 + 24.0 + 12.0;
+        private const int ListRebindDelayMilliseconds = 150;
         private const double ContentMargin = 24.0;
         private const double CommandButtonHeight = 36.0;
         private const double FooterButtonHeight = 44.0;
@@ -138,6 +142,8 @@ namespace GnollHackX.Pages.MainScreen
         private bool _closing = false;
         private double _pageWidth = 0;
         private bool _updatingLeftColumn = false;
+        private double _contentSide = 0;
+        private int _listRebindSerial = 0;
         private Label _emptyLabel;
         private double _pageHeight = 0;
 
@@ -168,6 +174,7 @@ namespace GnollHackX.Pages.MainScreen
             ApplyDarkMode();
             KeyboardCanvas.MousePointer += KeyboardCanvas_MousePointer;
             ActionsView.ItemTemplate = new KeyBindingsListTemplateSelector(this);
+            KeyBindingsActionRowView.RowWidth = ActionPanelWidth - ActionListChrome;
             ActionsView.ItemsSource = _items;
 
             InitializeLayouts();
@@ -2457,6 +2464,36 @@ namespace GnollHackX.Pages.MainScreen
                 RebuildStates();
             }
             ApplyViewMode();
+            UpdateActionRowWidth();
+        }
+
+        /* The rows' width is a page-level value from the page's size, never from the list's own layout: the actions
+           panel's fixed width in the two-column form, the content width in the one-view form. When it changes, the list
+           is bound again once, a moment later, so every row decides its lines anew. */
+        private void UpdateActionRowWidth()
+        {
+            double width = _narrow ? _pageWidth - 2 * _contentSide - ActionListChrome : ActionPanelWidth - ActionListChrome;
+            if (width <= 0 || Math.Abs(KeyBindingsActionRowView.RowWidth - width) < 0.5)
+                return;
+            KeyBindingsActionRowView.RowWidth = width;
+            RebindActionListLater();
+        }
+
+        private async void RebindActionListLater()
+        {
+            try
+            {
+                int serial = ++_listRebindSerial;
+                await Task.Delay(ListRebindDelayMilliseconds);
+                if (serial != _listRebindSerial || _closing)
+                    return;
+                ActionsView.ItemsSource = null;
+                ActionsView.ItemsSource = _items;
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         /* The scale BackgroundView draws its frame bitmaps at, in DIPs per bitmap pixel */
@@ -2500,6 +2537,7 @@ namespace GnollHackX.Pages.MainScreen
             double scale = FrameScale(width, height);
             double band = FrameBandInnerEdge * scale;
             double side = band + ContentMargin;
+            _contentSide = side;
             double top = band + 8;
             double bottom = band + 12;
             Thickness padding = new Thickness(side, top, side, bottom);
@@ -3408,8 +3446,9 @@ namespace GnollHackX.Pages.MainScreen
     /* An action row: the name (bold with a dot when changed from the default) and the keys as chips in one
        right-aligned line that never wraps, at most MaxChips and a "+N" chip. The chips share the name's line when both
        fit at their measured widths, else they go to a line of their own under the name; when even that line is too
-       narrow, fewer chips show and "+N" counts the rest. Widths are measured with Skia from the texts, so the decision
-       never depends on the arranged widths. A tap selects the action. A selected row has the accent bar and fill;
+       narrow, fewer chips show and "+N" counts the rest. The decision is made only when the row is bound or its item
+       changes, from RowWidth and the texts' widths measured with Skia; the row never reacts to its own size, since a
+       virtualized list must not have its items' structure changed during layout. A tap selects the action. A selected row has the accent bar and fill;
        otherwise every other row in a category is banded. */
     public sealed class KeyBindingsActionRowView : ContentView
     {
@@ -3428,6 +3467,9 @@ namespace GnollHackX.Pages.MainScreen
         /* Text measuring for the rows; UI thread only */
         private static GHSkiaFontPaint _measurePaint;
 
+        /* The width of the list's rows, set by the page from its own size; UI thread only */
+        public static double RowWidth = 360;
+
         private readonly WeakReference<KeyBindingsPage> _page;
         private readonly Grid _grid = new Grid();
         private readonly BoxView _bar = new BoxView();
@@ -3437,7 +3479,7 @@ namespace GnollHackX.Pages.MainScreen
         private readonly Label[] _chipLabels = new Label[MaxChips + 1];
         private readonly bool _dark;
         private KeyBindingsListItem _item;
-        private double _arrangedWidth = -1;
+        private bool _oneLine = true;
 
         public KeyBindingsActionRowView(WeakReference<KeyBindingsPage> page)
         {
@@ -3488,7 +3530,6 @@ namespace GnollHackX.Pages.MainScreen
             TapGestureRecognizer tap = new TapGestureRecognizer();
             tap.Tapped += Row_Tapped;
             _grid.GestureRecognizers.Add(tap);
-            _grid.SizeChanged += Grid_SizeChanged;
             UIUtils.SetViewCursorOnHandler(_grid, GameCursorType.Info);
             Content = _grid;
         }
@@ -3505,15 +3546,6 @@ namespace GnollHackX.Pages.MainScreen
             {
                 GHApp.ReportCaughtException(ex);
             }
-        }
-
-        private void Grid_SizeChanged(object sender, EventArgs e)
-        {
-            double width = _grid.Width;
-            if (width <= 0 || Math.Abs(width - _arrangedWidth) < 0.5)
-                return;
-            _arrangedWidth = width;
-            ArrangeLines();
         }
 
         protected override void OnBindingContextChanged()
@@ -3562,8 +3594,8 @@ namespace GnollHackX.Pages.MainScreen
             ArrangeLines();
         }
 
-        /* Chooses how many chips show and whether they share the name's line, from the row's width and the measured
-           text widths; recomputed when the row is filled again and when its width changes */
+        /* Chooses how many chips show and whether they share the name's line, from RowWidth and the measured text
+           widths; the grid placement changes only when the choice does */
         private void ArrangeLines()
         {
             KeyBindingsListItem item = _item;
@@ -3571,8 +3603,7 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             int count = item.Chips.Count;
             int shown = count > MaxChips ? MaxChips : count;
-            double width = _grid.Width > 0 ? _grid.Width : _arrangedWidth;
-            double available = width > 0 ? width - 2 * SidePadding : double.PositiveInfinity;
+            double available = RowWidth > 0 ? RowWidth - 2 * SidePadding : double.PositiveInfinity;
 
             double chipsWidth = ChipsWidth(item, shown);
             while (shown > 1 && chipsWidth > available)
@@ -3599,6 +3630,9 @@ namespace GnollHackX.Pages.MainScreen
                 _chipViews[i].IsVisible = true;
             }
 
+            if (oneLine == _oneLine)
+                return;
+            _oneLine = oneLine;
             if (oneLine)
             {
                 Grid.SetColumnSpan(_name, 1);
