@@ -76,28 +76,28 @@ namespace GnollHackX
             Add(d, "adjust", "Adjust inventory letters", "Adjust", it);
             Add(d, "annotate", "Annotate level", "Annotate", nf);
             Add(d, "apply", "Apply item", "Apply", it);
-            Add(d, "attributes", "Attributes", "Attributes", nf);
-            Add(d, "autopickup", "Toggle autopickup", "Autopickup", gm);
-            Add(d, "autostash", "Auto-stash item types", "Auto-stash", it);
+            Add(d, "attributes", "Attributes", "Attribs", nf);
+            Add(d, "autopickup", "Toggle autopickup", "Autopick", gm);
+            Add(d, "autostash", "Auto-stash item types", "Autostash", it);
             Add(d, "break", "Break", "Break", it);
             Add(d, "call", "Call (name a type)", "Call", it);
             Add(d, "cast", "Cast spell", "Cast", mg);
-            Add(d, "castquick", "Cast quick spell", "Cast Quick", mg);
+            Add(d, "castquick", "Cast quick spell", "Quickcast", mg);
             Add(d, "chat", "Chat", "Chat", ia);
-            Add(d, "chatsteed", "Chat with steed", "Chat Steed", ia);
-            Add(d, "chatnearby", "Chat with someone nearby", "Chat Nearby", ia);
+            Add(d, "chatsteed", "Chat with steed", "Ask Steed", ia);
+            Add(d, "chatnearby", "Chat with someone nearby", "Chat Near", ia);
             Add(d, "chronicle", "Chronicle", "Chronicle", nf);
             Add(d, "close", "Close door", "Close", ia);
             Add(d, "commands", "Additional actions", "Actions", ui);
             Add(d, "conduct", "Conduct", "Conduct", nf);
-            Add(d, "decorations", "Toggle decorations", "Decorations", ui);
-            Add(d, "deletesavedgame", "Delete saved game", "Delete Save", gm);
+            Add(d, "decorations", "Toggle decorations", "Decor", ui);
+            Add(d, "deletesavedgame", "Delete saved game", "Del. Save", gm);
             Add(d, "dig", "Dig down", "Dig", ia);
             Add(d, "dip", "Dip", "Dip", it);
             Add(d, "down", "Go down stairs", "Down", mv);
             Add(d, "drop", "Drop item", "Drop", it);
-            Add(d, "dropmany", "Drop items", "Drop Items", it);
-            Add(d, "droptype", "Drop item types", "Drop Types", it);
+            Add(d, "dropmany", "Drop items", "Drop Many", it);
+            Add(d, "droptype", "Drop item types", "Drop Type", it);
             Add(d, "eat", "Eat", "Eat", it);
             Add(d, "effects", "Spell effects", "Effects", mg);
             Add(d, "engrave", "Engrave", "Engrave", ia);
@@ -109,19 +109,19 @@ namespace GnollHackX
             Add(d, "force", "Force lock", "Force", ia);
             Add(d, "genocided", "Genocided monsters", "Genocided", nf);
             Add(d, "glance", "Glance at a symbol", "Glance", nf);
-            Add(d, "handedness", "Swap handedness", "Handedness", cb);
+            Add(d, "handedness", "Swap handedness", "Swap Hand", cb);
             Add(d, "help", "Help", "Help", nf);
             Add(d, "herecmdmenu", "Actions here", "Here", ui);
             Add(d, "inventory", "Inventory", "Inventory", it);
-            Add(d, "inventtype", "Inventory by type", "Inv. Types", it);
+            Add(d, "inventtype", "Inventory by type", "Inv. Type", it);
             Add(d, "invoke", "Invoke", "Invoke", it);
             Add(d, "itemsin", "Put items into a container", "Put In", it);
             Add(d, "itemsout", "Take items out of a container", "Take Out", it);
             Add(d, "jump", "Jump", "Jump", mv);
             Add(d, "kick", "Kick", "Kick", cb);
             Add(d, "killed", "Killed monsters", "Killed", nf);
-            Add(d, "known", "Discoveries", "Discoveries", nf);
-            Add(d, "knownclass", "Discoveries of a class", "Disc. Class", nf);
+            Add(d, "known", "Discoveries", "Discovery", nf);
+            Add(d, "knownclass", "Discoveries of a class", "Disc. Cls", nf);
             Add(d, "lastpickeditem", "Use last item", "Last Item", it);
             Add(d, "light", "Light", "Light", it);
             Add(d, "look", "Look here", "Look", nf);
@@ -131,7 +131,7 @@ namespace GnollHackX
             Add(d, "lootout", "Take out of a floor container", "Loot Out", ia);
             Add(d, "managespell", "Manage spells", "Manage", mg);
             Add(d, "favorite", "Mark as favorite", "Favorite", it);
-            Add(d, "unfavorite", "Unmark as favorite", "Unfavorite", it);
+            Add(d, "unfavorite", "Unmark as favorite", "Unfav.", it);
             Add(d, "mix", "Mix a spell", "Mix", mg);
             Add(d, "monster", "Monster ability", "Monster", cb);
             Add(d, "name", "Name", "Name", it);
@@ -144,12 +144,12 @@ namespace GnollHackX
             Add(d, "panic", "Test panic", "Panic", db);
             Add(d, "pay", "Pay", "Pay", ia);
             Add(d, "pickaxequick", "Dig with a pick-axe", "Pick-axe", ia);
-            Add(d, "pickstash", "Pick up and stash", "Pick & Stash", it);
+            Add(d, "pickstash", "Pick up and stash", "Get+Stash", it);
             Add(d, "pickup", "Pick up", "Pick Up", it);
             Add(d, "pole", "Polearm", "Polearm", cb);
             Add(d, "pray", "Pray", "Pray", ia);
             Add(d, "prevmsg", "Previous messages", "Messages", nf);
-            Add(d, "prevwep", "Previous weapon", "Prev. Weapon", cb);
+            Add(d, "prevwep", "Previous weapon", "Prev. Wpn", cb);
             Add(d, "puton", "Put on", "Put On", it);
             Add(d, "quaff", "Drink", "Drink", it);
             Add(d, "quit", "Quit", "Quit", gm);
@@ -159,7 +159,7 @@ namespace GnollHackX
             Add(d, "remove", "Remove accessory", "Remove", it);
             Add(d, "reorderspells", "Reorder spells", "Reorder", mg);
             Add(d, "ride", "Ride", "Ride", ia);
-            Add(d, "ridenearby", "Ride a steed nearby", "Ride Nearby", ia);
+            Add(d, "ridenearby", "Ride a steed nearby", "Ride Near", ia);
             Add(d, "rub", "Rub", "Rub", it);
             Add(d, "save", "Save and exit", "Save", gm);
             Add(d, "search", "Search", "Search", ia);
@@ -173,22 +173,22 @@ namespace GnollHackX
             Add(d, "seetrap", "Adjacent trap", "Trap", nf);
             Add(d, "seeweapon", "Weapon wielded", "Weapon", nf);
             Add(d, "seeworn", "Worn items", "Worn", nf);
-            Add(d, "setquickbag", "Set quick bag", "Quick Bag", it);
-            Add(d, "setquickengrave", "Set quick engrave item", "Quick Engrave", it);
-            Add(d, "setquickpickaxe", "Set quick pick-axe", "Quick Pick-axe", it);
-            Add(d, "setquickspell", "Set quick spell", "Quick Spell", mg);
-            Add(d, "setquickwand", "Set quick wand", "Quick Wand", it);
+            Add(d, "setquickbag", "Set quick bag", "Set Bag", it);
+            Add(d, "setquickengrave", "Set quick engrave item", "Set Engr.", it);
+            Add(d, "setquickpickaxe", "Set quick pick-axe", "Set Pick", it);
+            Add(d, "setquickspell", "Set quick spell", "Set Spell", mg);
+            Add(d, "setquickwand", "Set quick wand", "Set Wand", it);
             Add(d, "shell", "Shell escape", "Shell", gm);
             Add(d, "sit", "Sit", "Sit", ia);
             Add(d, "skill", "Skills", "Skills", nf);
             Add(d, "snapshot", "Save a snapshot", "Snapshot", gm);
             Add(d, "sortspells", "Sort spells", "Sort", mg);
             Add(d, "stash", "Stash", "Stash", it);
-            Add(d, "stashfloor", "Stash into a floor container", "Stash Floor", it);
+            Add(d, "stashfloor", "Stash into a floor container", "Stash Flr", it);
             Add(d, "suspend", "Suspend", "Suspend", gm);
             Add(d, "swap", "Swap weapon", "Swap", cb);
             Add(d, "takeoff", "Take off", "Take Off", it);
-            Add(d, "takeoffall", "Take off several", "Take Off All", it);
+            Add(d, "takeoffall", "Take off several", "Doff All", it);
             Add(d, "teleport", "Teleport", "Teleport", mg);
             Add(d, "terrain", "Show terrain", "Terrain", nf);
             Add(d, "therecmdmenu", "Actions there", "There", ui);
@@ -196,16 +196,16 @@ namespace GnollHackX
             Add(d, "tip", "Tip a container", "Tip", it);
             Add(d, "travel", "Travel", "Travel", mv);
             Add(d, "twoweapon", "Two-weapon fighting", "2-Weapon", cb);
-            Add(d, "unsetquickbag", "Unset quick bag", "Unset Bag", it);
-            Add(d, "unsetquickengrave", "Unset quick engrave item", "Unset Engrave", it);
-            Add(d, "unsetquickpickaxe", "Unset quick pick-axe", "Unset Pick-axe", it);
-            Add(d, "unsetquickwand", "Unset quick wand", "Unset Wand", it);
+            Add(d, "unsetquickbag", "Unset quick bag", "Bag Off", it);
+            Add(d, "unsetquickengrave", "Unset quick engrave item", "Engr. Off", it);
+            Add(d, "unsetquickpickaxe", "Unset quick pick-axe", "Pick Off", it);
+            Add(d, "unsetquickwand", "Unset quick wand", "Wand Off", it);
             Add(d, "untrap", "Untrap", "Untrap", ia);
             Add(d, "up", "Go up stairs", "Up", mv);
             Add(d, "version", "Version details", "Version", nf);
             Add(d, "versionshort", "Version", "Version", nf);
             Add(d, "history", "Game history", "History", nf);
-            Add(d, "viewspell", "View spells", "View Spells", mg);
+            Add(d, "viewspell", "View spells", "Spellbook", mg);
             Add(d, "wait", "Wait", "Wait", mv);
             Add(d, "wear", "Wear", "Wear", it);
             Add(d, "wearall", "Wear several", "Wear All", it);
@@ -219,8 +219,8 @@ namespace GnollHackX
             Add(d, "zap", "Zap wand", "Zap", mg);
             Add(d, "zapquick", "Zap quick wand", "Zap Quick", mg);
             Add(d, "zoomnormal", "Reset zoom", "Zoom 1:1", ui);
-            Add(d, "zoomin", "Zoom in", "Zoom In", ui);
-            Add(d, "zoomout", "Zoom out", "Zoom Out", ui);
+            Add(d, "zoomin", "Zoom in", "Zoom +", ui);
+            Add(d, "zoomout", "Zoom out", "Zoom -", ui);
             Add(d, "zoommini", "Minimap", "Minimap", ui);
             Add(d, "zoomhalf", "Zoom to half", "Zoom 1:2", ui);
             Add(d, "viewpet", "View pet", "Pet", nf);
@@ -228,14 +228,14 @@ namespace GnollHackX
             Add(d, "crashtest", "Crash test", "Crash", db);
             Add(d, "levelchange", "Level change", "Level", db);
             Add(d, "polyself", "Polymorph self", "Polymorph", db);
-            Add(d, "seenv", "Seen vectors", "Seen Vectors", db);
+            Add(d, "seenv", "Seen vectors", "Seen Vecs", db);
             Add(d, "stats", "Memory statistics", "Stats", db);
             Add(d, "timeout", "Timeout queue", "Timeouts", db);
-            Add(d, "vanquished", "Vanquished monsters", "Vanquished", db);
+            Add(d, "vanquished", "Vanquished monsters", "Vanquish", db);
             Add(d, "vision", "Vision array", "Vision", db);
             Add(d, "wizbury", "Bury objects", "Bury", db);
             Add(d, "wizdebug", "Debug command", "Debug", db);
-            Add(d, "wizdeleteitem", "Delete item", "Delete Item", db);
+            Add(d, "wizdeleteitem", "Delete item", "Del. Item", db);
             Add(d, "wizdetect", "Reveal", "Reveal", db);
             Add(d, "wizgenesis", "Genesis", "Genesis", db);
             Add(d, "wizidentify", "Identify all", "Identify", db);
@@ -251,7 +251,7 @@ namespace GnollHackX
             Add(d, "wizsmell", "Smell monster", "Smell", db);
             Add(d, "wizwhere", "Special level locations", "Where", db);
             Add(d, "wizwish", "Wish", "Wish", db);
-            Add(d, "wmode", "Wall modes", "Wall Modes", db);
+            Add(d, "wmode", "Wall modes", "Wall Mode", db);
             return d;
         }
 
@@ -274,7 +274,7 @@ namespace GnollHackX
             Add(d, "fight", "Fight (prefix)", "Fight", cb);
             Add(d, "fight.numpad", "Fight (prefix, number pad)", "Fight", cb);
             Add(d, "nopickup", "Move without picking up (prefix)", "No Pickup", mv);
-            Add(d, "run.nopickup", "Run without picking up (prefix)", "Run, No Pickup", mv);
+            Add(d, "run.nopickup", "Run without picking up (prefix)", "Run No Pk", mv);
             Add(d, "doinv", "Inventory (number pad)", "Inventory", it);
             Add(d, "doseeworn", "Worn items (number pad)", "Worn", nf);
             Add(d, "redraw", "Redraw screen", "Redraw", ui);
@@ -286,9 +286,9 @@ namespace GnollHackX
             Add(d, "getdir.help", "Direction help", "Help", ui);
             Add(d, "getpos.self", "Cursor to yourself", "Self", ui);
             Add(d, "getpos.pick", "Pick location", "Pick", ui);
-            Add(d, "getpos.pick.quick", "Pick location quickly", "Pick Quick", ui);
+            Add(d, "getpos.pick.quick", "Pick location quickly", "Pick Fast", ui);
             Add(d, "getpos.pick.once", "Pick location once", "Pick Once", ui);
-            Add(d, "getpos.pick.verbose", "Pick location and describe", "Pick Verbose", ui);
+            Add(d, "getpos.pick.verbose", "Pick location and describe", "Pick Desc", ui);
             Add(d, "getpos.valid", "Show valid locations", "Valid", ui);
             Add(d, "getpos.autodescribe", "Toggle autodescribe", "Describe", ui);
             Add(d, "getpos.mon.next", "Next monster", "Monster", ui);
@@ -297,8 +297,8 @@ namespace GnollHackX
             Add(d, "getpos.obj.prev", "Previous object", "Object", ui);
             Add(d, "getpos.door.next", "Next door", "Door", ui);
             Add(d, "getpos.door.prev", "Previous door", "Door", ui);
-            Add(d, "getpos.unexplored.next", "Next unexplored location", "Unexplored", ui);
-            Add(d, "getpos.unexplored.prev", "Previous unexplored location", "Unexplored", ui);
+            Add(d, "getpos.unexplored.next", "Next unexplored location", "Unexpl.", ui);
+            Add(d, "getpos.unexplored.prev", "Previous unexplored location", "Unexpl.", ui);
             Add(d, "getpos.valid.next", "Next valid location", "Valid", ui);
             Add(d, "getpos.valid.prev", "Previous valid location", "Valid", ui);
             Add(d, "getpos.all.next", "Next interesting thing", "Anything", ui);
@@ -479,7 +479,60 @@ namespace GnollHackX
             }
         }
 
-        /* The keycap name of any action */
+        /* The keycap name of an interface action, at most MaxShortNameLength characters */
+        public static string GuiShortName(GHGuiAction action)
+        {
+            switch (action)
+            {
+            case GHGuiAction.GameMenu: return "Menu";
+            case GHGuiAction.ZoomIn: return "Zoom +";
+            case GHGuiAction.ZoomOut: return "Zoom -";
+            case GHGuiAction.ZoomReset: return "Zoom 1:1";
+            case GHGuiAction.Minimap: return "Minimap";
+            case GHGuiAction.ZoomInFine: return "Fine +";
+            case GHGuiAction.ZoomOutFine: return "Fine -";
+            default: return "";
+            }
+        }
+
+        /* "N", "NW", ...; "Up" and "Down" */
+        public static string DirectionAbbreviation(GHMoveDir dir)
+        {
+            switch (dir)
+            {
+            case GHMoveDir.W: return "W";
+            case GHMoveDir.NW: return "NW";
+            case GHMoveDir.N: return "N";
+            case GHMoveDir.NE: return "NE";
+            case GHMoveDir.E: return "E";
+            case GHMoveDir.SE: return "SE";
+            case GHMoveDir.S: return "S";
+            case GHMoveDir.SW: return "SW";
+            case GHMoveDir.Up: return "Up";
+            case GHMoveDir.Down: return "Down";
+            default: return "";
+            }
+        }
+
+        /* "Move N", "Far NW", "Run SE", "Go Up", "Go Down" */
+        public static string MoveShortName(GHMoveDir dir, GHMoveMode mode)
+        {
+            if (dir == GHMoveDir.Up)
+                return "Go Up";
+            if (dir == GHMoveDir.Down)
+                return "Go Down";
+            switch (mode)
+            {
+            case GHMoveMode.Far: return "Far " + DirectionAbbreviation(dir);
+            case GHMoveMode.Run: return "Run " + DirectionAbbreviation(dir);
+            default: return "Move " + DirectionAbbreviation(dir);
+            }
+        }
+
+        /* The longest keycap name of the commands, special keys and actions the screen shows */
+        public const int MaxShortNameLength = 9;
+
+        /* The keycap name of any action; a key code is shown as the key itself, such as "+" for a keypad operator */
         public static string ActionShortName(GHKeyTarget action, bool mac)
         {
             switch (action.Kind)
@@ -488,6 +541,15 @@ namespace GnollHackX
                 if (_specialKeys.ContainsKey(action.Name ?? ""))
                     return SpecialKeyShortName(action.Name);
                 return ShortName(action.Name);
+            case GHKeyTargetKind.Move:
+                return MoveShortName(action.Dir, action.Mode);
+            case GHKeyTargetKind.Gui:
+                return GuiShortName(action.Gui);
+            case GHKeyTargetKind.Key:
+                {
+                    GHKeyIdentity id = GHKeyIdentity.FromClassicByte(action.Byte);
+                    return id.IsEmpty ? action.Byte.ToString(CultureInfo.InvariantCulture) : KeyDisplayText(id, mac);
+                }
             default:
                 return ActionDisplayName(action, mac);
             }

@@ -357,6 +357,67 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void ShortNames_FitTheKeycaps()
+        {
+            int max = GHKeyBindingCommandText.MaxShortNameLength;
+            List<string> tooLong = new List<string>();
+            foreach (GHCatalogCommand c in Catalog.Commands)
+            {
+                if (!GHKeyBindingCommandText.IsOffered(c) || c.IsWizardMode)
+                    continue;
+                string s = GHKeyBindingCommandText.ShortName(c.Name);
+                if (s.Length == 0 || s.Length > max)
+                    tooLong.Add(c.Name + " \"" + s + "\"");
+            }
+            foreach (GHCatalogSpecialKey k in Catalog.SpecialKeys)
+            {
+                if (!k.IsNamed)
+                    continue;
+                string s = GHKeyBindingCommandText.SpecialKeyShortName(k.Name);
+                if (s.Length == 0 || s.Length > max)
+                    tooLong.Add(k.Name + " \"" + s + "\"");
+            }
+            foreach (GHGuiAction a in Enum.GetValues(typeof(GHGuiAction)))
+            {
+                if (a == GHGuiAction.None)
+                    continue;
+                string s = GHKeyBindingCommandText.ActionShortName(GHKeyTarget.FromGui(a), false);
+                if (s.Length == 0 || s.Length > max)
+                    tooLong.Add("gui." + a + " \"" + s + "\"");
+            }
+            foreach (GHMoveDir d in Enum.GetValues(typeof(GHMoveDir)))
+            {
+                if (GHKeyBindingCommandText.DirectionAbbreviation(d).Length == 0)
+                    continue;
+                foreach (GHMoveMode m in Enum.GetValues(typeof(GHMoveMode)))
+                {
+                    string s = GHKeyBindingCommandText.ActionShortName(GHKeyTarget.FromMove(d, m), false);
+                    if (s.Length == 0 || s.Length > max)
+                        tooLong.Add("move " + d + " " + m + " \"" + s + "\"");
+                }
+            }
+            Assert.Empty(tooLong);
+            Assert.Equal("Take Out", GHKeyBindingCommandText.ShortName("itemsout"));
+            Assert.Equal("Loot Out", GHKeyBindingCommandText.ShortName("lootout"));
+            Assert.Equal("Menu", GHKeyBindingCommandText.ActionShortName(GHKeyTarget.FromGui(GHGuiAction.GameMenu), false));
+            Assert.Equal("Zoom +", GHKeyBindingCommandText.ActionShortName(GHKeyTarget.FromGui(GHGuiAction.ZoomIn), false));
+            Assert.Equal("Zoom -", GHKeyBindingCommandText.ActionShortName(GHKeyTarget.FromGui(GHGuiAction.ZoomOut), false));
+        }
+
+        [Fact]
+        public void ShortNames_KeypadOperatorsShowTheirCharacter()
+        {
+            int[] operators = { '+', '-', '*', '/', '.', '0', '5' };
+            foreach (int b in operators)
+            {
+                GHKeyTarget target = GHKeyTarget.FromKey(b);
+                string s = GHKeyBindingCommandText.ActionShortName(target, false);
+                Assert.Equal(((char)b).ToString(), s);
+                Assert.Equal("Send key " + (char)b, GHKeyBindingCommandText.ActionDisplayName(target, false));
+            }
+        }
+
+        [Fact]
         public void KeyDisplayText_Forms()
         {
             Assert.Equal("Shift+F5", GHKeyBindingCommandText.KeyDisplayText(KeyBindingTestData.F(5, GHKeyModifiers.Shift), false));

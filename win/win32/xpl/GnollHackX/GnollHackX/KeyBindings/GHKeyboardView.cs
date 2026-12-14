@@ -12,17 +12,71 @@ using PathSink = SkiaSharp.SKPath;
 
 namespace GnollHackX
 {
-    /* Paints the Key Bindings screen's drawn keyboard from a GHKeyboardViewLayout and the keycap states: caps, category
-       bands, corner characters, action names, direction arrows and the state marks (lock, hatch, count, changed dot,
-       pending clock, "as A" badge), the highlight of the selected action's keys, the focus ring and the hover. Keeps its
-       paints and fonts between paints. UI thread only. */
+    /* Paints the Key Bindings screen's drawn keyboard from a GHKeyboardViewLayout and the keycap states: the chassis
+       with its block wells, beveled caps with a bottom shadow, category bands, corner characters, action names on one
+       or two lines, direction arrows and the state marks (lock on the hovered or selected key, hatch, changed dot,
+       pending clock, "as A" badge), the highlight of the selected action's keys, the selected key's outline and the
+       hover. Keeps its paints, fonts, cap paths and bevel shaders between paints. UI thread only. */
     public sealed class GHKeyboardView : IDisposable
     {
+        private const float CapRadius = 5f;
+        private const float ChassisRadius = 8f;
+        private const float BlockRadius = 5f;
+        private const float ArrowStrokeWidth = 1.5f;
+
+        private static readonly SKColor ChassisLight = new SKColor(0x30, 0x25, 0x1C);
+        private static readonly SKColor WellLight = new SKColor(0x3B, 0x2E, 0x24);
+        private static readonly SKColor ChassisOutlineLight = new SKColor(0x1C, 0x14, 0x0E);
+        private static readonly SKColor CapLight = new SKColor(0xF2, 0xEA, 0xD8);
+        private static readonly SKColor CapFreeLight = new SKColor(0xE8, 0xDF, 0xCB);
+        private static readonly SKColor CapModifierLight = new SKColor(0xD8, 0xCD, 0xB6);
+        private static readonly SKColor CapDimLight = new SKColor(0xE2, 0xD8, 0xC3);
+        private static readonly SKColor CapPressedLight = new SKColor(0xC9, 0xBB, 0x9E);
+        private static readonly SKColor EdgeLight = new SKColor(0x8A, 0x7A, 0x64);
+        private static readonly SKColor TextLight = new SKColor(0x2B, 0x21, 0x18);
+        private static readonly SKColor SecondaryTextLight = new SKColor(0x6B, 0x5D, 0x4D);
+        private static readonly SKColor AccentLight = new SKColor(0xB0, 0x70, 0x00);
+        private static readonly SKColor ChangedLight = new SKColor(0xC0, 0x80, 0x00);
+        private static readonly SKColor ShadowLight = new SKColor(0x00, 0x00, 0x00, 0x66);
+
+        private static readonly SKColor ChassisDark = new SKColor(0x0E, 0x0E, 0x0E);
+        private static readonly SKColor WellDark = new SKColor(0x16, 0x16, 0x16);
+        private static readonly SKColor ChassisOutlineDark = new SKColor(0x05, 0x05, 0x05);
+        private static readonly SKColor CapDark = new SKColor(0x3A, 0x3A, 0x40);
+        private static readonly SKColor CapFreeDark = new SKColor(0x33, 0x33, 0x38);
+        private static readonly SKColor CapModifierDark = new SKColor(0x4A, 0x4A, 0x52);
+        private static readonly SKColor CapDimDark = new SKColor(0x2C, 0x2C, 0x31);
+        private static readonly SKColor CapPressedDark = new SKColor(0x5C, 0x5C, 0x68);
+        private static readonly SKColor EdgeDark = new SKColor(0x5E, 0x5E, 0x68);
+        private static readonly SKColor TextDark = new SKColor(0xED, 0xED, 0xED);
+        private static readonly SKColor SecondaryTextDark = new SKColor(0xA8, 0xA8, 0xB0);
+        private static readonly SKColor AccentDark = new SKColor(0xFF, 0xD0, 0x40);
+        private static readonly SKColor ChangedDark = new SKColor(0xFF, 0xD0, 0x40);
+        private static readonly SKColor ShadowDark = new SKColor(0x00, 0x00, 0x00, 0x99);
+        private static readonly SKColor ArrowDark = new SKColor(0x9C, 0xCF, 0xFF);
+
+        /* The bevel drawn over a cap's fill: lighter at the top, slightly darker at the bottom edge */
+        private static readonly SKColor[] BevelColorsLight =
+        {
+            new SKColor(0xFF, 0xFF, 0xFF, 0x50), new SKColor(0xFF, 0xFF, 0xFF, 0x00), new SKColor(0x00, 0x00, 0x00, 0x1E),
+        };
+        private static readonly SKColor[] BevelColorsDark =
+        {
+            new SKColor(0xFF, 0xFF, 0xFF, 0x1A), new SKColor(0xFF, 0xFF, 0xFF, 0x00), new SKColor(0x00, 0x00, 0x00, 0x33),
+        };
+        private static readonly float[] BevelPositions = { 0f, 0.5f, 1f };
+
         private readonly SKPaint _fill = new SKPaint();
         private readonly SKPaint _stroke = new SKPaint();
+        private readonly SKPaint _bevel = new SKPaint();
         private readonly GHSkiaFontPaint _text = new GHSkiaFontPaint();
-        private SKPath _path = new SKPath();
         private bool _disposed;
+
+        /* Built for _cacheLayout: one path per cap in layout order, and one bevel shader per cap top and bottom */
+        private GHKeyboardViewLayout _cacheLayout;
+        private bool _cacheDarkMode;
+        private readonly List<SKPath> _capPaths = new List<SKPath>();
+        private readonly Dictionary<long, SKShader> _bevels = new Dictionary<long, SKShader>();
 
         public GHKeyboardView()
         {
@@ -30,6 +84,8 @@ namespace GnollHackX
             _fill.Style = SKPaintStyle.Fill;
             _stroke.IsAntialias = true;
             _stroke.Style = SKPaintStyle.Stroke;
+            _bevel.IsAntialias = true;
+            _bevel.Style = SKPaintStyle.Fill;
             _text.IsAntialias = true;
         }
 
@@ -38,10 +94,14 @@ namespace GnollHackX
             if (_disposed)
                 return;
             _disposed = true;
+            _bevel.Shader = null;
+            ClearPaths();
+            ClearBevels();
+            _cacheLayout = null;
             _fill.Dispose();
             _stroke.Dispose();
+            _bevel.Dispose();
             _text.Dispose();
-            _path.Dispose();
         }
 
         /* The category colors: Okabe-Ito plus three, readable on both themes */
@@ -72,7 +132,7 @@ namespace GnollHackX
             get { return GHApp.LatoBold ?? GHApp.LatoRegular ?? SKTypeface.Default; }
         }
 
-        /* The width of a text in DIPs at a font size in DIPs, in the font the labels use */
+        /* The width of a text in DIPs at a font size in DIPs, in the font of the action labels */
         public float MeasureText(string text, float size)
         {
             if (string.IsNullOrEmpty(text) || _disposed)
@@ -82,7 +142,17 @@ namespace GnollHackX
             return _text.MeasureText(text);
         }
 
-        /* scale is canvas pixels per DIP; the layout is in DIPs */
+        /* The width of a text in DIPs at a font size in DIPs, in the font of the corner legends */
+        public float MeasureCornerText(string text, float size)
+        {
+            if (string.IsNullOrEmpty(text) || _disposed)
+                return 0f;
+            _text.Typeface = BoldTypeface;
+            _text.TextSize = size;
+            return _text.MeasureText(text);
+        }
+
+        /* scale is canvas pixels per DIP; the layout is in DIPs. focus is the selected key. */
         public void Paint(SKCanvas canvas, float scale, GHKeyboardViewLayout layout, IDictionary<GHPhysicalKey, GHKeyCapState> states,
             ICollection<GHPhysicalKey> highlighted, ICollection<GHPhysicalKey> pressedModifiers, GHPhysicalKey focus, GHPhysicalKey hover,
             bool darkMode)
@@ -91,34 +161,86 @@ namespace GnollHackX
             if (_disposed || layout == null || layout.Caps.Count == 0)
                 return;
 
+            EnsureCache(layout, darkMode);
             canvas.Save();
             canvas.Scale(scale, scale);
-            float radius = Math.Max(2f, layout.Unit * 0.1f);
-            foreach (GHKeyCapLayout cap in layout.Caps)
+            PaintChassis(canvas, layout, darkMode);
+            IReadOnlyList<GHKeyCapLayout> caps = layout.Caps;
+            int i;
+            for (i = 0; i < caps.Count && i < _capPaths.Count; i++)
             {
+                GHKeyCapLayout cap = caps[i];
                 GHKeyCapState state = null;
                 if (states != null)
                     states.TryGetValue(cap.Key, out state);
                 bool isHighlighted = highlighted != null && highlighted.Contains(cap.Key);
                 bool isPressed = pressedModifiers != null && pressedModifiers.Contains(cap.Key);
-                PaintCap(canvas, layout, cap, state, radius, isHighlighted, isPressed, cap.Key == focus, cap.Key == hover, darkMode);
+                PaintCap(canvas, layout, cap, _capPaths[i], state, isHighlighted, isPressed, cap.Key == focus, cap.Key == hover, darkMode);
             }
             canvas.Restore();
         }
 
-        private void BuildCapPath(GHKeyCapLayout cap, float radius)
+        private void EnsureCache(GHKeyboardViewLayout layout, bool darkMode)
+        {
+            if (!ReferenceEquals(layout, _cacheLayout))
+            {
+                ClearPaths();
+                ClearBevels();
+                IReadOnlyList<GHKeyCapLayout> caps = layout.Caps;
+                int i;
+                for (i = 0; i < caps.Count; i++)
+                    _capPaths.Add(CreateCapPath(caps[i], CapRadius));
+                _cacheLayout = layout;
+                _cacheDarkMode = darkMode;
+            }
+            else if (darkMode != _cacheDarkMode)
+            {
+                ClearBevels();
+                _cacheDarkMode = darkMode;
+            }
+        }
+
+        private void ClearPaths()
+        {
+            int i;
+            for (i = 0; i < _capPaths.Count; i++)
+                _capPaths[i].Dispose();
+            _capPaths.Clear();
+        }
+
+        private void ClearBevels()
+        {
+            _bevel.Shader = null;
+            foreach (KeyValuePair<long, SKShader> kv in _bevels)
+                kv.Value.Dispose();
+            _bevels.Clear();
+        }
+
+        /* The bevel shader of caps spanning top..bottom; caps of one row share it */
+        private SKShader BevelShader(float top, float bottom, bool darkMode)
+        {
+            long key = ((long)(int)Math.Round(top * 8f) << 32) | (uint)(int)Math.Round(bottom * 8f);
+            SKShader shader;
+            if (_bevels.TryGetValue(key, out shader))
+                return shader;
+            shader = SKShader.CreateLinearGradient(new SKPoint(0f, top), new SKPoint(0f, bottom),
+                darkMode ? BevelColorsDark : BevelColorsLight, BevelPositions, SKShaderTileMode.Clamp);
+            _bevels[key] = shader;
+            return shader;
+        }
+
+        private static SKPath CreateCapPath(GHKeyCapLayout cap, float radius)
         {
 #if GNH_MAUI && !SKIASHARP_3119
             using (SKPathBuilder sink = new SKPathBuilder())
             {
                 AddCapShape(sink, cap, radius);
-                SKPath previous = _path;
-                _path = sink.Snapshot();
-                previous.Dispose();
+                return sink.Snapshot();
             }
 #else
-            _path.Reset();
-            AddCapShape(_path, cap, radius);
+            SKPath path = new SKPath();
+            AddCapShape(path, cap, radius);
+            return path;
 #endif
         }
 
@@ -138,7 +260,41 @@ namespace GnollHackX
             sink.Close();
         }
 
-        private void PaintCap(SKCanvas canvas, GHKeyboardViewLayout layout, GHKeyCapLayout cap, GHKeyCapState state, float radius,
+        /* The panel behind the keys: the darker chassis shows as gaps between the slightly lighter block wells */
+        private void PaintChassis(SKCanvas canvas, GHKeyboardViewLayout layout, bool darkMode)
+        {
+            SKRect chassis = new SKRect(layout.ChassisLeft, layout.ChassisTop, layout.ChassisRight, layout.ChassisBottom);
+            if (chassis.Width <= 0f || chassis.Height <= 0f)
+                return;
+            _fill.Color = darkMode ? ChassisDark : ChassisLight;
+            canvas.DrawRoundRect(chassis, ChassisRadius, ChassisRadius, _fill);
+
+            _fill.Color = darkMode ? WellDark : WellLight;
+            IReadOnlyList<GHKeyboardBlockArea> blocks = layout.Blocks;
+            int i;
+            for (i = 0; i < blocks.Count; i++)
+            {
+                GHKeyboardBlockArea b = blocks[i];
+                canvas.DrawRoundRect(new SKRect(b.Left, b.Top, b.Right, b.Bottom), BlockRadius, BlockRadius, _fill);
+            }
+
+            _stroke.Color = darkMode ? ChassisOutlineDark : ChassisOutlineLight;
+            _stroke.StrokeWidth = 1f;
+            SKRect outline = new SKRect(chassis.Left + 0.5f, chassis.Top + 0.5f, chassis.Right - 0.5f, chassis.Bottom - 0.5f);
+            canvas.DrawRoundRect(outline, ChassisRadius - 0.5f, ChassisRadius - 0.5f, _stroke);
+        }
+
+        /* A color moved toward white by amount (0..1) */
+        private static SKColor Lighten(SKColor c, float amount)
+        {
+            return new SKColor(
+                (byte)(c.Red + (255 - c.Red) * amount),
+                (byte)(c.Green + (255 - c.Green) * amount),
+                (byte)(c.Blue + (255 - c.Blue) * amount),
+                c.Alpha);
+        }
+
+        private void PaintCap(SKCanvas canvas, GHKeyboardViewLayout layout, GHKeyCapLayout cap, SKPath path, GHKeyCapState state,
             bool highlighted, bool pressed, bool focused, bool hovered, bool darkMode)
         {
             bool modifier = state != null && state.Has(GHKeyCapFlags.Modifier);
@@ -146,37 +302,51 @@ namespace GnollHackX
             bool unavailable = state == null || state.Has(GHKeyCapFlags.Unavailable);
             bool free = state != null && state.Has(GHKeyCapFlags.Free);
             bool locked = state != null && (state.Has(GHKeyCapFlags.SchemeKey) || state.Has(GHKeyCapFlags.CountDigit));
-            bool dim = unavailable || free || reserved;
+            bool blocked = reserved || unavailable;
 
-            SKColor capColor = darkMode ? new SKColor(0x2C, 0x2C, 0x30) : new SKColor(0xF3, 0xEF, 0xE4);
+            SKColor capColor = darkMode ? CapDark : CapLight;
             if (modifier)
-                capColor = darkMode ? new SKColor(0x3A, 0x3A, 0x40) : new SKColor(0xDD, 0xD8, 0xCB);
-            else if (dim)
-                capColor = darkMode ? new SKColor(0x22, 0x22, 0x25) : new SKColor(0xE6, 0xE2, 0xD8);
+                capColor = darkMode ? CapModifierDark : CapModifierLight;
+            else if (blocked)
+                capColor = darkMode ? CapDimDark : CapDimLight;
+            else if (free)
+                capColor = darkMode ? CapFreeDark : CapFreeLight;
             if (pressed)
-                capColor = darkMode ? new SKColor(0x55, 0x55, 0x60) : new SKColor(0xC8, 0xC2, 0xB0);
-            SKColor edgeColor = darkMode ? new SKColor(0x58, 0x58, 0x60) : new SKColor(0x9A, 0x94, 0x86);
-            SKColor textColor = darkMode ? new SKColor(0xF0, 0xF0, 0xF0) : new SKColor(0x1A, 0x1A, 0x1A);
-            SKColor dimTextColor = darkMode ? new SKColor(0x8A, 0x8A, 0x90) : new SKColor(0x80, 0x7A, 0x70);
-
-            BuildCapPath(cap, radius);
-            _fill.Color = capColor;
-            canvas.DrawPath(_path, _fill);
-
+                capColor = darkMode ? CapPressedDark : CapPressedLight;
             if (hovered)
+                capColor = Lighten(capColor, darkMode ? 0.12f : 0.35f);
+            SKColor textColor = darkMode ? TextDark : TextLight;
+            SKColor secondaryColor = darkMode ? SecondaryTextDark : SecondaryTextLight;
+            SKColor accent = darkMode ? AccentDark : AccentLight;
+
+            /* A 1 DIP shadow under the bottom edge, outside the cap */
+            canvas.Save();
+            canvas.ClipPath(path, SKClipOperation.Difference, true);
+            canvas.Translate(0f, 1f);
+            _fill.Color = darkMode ? ShadowDark : ShadowLight;
+            canvas.DrawPath(path, _fill);
+            canvas.Restore();
+
+            _fill.Color = capColor;
+            canvas.DrawPath(path, _fill);
+            _bevel.Shader = BevelShader(cap.Top, cap.Bottom, darkMode);
+            canvas.DrawPath(path, _bevel);
+            _bevel.Shader = null;
+
+            if (highlighted)
             {
-                _fill.Color = darkMode ? new SKColor(0xFF, 0xFF, 0xFF, 0x22) : new SKColor(0x00, 0x00, 0x00, 0x14);
-                canvas.DrawPath(_path, _fill);
+                _fill.Color = accent.WithAlpha(0x38);
+                canvas.DrawPath(path, _fill);
             }
 
-            /* Reserved and unavailable keys: a hatch */
-            if (reserved || unavailable)
+            /* Reserved and unavailable keys: a light hatch */
+            if (blocked)
             {
                 canvas.Save();
-                canvas.ClipPath(_path, SKClipOperation.Intersect, true);
-                _stroke.Color = darkMode ? new SKColor(0xFF, 0xFF, 0xFF, 0x1C) : new SKColor(0x00, 0x00, 0x00, 0x18);
+                canvas.ClipPath(path, SKClipOperation.Intersect, true);
+                _stroke.Color = textColor.WithAlpha(0x26);
                 _stroke.StrokeWidth = 1f;
-                float step = Math.Max(4f, layout.Unit * 0.14f);
+                float step = Math.Max(5f, layout.Unit * 0.16f);
                 float h = cap.Bottom - cap.Top;
                 float x;
                 for (x = cap.Left - h; x < cap.Right; x += step)
@@ -188,39 +358,42 @@ namespace GnollHackX
             if (state != null && state.HasCategory)
             {
                 canvas.Save();
-                canvas.ClipPath(_path, SKClipOperation.Intersect, true);
+                canvas.ClipPath(path, SKClipOperation.Intersect, true);
                 _fill.Color = CategoryColor(state.Category);
                 canvas.DrawRect(new SKRect(cap.Left, cap.Top, cap.Right, cap.BandBottom), _fill);
                 canvas.Restore();
             }
 
-            _stroke.Color = edgeColor;
-            _stroke.StrokeWidth = 1f;
-            canvas.DrawPath(_path, _stroke);
+            _stroke.Color = highlighted ? accent : darkMode ? EdgeDark : EdgeLight;
+            _stroke.StrokeWidth = highlighted ? 1.5f : 1f;
+            canvas.DrawPath(path, _stroke);
 
             /* Corner: what the key types on this layer */
             if (!string.IsNullOrEmpty(cap.Corner))
             {
-                _text.Typeface = RegularTypeface;
+                _text.Typeface = BoldTypeface;
                 _text.TextSize = cap.CornerSize;
-                _text.Color = dim ? dimTextColor : textColor;
-                float baseline = cap.CornerTop - _text.FontMetrics.Ascent;
-                _text.DrawTextOnCanvas(canvas, cap.Corner, cap.CornerLeft, baseline, SKTextAlign.Left);
+                _text.Color = blocked ? secondaryColor : textColor;
+                _text.DrawTextOnCanvas(canvas, cap.Corner, cap.CornerLeft, cap.CornerBaseline, SKTextAlign.Left);
+            }
+            else if (cap.HasCornerArrow)
+            {
+                DrawCornerArrow(canvas, cap, blocked ? secondaryColor : textColor);
             }
 
             float markSize = Math.Max(6f, Math.Min(10f, layout.Unit * 0.2f));
-            float markRight = cap.Right - Math.Max(2f, layout.Unit * 0.06f);
+            float markRight = cap.Right - Math.Max(2f, layout.Unit * 0.05f);
             float markTop = cap.BandBottom + 1.5f;
 
-            /* Lock for scheme keys, count digits and reserved keys */
-            if (locked || reserved)
+            /* Lock for scheme keys, count digits and reserved keys, on the hovered or selected key only */
+            if ((locked || reserved) && (hovered || focused))
             {
-                DrawLock(canvas, markRight - markSize, markTop, markSize, dim ? dimTextColor : textColor);
+                DrawLock(canvas, markRight - markSize, markTop, markSize, textColor);
                 markRight -= markSize + 2f;
             }
             if (state != null && state.Has(GHKeyCapFlags.Changed))
             {
-                _fill.Color = darkMode ? new SKColor(0xFF, 0xD0, 0x40) : new SKColor(0xC0, 0x80, 0x00);
+                _fill.Color = darkMode ? ChangedDark : ChangedLight;
                 float r = markSize * 0.3f;
                 canvas.DrawCircle(markRight - r, markTop + markSize / 2f, r, _fill);
                 markRight -= 2f * r + 2f;
@@ -234,47 +407,41 @@ namespace GnollHackX
             {
                 _text.Typeface = BoldTypeface;
                 _text.TextSize = Math.Max(7f, cap.CornerSize * 0.8f);
-                _text.Color = dimTextColor;
-                float baseline = cap.CornerTop - _text.FontMetrics.Ascent;
+                _text.Color = secondaryColor;
                 if (markRight - _text.MeasureText(state.Badge) > cap.CornerLeft + cap.CornerSize)
-                    _text.DrawTextOnCanvas(canvas, state.Badge, markRight, baseline, SKTextAlign.Right);
+                    _text.DrawTextOnCanvas(canvas, state.Badge, markRight, cap.CornerBaseline, SKTextAlign.Right);
             }
 
-            /* Body: a direction arrow or the action's short name */
+            /* Body: a direction arrow or the action's short name on one or two lines */
             if (state != null && state.IsMove)
             {
-                SKColor arrowColor = darkMode ? new SKColor(0x9C, 0xCF, 0xFF) : CategoryColor(GHKeyBindingCategory.Movement);
+                SKColor arrowColor = darkMode ? ArrowDark : CategoryColor(GHKeyBindingCategory.Movement);
                 DrawArrows(canvas, cap, state.MoveDir, state.MoveMode, arrowColor);
             }
             else if (!string.IsNullOrEmpty(cap.Label))
             {
                 _text.Typeface = RegularTypeface;
                 _text.TextSize = cap.LabelSize;
-                _text.Color = locked ? dimTextColor : textColor;
-                SKFontMetrics m = _text.FontMetrics;
-                float mid = (cap.LabelTop + cap.LabelBottom) / 2f;
-                float baseline = mid - (m.Ascent + m.Descent) / 2f;
-                _text.DrawTextOnCanvas(canvas, cap.Label, (cap.LabelLeft + cap.LabelRight) / 2f, baseline, SKTextAlign.Center);
+                _text.Color = locked ? secondaryColor : textColor;
+                float cx = (cap.LabelLeft + cap.LabelRight) / 2f;
+                _text.DrawTextOnCanvas(canvas, cap.Label, cx, cap.LabelBaseline, SKTextAlign.Center);
+                if (!string.IsNullOrEmpty(cap.LabelSecondLine))
+                    _text.DrawTextOnCanvas(canvas, cap.LabelSecondLine, cx, cap.LabelSecondBaseline, SKTextAlign.Center);
             }
 
-            if (highlighted)
-            {
-                _stroke.Color = darkMode ? new SKColor(0xFF, 0xD0, 0x40) : new SKColor(0xB0, 0x70, 0x00);
-                _stroke.StrokeWidth = 2.5f;
-                canvas.DrawPath(_path, _stroke);
-            }
+            /* The selected key: a 2 DIP accent outline just outside its edge */
             if (focused)
             {
-                _stroke.Color = darkMode ? new SKColor(0x40, 0xC0, 0xFF) : new SKColor(0x00, 0x60, 0xC0);
+                _stroke.Color = accent;
                 _stroke.StrokeWidth = 2f;
                 if (cap.IsIsoEnter)
                 {
-                    canvas.DrawPath(_path, _stroke);
+                    canvas.DrawPath(path, _stroke);
                 }
                 else
                 {
-                    SKRect r = new SKRect(cap.Left - 2.5f, cap.Top - 2.5f, cap.Right + 2.5f, cap.Bottom + 2.5f);
-                    canvas.DrawRoundRect(r, radius + 2f, radius + 2f, _stroke);
+                    SKRect r = new SKRect(cap.Left - 1f, cap.Top - 1f, cap.Right + 1f, cap.Bottom + 1f);
+                    canvas.DrawRoundRect(r, CapRadius + 1f, CapRadius + 1f, _stroke);
                 }
             }
         }
@@ -302,27 +469,29 @@ namespace GnollHackX
             canvas.DrawLine(cx, cy, cx + r * 0.45f, cy, _stroke);
         }
 
-        /* One arrow for a step, two for far, three for run, pointing in the direction, centered in the label area */
+        /* One arrow for a step, two for far, three for run, pointing in the direction, sized to the label size and
+           centered in the label area, in 1.5 DIP strokes */
         private void DrawArrows(SKCanvas canvas, GHKeyCapLayout cap, GHMoveDir dir, GHMoveMode mode, SKColor color)
         {
             float dx, dy;
             DirectionVector(dir, out dx, out dy);
             float cx = (cap.LabelLeft + cap.LabelRight) / 2f;
             float cy = (cap.LabelTop + cap.LabelBottom) / 2f;
-            float extent = Math.Min(cap.LabelRight - cap.LabelLeft, cap.LabelBottom - cap.LabelTop) * 0.45f;
+            float room = Math.Min(cap.LabelRight - cap.LabelLeft, cap.LabelBottom - cap.LabelTop) * 0.45f;
+            float extent = Math.Min(cap.LabelSize * 0.75f, room);
             if (extent <= 1f)
                 return;
             int heads = mode == GHMoveMode.Run ? 3 : mode == GHMoveMode.Far ? 2 : 1;
             _stroke.Color = color;
-            _stroke.StrokeWidth = Math.Max(1.5f, extent * 0.16f);
+            _stroke.StrokeWidth = ArrowStrokeWidth;
             _stroke.StrokeCap = SKStrokeCap.Round;
             float x0 = cx - dx * extent;
             float y0 = cy - dy * extent;
             float x1 = cx + dx * extent;
             float y1 = cy + dy * extent;
             canvas.DrawLine(x0, y0, x1, y1, _stroke);
-            float head = extent * 0.55f;
-            float spacing = extent * 0.45f;
+            float head = Math.Min(cap.LabelSize * 0.4f, extent * 0.6f);
+            float spacing = Math.Min(cap.LabelSize * 0.32f, extent * 0.45f);
             int i;
             for (i = 0; i < heads; i++)
             {
@@ -336,6 +505,28 @@ namespace GnollHackX
                 canvas.DrawLine(tx, ty, bx1, by1, _stroke);
                 canvas.DrawLine(tx, ty, bx2, by2, _stroke);
             }
+            _stroke.StrokeCap = SKStrokeCap.Butt;
+        }
+
+        /* An arrow key's corner when its name does not fit: one arrow as tall as the corner text, at its left */
+        private void DrawCornerArrow(SKCanvas canvas, GHKeyCapLayout cap, SKColor color)
+        {
+            float dx, dy;
+            DirectionVector(cap.CornerArrowDir, out dx, out dy);
+            float half = Math.Min(cap.CornerSize, cap.CornerRight - cap.CornerLeft) * 0.4f;
+            if (half <= 1f)
+                return;
+            float cx = cap.CornerLeft + half;
+            float cy = (cap.CornerTop + cap.CornerBottom) / 2f;
+            _stroke.Color = color;
+            _stroke.StrokeWidth = ArrowStrokeWidth;
+            _stroke.StrokeCap = SKStrokeCap.Round;
+            float tx = cx + dx * half;
+            float ty = cy + dy * half;
+            canvas.DrawLine(cx - dx * half, cy - dy * half, tx, ty, _stroke);
+            float head = half * 0.7f;
+            canvas.DrawLine(tx, ty, tx + (-dx - dy) * head * 0.7071f, ty + (-dy + dx) * head * 0.7071f, _stroke);
+            canvas.DrawLine(tx, ty, tx + (-dx + dy) * head * 0.7071f, ty + (-dy - dx) * head * 0.7071f, _stroke);
             _stroke.StrokeCap = SKStrokeCap.Butt;
         }
 

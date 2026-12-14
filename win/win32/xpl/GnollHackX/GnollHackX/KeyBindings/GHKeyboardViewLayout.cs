@@ -6,7 +6,7 @@ namespace GnollHackX
 {
     /* One keycap of the drawn keyboard in DIPs: its rectangle (an ISO Enter is an L whose lower part starts at
        NotchRight below NotchTop), the category band along its top, the corner text and the body label with the font
-       sizes that make them fit */
+       sizes and baselines that make them fit */
     public sealed class GHKeyCapLayout
     {
         public GHPhysicalKey Key { get; internal set; }
@@ -31,14 +31,25 @@ namespace GnollHackX
         public float CornerTop { get; internal set; }
         public float CornerRight { get; internal set; }
         public float CornerBottom { get; internal set; }
+        public float CornerBaseline { get; internal set; }
 
-        /* Empty when there is no label or no room for one */
+        /* An arrow key whose name does not fit: Corner is empty and the corner shows an arrow pointing CornerArrowDir,
+           CornerSize high */
+        public bool HasCornerArrow { get; internal set; }
+        public GHMoveDir CornerArrowDir { get; internal set; }
+
+        /* The body label's first line, and its second line when it wraps; both empty when there is no label or no
+           room for one */
         public string Label { get; internal set; }
+        public string LabelSecondLine { get; internal set; }
+        public int LabelLineCount { get; internal set; }
         public float LabelSize { get; internal set; }
         public float LabelLeft { get; internal set; }
         public float LabelTop { get; internal set; }
         public float LabelRight { get; internal set; }
         public float LabelBottom { get; internal set; }
+        public float LabelBaseline { get; internal set; }
+        public float LabelSecondBaseline { get; internal set; }
 
         public float Width { get { return Right - Left; } }
         public float Height { get { return Bottom - Top; } }
@@ -57,22 +68,50 @@ namespace GnollHackX
         }
     }
 
-    /* The drawn keyboard's geometry in DIPs, apart from the painting: the key unit that fits the area, each cap's
-       rectangle and the texts with their font sizes. A label shrinks to MinLabelSize and is then ellipsized. */
+    /* The area of one block of keys (function row, main block, navigation block, keypad) on the chassis, in DIPs */
+    public sealed class GHKeyboardBlockArea
+    {
+        public GHKeyboardBlock Block { get; internal set; }
+        public float Left { get; internal set; }
+        public float Top { get; internal set; }
+        public float Right { get; internal set; }
+        public float Bottom { get; internal set; }
+    }
+
+    /* The drawn keyboard's geometry in DIPs, apart from the painting: the chassis behind the keys, the key unit that
+       fits the area, each cap's rectangle and the texts with their font sizes. The keyboard is aligned to the top left.
+       A label is set at the largest size from the key's size down to MinLabelSize at which it fits on one line or
+       wraps onto two; a single word may shrink to MinWordLabelSize; then the last line is ellipsized. A corner text
+       that does not fit at MinCornerSize takes its key's shorter form or arrow, or shrinks to MinCornerShrinkSize. */
     public sealed class GHKeyboardViewLayout
     {
-        public const float MinLabelSize = 9f;
-        public const float MaxLabelSize = 14f;
-        public const float MinCornerSize = 8f;
-        public const float MaxCornerSize = 14f;
+        public const float MinLabelSize = 11f;
+        public const float MinWordLabelSize = 10f;
+        public const float MaxLabelSize = 13f;
+        public const float MinCornerSize = 11f;
+        public const float MinCornerShrinkSize = 9f;
+        public const float MaxCornerSize = 13f;
         public const float BandHeight = 4f;
+        /* The chassis margin around the key grid */
+        public const float ChassisInset = 6f;
         public const string Ellipsis = "\u2026";
 
+        /* Line metrics as fractions of the font size: from a line's top to its baseline, from the baseline down, and
+           from one baseline to the next of a two-line label */
+        public const float TextAscentFactor = 0.76f;
+        public const float TextDescentFactor = 0.21f;
+        public const float LineSpacingFactor = 1.05f;
+
         private const float SizeStep = 0.5f;
-        private const float LineHeightFactor = 1.25f;
+        private const float SizeFactor = 0.26f;
+        private const float GapFactor = 0.07f;
+        private const float BandTextGap = 0.5f;
+        /* Lato Bold is about this much wider than Lato Regular, for corners measured with the label measure */
+        private const float CornerWidthFactor = 1.06f;
 
         private readonly List<GHKeyCapLayout> _caps = new List<GHKeyCapLayout>();
         private readonly Dictionary<GHPhysicalKey, GHKeyCapLayout> _byKey = new Dictionary<GHPhysicalKey, GHKeyCapLayout>();
+        private readonly List<GHKeyboardBlockArea> _blocks = new List<GHKeyboardBlockArea>();
 
         public float Width { get; private set; }
         public float Height { get; private set; }
@@ -80,11 +119,19 @@ namespace GnollHackX
         /* DIPs per key unit */
         public float Unit { get; private set; }
         public float Gap { get; private set; }
+        /* The key grid's origin: ChassisInset inside the chassis */
         public float OffsetX { get; private set; }
         public float OffsetY { get; private set; }
         public GHKeyboardGeometry Geometry { get; private set; }
 
+        /* The chassis rectangle; its top left corner is at 0, 0 */
+        public float ChassisLeft { get; private set; }
+        public float ChassisTop { get; private set; }
+        public float ChassisRight { get; private set; }
+        public float ChassisBottom { get; private set; }
+
         public IReadOnlyList<GHKeyCapLayout> Caps { get { return _caps; } }
+        public IReadOnlyList<GHKeyboardBlockArea> Blocks { get { return _blocks; } }
 
         private GHKeyboardViewLayout()
         {
@@ -112,38 +159,74 @@ namespace GnollHackX
             return GHPhysicalKey.None;
         }
 
+        /* The height the keyboard with its chassis takes at a width when the height does not limit it; 0 when the
+           width has no room for it */
+        public static float PreferredHeight(float width, GHKeyboardGeometry geometry)
+        {
+            if (geometry == null || geometry.Width <= 0f || geometry.Height <= 0f)
+                return 0f;
+            float inner = width - 2f * ChassisInset;
+            if (inner <= 0f)
+                return 0f;
+            return inner * geometry.Height / geometry.Width + 2f * ChassisInset;
+        }
+
+        /* The height of a label block of one or two lines at a font size */
+        public static float LabelBlockHeight(float size, int lines)
+        {
+            if (lines <= 0)
+                return 0f;
+            return size * (TextAscentFactor + TextDescentFactor + (lines - 1) * LineSpacingFactor);
+        }
+
         /* measure(text, fontSize) gives the width of a text in DIPs; label and corner give the texts of a key (null
            or empty for none; DefaultCornerText when corner is null) */
         public static GHKeyboardViewLayout Build(float width, float height, GHKeyboardGeometry geometry, Func<string, float, float> measure)
         {
-            return Build(width, height, geometry, measure, null, null);
+            return Build(width, height, geometry, measure, null, null, null);
         }
 
+        /* Measures the corner text, drawn in bold, with measure widened by the usual bold-to-regular ratio */
         public static GHKeyboardViewLayout Build(float width, float height, GHKeyboardGeometry geometry, Func<string, float, float> measure,
             Func<GHPhysicalKey, string> label, Func<GHPhysicalKey, string> corner)
+        {
+            return Build(width, height, geometry, measure, label, corner, null);
+        }
+
+        /* measureCorner measures the corner text in its own font; null to use measure widened for bold */
+        public static GHKeyboardViewLayout Build(float width, float height, GHKeyboardGeometry geometry, Func<string, float, float> measure,
+            Func<GHPhysicalKey, string> label, Func<GHPhysicalKey, string> corner, Func<string, float, float> measureCorner)
         {
             if (geometry == null)
                 throw new ArgumentNullException(nameof(geometry));
             if (measure == null)
                 throw new ArgumentNullException(nameof(measure));
+            Func<string, float, float> cornerMeasure = measureCorner ?? ((t, s) => measure(t, s) * CornerWidthFactor);
 
             GHKeyboardViewLayout layout = new GHKeyboardViewLayout();
             layout.Geometry = geometry;
             layout.Width = Math.Max(0f, width);
             layout.Height = Math.Max(0f, height);
-            if (geometry.Width <= 0f || geometry.Height <= 0f || width <= 0f || height <= 0f)
+            float innerWidth = width - 2f * ChassisInset;
+            float innerHeight = height - 2f * ChassisInset;
+            if (geometry.Width <= 0f || geometry.Height <= 0f || innerWidth <= 0f || innerHeight <= 0f)
                 return layout;
 
-            float unit = Math.Min(width / geometry.Width, height / geometry.Height);
-            float gap = Math.Max(1f, unit * 0.08f);
+            float unit = Math.Min(innerWidth / geometry.Width, innerHeight / geometry.Height);
+            float gap = Math.Max(1f, unit * GapFactor);
             layout.Unit = unit;
             layout.Gap = gap;
-            layout.OffsetX = (width - geometry.Width * unit) / 2f;
-            layout.OffsetY = (height - geometry.Height * unit) / 2f;
+            layout.OffsetX = ChassisInset;
+            layout.OffsetY = ChassisInset;
+            layout.ChassisLeft = 0f;
+            layout.ChassisTop = 0f;
+            layout.ChassisRight = layout.OffsetX + geometry.Width * unit + ChassisInset;
+            layout.ChassisBottom = geometry.Height * unit + 2f * ChassisInset;
 
-            float pad = Math.Max(1.5f, unit * 0.06f);
-            float cornerSize = Clamp(unit * 0.24f, MinCornerSize, MaxCornerSize);
-            float labelSize = Clamp(unit * 0.24f, MinLabelSize, MaxLabelSize);
+            float sidePad = Math.Max(1.5f, unit * 0.05f);
+            float bottomPad = Math.Max(1f, unit * 0.02f);
+            float cornerSize = Clamp(unit * SizeFactor, MinCornerSize, MaxCornerSize);
+            float labelSize = Clamp(unit * SizeFactor, MinLabelSize, MaxLabelSize);
             float half = gap / 2f;
 
             foreach (GHKeyboardKeyGeometry g in geometry.Keys)
@@ -169,44 +252,260 @@ namespace GnollHackX
                 }
                 cap.BandBottom = cap.Top + Math.Min(BandHeight, (cap.UpperBottom - cap.Top) / 4f);
 
-                float innerLeft = cap.Left + pad;
-                float innerRight = cap.Right - pad;
-                float upperBottom = cap.UpperBottom - pad;
+                float innerLeft = cap.Left + sidePad;
+                float innerRight = cap.Right - sidePad;
+                float textWidth = innerRight - innerLeft;
+                float upperBottom = cap.UpperBottom - bottomPad;
 
                 /* Corner text: one line under the band */
                 string cornerText = corner != null ? corner(g.Key) : DefaultCornerText(g.Key, geometry.IsMac);
                 cap.CornerLeft = innerLeft;
                 cap.CornerRight = innerRight;
-                cap.CornerTop = cap.BandBottom + 1f;
-                float cs = FitSize(measure, cornerText, cornerSize, MinCornerSize, innerRight - innerLeft);
+                cap.CornerTop = Math.Min(upperBottom, cap.BandBottom + BandTextGap);
+                float cs = FitCorner(cap, cornerMeasure, cornerText, cornerSize, textWidth);
                 cap.CornerSize = cs;
-                cap.Corner = Ellipsize(measure, cornerText, cs, innerRight - innerLeft);
-                cap.CornerBottom = Math.Min(upperBottom, cap.CornerTop + cs * LineHeightFactor);
+                cap.CornerBottom = Math.Min(upperBottom, cap.CornerTop + LabelBlockHeight(cs, 1));
+                cap.CornerBaseline = cap.CornerTop + cs * TextAscentFactor;
 
                 /* Body label: what is left of the first row below the corner text */
                 string labelText = label != null ? label(g.Key) : null;
                 cap.LabelLeft = innerLeft;
                 cap.LabelRight = innerRight;
                 cap.LabelTop = cap.CornerBottom;
-                cap.LabelBottom = upperBottom;
+                cap.LabelBottom = Math.Max(cap.CornerBottom, upperBottom);
                 cap.Label = "";
+                cap.LabelSecondLine = "";
                 cap.LabelSize = labelSize;
-                if (!string.IsNullOrEmpty(labelText) && innerRight > innerLeft)
-                {
-                    float available = cap.LabelBottom - cap.LabelTop;
-                    float size = Math.Min(labelSize, available / LineHeightFactor);
-                    if (size >= MinLabelSize)
-                    {
-                        size = FitSize(measure, labelText, size, MinLabelSize, innerRight - innerLeft);
-                        cap.LabelSize = size;
-                        cap.Label = Ellipsize(measure, labelText, size, innerRight - innerLeft);
-                    }
-                }
+                if (!string.IsNullOrEmpty(labelText) && textWidth > 0f)
+                    FitLabel(cap, measure, labelText, labelSize, textWidth);
+                PlaceLabelBaselines(cap);
 
                 layout._caps.Add(cap);
                 layout._byKey[g.Key] = cap;
             }
+
+            layout.AddBlockAreas(half);
             return layout;
+        }
+
+        /* One area per block present: the union of its keys' grid cells grown by half a gap */
+        private void AddBlockAreas(float grow)
+        {
+            GHKeyboardBlock[] order = { GHKeyboardBlock.Function, GHKeyboardBlock.Main, GHKeyboardBlock.Navigation, GHKeyboardBlock.Keypad };
+            int b;
+            for (b = 0; b < order.Length; b++)
+            {
+                GHKeyboardBlockArea area = null;
+                foreach (GHKeyboardKeyGeometry g in Geometry.Keys)
+                {
+                    if (g.Block != order[b])
+                        continue;
+                    float l = OffsetX + g.X * Unit - grow;
+                    float t = OffsetY + g.Y * Unit - grow;
+                    float r = OffsetX + g.Right * Unit + grow;
+                    float btm = OffsetY + g.Bottom * Unit + grow;
+                    if (area == null)
+                    {
+                        area = new GHKeyboardBlockArea();
+                        area.Block = order[b];
+                        area.Left = l;
+                        area.Top = t;
+                        area.Right = r;
+                        area.Bottom = btm;
+                    }
+                    else
+                    {
+                        area.Left = Math.Min(area.Left, l);
+                        area.Top = Math.Min(area.Top, t);
+                        area.Right = Math.Max(area.Right, r);
+                        area.Bottom = Math.Max(area.Bottom, btm);
+                    }
+                }
+                if (area != null)
+                    _blocks.Add(area);
+            }
+        }
+
+        /* Sets the corner text and returns its size: the text at the largest size from start down to MinCornerSize at
+           which it fits; else the key's shorter form, or an arrow for an arrow key; else the text shrunk down to
+           MinCornerShrinkSize, ellipsized only when even that does not fit */
+        private static float FitCorner(GHKeyCapLayout cap, Func<string, float, float> measure, string text, float start, float maxWidth)
+        {
+            cap.HasCornerArrow = false;
+            cap.CornerArrowDir = GHMoveDir.N;
+            if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
+            {
+                cap.Corner = "";
+                return start;
+            }
+            float size = FitSize(measure, text, start, MinCornerSize, maxWidth);
+            if (measure(text, size) <= maxWidth)
+            {
+                cap.Corner = text;
+                return size;
+            }
+
+            string shorter = ShortCornerText(cap.Key);
+            if (shorter != null)
+            {
+                float s = FitSize(measure, shorter, start, MinCornerSize, maxWidth);
+                if (measure(shorter, s) <= maxWidth)
+                {
+                    cap.Corner = shorter;
+                    return s;
+                }
+            }
+
+            GHMoveDir dir;
+            if (TryGetArrowDirection(cap.Key, out dir))
+            {
+                cap.Corner = "";
+                cap.HasCornerArrow = true;
+                cap.CornerArrowDir = dir;
+                return start;
+            }
+
+            size = FitSize(measure, text, MinCornerSize, MinCornerShrinkSize, maxWidth);
+            cap.Corner = Ellipsize(measure, text, size, maxWidth);
+            return size;
+        }
+
+        /* A shorter corner text for a key whose usual one may not fit; null for none */
+        public static string ShortCornerText(GHPhysicalKey key)
+        {
+            switch (key)
+            {
+            case GHPhysicalKey.Enter:
+            case GHPhysicalKey.NumpadEnter: return "Ent";
+            case GHPhysicalKey.Backspace: return "Bk";
+            case GHPhysicalKey.PrintScreen: return "PrSc";
+            case GHPhysicalKey.ScrollLock: return "ScLk";
+            case GHPhysicalKey.Pause: return "Brk";
+            case GHPhysicalKey.CapsLock: return "Cap";
+            case GHPhysicalKey.ContextMenu: return "Mnu";
+            default: return null;
+            }
+        }
+
+        /* The direction an arrow key's corner arrow points */
+        public static bool TryGetArrowDirection(GHPhysicalKey key, out GHMoveDir dir)
+        {
+            switch (key)
+            {
+            case GHPhysicalKey.ArrowUp: dir = GHMoveDir.N; return true;
+            case GHPhysicalKey.ArrowDown: dir = GHMoveDir.S; return true;
+            case GHPhysicalKey.ArrowLeft: dir = GHMoveDir.W; return true;
+            case GHPhysicalKey.ArrowRight: dir = GHMoveDir.E; return true;
+            default: dir = GHMoveDir.N; return false;
+            }
+        }
+
+        /* The largest size from start down to MinLabelSize at which the text fits on one line or wraps onto two lines
+           in the label area; then a single word shrinks to MinWordLabelSize; then the last line that has room is
+           ellipsized */
+        private static void FitLabel(GHKeyCapLayout cap, Func<string, float, float> measure, string text, float start, float maxWidth)
+        {
+            float available = cap.LabelBottom - cap.LabelTop;
+            string first;
+            string rest;
+            float size = start;
+            while (true)
+            {
+                if (LabelBlockHeight(size, 1) <= available && measure(text, size) <= maxWidth)
+                {
+                    SetLabel(cap, size, text, "");
+                    return;
+                }
+                if (LabelBlockHeight(size, 2) <= available && TryWrap(measure, text, size, maxWidth, out first, out rest)
+                    && measure(rest, size) <= maxWidth)
+                {
+                    SetLabel(cap, size, first, rest);
+                    return;
+                }
+                if (size <= MinLabelSize)
+                    break;
+                size = Math.Max(MinLabelSize, size - SizeStep);
+            }
+
+            /* A single word shrinks on one line down to MinWordLabelSize, and is then ellipsized */
+            if (text.IndexOf(' ') < 0)
+            {
+                size = FitSize(measure, text, MinLabelSize, MinWordLabelSize, maxWidth);
+                if (LabelBlockHeight(size, 1) <= available)
+                    SetLabel(cap, size, Ellipsize(measure, text, size, maxWidth), "");
+                return;
+            }
+
+            size = MinLabelSize;
+            if (LabelBlockHeight(size, 2) <= available && TryWrap(measure, text, size, maxWidth, out first, out rest))
+            {
+                string second = Ellipsize(measure, rest, size, maxWidth);
+                if (second.Length > 0)
+                    SetLabel(cap, size, first, second);
+                else
+                    SetLabel(cap, size, Ellipsize(measure, text, size, maxWidth), "");
+            }
+            else if (LabelBlockHeight(size, 1) <= available)
+            {
+                SetLabel(cap, size, Ellipsize(measure, text, size, maxWidth), "");
+            }
+        }
+
+        private static void SetLabel(GHKeyCapLayout cap, float size, string first, string second)
+        {
+            cap.LabelSize = size;
+            cap.Label = first ?? "";
+            cap.LabelSecondLine = second ?? "";
+        }
+
+        /* The label block centered vertically in the label area */
+        private static void PlaceLabelBaselines(GHKeyCapLayout cap)
+        {
+            int lines = string.IsNullOrEmpty(cap.Label) ? 0 : string.IsNullOrEmpty(cap.LabelSecondLine) ? 1 : 2;
+            cap.LabelLineCount = lines;
+            float blockHeight = LabelBlockHeight(cap.LabelSize, Math.Max(1, lines));
+            float top = cap.LabelTop + Math.Max(0f, (cap.LabelBottom - cap.LabelTop - blockHeight) / 2f);
+            cap.LabelBaseline = top + cap.LabelSize * TextAscentFactor;
+            cap.LabelSecondBaseline = cap.LabelBaseline + cap.LabelSize * LineSpacingFactor;
+        }
+
+        /* Splits the text at the last space or after the last hyphen that leaves a first line fitting maxWidth; false
+           when no break gives one */
+        public static bool TryWrap(Func<string, float, float> measure, string text, float size, float maxWidth, out string first, out string rest)
+        {
+            first = null;
+            rest = null;
+            if (string.IsNullOrEmpty(text))
+                return false;
+            int i;
+            for (i = text.Length - 1; i > 0; i--)
+            {
+                string head;
+                string tail;
+                if (text[i] == ' ')
+                {
+                    head = text.Substring(0, i).TrimEnd();
+                    tail = text.Substring(i + 1).TrimStart();
+                }
+                else if (text[i - 1] == '-')
+                {
+                    head = text.Substring(0, i);
+                    tail = text.Substring(i);
+                }
+                else
+                {
+                    continue;
+                }
+                if (head.Length == 0 || tail.Length == 0)
+                    continue;
+                if (measure(head, size) <= maxWidth)
+                {
+                    first = head;
+                    rest = tail;
+                    return true;
+                }
+            }
+            return false;
         }
 
         /* The largest size from start down to min, in steps, at which the text fits; min when none does */
@@ -247,13 +546,14 @@ namespace GnollHackX
         }
 
         /* What a key is called on its cap when the layout gives no character: the US character for the alphanumeric
-           block, else a short name such as "Esc", "PgUp" or "Num /"; "Option" and "Cmd" on a Mac */
+           block, else a short name such as "Esc" or "PgUp"; a keypad key its symbol alone, such as "7" or "/"; "Option"
+           and "Cmd" on a Mac */
         public static string DefaultCornerText(GHPhysicalKey key, bool mac)
         {
             if (key >= GHPhysicalKey.F1 && key <= GHPhysicalKey.F24)
                 return "F" + (1 + (key - GHPhysicalKey.F1)).ToString(CultureInfo.InvariantCulture);
             if (key >= GHPhysicalKey.Numpad0 && key <= GHPhysicalKey.Numpad9)
-                return "Num " + (key - GHPhysicalKey.Numpad0).ToString(CultureInfo.InvariantCulture);
+                return (key - GHPhysicalKey.Numpad0).ToString(CultureInfo.InvariantCulture);
             switch (key)
             {
             case GHPhysicalKey.Escape: return "Esc";
@@ -285,13 +585,13 @@ namespace GnollHackX
             case GHPhysicalKey.ArrowLeft: return "Left";
             case GHPhysicalKey.ArrowRight: return "Right";
             case GHPhysicalKey.NumLock: return "Num";
-            case GHPhysicalKey.NumpadDecimal: return "Num .";
-            case GHPhysicalKey.NumpadDivide: return "Num /";
-            case GHPhysicalKey.NumpadMultiply: return "Num *";
-            case GHPhysicalKey.NumpadSubtract: return "Num -";
-            case GHPhysicalKey.NumpadAdd: return "Num +";
+            case GHPhysicalKey.NumpadDecimal: return ".";
+            case GHPhysicalKey.NumpadDivide: return "/";
+            case GHPhysicalKey.NumpadMultiply: return "*";
+            case GHPhysicalKey.NumpadSubtract: return "-";
+            case GHPhysicalKey.NumpadAdd: return "+";
             case GHPhysicalKey.NumpadEnter: return "Enter";
-            case GHPhysicalKey.NumpadEqual: return "Num =";
+            case GHPhysicalKey.NumpadEqual: return "=";
             case GHPhysicalKey.Lang1: return "Lang1";
             case GHPhysicalKey.Lang2: return "Lang2";
             case GHPhysicalKey.KanaMode: return "Kana";

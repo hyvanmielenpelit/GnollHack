@@ -2450,7 +2450,7 @@
                                     FontSize="15"
                                     VerticalOptions="Center"
                                     HorizontalOptions="Start" />
-                                <controls:CustomImageButton Grid.Column="1" x:Name="KeyBindingsButton" Text="Edit..." FontSize="13" WidthRequest="90" HeightRequest="35" FontFamily="Diablo"
+                                <controls:CustomImageButton Grid.Column="1" x:Name="KeyBindingsButton" Text="Edit" FontSize="13" WidthRequest="90" HeightRequest="35" FontFamily="Diablo"
                                     BackgroundColor="Transparent" TextColor="White"
                                     Clicked="KeyBindingsButton_Clicked"
                                     VerticalOptions="Center"

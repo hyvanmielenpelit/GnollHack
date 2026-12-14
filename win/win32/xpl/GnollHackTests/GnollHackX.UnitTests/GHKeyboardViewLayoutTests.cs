@@ -4,8 +4,9 @@ using Xunit;
 
 namespace GnollHackX.UnitTests
 {
-    /* Covers the drawn keyboard's geometry: labels fit their caps at the largest and smallest page sizes, and hit tests
-       find a cap at its center and nothing on a gap */
+    /* Covers the drawn keyboard's geometry: it is aligned to the top left on its chassis, labels fit their caps on one
+       or two lines and corner texts are never ellipsized at the largest and smallest page sizes, and hit tests find a
+       cap at its center and nothing on a gap */
     public class GHKeyboardViewLayoutTests
     {
         /* A generous width per character, wider than the app's proportional fonts */
@@ -14,10 +15,15 @@ namespace GnollHackX.UnitTests
             return string.IsNullOrEmpty(text) ? 0f : text.Length * size * 0.62f;
         }
 
+        private static void Near(float expected, float actual)
+        {
+            Assert.True(Math.Abs(expected - actual) < 0.01f, "expected " + expected + ", got " + actual);
+        }
+
         private static readonly string[] Labels =
         {
             "Kick", "Search", "Move far north-west", "Run south-east", "Extended command", "Quiver", "Game menu",
-            "Zoom in a little", "Count", "Reserved", "Wield", "?",
+            "Zoom in a little", "Count", "Reserved", "Wield", "?", "Take Out", "Loot Out", "Put In",
         };
 
         private static string LabelOf(GHPhysicalKey key)
@@ -43,25 +49,153 @@ namespace GnollHackX.UnitTests
 
             Assert.Equal(geometry.Keys.Count, layout.Caps.Count);
             int labeled = 0;
+            int wrapped = 0;
             foreach (GHKeyCapLayout cap in layout.Caps)
             {
                 Assert.True(cap.Left >= 0f && cap.Right <= width + 0.01f, cap.Key + " is outside the width");
                 Assert.True(cap.Top >= 0f && cap.Bottom <= height + 0.01f, cap.Key + " is outside the height");
+                Assert.True(cap.Left >= layout.ChassisLeft + GHKeyboardViewLayout.ChassisInset - 0.01f
+                    && cap.Right <= layout.ChassisRight - GHKeyboardViewLayout.ChassisInset + 0.01f, cap.Key + " is outside the chassis");
+                Assert.True(cap.Top >= layout.ChassisTop + GHKeyboardViewLayout.ChassisInset - 0.01f
+                    && cap.Bottom <= layout.ChassisBottom - GHKeyboardViewLayout.ChassisInset + 0.01f, cap.Key + " is outside the chassis");
 
+                Assert.True(cap.CornerSize >= GHKeyboardViewLayout.MinCornerShrinkSize && cap.CornerSize <= GHKeyboardViewLayout.MaxCornerSize,
+                    cap.Key + " corner size");
                 Assert.True(cap.CornerLeft >= cap.Left && cap.CornerRight <= cap.Right, cap.Key + " corner");
-                Assert.True(cap.CornerTop >= cap.Top && cap.CornerBottom <= cap.UpperBottom, cap.Key + " corner");
+                Assert.True(cap.CornerTop >= cap.BandBottom && cap.CornerBottom <= cap.UpperBottom, cap.Key + " corner");
+                Assert.True(cap.CornerBottom - cap.CornerTop >= GHKeyboardViewLayout.LabelBlockHeight(cap.CornerSize, 1) - 0.01f,
+                    cap.Key + " corner height");
                 Assert.True(Measure(cap.Corner, cap.CornerSize) <= cap.CornerRight - cap.CornerLeft + 0.01f, cap.Key + " corner text");
 
                 if (string.IsNullOrEmpty(cap.Label))
+                {
+                    Assert.Equal(0, cap.LabelLineCount);
+                    Assert.True(string.IsNullOrEmpty(cap.LabelSecondLine), cap.Key + " second line without a first");
                     continue;
+                }
                 labeled++;
-                Assert.True(cap.LabelSize >= GHKeyboardViewLayout.MinLabelSize, cap.Key + " label below the floor");
+                Assert.True(cap.LabelSize >= GHKeyboardViewLayout.MinWordLabelSize && cap.LabelSize <= GHKeyboardViewLayout.MaxLabelSize,
+                    cap.Key + " label size");
                 Assert.True(cap.LabelLeft >= cap.Left && cap.LabelRight <= cap.Right, cap.Key + " label rectangle");
-                Assert.True(cap.LabelTop >= cap.Top && cap.LabelBottom <= cap.UpperBottom, cap.Key + " label rectangle");
-                Assert.True(cap.LabelBottom - cap.LabelTop >= cap.LabelSize, cap.Key + " label height");
+                Assert.True(cap.LabelTop >= cap.CornerBottom && cap.LabelBottom <= cap.UpperBottom, cap.Key + " label rectangle");
                 Assert.True(Measure(cap.Label, cap.LabelSize) <= cap.LabelRight - cap.LabelLeft + 0.01f, cap.Key + " label width");
+
+                int lines = string.IsNullOrEmpty(cap.LabelSecondLine) ? 1 : 2;
+                Assert.Equal(lines, cap.LabelLineCount);
+                if (lines == 2)
+                {
+                    wrapped++;
+                    Assert.True(Measure(cap.LabelSecondLine, cap.LabelSize) <= cap.LabelRight - cap.LabelLeft + 0.01f,
+                        cap.Key + " second line width");
+                }
+                Assert.True(cap.LabelBottom - cap.LabelTop >= GHKeyboardViewLayout.LabelBlockHeight(cap.LabelSize, lines) - 0.01f,
+                    cap.Key + " label height");
+                float blockTop = cap.LabelBaseline - cap.LabelSize * GHKeyboardViewLayout.TextAscentFactor;
+                float lastBaseline = lines == 2 ? cap.LabelSecondBaseline : cap.LabelBaseline;
+                float blockBottom = lastBaseline + cap.LabelSize * GHKeyboardViewLayout.TextDescentFactor;
+                Assert.True(blockTop >= cap.LabelTop - 0.01f && blockBottom <= cap.LabelBottom + 0.01f, cap.Key + " label lines");
             }
             Assert.True(labeled > geometry.Keys.Count / 2, "most keys have room for a label");
+            Assert.True(wrapped > 0, "some labels wrap onto two lines");
+        }
+
+        [Theory]
+        [MemberData(nameof(Cases))]
+        public void KeyboardIsAlignedTopLeft(float width, float height, GHKeyboardFormFactor formFactor, GHKeyboardSize size, bool mac)
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(formFactor, size, mac);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(width, height, geometry, Measure, LabelOf, null);
+
+            Assert.Equal(0f, layout.ChassisTop);
+            Assert.Equal(GHKeyboardViewLayout.ChassisInset, layout.OffsetY);
+            Assert.Equal(0f, layout.ChassisLeft);
+            Assert.Equal(GHKeyboardViewLayout.ChassisInset, layout.OffsetX);
+            Assert.True(layout.ChassisLeft >= -0.01f && layout.ChassisRight <= width + 0.01f, "chassis inside the width");
+            Assert.True(layout.ChassisBottom <= height + 0.01f, "chassis inside the height");
+
+            GHKeyCapLayout esc;
+            Assert.True(layout.TryGetCap(GHPhysicalKey.Escape, out esc));
+            Near(GHKeyboardViewLayout.ChassisInset + layout.Gap / 2f, esc.Top);
+        }
+
+        [Fact]
+        public void TallAreaKeepsTheKeyboardAtTheTop()
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Iso, GHKeyboardSize.Full);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(1024f, 2000f, geometry, Measure);
+
+            Assert.Equal(0f, layout.ChassisTop);
+            Assert.Equal(GHKeyboardViewLayout.ChassisInset, layout.OffsetY);
+            Near((1024f - 2f * GHKeyboardViewLayout.ChassisInset) / geometry.Width, layout.Unit);
+            Assert.True(layout.ChassisBottom < 1000f, "no empty band above the keyboard");
+        }
+
+        [Fact]
+        public void ShortAreaScalesToTheHeight()
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Ansi, GHKeyboardSize.Full);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(1600f, 300f, geometry, Measure);
+
+            Near((300f - 2f * GHKeyboardViewLayout.ChassisInset) / geometry.Height, layout.Unit);
+            Near(300f, layout.ChassisBottom);
+            Assert.Equal(0f, layout.ChassisTop);
+            Assert.Equal(0f, layout.ChassisLeft);
+            Assert.True(layout.ChassisRight < 1600f, "the keyboard is left-aligned in a wide area");
+        }
+
+        [Theory]
+        [InlineData(1024f, GHKeyboardSize.Full)]
+        [InlineData(800f, GHKeyboardSize.Tenkeyless)]
+        [InlineData(640f, GHKeyboardSize.Compact)]
+        public void PreferredHeightFitsTheWidth(float width, GHKeyboardSize size)
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Iso, size);
+            float height = GHKeyboardViewLayout.PreferredHeight(width, geometry);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(width, height, geometry, Measure);
+
+            Near((width - 2f * GHKeyboardViewLayout.ChassisInset) / geometry.Width, layout.Unit);
+            Near(height, layout.ChassisBottom);
+            Near(0f, layout.ChassisLeft);
+            Near(width, layout.ChassisRight);
+            Assert.Equal(0f, GHKeyboardViewLayout.PreferredHeight(2f * GHKeyboardViewLayout.ChassisInset, geometry));
+        }
+
+        [Fact]
+        public void BlocksCoverTheirKeysAndDoNotOverlap()
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Iso, GHKeyboardSize.Full);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(1024f, 640f, geometry, Measure);
+
+            Assert.Equal(4, layout.Blocks.Count);
+            foreach (GHKeyCapLayout cap in layout.Caps)
+            {
+                GHKeyboardBlockArea area = null;
+                foreach (GHKeyboardBlockArea b in layout.Blocks)
+                {
+                    if (b.Block == cap.Block)
+                        area = b;
+                }
+                Assert.NotNull(area);
+                Assert.True(cap.Left >= area.Left && cap.Right <= area.Right && cap.Top >= area.Top && cap.Bottom <= area.Bottom,
+                    cap.Key + " is outside its block");
+                Assert.True(area.Left >= layout.ChassisLeft && area.Right <= layout.ChassisRight
+                    && area.Top >= layout.ChassisTop && area.Bottom <= layout.ChassisBottom, area.Block + " is outside the chassis");
+            }
+            int i, j;
+            for (i = 0; i < layout.Blocks.Count; i++)
+            {
+                for (j = i + 1; j < layout.Blocks.Count; j++)
+                {
+                    GHKeyboardBlockArea a = layout.Blocks[i];
+                    GHKeyboardBlockArea b = layout.Blocks[j];
+                    bool apart = a.Right <= b.Left || b.Right <= a.Left || a.Bottom <= b.Top || b.Bottom <= a.Top;
+                    Assert.True(apart, a.Block + " overlaps " + b.Block);
+                }
+            }
+
+            GHKeyboardViewLayout compact = GHKeyboardViewLayout.Build(640f, 360f,
+                GHKeyboardGeometry.Create(GHKeyboardFormFactor.Iso, GHKeyboardSize.Compact), Measure);
+            Assert.Equal(2, compact.Blocks.Count);
         }
 
         [Fact]
@@ -73,8 +207,122 @@ namespace GnollHackX.UnitTests
 
             GHKeyCapLayout cap;
             Assert.True(layout.TryGetCap(GHPhysicalKey.KeyQ, out cap));
-            Assert.EndsWith(GHKeyboardViewLayout.Ellipsis, cap.Label);
+            string last = cap.LabelLineCount == 2 ? cap.LabelSecondLine : cap.Label;
+            Assert.EndsWith(GHKeyboardViewLayout.Ellipsis, last);
             Assert.Equal(GHKeyboardViewLayout.MinLabelSize, cap.LabelSize);
+        }
+
+        [Fact]
+        public void TwoWordLabelWrapsBeforeItIsEllipsized()
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Ansi, GHKeyboardSize.Compact);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(640f, 360f, geometry, Measure, k => "Take Out", null);
+
+            GHKeyCapLayout cap;
+            Assert.True(layout.TryGetCap(GHPhysicalKey.KeyQ, out cap));
+            Assert.Equal(2, cap.LabelLineCount);
+            Assert.Equal("Take", cap.Label);
+            Assert.Equal("Out", cap.LabelSecondLine);
+            Assert.True(cap.LabelSecondBaseline > cap.LabelBaseline);
+        }
+
+        [Fact]
+        public void SingleWordShrinksBeforeItIsEllipsized()
+        {
+            GHKeyboardGeometry full = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Ansi, GHKeyboardSize.Full);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(1024f, 640f, full, Measure, k => "Search", null);
+            GHKeyCapLayout cap;
+            Assert.True(layout.TryGetCap(GHPhysicalKey.KeyQ, out cap));
+            Assert.Equal("Search", cap.Label);
+            Assert.Equal(1, cap.LabelLineCount);
+            Assert.True(cap.LabelSize < GHKeyboardViewLayout.MinLabelSize && cap.LabelSize >= GHKeyboardViewLayout.MinWordLabelSize);
+
+            GHKeyboardGeometry compact = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Ansi, GHKeyboardSize.Compact);
+            layout = GHKeyboardViewLayout.Build(640f, 360f, compact, Measure, k => "Inventory", null);
+            Assert.True(layout.TryGetCap(GHPhysicalKey.KeyQ, out cap));
+            Assert.EndsWith(GHKeyboardViewLayout.Ellipsis, cap.Label);
+            Assert.Equal(GHKeyboardViewLayout.MinWordLabelSize, cap.LabelSize);
+        }
+
+        public static IEnumerable<object[]> CornerCases()
+        {
+            float[][] sizes = { new float[] { 1024f, 640f }, new float[] { 640f, 360f } };
+            foreach (float[] wh in sizes)
+            {
+                GHKeyboardSize size = wh[0] > 1000f ? GHKeyboardSize.Full : GHKeyboardSize.Compact;
+                foreach (bool mac in new bool[] { false, true })
+                {
+                    yield return new object[] { wh[0], wh[1], GHKeyboardLayout.EnglishUsId, GHKeyboardFormFactor.Ansi, size, mac };
+                    yield return new object[] { wh[0], wh[1], "fi", GHKeyboardFormFactor.Iso, size, mac };
+                }
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(CornerCases))]
+        public void CornerTextIsNeverEllipsized(float width, float height, string layoutId, GHKeyboardFormFactor formFactor,
+            GHKeyboardSize size, bool mac)
+        {
+            GHKeyboardLayout keyboardLayout = GHKeyboardLayout.GetBuiltIn(layoutId);
+            Assert.NotNull(keyboardLayout);
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(formFactor, size, mac);
+            foreach (GHKeyboardLayer layer in Enum.GetValues(typeof(GHKeyboardLayer)))
+            {
+                Dictionary<GHPhysicalKey, string> corners = new Dictionary<GHPhysicalKey, string>();
+                foreach (GHKeyboardKeyGeometry g in geometry.Keys)
+                {
+                    string corner;
+                    string reason;
+                    GHKeyboardViewStates.IdentityFor(g.Key, layer, keyboardLayout, mac, out corner, out reason);
+                    corners[g.Key] = corner ?? "";
+                }
+                GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(width, height, geometry, Measure, LabelOf, k => corners[k]);
+                foreach (GHKeyCapLayout cap in layout.Caps)
+                {
+                    string source = corners[cap.Key];
+                    Assert.False(cap.Corner.Contains(GHKeyboardViewLayout.Ellipsis), layer + " " + cap.Key + " \"" + source + "\" is ellipsized");
+                    if (source.Length > 0)
+                        Assert.True(cap.Corner.Length > 0 || cap.HasCornerArrow, layer + " " + cap.Key + " lost its corner");
+                }
+            }
+        }
+
+        [Fact]
+        public void KeypadCornersAreTheirSymbols()
+        {
+            Assert.Equal("7", GHKeyboardViewLayout.DefaultCornerText(GHPhysicalKey.Numpad7, false));
+            Assert.Equal("/", GHKeyboardViewLayout.DefaultCornerText(GHPhysicalKey.NumpadDivide, false));
+            Assert.Equal("+", GHKeyboardViewLayout.DefaultCornerText(GHPhysicalKey.NumpadAdd, false));
+            Assert.Equal("Num", GHKeyboardViewLayout.DefaultCornerText(GHPhysicalKey.NumLock, false));
+        }
+
+        [Fact]
+        public void NarrowArrowKeysGetAnArrow()
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Ansi, GHKeyboardSize.Full);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(700f, 400f, geometry, Measure);
+
+            GHKeyCapLayout right;
+            Assert.True(layout.TryGetCap(GHPhysicalKey.ArrowRight, out right));
+            Assert.True(right.HasCornerArrow);
+            Assert.Equal(GHMoveDir.E, right.CornerArrowDir);
+            Assert.Equal("", right.Corner);
+
+            GHKeyCapLayout up;
+            Assert.True(layout.TryGetCap(GHPhysicalKey.ArrowUp, out up));
+            Assert.False(up.HasCornerArrow);
+            Assert.Equal("Up", up.Corner);
+        }
+
+        [Fact]
+        public void WrapBreaksAfterAHyphen()
+        {
+            string first;
+            string rest;
+            Assert.True(GHKeyboardViewLayout.TryWrap(Measure, "Pick-axe", 11f, 40f, out first, out rest));
+            Assert.Equal("Pick-", first);
+            Assert.Equal("axe", rest);
+            Assert.False(GHKeyboardViewLayout.TryWrap(Measure, "Inventory", 11f, 40f, out first, out rest));
         }
 
         [Fact]
@@ -86,6 +334,8 @@ namespace GnollHackX.UnitTests
             GHKeyCapLayout cap;
             Assert.True(layout.TryGetCap(GHPhysicalKey.KeyK, out cap));
             Assert.Equal("Kick", cap.Label);
+            Assert.Equal(1, cap.LabelLineCount);
+            Assert.Equal("", cap.LabelSecondLine);
         }
 
         [Theory]
@@ -148,6 +398,7 @@ namespace GnollHackX.UnitTests
             GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Ansi, GHKeyboardSize.Full);
             GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(0f, 0f, geometry, Measure);
             Assert.Empty(layout.Caps);
+            Assert.Empty(layout.Blocks);
             Assert.Equal(GHPhysicalKey.None, layout.HitTest(1f, 1f));
         }
     }
