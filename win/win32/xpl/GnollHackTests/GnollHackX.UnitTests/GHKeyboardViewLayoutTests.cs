@@ -6,7 +6,8 @@ namespace GnollHackX.UnitTests
 {
     /* Covers the drawn keyboard's geometry: it is aligned to the top left on its chassis, labels fit their caps on one
        or two lines and corner texts are never ellipsized at the largest and smallest page sizes, hit tests find a
-       cap at its center and nothing on a gap, and the chassis has one well per cluster of touching keys */
+       cap at its center and nothing on a gap, the chassis has one well per cluster of touching keys with the outline of
+       its grown key cells, and FittedUnit gives the unit Build uses */
     public class GHKeyboardViewLayoutTests
     {
         /* A generous width per character, wider than the app's proportional fonts */
@@ -514,6 +515,131 @@ namespace GnollHackX.UnitTests
             Assert.Empty(layout.Blocks);
             Assert.Empty(layout.Wells);
             Assert.Equal(GHPhysicalKey.None, layout.HitTest(1f, 1f));
+            Assert.Equal(0f, GHKeyboardViewLayout.FittedUnit(geometry, 0f, 0f));
+            Assert.Equal(0f, GHKeyboardViewLayout.FittedUnit(null, 1024f, 640f));
+        }
+
+        /* Width, height, size, and whether the width limits the unit */
+        public static IEnumerable<object[]> FittedUnitCases()
+        {
+            yield return new object[] { 1024f, 640f, GHKeyboardSize.Full, true };
+            yield return new object[] { 1024f, 900f, GHKeyboardSize.Full, true };
+            yield return new object[] { 1600f, 300f, GHKeyboardSize.Full, false };
+            yield return new object[] { 1024f, 220f, GHKeyboardSize.Full, false };
+            yield return new object[] { 800f, 400f, GHKeyboardSize.Tenkeyless, true };
+            yield return new object[] { 640f, 360f, GHKeyboardSize.Compact, true };
+            yield return new object[] { 900f, 200f, GHKeyboardSize.Compact, false };
+            yield return new object[] { 250f, 120f, GHKeyboardSize.Full, true };
+        }
+
+        [Theory]
+        [MemberData(nameof(FittedUnitCases))]
+        public void FittedUnitIsTheUnitBuildUses(float width, float height, GHKeyboardSize size, bool widthLimited)
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(GHKeyboardFormFactor.Iso, size);
+            float unit = GHKeyboardViewLayout.FittedUnit(geometry, width, height);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(width, height, geometry, Measure, LabelOf, null);
+
+            Assert.Equal(unit, layout.Unit);
+            float byWidth = (width - 2f * GHKeyboardViewLayout.ChassisInset) / geometry.Width;
+            float byHeight = (height - 2f * GHKeyboardViewLayout.ChassisInset) / geometry.Height;
+            Near(widthLimited ? byWidth : byHeight, unit);
+            Assert.True(widthLimited ? byWidth <= byHeight : byHeight < byWidth, "the expected axis limits the unit");
+
+            /* A change along the axis that does not limit the unit leaves it as it was */
+            float wider = widthLimited ? width : width + 100f;
+            float taller = widthLimited ? height + 100f : height;
+            Assert.Equal(unit, GHKeyboardViewLayout.FittedUnit(geometry, wider, taller));
+        }
+
+        /* The corners of all of a well's contours, to compare outlines whatever their order and start corner */
+        private static List<float[]> CornersOf(IEnumerable<float[]> contours)
+        {
+            List<float[]> points = new List<float[]>();
+            foreach (float[] c in contours)
+            {
+                int i;
+                for (i = 0; i + 1 < c.Length; i += 2)
+                    points.Add(new float[] { c[i], c[i + 1] });
+            }
+            return points;
+        }
+
+        private static bool HasCornerNear(List<float[]> corners, float[] point)
+        {
+            foreach (float[] c in corners)
+            {
+                if (Math.Abs(c[0] - point[0]) < 0.01f && Math.Abs(c[1] - point[1]) < 0.01f)
+                    return true;
+            }
+            return false;
+        }
+
+        /* The wells scaled from the per-geometry templates have the outlines of the key cells grown by half a gap in
+           DIPs, also where the gap is held at its 1 DIP minimum */
+        [Theory]
+        [InlineData(1024f, 640f, GHKeyboardFormFactor.Iso, GHKeyboardSize.Full)]
+        [InlineData(1600f, 300f, GHKeyboardFormFactor.Ansi, GHKeyboardSize.Full)]
+        [InlineData(250f, 120f, GHKeyboardFormFactor.Iso, GHKeyboardSize.Full)]
+        [InlineData(640f, 360f, GHKeyboardFormFactor.Jis, GHKeyboardSize.Compact)]
+        public void WellsMatchTheGrownKeyCells(float width, float height, GHKeyboardFormFactor formFactor, GHKeyboardSize size)
+        {
+            GHKeyboardGeometry geometry = GHKeyboardGeometry.Create(formFactor, size);
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(width, height, geometry, Measure);
+            Dictionary<GHPhysicalKey, GHKeyboardKeyGeometry> byKey = new Dictionary<GHPhysicalKey, GHKeyboardKeyGeometry>();
+            foreach (GHKeyboardKeyGeometry g in geometry.Keys)
+                byKey[g.Key] = g;
+
+            float grow = layout.Gap / 2f;
+            float unit = layout.Unit;
+            float ox = layout.OffsetX;
+            float oy = layout.OffsetY;
+            Assert.NotEmpty(layout.Wells);
+            foreach (GHKeyboardWell well in layout.Wells)
+            {
+                List<float[]> cells = new List<float[]>();
+                foreach (GHPhysicalKey key in well.Keys)
+                {
+                    GHKeyboardKeyGeometry g = byKey[key];
+                    float l = ox + g.X * unit - grow;
+                    float t = oy + g.Y * unit - grow;
+                    float r = ox + g.Right * unit + grow;
+                    float btm = oy + g.Bottom * unit + grow;
+                    if (g.Shape == GHKeyboardKeyShape.IsoEnter)
+                    {
+                        float split = oy + (g.Y + 1f) * unit;
+                        cells.Add(new float[] { l, t, r, split + grow });
+                        cells.Add(new float[] { ox + (g.X + GHKeyboardKeyGeometry.IsoEnterLowerInset) * unit - grow, split, r, btm });
+                    }
+                    else
+                    {
+                        cells.Add(new float[] { l, t, r, btm });
+                    }
+                }
+                float left = float.MaxValue;
+                float top = float.MaxValue;
+                float right = float.MinValue;
+                float bottom = float.MinValue;
+                foreach (float[] c in cells)
+                {
+                    left = Math.Min(left, c[0]);
+                    top = Math.Min(top, c[1]);
+                    right = Math.Max(right, c[2]);
+                    bottom = Math.Max(bottom, c[3]);
+                }
+                Near(left, well.Left);
+                Near(top, well.Top);
+                Near(right, well.Right);
+                Near(bottom, well.Bottom);
+
+                List<float[]> expected = GHKeyboardViewLayout.OutlineOf(cells);
+                Assert.Equal(expected.Count, well.Contours.Count);
+                List<float[]> expectedCorners = CornersOf(expected);
+                List<float[]> actualCorners = CornersOf(well.Contours);
+                Assert.Equal(expectedCorners.Count, actualCorners.Count);
+                foreach (float[] corner in expectedCorners)
+                    Assert.True(HasCornerNear(actualCorners, corner), well.Keys[0] + "'s well has no corner at " + corner[0] + ", " + corner[1]);
+            }
         }
     }
 }

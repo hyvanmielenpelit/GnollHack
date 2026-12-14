@@ -10,8 +10,9 @@
     <gnh:CustomModalPage.Content>
         <Grid x:Name="RootGrid">
             <gnh:BackgroundView x:Name="bkgView" BackgroundStyle="Automatic" BackgroundBitmap="AutoMenuBackground" BorderStyle="Simple" HorizontalOptions="Fill" VerticalOptions="Fill"/>
-            <!-- Title, top area, content and footer; the margins inside the frame are set in code -->
-            <Grid x:Name="MainGrid" RowSpacing="12" HorizontalOptions="Fill" VerticalOptions="Fill">
+            <!-- Title, top area, content and footer; the margins inside the frame are set in code. Shown once the
+                 background has painted. -->
+            <Grid x:Name="MainGrid" RowSpacing="12" Opacity="0" HorizontalOptions="Fill" VerticalOptions="Fill">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -41,21 +42,21 @@
                                 <Label x:Name="LayoutLabel" Text="Keyboard" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
                                 <ContentView x:Name="LayoutPickerBox" HorizontalOptions="Start">
                                     <Picker x:Name="LayoutPicker" Title="Select keyboard layout" FontFamily="LatoRegular" FontSize="14" TextColor="Black" TitleColor="Black"
-                                            MinimumWidthRequest="160" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="LayoutPicker_SelectedIndexChanged" />
+                                            BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="LayoutPicker_SelectedIndexChanged" />
                                 </ContentView>
                             </StackLayout>
                             <StackLayout x:Name="SizePickerGroup" Spacing="4" Margin="0,0,12,0">
                                 <Label x:Name="SizeLabel" Text="Size" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
                                 <ContentView x:Name="SizePickerBox" HorizontalOptions="Start">
                                     <Picker x:Name="SizePicker" Title="Select keyboard size" FontFamily="LatoRegular" FontSize="14" TextColor="Black" TitleColor="Black"
-                                            MinimumWidthRequest="160" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="SizePicker_SelectedIndexChanged" />
+                                            BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="SizePicker_SelectedIndexChanged" />
                                 </ContentView>
                             </StackLayout>
                             <StackLayout x:Name="MovementPickerGroup" Spacing="4" Margin="0,0,12,0">
                                 <Label x:Name="MovementLabel" Text="Movement keys" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
                                 <ContentView x:Name="MovementPickerBox" HorizontalOptions="Start">
                                     <Picker x:Name="MovementPicker" Title="Select movement keys" FontFamily="LatoRegular" FontSize="14" TextColor="Black" TitleColor="Black"
-                                            MinimumWidthRequest="160" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="MovementPicker_SelectedIndexChanged" />
+                                            BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="MovementPicker_SelectedIndexChanged" />
                                 </ContentView>
                             </StackLayout>
                         </FlexLayout>
@@ -205,7 +206,7 @@
                                         <Entry Grid.Column="0" x:Name="SearchEntry" Placeholder="Search actions" PlaceholderColor="Gray" TextColor="Black" BackgroundColor="Transparent"
                                                FontFamily="LatoRegular" FontSize="14" Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
                                                HeightRequest="34" VerticalOptions="Fill" VerticalTextAlignment="Center" TextChanged="SearchEntry_TextChanged" />
-                                        <!-- The clear cross and the magnifier are drawn in code -->
+                                        <!-- The clear cross, a glyph, and the magnifier, drawn with Skia, are set in code -->
                                         <ContentView Grid.Column="1" x:Name="SearchClearButton" IsVisible="False" WidthRequest="32" BackgroundColor="Transparent"
                                                      VerticalOptions="Fill">
                                             <ContentView.GestureRecognizers>

@@ -15,9 +15,6 @@ using SkiaSharp.Views.Maui;
 using Microsoft.Maui.Layouts;
 using Picker = Microsoft.Maui.Controls.Picker;
 using Entry = Microsoft.Maui.Controls.Entry;
-using ShapeLine = Microsoft.Maui.Controls.Shapes.Line;
-using ShapeEllipse = Microsoft.Maui.Controls.Shapes.Ellipse;
-using PenLineCap = Microsoft.Maui.Controls.Shapes.PenLineCap;
 
 namespace GnollHackM
 #else
@@ -28,9 +25,6 @@ using GnollHackX.Controls;
 using GnollHackX.Pages.Game;
 using Picker = Xamarin.Forms.Picker;
 using Entry = Xamarin.Forms.Entry;
-using ShapeLine = Xamarin.Forms.Shapes.Line;
-using ShapeEllipse = Xamarin.Forms.Shapes.Ellipse;
-using PenLineCap = Xamarin.Forms.Shapes.PenLineCap;
 
 namespace GnollHackX.Pages.MainScreen
 #endif
@@ -58,6 +52,16 @@ namespace GnollHackX.Pages.MainScreen
         private const uint ContentFadeMilliseconds = 150;
         private const int ContentFadeFallbackMilliseconds = 600;
         private const int ContentFadeFrameDelayMilliseconds = 16;
+        /* The page's content shows when the background has painted, or this long after the page appears */
+        private const int MainGridFallbackMilliseconds = 600;
+        /* A page smaller than this in either direction is minimized or in a transition, and is not laid out */
+        private const double MinLayoutSide = 200.0;
+        /* Built keyboard layouts kept for earlier sizes, layers and contexts */
+        private const int MaxCachedLayouts = 8;
+        /* The combo box's text padding, the slack after the text, and the smallest picker width */
+        private const double PickerTextPadding = 12.0;
+        private const double PickerTextSlack = 4.0;
+        private const double PickerMinWidth = 150.0;
         private const double ContentMargin = 24.0;
         private const double CommandButtonHeight = 36.0;
         private const double FooterButtonHeight = 44.0;
@@ -135,9 +139,16 @@ namespace GnollHackX.Pages.MainScreen
         private GHKeyboardSize _size = GHKeyboardSize.Full;
         private GHKeyboardGeometry _geometry;
         private GHKeyboardViewLayout _viewLayout;
-        private float _viewLayoutWidth = -1f;
-        private float _viewLayoutHeight = -1f;
+        /* Built layouts, the most recently used last */
+        private readonly List<CachedViewLayout> _layoutCache = new List<CachedViewLayout>();
+        /* Changes whenever the bindings or the keyboard layout the key texts come from change */
+        private int _labelVersion = 0;
+        private GHKeyBindingResolver _labelResolver;
+        private GHKeyboardLayout _labelLayout;
         private Dictionary<GHPhysicalKey, GHKeyCapState> _states = new Dictionary<GHPhysicalKey, GHKeyCapState>();
+        /* The layer and context _states were built for */
+        private GHKeyboardLayer _statesLayer = GHKeyboardLayer.None;
+        private GHKeyContextKind _statesContext = GHKeyContextKind.Play;
         /* Filled anew for every paint; painting is on the UI thread */
         private readonly HashSet<GHPhysicalKey> _highlightedKeys = new HashSet<GHPhysicalKey>();
         private readonly HashSet<GHPhysicalKey> _pressedModifierKeys = new HashSet<GHPhysicalKey>();
@@ -180,6 +191,24 @@ namespace GnollHackX.Pages.MainScreen
         private bool _columnSettled = false;
         private bool _contentShown = false;
         private double _pageHeight = 0;
+        /* The load's result waits for the gate, which opens a frame after the page's content first shows */
+        private LoadResult _loadResult;
+        private bool _loadReady = false;
+        private bool _loadGateOpen = false;
+        private bool _mainShown = false;
+        /* One layout pass is queued for any number of size events; what it last laid out for */
+        private bool _layoutPassQueued = false;
+        private bool _columnLayoutDirty = false;
+        private bool _viewModeApplied = false;
+        private double _passHeaderHeight = -1;
+        private double _passContentWidth = -1;
+        private double _passContentHeight = -1;
+        private double _passLeftWidth = -1;
+        /* While the window is inactive or the app suspended, modifier changes are ignored and the keyboard is not
+           repainted; activation resyncs the layer and repaints once */
+        private bool _windowActive = true;
+        private bool _keyboardResyncPending = false;
+        private bool _keyboardRepaintPending = false;
 
         private PopupMode _popupMode = PopupMode.None;
         private GHKeyIdentity _popupKey;
@@ -201,6 +230,12 @@ namespace GnollHackX.Pages.MainScreen
         public KeyBindingsPage(GamePage gamePage)
         {
             InitializeComponent();
+#if WINDOWS
+            /* A modal page with a background color keeps the page under it in the window, so a transparent page
+               shows Settings, with the same background and frame, until its own background has painted */
+            BackgroundColor = GHColors.Transparent;
+#endif
+            bkgView.FirstPaint += BkgView_FirstPaint;
             _gamePage = gamePage;
             _isMac = GHApp.IsMacOS || GHApp.IsiOS;
             _openedWithController = GHGamepadService.IsActive;
@@ -241,21 +276,35 @@ namespace GnollHackX.Pages.MainScreen
             public GHKeyBindingPlatform Platform;
             public bool GamepadBridgeActive;
             public bool Steam;
+            /* What the keyboard's first states are built for */
+            public GHKeyboardGeometry Geometry;
+            public GHKeyboardLayer Layer;
+            public GHKeyContextKind Context;
+            public GHKeyboardLayout Layout;
         }
 
+        /* Built on the worker and not changed after it is handed to the UI thread */
         private sealed class LoadResult
         {
             public GHKeyBindingEditor Editor;
             public List<KeyBindingsListItem> Items;
+            public GHKeyBindingResolver DefaultResolver;
+            public bool DefaultViKeys;
+            public Dictionary<GHPhysicalKey, GHKeyCapState> States;
+            public GHKeyboardGeometry StatesGeometry;
+            public GHKeyboardLayer StatesLayer;
+            public GHKeyContextKind StatesContext;
+            public GHKeyboardLayout StatesLayout;
         }
 
-        /* Reads the binding files and builds the editor and the action rows on a worker thread, then applies them on
-           the UI thread unless the page is closing by then */
+        /* Reads the binding files and builds the editor, the action rows with their keys and the keyboard's first states
+           on a worker thread; the result is applied on the UI thread once the gate opens, unless the page is closing
+           by then */
         private void StartLoading()
         {
             if (_catalog == null)
             {
-                ApplyLoad(null);
+                CompleteLoad(null);
                 return;
             }
             LoadInputs inputs = GatherLoadInputs();
@@ -274,15 +323,83 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     try
                     {
-                        ApplyLoad(result);
+                        CompleteLoad(result);
                     }
                     catch (Exception ex)
                     {
                         GHApp.ReportCaughtException(ex);
-                        ShowContent();
                     }
                 });
             });
+        }
+
+        private void CompleteLoad(LoadResult result)
+        {
+            _loadResult = result;
+            _loadReady = true;
+            TryApplyLoad();
+        }
+
+        /* The load is applied once it is ready and the gate is open, never in the tick that first shows the page */
+        private void TryApplyLoad()
+        {
+            if (!_loadReady || !_loadGateOpen || _loadApplied)
+                return;
+            LoadResult result = _loadResult;
+            _loadResult = null;
+            try
+            {
+                ApplyLoad(result);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                _loadApplied = true;
+                ShowContent();
+            }
+        }
+
+        private void BkgView_FirstPaint(object sender, EventArgs e)
+        {
+            ShowMainGrid();
+        }
+
+        /* The title, the frame's content and the footer show; the load's gate opens a frame later */
+        private void ShowMainGrid()
+        {
+            if (_mainShown)
+                return;
+            _mainShown = true;
+            MainGrid.Opacity = 1.0;
+            OpenLoadGateLater();
+        }
+
+        private async void OpenLoadGateLater()
+        {
+            try
+            {
+                await Task.Delay(ContentFadeFrameDelayMilliseconds);
+                _loadGateOpen = true;
+                TryApplyLoad();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        private async void ShowMainGridLater()
+        {
+            try
+            {
+                await Task.Delay(MainGridFallbackMilliseconds);
+                ShowMainGrid();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                MainGrid.Opacity = 1.0;
+            }
         }
 
         private LoadInputs GatherLoadInputs()
@@ -303,19 +420,53 @@ namespace GnollHackX.Pages.MainScreen
             inputs.Platform = CurrentPlatform();
             inputs.GamepadBridgeActive = GHGamepadKeyMap.BridgeActive;
             inputs.Steam = GHApp.IsSteam;
+            inputs.Geometry = _geometry;
+            inputs.Layer = EffectiveLayer();
+            inputs.Context = _context;
+            inputs.Layout = _layout;
             return inputs;
         }
 
-        /* Worker thread: touches no UI and no app state other than the inputs */
+        /* Worker thread: touches no UI and no app state other than the inputs. Fills the resolvers' locked key caches
+           for every context, so the UI thread finds them filled. */
         private static LoadResult Load(LoadInputs inputs)
         {
             LoadResult result = new LoadResult();
             result.Editor = CreateEditor(inputs);
-            if (result.Editor != null)
-                result.Items = CreateActionItems(inputs.Catalog, inputs.Mac);
+            if (result.Editor == null)
+                return result;
+            result.Items = CreateActionItems(inputs.Catalog, inputs.Mac);
+
+            GHKeyBindingResolver resolver = result.Editor.Resolver;
+            GHKeyBindingResolver defaults = CreateDefaultResolver(resolver);
+            result.DefaultResolver = defaults;
+            result.DefaultViKeys = result.Editor.DefaultViKeys;
+            GHKeyContextKind c;
+            for (c = GHKeyContextKind.Play; c <= GHKeyContextKind.Direction; c++)
+            {
+                resolver.HasKeyboardKey(default(GHKeyTarget), c);
+                defaults.HasKeyboardKey(default(GHKeyTarget), c);
+            }
+            GHEngineBindings engine = result.Editor.EngineBindings;
+            foreach (KeyBindingsListItem item in result.Items)
+            {
+                if (!item.IsHeader)
+                    item.UpdateKeys(resolver, defaults, engine, inputs.Mac);
+            }
+
+            if (inputs.Geometry != null)
+            {
+                result.States = GHKeyboardViewStates.BuildAll(inputs.Geometry, inputs.Layer, inputs.Context, inputs.Layout, resolver, inputs.Mac);
+                result.StatesGeometry = inputs.Geometry;
+                result.StatesLayer = inputs.Layer;
+                result.StatesContext = inputs.Context;
+                result.StatesLayout = inputs.Layout;
+            }
             return result;
         }
 
+        /* Assigns the load's results and refreshes the page from them; the resolvers and the rows' keys were computed
+           on the worker */
         private void ApplyLoad(LoadResult result)
         {
             if (_closing)
@@ -345,9 +496,31 @@ namespace GnollHackX.Pages.MainScreen
             _allItems.Clear();
             if (result.Items != null)
                 _allItems.AddRange(result.Items);
+            _defaultResolver = result.DefaultResolver;
+            _defaultResolverViKeys = result.DefaultViKeys;
             ActionsView.EmptyView = _emptyView;
             BuildLegend();
-            RefreshAll();
+
+            UndoButton.IsEnabled = _editor.CanUndo;
+            RedoButton.IsEnabled = _editor.CanRedo;
+            RefreshMovementSelector();
+            RefreshContextButtons();
+            RefreshLayerButtons();
+            RefreshBanner();
+            GHKeyboardLayer layer = EffectiveLayer();
+            if (result.States != null && ReferenceEquals(result.StatesGeometry, _geometry) && result.StatesLayer == layer
+                && result.StatesContext == _context && ReferenceEquals(result.StatesLayout, _layout))
+            {
+                _shownLayer = layer;
+                RefreshLayerButtons();
+                SetStates(result.States, layer, _context);
+            }
+            else
+            {
+                RebuildStates();
+            }
+            RebuildShownItems();
+            RefreshDetails();
             _loadApplied = true;
             TryShowContent();
         }
@@ -374,6 +547,9 @@ namespace GnollHackX.Pages.MainScreen
                 await ContentGrid.FadeTo(1.0, ContentFadeMilliseconds);
 #endif
                 ContentGrid.Opacity = 1.0;
+#if DEBUG && GNH_MAUI
+                AssertNoWin2DViews();
+#endif
             }
             catch (Exception ex)
             {
@@ -381,6 +557,36 @@ namespace GnollHackX.Pages.MainScreen
                 ContentGrid.Opacity = 1.0;
             }
         }
+
+#if DEBUG && GNH_MAUI
+        /* Debug builds: the page has no BoxView and no Shape view, since on Windows each is a Win2D control. A Border's
+           stroke shape is its logical child but no view of its own. */
+        private void AssertNoWin2DViews()
+        {
+            List<string> found = new List<string>();
+            FindWin2DViews(this, null, found);
+            if (found.Count > 0)
+                System.Diagnostics.Debug.Fail("KeyBindingsPage has Win2D views: " + string.Join(", ", found.ToArray()));
+        }
+
+        private static void FindWin2DViews(Microsoft.Maui.IVisualTreeElement element, Microsoft.Maui.IVisualTreeElement parent, List<string> found)
+        {
+            if (element == null)
+                return;
+            if (element is BoxView)
+            {
+                found.Add(element.GetType().Name);
+            }
+            else if (element is Microsoft.Maui.Controls.Shapes.Shape)
+            {
+                Border border = parent as Border;
+                if (border == null || !ReferenceEquals(border.StrokeShape, element))
+                    found.Add(element.GetType().Name);
+            }
+            foreach (Microsoft.Maui.IVisualTreeElement child in element.GetVisualChildren())
+                FindWin2DViews(child, element, found);
+        }
+#endif
 
         private async void ShowContentLater()
         {
@@ -585,9 +791,9 @@ namespace GnollHackX.Pages.MainScreen
             ViewSegments.SelectedIndex = 0;
             LayerHintLabel.Text = "Hold Shift, Ctrl or " + (_isMac ? "Option" : "Alt") + " to preview a layer";
 
-            HeaderLabel.SizeChanged += (s, e) => ApplyFrameMargins();
-            ContentGrid.SizeChanged += (s, e) => UpdateLeftColumnLayout();
-            LeftColumn.SizeChanged += (s, e) => UpdateLeftColumnLayout();
+            HeaderLabel.SizeChanged += (s, e) => QueueLayoutPass(false);
+            ContentGrid.SizeChanged += (s, e) => QueueLayoutPass(false);
+            LeftColumn.SizeChanged += (s, e) => QueueLayoutPass(false);
         }
 
         /* The longer description of a button with a short label, for screen readers and as a desktop tooltip */
@@ -602,9 +808,12 @@ namespace GnollHackX.Pages.MainScreen
 #endif
         }
 
-        /* A picker in a rounded box with a drawn chevron at its right. On WinUI and Avalonia the chevron lies over the
+        /* The padding inside a picker's box */
+        private static readonly Thickness PickerBoxPadding = new Thickness(8, 0, 2, 0);
+
+        /* A picker in a rounded box with a chevron glyph at its right. On WinUI and Avalonia the chevron lies over the
            combo box's own glyph area and lets clicks through, and the native glyph is hidden; elsewhere a tap on it
-           opens the picker. */
+           opens the picker. The picker's width is fixed from its items by FitPickerWidth. */
         private void WrapPicker(ContentView host, Picker picker, bool dark)
         {
             host.Content = null;
@@ -640,12 +849,67 @@ namespace GnollHackX.Pages.MainScreen
             }
             grid.Children.Add(chevron);
             View box = KeyBindingsStyle.CreateBox(grid, GHSegmentedControl.OutlineColor(dark), KeyBindingsStyle.FieldFill(dark), 6,
-                new Thickness(8, 0, 2, 0));
+                PickerBoxPadding);
             box.HeightRequest = CommandButtonHeight;
-            box.MinimumWidthRequest = 160;
             box.HorizontalOptions = LayoutOptions.Start;
             host.Content = box;
             RemoveNativeBorder(picker);
+        }
+
+        /* A picker is as wide as its widest item, measured with Skia, with the combo box's padding and glyph column, and
+           at least PickerMinWidth; its box is the picker with the picker's margin, the box's padding and the outline.
+           An explicit width keeps the picker from growing when it opens and shows its placeholder. Called after each
+           ItemsSource assignment. */
+        private static void FitPickerWidth(Picker picker, ContentView host)
+        {
+            double widest = 0;
+            System.Collections.IList items = picker.ItemsSource;
+            if (items != null)
+            {
+                foreach (object item in items)
+                    widest = Math.Max(widest, MeasureTextWidth(item != null ? item.ToString() : "", GHApp.LatoRegular, picker.FontSize));
+            }
+            double width = Math.Max(Math.Ceiling(widest) + PickerTextPadding + PickerGlyphWidth() + PickerTextSlack, PickerMinWidth);
+            if (Math.Abs(picker.WidthRequest - width) >= 0.5)
+                picker.WidthRequest = width;
+            View box = host.Content;
+            if (box == null)
+                return;
+            double boxWidth = width + picker.Margin.Left + picker.Margin.Right + PickerBoxPadding.Left + PickerBoxPadding.Right + 2;
+            if (Math.Abs(box.WidthRequest - boxWidth) >= 0.5)
+                box.WidthRequest = boxWidth;
+            box.HorizontalOptions = LayoutOptions.Start;
+        }
+
+        /* The combo box's drop-down glyph column: WinUI's, and the touch platforms' pickers get the same room; Avalonia's
+           Fluent column is narrower */
+        private static double PickerGlyphWidth()
+        {
+#if GNH_AVALONIA
+            return 32.0;
+#else
+            return 38.0;
+#endif
+        }
+
+        private static double MeasureTextWidth(string text, SKTypeface typeface, double fontSize)
+        {
+            if (string.IsNullOrEmpty(text))
+                return 0;
+            try
+            {
+                using (GHSkiaFontPaint paint = new GHSkiaFontPaint())
+                {
+                    paint.Typeface = typeface ?? SKTypeface.Default;
+                    paint.TextSize = (float)fontSize;
+                    return paint.MeasureText(text);
+                }
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: measuring a text: " + ex.Message);
+                return fontSize * 0.6 * text.Length;
+            }
         }
 
         /* Hides the combo box's own drop-down glyph, a template part named DropDownGlyph in the WinUI and Avalonia
@@ -765,15 +1029,19 @@ namespace GnollHackX.Pages.MainScreen
                 RebuildShownItems();
         }
 
-        /* The rounded box draws the outline, so the native control's own border is removed */
+        /* The rounded box draws the outline, so the native control's own border is removed. On WinUI a combo box
+           stretches over its whole width, so a click anywhere in the box opens it. */
         private static void RemoveNativeBorder(View view)
         {
 #if WINDOWS
             view.HandlerChanged += (s, e) =>
             {
                 Microsoft.UI.Xaml.Controls.Control control = view.Handler?.PlatformView as Microsoft.UI.Xaml.Controls.Control;
-                if (control != null)
-                    control.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
+                if (control == null)
+                    return;
+                control.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
+                if (control is Microsoft.UI.Xaml.Controls.ComboBox)
+                    control.HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch;
             };
 #elif GNH_AVALONIA
             view.HandlerChanged += (s, e) =>
@@ -892,11 +1160,9 @@ namespace GnollHackX.Pages.MainScreen
                 entry.Orientation = StackOrientation.Horizontal;
                 entry.Spacing = 6;
                 entry.Margin = new Thickness(0, 0, 16, 4);
-                BoxView swatch = new BoxView();
-                swatch.Color = ToColor(GHKeyboardView.CategoryColor(item.Category));
+                View swatch = KeyBindingsStyle.CreateSwatch(ToColor(GHKeyboardView.CategoryColor(item.Category)), 2);
                 swatch.WidthRequest = 12;
                 swatch.HeightRequest = 12;
-                swatch.CornerRadius = 2;
                 swatch.VerticalOptions = LayoutOptions.Center;
                 entry.Children.Add(swatch);
                 Label name = new Label();
@@ -909,7 +1175,7 @@ namespace GnollHackX.Pages.MainScreen
                 LegendLayout.Children.Add(entry);
             }
             LegendLayout.IsVisible = LegendLayout.Children.Count > 0;
-            UpdateLeftColumnLayout();
+            RequestLeftColumnLayout();
         }
 
         private void InitializeLayouts()
@@ -960,8 +1226,10 @@ namespace GnollHackX.Pages.MainScreen
 
             _updatingPickers = true;
             LayoutPicker.ItemsSource = names;
+            FitPickerWidth(LayoutPicker, LayoutPickerBox);
             LayoutPicker.SelectedIndex = index;
             SizePicker.ItemsSource = new List<string> { "Full", "Tenkeyless", "Compact" };
+            FitPickerWidth(SizePicker, SizePickerBox);
             SizePicker.SelectedIndex = sizeIndex;
             _updatingPickers = false;
             ApplyLayoutChoice(index);
@@ -997,13 +1265,14 @@ namespace GnollHackX.Pages.MainScreen
             GHKeyboardFormFactor formFactor = _layout != null ? _layout.FormFactor : GHKeyboardFormFactor.Ansi;
             _geometry = GHKeyboardGeometry.Create(formFactor, size, _isMac);
             InvalidateLayout();
-            UpdateLeftColumnLayout();
+            RequestLeftColumnLayout();
         }
 
         private void InitializeSelectors()
         {
             _updatingPickers = true;
             MovementPicker.ItemsSource = new List<string> { "Number pad (default)", "Vi-keys" };
+            FitPickerWidth(MovementPicker, MovementPickerBox);
             _updatingPickers = false;
 
             RefreshContextButtons();
@@ -1018,7 +1287,7 @@ namespace GnollHackX.Pages.MainScreen
                 _latchedLayer = GHKeyboardLayer.None;
             LayerSegments.SetSegmentVisible(Array.IndexOf(LayerOrder, GHKeyboardLayer.AltGr), altGr);
             RefreshLayerButtons();
-            UpdateLeftColumnLayout();
+            RequestLeftColumnLayout();
         }
 
         private void ContextSegments_SelectedIndexChanged(object sender, EventArgs e)
@@ -1122,7 +1391,7 @@ namespace GnollHackX.Pages.MainScreen
             if (ContextSegments.SelectedIndex == index)
                 return;
             ContextSegments.SelectedIndex = index;
-            UpdateLeftColumnLayout();
+            RequestLeftColumnLayout();
         }
 
         /* The selected segment is the layer shown: the held modifiers' layer, else the latched one */
@@ -1132,7 +1401,7 @@ namespace GnollHackX.Pages.MainScreen
             if (LayerSegments.SelectedIndex == index)
                 return;
             LayerSegments.SelectedIndex = index;
-            UpdateLeftColumnLayout();
+            RequestLeftColumnLayout();
         }
 
         private void RefreshBanner()
@@ -1167,12 +1436,25 @@ namespace GnollHackX.Pages.MainScreen
         {
             _shownLayer = EffectiveLayer();
             RefreshLayerButtons();
-            Dictionary<GHPhysicalKey, GHKeyCapState> previous = _states;
-            _states = GHKeyboardViewStates.BuildAll(_geometry, _shownLayer, _context, _layout, _editor != null ? _editor.Resolver : null, _isMac);
-            /* The drawn layout fits the keys' texts, so it is built anew only when they change */
-            if (!SameCapTexts(previous, _states))
-                _viewLayout = null;
-            KeyboardCanvas.InvalidateSurface();
+            SetStates(GHKeyboardViewStates.BuildAll(_geometry, _shownLayer, _context, _layout, _editor != null ? _editor.Resolver : null, _isMac),
+                _shownLayer, _context);
+        }
+
+        /* The drawn layout fits the keys' texts, so the next paint takes it from the layout cache for these states */
+        private void SetStates(Dictionary<GHPhysicalKey, GHKeyCapState> states, GHKeyboardLayer layer, GHKeyContextKind context)
+        {
+            _states = states;
+            _statesLayer = layer;
+            _statesContext = context;
+            GHKeyBindingResolver resolver = _editor != null ? _editor.Resolver : null;
+            if (!ReferenceEquals(resolver, _labelResolver) || !ReferenceEquals(_layout, _labelLayout))
+            {
+                _labelResolver = resolver;
+                _labelLayout = _layout;
+                _labelVersion++;
+            }
+            _viewLayout = null;
+            InvalidateKeyboard();
         }
 
         private static bool SameCapTexts(Dictionary<GHPhysicalKey, GHKeyCapState> a, Dictionary<GHPhysicalKey, GHKeyCapState> b)
@@ -1194,6 +1476,23 @@ namespace GnollHackX.Pages.MainScreen
         private void InvalidateLayout()
         {
             _viewLayout = null;
+            InvalidateKeyboard();
+        }
+
+        private bool IsKeyboardLive
+        {
+            get { return _windowActive && !GHApp.IsSuspended; }
+        }
+
+        /* Repaints the keyboard, or, while the window is inactive or the app suspended, once on activation */
+        private void InvalidateKeyboard()
+        {
+            if (!IsKeyboardLive)
+            {
+                _keyboardRepaintPending = true;
+                return;
+            }
+            _keyboardRepaintPending = false;
             KeyboardCanvas.InvalidateSurface();
         }
 
@@ -1217,16 +1516,60 @@ namespace GnollHackX.Pages.MainScreen
             return density > 0 ? density : 1.0f;
         }
 
+        /* A built layout and what it was built for: the geometry, the fitted unit in hundredths of a DIP, the layer, the
+           context and the version of the key texts, and the states it took the texts from */
+        private sealed class CachedViewLayout
+        {
+            public int GeometryKey;
+            public int UnitKey;
+            public GHKeyboardLayer Layer;
+            public GHKeyContextKind Context;
+            public int LabelVersion;
+            public Dictionary<GHPhysicalKey, GHKeyCapState> States;
+            public GHKeyboardViewLayout Layout;
+        }
+
+        /* The layout for the canvas size and the current states. A layout depends on the size only through the fitted
+           unit, so a size with the same unit, an earlier size and an earlier layer or context reuse a cached layout;
+           after the texts' version changes, a layout whose texts are the same is reused. */
         private GHKeyboardViewLayout EnsureViewLayout(float width, float height)
         {
-            if (_viewLayout != null && ReferenceEquals(_viewLayout.Geometry, _geometry) && Math.Abs(_viewLayoutWidth - width) < 0.5f
-                && Math.Abs(_viewLayoutHeight - height) < 0.5f)
-                return _viewLayout;
+            GHKeyboardGeometry geometry = _geometry;
+            int geometryKey = GHKeyboardViewLayout.GeometryKey(geometry);
+            int unitKey = (int)Math.Round(GHKeyboardViewLayout.FittedUnit(geometry, width, height) * 100f);
             Dictionary<GHPhysicalKey, GHKeyCapState> states = _states;
+            CachedViewLayout found = null;
+            CachedViewLayout sameTexts = null;
+            foreach (CachedViewLayout c in _layoutCache)
+            {
+                if (c.GeometryKey != geometryKey || c.UnitKey != unitKey || c.Layer != _statesLayer || c.Context != _statesContext)
+                    continue;
+                if (c.LabelVersion == _labelVersion)
+                {
+                    found = c;
+                    break;
+                }
+                if (sameTexts == null && SameCapTexts(c.States, states))
+                    sameTexts = c;
+            }
+            if (found == null && sameTexts != null)
+            {
+                found = sameTexts;
+                found.LabelVersion = _labelVersion;
+                found.States = states;
+            }
+            if (found != null)
+            {
+                _layoutCache.Remove(found);
+                _layoutCache.Add(found);
+                _viewLayout = found.Layout;
+                return _viewLayout;
+            }
+
             GHKeyboardView view = _keyboardView;
             if (view == null)
                 return null;
-            _viewLayout = GHKeyboardViewLayout.Build(width, height, _geometry, view.MeasureText,
+            GHKeyboardViewLayout layout = GHKeyboardViewLayout.Build(width, height, geometry, view.MeasureText,
                 k =>
                 {
                     GHKeyCapState s;
@@ -1238,9 +1581,41 @@ namespace GnollHackX.Pages.MainScreen
                     return states.TryGetValue(k, out s) ? s.Corner : GHKeyboardViewLayout.DefaultCornerText(k, _isMac);
                 },
                 view.MeasureCornerText);
-            _viewLayoutWidth = width;
-            _viewLayoutHeight = height;
+            CachedViewLayout entry = new CachedViewLayout();
+            entry.GeometryKey = geometryKey;
+            entry.UnitKey = unitKey;
+            entry.Layer = _statesLayer;
+            entry.Context = _statesContext;
+            entry.LabelVersion = _labelVersion;
+            entry.States = states;
+            entry.Layout = layout;
+            _layoutCache.Add(entry);
+            while (_layoutCache.Count > MaxCachedLayouts)
+            {
+                CachedViewLayout oldest = _layoutCache[0];
+                _layoutCache.RemoveAt(0);
+                DisposeViewLayout(oldest.Layout);
+            }
+            _viewLayout = layout;
             return _viewLayout;
+        }
+
+        private void ClearLayoutCache()
+        {
+            foreach (CachedViewLayout c in _layoutCache)
+            {
+                if (!ReferenceEquals(c.Layout, _viewLayout))
+                    DisposeViewLayout(c.Layout);
+            }
+            _layoutCache.Clear();
+        }
+
+        /* A layout that holds native resources is disposed when it leaves the cache */
+        private static void DisposeViewLayout(GHKeyboardViewLayout layout)
+        {
+            IDisposable disposable = (object)layout as IDisposable;
+            if (disposable != null)
+                disposable.Dispose();
         }
 
         private void KeyboardCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
@@ -1307,17 +1682,30 @@ namespace GnollHackX.Pages.MainScreen
             return result;
         }
 
+        /* The layout of the current states at the canvas's size, from the cache when the canvas has not painted them yet */
+        private GHKeyboardViewLayout CurrentViewLayout()
+        {
+            if (_viewLayout != null || _geometry == null || _keyboardView == null)
+                return _viewLayout;
+            SKSize size = KeyboardCanvas.CanvasSize;
+            if (size.Width <= 0 || size.Height <= 0)
+                return null;
+            float scale = CanvasScale((int)size.Width);
+            return EnsureViewLayout(size.Width / scale, size.Height / scale);
+        }
+
         private GHPhysicalKey HitTest(SKPoint pixelLocation)
         {
-            GHKeyboardViewLayout layout = _viewLayout;
+            GHKeyboardViewLayout layout = CurrentViewLayout();
             if (layout == null)
                 return GHPhysicalKey.None;
             float scale = CanvasScale((int)KeyboardCanvas.CanvasSize.Width);
             return layout.HitTest(pixelLocation.X / scale, pixelLocation.Y / scale);
         }
 
-        /* A tap or left click selects a key and opens its action picker; on a modifier key it latches that layer.
-           A right click only selects. */
+        /* A tap or left click on a key that is not selected selects it; on the selected key it opens the key's action
+           picker, so a double click opens it too. On a modifier key a click latches that layer. A right click only
+           selects. */
         private void KeyboardCanvas_Touch(object sender, SKTouchEventArgs e)
         {
             try
@@ -1344,7 +1732,11 @@ namespace GnollHackX.Pages.MainScreen
                             ToggleModifierLayer(key);
                             break;
                         }
-                        SelectKey(key);
+                        if (key != _selectedKey)
+                        {
+                            SelectKey(key);
+                            break;
+                        }
                         if (e.MouseButton != SKMouseButton.Right)
                             OpenActionPickerForSelectedKey();
                         break;
@@ -1385,7 +1777,7 @@ namespace GnollHackX.Pages.MainScreen
             if (_hoverKey == key)
                 return;
             _hoverKey = key;
-            KeyboardCanvas.InvalidateSurface();
+            InvalidateKeyboard();
         }
 
         private void ToggleModifierLayer(GHPhysicalKey key)
@@ -1442,7 +1834,19 @@ namespace GnollHackX.Pages.MainScreen
             RefreshDetails();
         }
 
+        /* Ignored while the window is inactive or the app suspended, such as for the Alt of Alt+Tab, and until the
+           resync that follows activation */
         private void GHApp_ModifiersChanged()
+        {
+            if (_editor == null || !IsKeyboardLive || _keyboardResyncPending)
+                return;
+            if (_keyboardRepaintPending)
+                InvalidateKeyboard();
+            SyncShownLayer();
+        }
+
+        /* Shows the layer of the held modifiers, else the latched one, when it is not shown */
+        private void SyncShownLayer()
         {
             if (_editor == null)
                 return;
@@ -1457,19 +1861,61 @@ namespace GnollHackX.Pages.MainScreen
                 RefreshDetails();
         }
 
+#if GNH_MAUI
+        private void Window_Activated(object sender, EventArgs e)
+        {
+            try
+            {
+                _windowActive = true;
+                if (_keyboardResyncPending)
+                    return;
+                _keyboardResyncPending = true;
+                MainThread.BeginInvokeOnMainThread(ResyncKeyboardAfterActivation);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        private void Window_Deactivated(object sender, EventArgs e)
+        {
+            _windowActive = false;
+        }
+
+        /* After activation and the app's resume, which clears the modifiers: the layer is resynced once and the
+           keyboard repainted once */
+        private void ResyncKeyboardAfterActivation()
+        {
+            try
+            {
+                _keyboardResyncPending = false;
+                if (_closing)
+                    return;
+                SyncShownLayer();
+                _keyboardRepaintPending = false;
+                KeyboardCanvas.InvalidateSurface();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+#endif
+
         private void SelectKey(GHPhysicalKey key)
         {
             _selectedKey = key;
             _focusKey = key;
             SetSelectedItem(null);
             RefreshDetails();
-            KeyboardCanvas.InvalidateSurface();
+            InvalidateKeyboard();
         }
 
         /* The arrows move the focus to the nearest key in their direction */
         private void MoveFocus(int dx, int dy)
         {
-            GHKeyboardViewLayout layout = _viewLayout;
+            GHKeyboardViewLayout layout = CurrentViewLayout();
             if (layout == null || layout.Caps.Count == 0)
                 return;
             GHKeyCapLayout from;
@@ -1509,7 +1955,7 @@ namespace GnollHackX.Pages.MainScreen
             _selectedKey = key;
             SetSelectedItem(null);
             RefreshDetails();
-            KeyboardCanvas.InvalidateSurface();
+            InvalidateKeyboard();
         }
 
         /* ---------- Inspector ---------- */
@@ -1809,15 +2255,22 @@ namespace GnollHackX.Pages.MainScreen
         {
             if (_defaultResolver != null && _defaultResolverViKeys == _editor.DefaultViKeys)
                 return _defaultResolver;
-            GHKeyBindingResolverInput input = _editor.Resolver.Input;
+            _defaultResolver = CreateDefaultResolver(_editor.Resolver);
+            _defaultResolverViKeys = _editor.DefaultViKeys;
+            return _defaultResolver;
+        }
+
+        /* The game's defaults for the resolver's scheme: no options file, no binding files and no running game; touches
+           no UI, so it also runs on the loading thread */
+        private static GHKeyBindingResolver CreateDefaultResolver(GHKeyBindingResolver resolver)
+        {
+            GHKeyBindingResolverInput input = resolver.Input;
             input.OptionsFile = GHOptionsFileBindings.Empty;
             input.EngineBindings = null;
             input.RunningEngineBindings = null;
             input.RunningScheme = null;
             input.FrontendEntries = new List<GHKeyMapEntry>();
-            _defaultResolver = new GHKeyBindingResolver(input);
-            _defaultResolverViKeys = _editor.DefaultViKeys;
-            return _defaultResolver;
+            return new GHKeyBindingResolver(input);
         }
 
         /* Refreshes every row's keys and rebuilds the shown rows for the search and filter */
@@ -1935,7 +2388,7 @@ namespace GnollHackX.Pages.MainScreen
             _focusKey = GHPhysicalKey.None;
             SetSelectedItem(item);
             RefreshDetails();
-            KeyboardCanvas.InvalidateSurface();
+            InvalidateKeyboard();
         }
 
         /* A tap on a key chip of an action row selects the action, and shows the context in which the key does it and
@@ -2528,8 +2981,8 @@ namespace GnollHackX.Pages.MainScreen
             row.Padding = new Thickness(2, 3, 2, 3);
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
-            BoxView bar = new BoxView();
-            bar.Color = barColor;
+            ContentView bar = new ContentView();
+            bar.BackgroundColor = barColor;
             row.Children.Add(bar);
             Label label = new Label();
             label.Text = text;
@@ -2997,12 +3450,72 @@ namespace GnollHackX.Pages.MainScreen
         protected override void OnSizeAllocated(double width, double height)
         {
             base.OnSizeAllocated(width, height);
-            if (width == _pageWidth && height == _pageHeight)
-                return;
-            _pageWidth = width;
-            _pageHeight = height;
+            QueueLayoutPass(false);
+        }
 
-            ApplyFrameMargins();
+        /* Size events only queue one layout pass on the dispatcher; content changes in the keyboard column also make the
+           pass lay out the column again */
+        private void QueueLayoutPass(bool column)
+        {
+            if (column)
+                _columnLayoutDirty = true;
+            if (_layoutPassQueued)
+                return;
+            _layoutPassQueued = true;
+            MainThread.BeginInvokeOnMainThread(RunLayoutPass);
+        }
+
+        private void RequestLeftColumnLayout()
+        {
+            QueueLayoutPass(true);
+        }
+
+        /* Lays out for the settled sizes: the page's size, the frame margins and the keyboard column, each only when
+           what it depends on changed. A page below MinLayoutSide in either direction is skipped. */
+        private void RunLayoutPass()
+        {
+            _layoutPassQueued = false;
+            try
+            {
+                double width = Width;
+                double height = Height;
+                if (width < MinLayoutSide || height < MinLayoutSide || double.IsNaN(width) || double.IsNaN(height))
+                    return;
+                bool pageChanged = width != _pageWidth || height != _pageHeight;
+                double header = HeaderLabel.Height;
+                if (pageChanged || header != _passHeaderHeight)
+                {
+                    _pageWidth = width;
+                    _pageHeight = height;
+                    _passHeaderHeight = header;
+                    ApplyFrameMargins();
+                }
+                if (pageChanged)
+                    ApplyPageSize(width, height);
+
+                double contentWidth = ContentGrid.Width;
+                double contentHeight = ContentGrid.Height;
+                double leftWidth = LeftColumn.Width;
+                if (pageChanged || _columnLayoutDirty || contentWidth != _passContentWidth || contentHeight != _passContentHeight
+                    || leftWidth != _passLeftWidth)
+                {
+                    _passContentWidth = contentWidth;
+                    _passContentHeight = contentHeight;
+                    _passLeftWidth = leftWidth;
+                    _columnLayoutDirty = false;
+                    UpdateLeftColumnLayout();
+                }
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* The popup's and the toast's widths, the narrow form and the rows' width for a new page size; the view mode is
+           applied only when the narrow form changes */
+        private void ApplyPageSize(double width, double height)
+        {
             PopupContainer.WidthRequest = Math.Min(560, Math.Max(280, width - 20));
 #if GNH_MAUI
             ToastFrame.MaximumWidthRequest = Math.Max(ToastMinWidth, Math.Min(ToastMaxWidth, width - 2 * Math.Max(10, _contentSide)));
@@ -3010,13 +3523,18 @@ namespace GnollHackX.Pages.MainScreen
             PopupScrollView.HeightRequest = Math.Max(120, Math.Min(420, height - 240));
 
             bool narrow = width > 0 && width < NarrowWidth;
+            bool modeChanged = narrow != _narrow || !_viewModeApplied;
             if (narrow != _narrow)
             {
                 _narrow = narrow;
                 UpdateGeometry();
                 RebuildStates();
             }
-            ApplyViewMode();
+            if (modeChanged)
+            {
+                _viewModeApplied = true;
+                ApplyViewMode();
+            }
             UpdateActionRowWidth();
         }
 
@@ -3226,7 +3744,7 @@ namespace GnollHackX.Pages.MainScreen
                 InspectorCard.IsVisible = !_showActions || _selectedItem != null;
             }
             RefreshDetails();
-            UpdateLeftColumnLayout();
+            RequestLeftColumnLayout();
         }
 
         /* The keyboard column fills the content area's left column in the two-column form; in the one-view form it
@@ -3498,16 +4016,23 @@ namespace GnollHackX.Pages.MainScreen
                 _keyboardView = new GHKeyboardView();
                 InvalidateLayout();
             }
+            _windowActive = true;
 #if GNH_MAUI
             Window window = Window;
             if (window != null)
             {
                 window.Stopped += Window_Stopped;
+                window.Activated += Window_Activated;
+                window.Deactivated += Window_Deactivated;
             }
 #endif
             _gamepadNavigator.Attach();
+            if (!_mainShown)
+                ShowMainGridLater();
             if (!_contentShown)
                 ShowContentLater();
+            if (_keyboardRepaintPending)
+                InvalidateKeyboard();
         }
 
         private void ContentPage_Disappearing(object sender, EventArgs e)
@@ -3519,12 +4044,15 @@ namespace GnollHackX.Pages.MainScreen
             if (window != null)
             {
                 window.Stopped -= Window_Stopped;
+                window.Activated -= Window_Activated;
+                window.Deactivated -= Window_Deactivated;
             }
 #endif
             _gamepadNavigator.Detach();
             GHKeyboardView view = _keyboardView;
             _keyboardView = null;
             _viewLayout = null;
+            ClearLayoutCache();
             if (view != null)
                 view.Dispose();
         }
@@ -4078,10 +4606,9 @@ namespace GnollHackX.Pages.MainScreen
     {
         private readonly WeakReference<KeyBindingsPage> _page;
         private readonly Label _label = new Label();
-        private readonly View _expandedChevron;
-        private readonly View _collapsedChevron;
-        private readonly BoxView _bar = new BoxView();
-        private readonly BoxView _rule = new BoxView();
+        private readonly Label _chevron;
+        private readonly ContentView _bar = new ContentView();
+        private readonly ContentView _rule = new ContentView();
         private KeyBindingsListItem _item;
 
         public KeyBindingsHeaderRowView(WeakReference<KeyBindingsPage> page)
@@ -4097,16 +4624,11 @@ namespace GnollHackX.Pages.MainScreen
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
             grid.Children.Add(_bar);
-            Color chevronColor = KeyBindingsStyle.SecondaryTextColor(dark);
-            _expandedChevron = KeyBindingsStyle.CreateChevronIcon(true, chevronColor);
-            _collapsedChevron = KeyBindingsStyle.CreateChevronIcon(false, chevronColor);
-            foreach (View chevron in new View[] { _expandedChevron, _collapsedChevron })
-            {
-                chevron.VerticalOptions = LayoutOptions.Center;
-                chevron.HorizontalOptions = LayoutOptions.Center;
-                Grid.SetColumn(chevron, 1);
-                grid.Children.Add(chevron);
-            }
+            _chevron = KeyBindingsStyle.CreateChevronIcon(true, KeyBindingsStyle.SecondaryTextColor(dark));
+            _chevron.VerticalOptions = LayoutOptions.Center;
+            _chevron.HorizontalOptions = LayoutOptions.Center;
+            Grid.SetColumn(_chevron, 1);
+            grid.Children.Add(_chevron);
             _label.FontFamily = "LatoBold";
             _label.FontSize = 12;
             _label.CharacterSpacing = 1;
@@ -4116,7 +4638,7 @@ namespace GnollHackX.Pages.MainScreen
             grid.Children.Add(_label);
             _rule.HeightRequest = 1;
             _rule.VerticalOptions = LayoutOptions.Center;
-            _rule.Color = KeyBindingsStyle.DividerColor(dark);
+            _rule.BackgroundColor = KeyBindingsStyle.DividerColor(dark);
             _rule.Margin = new Thickness(4, 0, 0, 0);
             Grid.SetColumn(_rule, 3);
             grid.Children.Add(_rule);
@@ -4166,10 +4688,9 @@ namespace GnollHackX.Pages.MainScreen
             if (item == null)
                 return;
             _label.Text = (item.Title ?? "").ToUpperInvariant();
-            _expandedChevron.IsVisible = !item.IsCollapsed;
-            _collapsedChevron.IsVisible = item.IsCollapsed;
+            KeyBindingsStyle.SetChevronDirection(_chevron, !item.IsCollapsed);
             SKColor c = GHKeyboardView.CategoryColor(item.Category);
-            _bar.Color = Color.FromRgba(c.Red / 255.0, c.Green / 255.0, c.Blue / 255.0, 1.0);
+            _bar.BackgroundColor = Color.FromRgba(c.Red / 255.0, c.Green / 255.0, c.Blue / 255.0, 1.0);
         }
     }
 
@@ -4179,9 +4700,10 @@ namespace GnollHackX.Pages.MainScreen
        narrow, fewer chips show and "+N" counts the rest. The decision is made only when the row is bound or its item
        changes, from RowWidth and the texts' widths measured with Skia; the row never reacts to its own size, since a
        virtualized list must not have its items' structure changed during layout. A tap selects the action. A tap on a key
-       chip also shows that key on the keyboard; the chips' gestures are set when the row is created and never change.
-       On desktop the "+N" chip's tooltip lists the keys it counts. A selected row has the accent bar and fill;
-       otherwise every other row in a category is banded. */
+       chip also shows that key on the keyboard. The first chip is created with the row; the others are created in order
+       when a bound item first needs them, are hidden when unused and never removed, and each chip's gesture is set
+       when the chip is created and never changes. On desktop the "+N" chip's tooltip lists the keys it counts. A
+       selected row has the accent bar and fill; otherwise every other row in a category is banded. */
     public sealed class KeyBindingsActionRowView : ContentView
     {
         private const int MaxChips = 4;
@@ -4204,7 +4726,7 @@ namespace GnollHackX.Pages.MainScreen
 
         private readonly WeakReference<KeyBindingsPage> _page;
         private readonly Grid _grid = new Grid();
-        private readonly BoxView _bar = new BoxView();
+        private readonly ContentView _bar = new ContentView();
         private readonly Label _name = new Label();
         private readonly StackLayout _chips = new StackLayout();
         private readonly View[] _chipViews = new View[MaxChips + 1];
@@ -4250,21 +4772,7 @@ namespace GnollHackX.Pages.MainScreen
             _chips.HorizontalOptions = LayoutOptions.End;
             _chips.VerticalOptions = LayoutOptions.Center;
             _chips.Margin = new Thickness(NameChipsGap, 0, 0, 0);
-            int i;
-            for (i = 0; i <= MaxChips; i++)
-            {
-                Label label = new Label();
-                View chip = KeyBindingsStyle.CreateChip(label, false, _dark);
-                chip.Margin = new Thickness(0);
-                chip.IsVisible = false;
-                int slot = i;
-                TapGestureRecognizer chipTap = new TapGestureRecognizer();
-                chipTap.Tapped += (s, e) => Chip_Tapped(slot);
-                chip.GestureRecognizers.Add(chipTap);
-                _chipLabels[i] = label;
-                _chipViews[i] = chip;
-                _chips.Children.Add(chip);
-            }
+            EnsureChip(0);
             Grid.SetColumn(_chips, 3);
             _grid.Children.Add(_chips);
 
@@ -4273,6 +4781,28 @@ namespace GnollHackX.Pages.MainScreen
             _grid.GestureRecognizers.Add(tap);
             UIUtils.SetViewCursorOnHandler(_grid, GameCursorType.Info);
             Content = _grid;
+        }
+
+        /* Creates the chips up to the slot, in order, each hidden and with its gesture */
+        private void EnsureChip(int slot)
+        {
+            int i;
+            for (i = 0; i <= slot && i <= MaxChips; i++)
+            {
+                if (_chipViews[i] != null)
+                    continue;
+                Label label = new Label();
+                View chip = KeyBindingsStyle.CreateChip(label, false, _dark);
+                chip.Margin = new Thickness(0);
+                chip.IsVisible = false;
+                int chipSlot = i;
+                TapGestureRecognizer chipTap = new TapGestureRecognizer();
+                chipTap.Tapped += (s, e) => Chip_Tapped(chipSlot);
+                chip.GestureRecognizers.Add(chipTap);
+                _chipLabels[i] = label;
+                _chipViews[i] = chip;
+                _chips.Children.Add(chip);
+            }
         }
 
         private void Row_Tapped(object sender, EventArgs e)
@@ -4349,7 +4879,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             _name.FormattedText = name;
 
-            _bar.Color = item.IsSelected ? GHSegmentedControl.AccentColor(dark) : GHColors.Transparent;
+            _bar.BackgroundColor = item.IsSelected ? GHSegmentedControl.AccentColor(dark) : GHColors.Transparent;
             _grid.BackgroundColor = item.IsSelected ? KeyBindingsStyle.SelectedRowFill(dark)
                 : item.IsBanded ? KeyBindingsStyle.BandFill(dark) : GHColors.Transparent;
             ArrangeLines();
@@ -4382,15 +4912,23 @@ namespace GnollHackX.Pages.MainScreen
             for (i = 0; i <= MaxChips; i++)
             {
                 string text = ChipText(item, i, shown);
-#if GNH_MAUI
-                if (GHApp.IsDesktop)
-                    SetChipTip(i, text != null && i == shown && item.Chips.Count > shown ? HiddenChipsText(item, shown) : null);
-#endif
                 if (text == null)
                 {
-                    _chipViews[i].IsVisible = false;
+                    if (_chipViews[i] != null)
+                    {
+#if GNH_MAUI
+                        if (GHApp.IsDesktop)
+                            SetChipTip(i, null);
+#endif
+                        _chipViews[i].IsVisible = false;
+                    }
                     continue;
                 }
+                EnsureChip(i);
+#if GNH_MAUI
+                if (GHApp.IsDesktop)
+                    SetChipTip(i, i == shown && item.Chips.Count > shown ? HiddenChipsText(item, shown) : null);
+#endif
                 _chipLabels[i].Text = text;
                 KeyBindingsStyle.SetChipStyle(_chipViews[i], _chipLabels[i], IsMutedChip(item, i, shown), _dark);
                 _chipViews[i].IsVisible = true;
@@ -4636,85 +5174,112 @@ namespace GnollHackX.Pages.MainScreen
 
         public const double IconStroke = 1.75;
         public const double ChevronSize = 12;
+        /* DejaVu Sans Mono's triangles are 0.6 em wide, 6 DIP at this size */
+        public const double ChevronFontSize = 10;
+        /* DejaVu Sans Mono's cross is 0.48 em wide, 9 DIP at this size */
+        public const double CrossFontSize = 19;
+        public const string ChevronDownGlyph = "▼";
+        public const string ChevronRightGlyph = "▶";
+        public const string CrossGlyph = "✕";
 
-        /* An icon canvas of a fixed size that lets taps through */
-        private static Grid CreateIconCanvas(double size)
+        /* A filled rectangle: a rounded Border under MAUI and a Frame under Xamarin.Forms when radius is above 0, else a
+           content view with a background; never a BoxView, which is a Win2D control on Windows */
+        public static View CreateSwatch(Color color, double radius)
         {
-            Grid icon = new Grid();
-            icon.WidthRequest = size;
-            icon.HeightRequest = size;
-            icon.Padding = new Thickness(0);
-            icon.InputTransparent = true;
-            return icon;
-        }
-
-        private static void AddIconLine(Grid icon, double size, double x1, double y1, double x2, double y2, Color color)
-        {
-            ShapeLine line = new ShapeLine();
-            line.X1 = x1;
-            line.Y1 = y1;
-            line.X2 = x2;
-            line.Y2 = y2;
-            line.Stroke = new SolidColorBrush(color);
-            line.StrokeThickness = IconStroke;
-            line.StrokeLineCap = PenLineCap.Round;
-            line.WidthRequest = size;
-            line.HeightRequest = size;
-            line.HorizontalOptions = LayoutOptions.Start;
-            line.VerticalOptions = LayoutOptions.Start;
-            line.InputTransparent = true;
-            icon.Children.Add(line);
-        }
-
-        /* A magnifier, 18 DIP: a ring and a handle at 45 degrees */
-        public static View CreateMagnifierIcon(Color color)
-        {
-            const double size = 18;
-            Grid icon = CreateIconCanvas(size);
-            ShapeEllipse ring = new ShapeEllipse();
-            ring.Stroke = new SolidColorBrush(color);
-            ring.StrokeThickness = IconStroke;
-            ring.WidthRequest = 12;
-            ring.HeightRequest = 12;
-            ring.Margin = new Thickness(1, 1, 0, 0);
-            ring.HorizontalOptions = LayoutOptions.Start;
-            ring.VerticalOptions = LayoutOptions.Start;
-            ring.InputTransparent = true;
-            icon.Children.Add(ring);
-            AddIconLine(icon, size, 11.2, 11.2, 16.5, 16.5, color);
-            icon.HorizontalOptions = LayoutOptions.Center;
-            icon.VerticalOptions = LayoutOptions.Center;
-            return icon;
-        }
-
-        /* A cross, 12 DIP, in the magnifier's stroke */
-        public static View CreateCrossIcon(Color color)
-        {
-            const double size = 12;
-            Grid icon = CreateIconCanvas(size);
-            AddIconLine(icon, size, 1, 1, 11, 11, color);
-            AddIconLine(icon, size, 11, 1, 1, 11, color);
-            icon.HorizontalOptions = LayoutOptions.Center;
-            icon.VerticalOptions = LayoutOptions.Center;
-            return icon;
-        }
-
-        /* A chevron, ChevronSize DIP, pointing down or right, in the magnifier's stroke */
-        public static View CreateChevronIcon(bool down, Color color)
-        {
-            const double size = ChevronSize;
-            Grid icon = CreateIconCanvas(size);
-            if (down)
+            View swatch;
+            if (radius > 0)
             {
-                AddIconLine(icon, size, 1.5, 4, 6, 8.5, color);
-                AddIconLine(icon, size, 6, 8.5, 10.5, 4, color);
+#if GNH_MAUI
+                Border box = new Border();
+                box.StrokeThickness = 0;
+                box.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(radius) };
+#else
+                Frame box = new Frame();
+                box.CornerRadius = (float)radius;
+                box.HasShadow = false;
+                box.IsClippedToBounds = true;
+#endif
+                box.Padding = new Thickness(0);
+                swatch = box;
             }
             else
             {
-                AddIconLine(icon, size, 4, 1.5, 8.5, 6, color);
-                AddIconLine(icon, size, 8.5, 6, 4, 10.5, color);
+                swatch = new ContentView();
             }
+            swatch.BackgroundColor = color;
+            swatch.InputTransparent = true;
+            return swatch;
+        }
+
+        /* A glyph of DejaVu Sans Mono, centered in a column of a fixed width, that lets taps through */
+        private static Label CreateGlyphIcon(string glyph, double width, double fontSize, Color color)
+        {
+            Label label = new Label();
+            label.Text = glyph;
+            label.FontFamily = "DejaVuSansMono";
+            label.FontSize = fontSize;
+            label.TextColor = color;
+            label.LineBreakMode = LineBreakMode.NoWrap;
+            label.HorizontalTextAlignment = TextAlignment.Center;
+            label.VerticalTextAlignment = TextAlignment.Center;
+            label.WidthRequest = width;
+            label.HorizontalOptions = LayoutOptions.Center;
+            label.VerticalOptions = LayoutOptions.Center;
+            label.InputTransparent = true;
+            return label;
+        }
+
+        /* A magnifier, 18 DIP: a ring and a handle at 45 degrees, drawn with Skia in IconStroke */
+        public static View CreateMagnifierIcon(Color color)
+        {
+            const float size = 18f;
+            SKColor stroke = color.ToSKColor();
+            OverlayCanvasView icon = new OverlayCanvasView();
+            icon.CanvasType = CanvasTypes.General;
+            icon.EnableTouchEvents = false;
+            icon.InputTransparent = true;
+            icon.WidthRequest = size;
+            icon.HeightRequest = size;
+            icon.HorizontalOptions = LayoutOptions.Center;
+            icon.VerticalOptions = LayoutOptions.Center;
+            icon.PaintSurface += (s, e) =>
+            {
+                SKCanvas canvas = e.Surface.Canvas;
+                canvas.Clear(SKColors.Transparent);
+                float scale = icon.Width > 0 ? (float)(e.Info.Width / icon.Width) : 1f;
+                using (SKPaint paint = new SKPaint())
+                {
+                    paint.IsAntialias = true;
+                    paint.Style = SKPaintStyle.Stroke;
+                    paint.StrokeWidth = (float)IconStroke * scale;
+                    paint.StrokeCap = SKStrokeCap.Round;
+                    paint.Color = stroke;
+                    /* The ring's outer edge spans 1 to 13 DIP */
+                    float r = 6f - (float)IconStroke / 2f;
+                    canvas.DrawCircle(7f * scale, 7f * scale, r * scale, paint);
+                    canvas.DrawLine(11.2f * scale, 11.2f * scale, 16.5f * scale, 16.5f * scale, paint);
+                }
+            };
             return icon;
+        }
+
+        /* A cross glyph, ChevronSize DIP wide */
+        public static View CreateCrossIcon(Color color)
+        {
+            return CreateGlyphIcon(CrossGlyph, ChevronSize, CrossFontSize, color);
+        }
+
+        /* A triangle glyph, ChevronSize DIP wide, pointing down or right */
+        public static Label CreateChevronIcon(bool down, Color color)
+        {
+            return CreateGlyphIcon(down ? ChevronDownGlyph : ChevronRightGlyph, ChevronSize, ChevronFontSize, color);
+        }
+
+        public static void SetChevronDirection(Label chevron, bool down)
+        {
+            string glyph = down ? ChevronDownGlyph : ChevronRightGlyph;
+            if (!string.Equals(chevron.Text, glyph, StringComparison.Ordinal))
+                chevron.Text = glyph;
         }
 
         /* The "i" of an information bar */

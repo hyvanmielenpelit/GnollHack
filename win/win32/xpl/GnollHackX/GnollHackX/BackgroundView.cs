@@ -36,6 +36,16 @@ namespace GnollHackX
         {
             PaintSurface += Base_PaintSurface;
         }
+
+        private bool _hasPainted = false;
+
+        /* Raised once, after the first PaintSurface has drawn the background */
+        public event EventHandler FirstPaint;
+
+        public bool HasPainted
+        {
+            get { return _hasPainted; }
+        }
         public SKImage CustomBackgroundBitmap { get; set; }
         public SKImage CustomBorderTopLeftCorner { get; set; }
         public SKImage CustomBorderTopHorizontal { get; set; }
@@ -483,6 +493,23 @@ namespace GnollHackX
                         {
                             canvas.Restore();
                         }
+                    }
+                }
+            }
+
+            if (!_hasPainted)
+            {
+                _hasPainted = true;
+                EventHandler handler = FirstPaint;
+                if (handler != null)
+                {
+                    try
+                    {
+                        handler(this, EventArgs.Empty);
+                    }
+                    catch (Exception ex)
+                    {
+                        GHApp.ReportCaughtException(ex);
                     }
                 }
             }

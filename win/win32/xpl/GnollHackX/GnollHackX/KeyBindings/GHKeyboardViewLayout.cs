@@ -142,6 +142,10 @@ namespace GnollHackX
         /* Keys of a block this close in key units share a well: one gap at the nominal gap, so that the grouping depends
            only on the geometry */
         private const float WellTouchDistance = GapFactor + 0.001f;
+        /* Half the nominal gap in key units: how far a well template grows its key cells */
+        private const float NominalWellGrow = GapFactor / 2f;
+        /* A power of two, so that scaling the well template cells up and the outline back down is exact */
+        private const float WellTemplateScale = 64f;
 
         /* Outline edge directions, clockwise on the screen with y downward; a right turn adds one */
         private const int DirRight = 0;
@@ -214,6 +218,27 @@ namespace GnollHackX
             return inner * geometry.Height / geometry.Width + 2f * ChassisInset;
         }
 
+        /* DIPs per key unit of the layout Build gives for an area: the largest unit at which the key grid fits inside
+           the chassis inset on both axes; 0 when the area has no room for it */
+        public static float FittedUnit(GHKeyboardGeometry geometry, float width, float height)
+        {
+            if (geometry == null || geometry.Width <= 0f || geometry.Height <= 0f)
+                return 0f;
+            float innerWidth = width - 2f * ChassisInset;
+            float innerHeight = height - 2f * ChassisInset;
+            if (innerWidth <= 0f || innerHeight <= 0f)
+                return 0f;
+            return Math.Min(innerWidth / geometry.Width, innerHeight / geometry.Height);
+        }
+
+        /* A key that is equal for geometries of the same form factor, size and Mac order, which Create makes alike */
+        public static int GeometryKey(GHKeyboardGeometry geometry)
+        {
+            if (geometry == null)
+                return -1;
+            return ((int)geometry.FormFactor << 8) | ((int)geometry.Size << 1) | (geometry.IsMac ? 1 : 0);
+        }
+
         /* The height of a label block of one or two lines at a font size */
         public static float LabelBlockHeight(float size, int lines)
         {
@@ -250,12 +275,10 @@ namespace GnollHackX
             layout.Geometry = geometry;
             layout.Width = Math.Max(0f, width);
             layout.Height = Math.Max(0f, height);
-            float innerWidth = width - 2f * ChassisInset;
-            float innerHeight = height - 2f * ChassisInset;
-            if (geometry.Width <= 0f || geometry.Height <= 0f || innerWidth <= 0f || innerHeight <= 0f)
+            float unit = FittedUnit(geometry, width, height);
+            if (!(unit > 0f))
                 return layout;
 
-            float unit = Math.Min(innerWidth / geometry.Width, innerHeight / geometry.Height);
             float gap = Math.Max(1f, unit * GapFactor);
             layout.Unit = unit;
             layout.Gap = gap;
@@ -333,10 +356,91 @@ namespace GnollHackX
         }
 
         /* One well per cluster of keys of a block whose grid cells are within WellTouchDistance of each other; its
-           outline is the union of the cells grown by grow, an ISO Enter's cell being its L */
+           outline is the union of the cells grown by grow, an ISO Enter's cell being its L. The clusters and outlines
+           come from the geometry's well templates in key units, scaled to the unit and moved out by what grow adds to
+           the nominal half gap. */
         private void AddWells(float grow)
         {
-            IReadOnlyList<GHKeyboardKeyGeometry> keys = Geometry.Keys;
+            List<WellTemplate> templates = WellTemplatesOf(Geometry);
+            float extra = Math.Max(0f, grow - NominalWellGrow * Unit);
+            foreach (WellTemplate t in templates)
+            {
+                GHKeyboardWell well = new GHKeyboardWell();
+                well.Block = t.Block;
+                foreach (GHPhysicalKey key in t.Keys)
+                    well.AddKey(key);
+                well.Left = OffsetX + t.Left * Unit - extra;
+                well.Top = OffsetY + t.Top * Unit - extra;
+                well.Right = OffsetX + t.Right * Unit + extra;
+                well.Bottom = OffsetY + t.Bottom * Unit + extra;
+                foreach (float[] contour in t.Contours)
+                    well.AddContour(ScaleContour(contour, extra));
+                _wells.Add(well);
+            }
+        }
+
+        /* A key-unit contour in DIPs, each corner moved extra DIPs outward along both of its edges' normals, which is
+           the outline of the cells grown by that much more */
+        private float[] ScaleContour(float[] c, float extra)
+        {
+            int n = c.Length / 2;
+            float[] result = new float[c.Length];
+            int i;
+            for (i = 0; i < n; i++)
+            {
+                int p = (i + n - 1) % n;
+                int q = (i + 1) % n;
+                float inX = Sign(c[2 * i] - c[2 * p]);
+                float inY = Sign(c[2 * i + 1] - c[2 * p + 1]);
+                float outX = Sign(c[2 * q] - c[2 * i]);
+                float outY = Sign(c[2 * q + 1] - c[2 * i + 1]);
+                /* Clockwise on the screen, an edge's outward normal is its direction turned left: (dy, -dx) */
+                result[2 * i] = OffsetX + c[2 * i] * Unit + (inY + outY) * extra;
+                result[2 * i + 1] = OffsetY + c[2 * i + 1] * Unit - (inX + outX) * extra;
+            }
+            return result;
+        }
+
+        private static float Sign(float v)
+        {
+            return v > 0f ? 1f : v < 0f ? -1f : 0f;
+        }
+
+        /* A geometry's wells in key units with the key cells grown by NominalWellGrow: the cluster's block and keys, its
+           bounds and its outline contours. Shared and never changed once made. */
+        private sealed class WellTemplate
+        {
+            public GHKeyboardBlock Block;
+            public readonly List<GHPhysicalKey> Keys = new List<GHPhysicalKey>();
+            public float Left;
+            public float Top;
+            public float Right;
+            public float Bottom;
+            public List<float[]> Contours;
+        }
+
+        /* The well templates by GeometryKey, made once per kind of geometry; Build may run on any thread */
+        private static readonly object _wellTemplatesLock = new object();
+        private static readonly Dictionary<int, List<WellTemplate>> _wellTemplates = new Dictionary<int, List<WellTemplate>>();
+
+        private static List<WellTemplate> WellTemplatesOf(GHKeyboardGeometry geometry)
+        {
+            int key = GeometryKey(geometry);
+            lock (_wellTemplatesLock)
+            {
+                List<WellTemplate> templates;
+                if (!_wellTemplates.TryGetValue(key, out templates))
+                {
+                    templates = CreateWellTemplates(geometry);
+                    _wellTemplates[key] = templates;
+                }
+                return templates;
+            }
+        }
+
+        private static List<WellTemplate> CreateWellTemplates(GHKeyboardGeometry geometry)
+        {
+            IReadOnlyList<GHKeyboardKeyGeometry> keys = geometry.Keys;
             int n = keys.Count;
             int[] parent = new int[n];
             int i, j;
@@ -371,24 +475,26 @@ namespace GnollHackX
                 groups[index].Add(i);
             }
 
+            List<WellTemplate> result = new List<WellTemplate>();
+            float grow = NominalWellGrow;
             foreach (List<int> group in groups)
             {
-                GHKeyboardWell well = new GHKeyboardWell();
+                WellTemplate well = new WellTemplate();
                 List<float[]> cells = new List<float[]>();
                 foreach (int k in group)
                 {
                     GHKeyboardKeyGeometry g = keys[k];
-                    well.AddKey(g.Key);
+                    well.Keys.Add(g.Key);
                     well.Block = g.Block;
-                    float l = OffsetX + g.X * Unit - grow;
-                    float t = OffsetY + g.Y * Unit - grow;
-                    float r = OffsetX + g.Right * Unit + grow;
-                    float btm = OffsetY + g.Bottom * Unit + grow;
+                    float l = g.X - grow;
+                    float t = g.Y - grow;
+                    float r = g.Right + grow;
+                    float btm = g.Bottom + grow;
                     if (g.Shape == GHKeyboardKeyShape.IsoEnter)
                     {
-                        float split = OffsetY + (g.Y + 1f) * Unit;
+                        float split = g.Y + 1f;
                         cells.Add(new float[] { l, t, r, split + grow });
-                        cells.Add(new float[] { OffsetX + (g.X + GHKeyboardKeyGeometry.IsoEnterLowerInset) * Unit - grow, split, r, btm });
+                        cells.Add(new float[] { g.X + GHKeyboardKeyGeometry.IsoEnterLowerInset - grow, split, r, btm });
                     }
                     else
                     {
@@ -406,10 +512,22 @@ namespace GnollHackX
                     well.Right = Math.Max(well.Right, c[2]);
                     well.Bottom = Math.Max(well.Bottom, c[3]);
                 }
-                foreach (float[] contour in OutlineOf(cells))
-                    well.AddContour(contour);
-                _wells.Add(well);
+                /* OutlineOf merges coordinates closer than 0.01, so the cells are outlined at WellTemplateScale times key
+                   units, where that is well below any real step between key edges */
+                foreach (float[] c in cells)
+                {
+                    for (j = 0; j < c.Length; j++)
+                        c[j] *= WellTemplateScale;
+                }
+                well.Contours = OutlineOf(cells);
+                foreach (float[] contour in well.Contours)
+                {
+                    for (j = 0; j < contour.Length; j++)
+                        contour[j] /= WellTemplateScale;
+                }
+                result.Add(well);
             }
+            return result;
         }
 
         /* Whether two keys' grid cells are within WellTouchDistance of each other on both axes */

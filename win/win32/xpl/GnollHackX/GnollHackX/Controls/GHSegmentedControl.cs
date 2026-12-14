@@ -15,7 +15,9 @@ namespace GnollHackX.Controls
     /* A row of mutually exclusive choices in one rounded outline, with dividers between the segments. The selected
        segment is filled with the accent color and its text is bold in the contrasting color; the others are
        transparent. On desktop a hovered segment is shaded. Segments can be hidden, and marked with a dot at their top
-       right. Built in code from a Grid, a Border (MAUI) or Frame (Xamarin), Labels and tap gestures. UI thread only. */
+       right. Built in code from a Grid, a Border (MAUI) or Frame (Xamarin), Labels and tap gestures; the dividers are
+       filled content views and the dots rounded borders, never a BoxView or a Shape, each of which is a Win2D control on
+       Windows. UI thread only. */
     public sealed class GHSegmentedControl : ContentView
     {
         public const double DesktopSegmentHeight = 36;
@@ -30,8 +32,8 @@ namespace GnollHackX.Controls
         {
             public View Container;
             public Label Label;
-            public BoxView Divider;
-            public BoxView Marker;
+            public View Divider;
+            public View Marker;
             public bool Visible = true;
             public bool Marked;
         }
@@ -237,8 +239,9 @@ namespace GnollHackX.Controls
                 Segment segment = new Segment();
                 if (i > 0)
                 {
-                    BoxView divider = new BoxView();
+                    ContentView divider = new ContentView();
                     divider.WidthRequest = 1;
+                    divider.InputTransparent = true;
                     divider.VerticalOptions = LayoutOptions.Fill;
                     divider.HorizontalOptions = LayoutOptions.Fill;
                     _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -295,10 +298,19 @@ namespace GnollHackX.Controls
 #endif
                 UIUtils.SetViewCursorOnHandler(container, GameCursorType.Info);
 
-                BoxView marker = new BoxView();
+#if GNH_MAUI
+                Border marker = new Border();
+                marker.StrokeThickness = 0;
+                marker.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(MarkerSize / 2) };
+#else
+                Frame marker = new Frame();
+                marker.CornerRadius = (float)(MarkerSize / 2);
+                marker.HasShadow = false;
+                marker.IsClippedToBounds = true;
+#endif
+                marker.Padding = new Thickness(0);
                 marker.WidthRequest = MarkerSize;
                 marker.HeightRequest = MarkerSize;
-                marker.CornerRadius = new CornerRadius(MarkerSize / 2);
                 marker.HorizontalOptions = LayoutOptions.End;
                 marker.VerticalOptions = LayoutOptions.Start;
                 marker.Margin = new Thickness(0, MarkerMargin, MarkerMargin, 0);
@@ -390,7 +402,7 @@ namespace GnollHackX.Controls
             foreach (Segment s in _segments)
             {
                 if (s.Divider != null)
-                    s.Divider.Color = divider;
+                    s.Divider.BackgroundColor = divider;
             }
             UpdateVisuals();
         }
@@ -410,7 +422,7 @@ namespace GnollHackX.Controls
                 s.Container.BackgroundColor = selected ? accent : i == _hoverIndex ? hover : GHColors.Transparent;
                 s.Label.TextColor = selected ? accentText : text;
                 s.Label.FontFamily = selected ? "LatoBold" : "LatoRegular";
-                s.Marker.Color = selected ? accentText : accent;
+                s.Marker.BackgroundColor = selected ? accentText : accent;
             }
         }
     }
