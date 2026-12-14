@@ -18243,7 +18243,7 @@ play_occupation_immediate_sound(enum object_soundset_types object_soundset_id, e
     struct ghsound_immediate_info info = { 0 };
     info.ghsound = occupation_soundset_definitions[object_soundsets[object_soundset_id].occupation_soundsets[occupation_type]].sounds[sound_type].ghsound;
     info.volume = min(1.0f, occupation_soundset_definitions[object_soundsets[object_soundset_id].occupation_soundsets[occupation_type]].sounds[sound_type].volume);
-    info.play_group = SOUND_PLAY_GROUP_NORMAL;
+    info.play_group = SOUND_PLAY_GROUP_LONG;
 
     play_immediate_ghsound(info);
 }
@@ -18261,7 +18261,7 @@ play_occupation_immediate_sound_at_location(enum object_soundset_types object_so
     struct ghsound_immediate_info info = { 0 };
     info.ghsound = occupation_soundset_definitions[object_soundsets[object_soundset_id].occupation_soundsets[occupation_type]].sounds[sound_type].ghsound;
     info.volume = min(1.0f, occupation_soundset_definitions[object_soundsets[object_soundset_id].occupation_soundsets[occupation_type]].sounds[sound_type].volume * hearing_volume);
-    info.play_group = SOUND_PLAY_GROUP_NORMAL;
+    info.play_group = SOUND_PLAY_GROUP_LONG;
 
     if (info.volume > GENERAL_SOUND_CUTOFF_VOLUME)
         play_immediate_ghsound(info);
