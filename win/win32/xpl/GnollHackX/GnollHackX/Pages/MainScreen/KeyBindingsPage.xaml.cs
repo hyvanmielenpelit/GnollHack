@@ -3405,10 +3405,12 @@ namespace GnollHackX.Pages.MainScreen
         }
     }
 
-    /* An action row: the name (bold with a dot when changed from the default) and the keys as chips, at most MaxChips
-       and a "+N" chip, right-aligned. The chips share the name's line when both fit at their desired widths, else they
-       go to a second line; a name too long for the row wraps to two lines. A tap selects the action. A selected row
-       has the accent bar and fill; otherwise every other row in a category is banded. */
+    /* An action row: the name (bold with a dot when changed from the default) and the keys as chips in one
+       right-aligned line that never wraps, at most MaxChips and a "+N" chip. The chips share the name's line when both
+       fit at their measured widths, else they go to a line of their own under the name; when even that line is too
+       narrow, fewer chips show and "+N" counts the rest. Widths are measured with Skia from the texts, so the decision
+       never depends on the arranged widths. A tap selects the action. A selected row has the accent bar and fill;
+       otherwise every other row in a category is banded. */
     public sealed class KeyBindingsActionRowView : ContentView
     {
         private const int MaxChips = 4;
@@ -3416,18 +3418,25 @@ namespace GnollHackX.Pages.MainScreen
         private const double VerticalPadding = 6;
         private const double LineSpacing = 4;
         private const double NameChipsGap = 12;
+        private const double ChipSpacing = 6;
         private const double BarWidth = 3;
+        private const double NameFontSize = 14;
+        private const double DotFontSize = 9;
+        private const double ChipFontSize = 12;
+        private const double ChipHorizontalPadding = 6;
+
+        /* Text measuring for the rows; UI thread only */
+        private static GHSkiaFontPaint _measurePaint;
 
         private readonly WeakReference<KeyBindingsPage> _page;
         private readonly Grid _grid = new Grid();
         private readonly BoxView _bar = new BoxView();
         private readonly Label _name = new Label();
-        private readonly FlexLayout _chips = new FlexLayout();
+        private readonly StackLayout _chips = new StackLayout();
         private readonly View[] _chipViews = new View[MaxChips + 1];
         private readonly Label[] _chipLabels = new Label[MaxChips + 1];
         private readonly bool _dark;
         private KeyBindingsListItem _item;
-        private bool _oneLine = true;
         private double _arrangedWidth = -1;
 
         public KeyBindingsActionRowView(WeakReference<KeyBindingsPage> page)
@@ -3449,7 +3458,7 @@ namespace GnollHackX.Pages.MainScreen
             _grid.Children.Add(_bar);
 
             _name.FontFamily = "LatoRegular";
-            _name.FontSize = 14;
+            _name.FontSize = NameFontSize;
             _name.VerticalOptions = LayoutOptions.Center;
             _name.LineBreakMode = LineBreakMode.WordWrap;
             _name.MaxLines = 2;
@@ -3457,18 +3466,17 @@ namespace GnollHackX.Pages.MainScreen
             Grid.SetColumn(_name, 2);
             _grid.Children.Add(_name);
 
-            _chips.Direction = FlexDirection.Row;
-            _chips.Wrap = FlexWrap.Wrap;
-            _chips.JustifyContent = FlexJustify.End;
-            _chips.AlignItems = FlexAlignItems.Center;
-            _chips.AlignContent = FlexAlignContent.Start;
+            _chips.Orientation = StackOrientation.Horizontal;
+            _chips.Spacing = ChipSpacing;
+            _chips.HorizontalOptions = LayoutOptions.End;
             _chips.VerticalOptions = LayoutOptions.Center;
+            _chips.Margin = new Thickness(NameChipsGap, 0, 0, 0);
             int i;
             for (i = 0; i <= MaxChips; i++)
             {
                 Label label = new Label();
                 View chip = KeyBindingsStyle.CreateChip(label, false, _dark);
-                chip.Margin = new Thickness(4, 2, 0, 2);
+                chip.Margin = new Thickness(0);
                 chip.IsVisible = false;
                 _chipLabels[i] = label;
                 _chipViews[i] = chip;
@@ -3534,7 +3542,7 @@ namespace GnollHackX.Pages.MainScreen
             Span title = new Span();
             title.Text = item.Title;
             title.FontFamily = item.IsChanged ? "LatoBold" : "LatoRegular";
-            title.FontSize = 14;
+            title.FontSize = NameFontSize;
             title.TextColor = GHSegmentedControl.BodyTextColor(dark);
             name.Spans.Add(title);
             if (item.IsChanged)
@@ -3542,42 +3550,11 @@ namespace GnollHackX.Pages.MainScreen
                 Span dot = new Span();
                 dot.Text = " \u25CF";
                 dot.FontFamily = "DejaVuSansMono";
-                dot.FontSize = 9;
+                dot.FontSize = DotFontSize;
                 dot.TextColor = GHSegmentedControl.AccentColor(dark);
                 name.Spans.Add(dot);
             }
             _name.FormattedText = name;
-
-            int count = item.Chips.Count;
-            int shown = count > MaxChips ? MaxChips : count;
-            int i;
-            for (i = 0; i <= MaxChips; i++)
-            {
-                string text = null;
-                bool muted = false;
-                if (count == 0 && i == 0)
-                {
-                    text = "No key";
-                    muted = true;
-                }
-                else if (i < shown)
-                {
-                    text = item.Chips[i];
-                }
-                else if (i == shown && count > MaxChips)
-                {
-                    text = "+" + (count - MaxChips).ToString(CultureInfo.InvariantCulture);
-                    muted = true;
-                }
-                if (text == null)
-                {
-                    _chipViews[i].IsVisible = false;
-                    continue;
-                }
-                _chipLabels[i].Text = text;
-                KeyBindingsStyle.SetChipStyle(_chipViews[i], _chipLabels[i], muted, dark);
-                _chipViews[i].IsVisible = true;
-            }
 
             _bar.Color = item.IsSelected ? GHSegmentedControl.AccentColor(dark) : GHColors.Transparent;
             _grid.BackgroundColor = item.IsSelected ? KeyBindingsStyle.SelectedRowFill(dark)
@@ -3585,34 +3562,58 @@ namespace GnollHackX.Pages.MainScreen
             ArrangeLines();
         }
 
-        /* One line when the name and the chips fit side by side at their desired widths, else the chips under the
-           name; recomputed when the row is filled again and when its width changes */
+        /* Chooses how many chips show and whether they share the name's line, from the row's width and the measured
+           text widths; recomputed when the row is filled again and when its width changes */
         private void ArrangeLines()
         {
-            double width = _grid.Width > 0 ? _grid.Width : _arrangedWidth;
-            bool oneLine = true;
-            if (width > 0)
-            {
-                double available = width - 2 * SidePadding;
-                double nameWidth = DesiredWidth(_name);
-                double chipsWidth = DesiredWidth(_chips);
-                oneLine = nameWidth + NameChipsGap + chipsWidth <= available;
-            }
-            if (oneLine == _oneLine && Grid.GetColumn(_chips) == (oneLine ? 3 : 2))
+            KeyBindingsListItem item = _item;
+            if (item == null)
                 return;
-            _oneLine = oneLine;
+            int count = item.Chips.Count;
+            int shown = count > MaxChips ? MaxChips : count;
+            double width = _grid.Width > 0 ? _grid.Width : _arrangedWidth;
+            double available = width > 0 ? width - 2 * SidePadding : double.PositiveInfinity;
+
+            double chipsWidth = ChipsWidth(item, shown);
+            while (shown > 1 && chipsWidth > available)
+            {
+                shown--;
+                chipsWidth = ChipsWidth(item, shown);
+            }
+            double nameWidth = MeasureText(item.Title, item.IsChanged ? GHApp.LatoBold : GHApp.LatoRegular, NameFontSize);
+            if (item.IsChanged)
+                nameWidth += MeasureText(" \u25CF", GHApp.DejaVuSansMonoTypeface, DotFontSize);
+            bool oneLine = nameWidth + NameChipsGap + chipsWidth <= available;
+
+            int i;
+            for (i = 0; i <= MaxChips; i++)
+            {
+                string text = ChipText(item, i, shown);
+                if (text == null)
+                {
+                    _chipViews[i].IsVisible = false;
+                    continue;
+                }
+                _chipLabels[i].Text = text;
+                KeyBindingsStyle.SetChipStyle(_chipViews[i], _chipLabels[i], IsMutedChip(item, i, shown), _dark);
+                _chipViews[i].IsVisible = true;
+            }
+
             if (oneLine)
             {
                 Grid.SetColumnSpan(_name, 1);
+                _name.VerticalOptions = LayoutOptions.Center;
                 Grid.SetRow(_chips, 0);
                 Grid.SetColumn(_chips, 3);
-                _chips.Margin = new Thickness(NameChipsGap - 4, 0, 0, 0);
+                Grid.SetColumnSpan(_chips, 1);
+                _chips.Margin = new Thickness(NameChipsGap, 0, 0, 0);
                 _grid.RowSpacing = 0;
                 _grid.RowDefinitions[1].Height = new GridLength(0);
             }
             else
             {
                 Grid.SetColumnSpan(_name, 2);
+                _name.VerticalOptions = LayoutOptions.Start;
                 Grid.SetRow(_chips, 1);
                 Grid.SetColumn(_chips, 2);
                 Grid.SetColumnSpan(_chips, 2);
@@ -3620,19 +3621,62 @@ namespace GnollHackX.Pages.MainScreen
                 _grid.RowSpacing = LineSpacing;
                 _grid.RowDefinitions[1].Height = GridLength.Auto;
             }
-            if (oneLine)
-                Grid.SetColumnSpan(_chips, 1);
         }
 
-        /* The width a view asks for with no width or height limit */
-        private static double DesiredWidth(View view)
+        /* The text of chip slot i when shown chips are listed: the keys, then "+N" for the rest; "No key" alone */
+        private static string ChipText(KeyBindingsListItem item, int i, int shown)
         {
-#if GNH_MAUI
-            Size size = view.Measure(double.PositiveInfinity, double.PositiveInfinity);
-            return size.Width;
-#else
-            return view.Measure(double.PositiveInfinity, double.PositiveInfinity).Request.Width;
-#endif
+            int count = item.Chips.Count;
+            if (count == 0)
+                return i == 0 ? "No key" : null;
+            if (i < shown)
+                return item.Chips[i];
+            if (i == shown && count > shown)
+                return "+" + (count - shown).ToString(CultureInfo.InvariantCulture);
+            return null;
+        }
+
+        private static bool IsMutedChip(KeyBindingsListItem item, int i, int shown)
+        {
+            return item.Chips.Count == 0 || i >= shown;
+        }
+
+        /* The width of the chip line with shown chips and the "+N" chip, with the spacing between them */
+        private static double ChipsWidth(KeyBindingsListItem item, int shown)
+        {
+            double width = 0;
+            int chips = 0;
+            int i;
+            for (i = 0; i <= MaxChips; i++)
+            {
+                string text = ChipText(item, i, shown);
+                if (text == null)
+                    continue;
+                width += MeasureText(text, GHApp.LatoRegular, ChipFontSize) + 2 * ChipHorizontalPadding + 2;
+                chips++;
+            }
+            if (chips > 1)
+                width += (chips - 1) * ChipSpacing;
+            return Math.Ceiling(width);
+        }
+
+        private static double MeasureText(string text, SKTypeface typeface, double size)
+        {
+            if (string.IsNullOrEmpty(text))
+                return 0;
+            try
+            {
+                if (_measurePaint == null)
+                    _measurePaint = new GHSkiaFontPaint();
+                _measurePaint.Typeface = typeface ?? GHApp.LatoRegular ?? SKTypeface.Default;
+                _measurePaint.TextSize = (float)size;
+                return Math.Ceiling(_measurePaint.MeasureText(text)) + 1;
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsActionRowView: measuring a text: " + ex.Message);
+                return size * 0.6 * text.Length;
+            }
         }
     }
 
