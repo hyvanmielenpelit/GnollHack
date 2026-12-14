@@ -78,17 +78,17 @@ namespace GnollHackX.Controls
             UpdateColors();
         }
 
-        /* The accent fill of selected items on the Key Bindings screen: a deep gold on parchment, a light gold on
+        /* The accent fill of selected items on the Key Bindings screen: a deep gold on parchment, a light silver on
            dark marble */
         public static Color AccentColor(bool dark)
         {
-            return dark ? Color.FromRgba(0xE8 / 255.0, 0xB4 / 255.0, 0x3C / 255.0, 1.0) : Color.FromRgba(0x8C / 255.0, 0x62 / 255.0, 0x00 / 255.0, 1.0);
+            return dark ? Color.FromRgba(0xC9 / 255.0, 0xCC / 255.0, 0xD1 / 255.0, 1.0) : Color.FromRgba(0x8C / 255.0, 0x62 / 255.0, 0x00 / 255.0, 1.0);
         }
 
-        /* Text on the accent fill */
+        /* Text on the accent fill: white on the gold (5.4:1), near-black on the silver (11.7:1) */
         public static Color AccentTextColor(bool dark)
         {
-            return dark ? GHColors.Black : GHColors.White;
+            return dark ? Color.FromRgba(0x11 / 255.0, 0x11 / 255.0, 0x11 / 255.0, 1.0) : GHColors.White;
         }
 
         /* Control outlines: a dark warm brown on parchment and a mid gray on dark marble, both at least 3:1 */

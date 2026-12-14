@@ -106,69 +106,81 @@
                 </StackLayout>
 
                 <!-- Content: the selectors, the keyboard, its legend and the inspector on the left, the actions panel on the right -->
-                <Grid Grid.Row="2" x:Name="ContentGrid" ColumnSpacing="16" RowSpacing="12" HorizontalOptions="Fill" VerticalOptions="Fill">
+                <!-- Row 1 holds the inspector only under the action list of the one-view form -->
+                <Grid Grid.Row="2" x:Name="ContentGrid" ColumnSpacing="16" RowSpacing="0" HorizontalOptions="Fill" VerticalOptions="Fill">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="400" />
                     </Grid.ColumnDefinitions>
-                    <ScrollView Grid.Row="0" Grid.Column="0" x:Name="LeftScroll" Orientation="Vertical" HorizontalOptions="Fill" VerticalOptions="Fill">
-                        <StackLayout x:Name="LeftStack" Spacing="12" HorizontalOptions="Fill" VerticalOptions="Start">
-                            <!-- Selectors: Context and Layer on one row of the keyboard column; the Layer group and the hint wrap when they do not fit -->
-                            <FlexLayout x:Name="SelectorsLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Center" AlignContent="Start" HorizontalOptions="Fill">
-                                <StackLayout x:Name="ContextGroup" Orientation="Horizontal" Spacing="12" Margin="0,4,24,4" FlexLayout.Shrink="0">
-                                    <Label x:Name="ContextLabel" Text="CONTEXT" FontFamily="LatoBold" FontSize="12" CharacterSpacing="1" TextColor="Black" VerticalOptions="Center" />
-                                    <controls:GHSegmentedControl x:Name="ContextSegments" VerticalOptions="Center" SelectedIndexChanged="ContextSegments_SelectedIndexChanged" />
-                                </StackLayout>
-                                <StackLayout x:Name="LayerGroup" Orientation="Horizontal" Spacing="12" Margin="0,4,24,4" FlexLayout.Shrink="0">
-                                    <Label x:Name="LayerLabel" Text="LAYER" FontFamily="LatoBold" FontSize="12" CharacterSpacing="1" TextColor="Black" VerticalOptions="Center" />
-                                    <controls:GHSegmentedControl x:Name="LayerSegments" VerticalOptions="Center" SelectedIndexChanged="LayerSegments_SelectedIndexChanged" />
-                                </StackLayout>
-                                <Label x:Name="LayerHintLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" VerticalOptions="Center" LineBreakMode="NoWrap"
-                                       Margin="0,4,0,4" FlexLayout.Shrink="0" />
-                            </FlexLayout>
-                            <controls:OverlayCanvasView x:Name="KeyboardCanvas" CanvasType="General" EnableTouchEvents="True" HeightRequest="200"
-                                    HorizontalOptions="Fill" VerticalOptions="Fill" PaintSurface="KeyboardCanvas_PaintSurface" Touch="KeyboardCanvas_Touch" />
-                            <FlexLayout x:Name="LegendLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Center" AlignContent="Start" HorizontalOptions="Fill" />
-                        </StackLayout>
-                    </ScrollView>
+                    <!-- The keyboard column scrolls only in the one-view form, where the column is moved into it in code -->
+                    <ScrollView Grid.Row="0" Grid.Column="0" x:Name="LeftScroll" Orientation="Vertical" IsVisible="False" HorizontalOptions="Fill" VerticalOptions="Fill" />
 
-                    <!-- Inspector card: framed in code; one row of text and one row of buttons that keep their places and are disabled when they do not apply -->
-                    <ContentView Grid.Row="1" Grid.Column="0" x:Name="InspectorCard" HorizontalOptions="Fill" VerticalOptions="Start">
-                        <Grid x:Name="InspectorGrid" ColumnSpacing="16" RowSpacing="8" HeightRequest="64">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackLayout Grid.Row="0" Grid.Column="0" x:Name="InspectorTextLayout" Spacing="2" VerticalOptions="Center">
-                                <StackLayout x:Name="InspectorTitleLayout" Orientation="Horizontal" Spacing="12">
-                                    <Label x:Name="InspectorTitleLabel" Text="" FontFamily="Immortal" FontSize="17" TextColor="Black" LineBreakMode="TailTruncation" VerticalOptions="Center" />
-                                    <Label x:Name="InspectorContextLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                    <!-- The keyboard column: rows sized in code, the keyboard getting its height first; the last row is empty -->
+                    <Grid Grid.Row="0" Grid.Column="0" x:Name="LeftColumn" RowSpacing="12" HorizontalOptions="Fill" VerticalOptions="Fill">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <!-- Selectors: Context and Layer on one row of the keyboard column; the Layer group and the hint wrap when they do not fit -->
+                        <FlexLayout Grid.Row="0" x:Name="SelectorsLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Center" AlignContent="Start"
+                                    HorizontalOptions="Fill" VerticalOptions="Start">
+                            <StackLayout x:Name="ContextGroup" Orientation="Horizontal" Spacing="12" Margin="0,4,24,4" FlexLayout.Shrink="0">
+                                <Label x:Name="ContextLabel" Text="CONTEXT" FontFamily="LatoBold" FontSize="12" CharacterSpacing="1" TextColor="Black" VerticalOptions="Center" />
+                                <controls:GHSegmentedControl x:Name="ContextSegments" VerticalOptions="Center" SelectedIndexChanged="ContextSegments_SelectedIndexChanged" />
+                            </StackLayout>
+                            <StackLayout x:Name="LayerGroup" Orientation="Horizontal" Spacing="12" Margin="0,4,24,4" FlexLayout.Shrink="0">
+                                <Label x:Name="LayerLabel" Text="LAYER" FontFamily="LatoBold" FontSize="12" CharacterSpacing="1" TextColor="Black" VerticalOptions="Center" />
+                                <controls:GHSegmentedControl x:Name="LayerSegments" VerticalOptions="Center" SelectedIndexChanged="LayerSegments_SelectedIndexChanged" />
+                            </StackLayout>
+                            <Label x:Name="LayerHintLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" VerticalOptions="Center" LineBreakMode="NoWrap"
+                                   Margin="0,4,0,4" FlexLayout.Shrink="0" />
+                        </FlexLayout>
+                        <controls:OverlayCanvasView Grid.Row="1" x:Name="KeyboardCanvas" CanvasType="General" EnableTouchEvents="True" HeightRequest="200"
+                                HorizontalOptions="Fill" VerticalOptions="Fill" PaintSurface="KeyboardCanvas_PaintSurface" Touch="KeyboardCanvas_Touch" />
+                        <FlexLayout Grid.Row="2" x:Name="LegendLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Center" AlignContent="Start"
+                                    HorizontalOptions="Fill" VerticalOptions="Start" />
+
+                        <!-- Inspector card: framed in code; a fixed-height row of text with the buttons beside it, or under it when the
+                             column is narrow; the buttons keep their places and are disabled when they do not apply -->
+                        <ContentView Grid.Row="3" x:Name="InspectorCard" HorizontalOptions="Fill" VerticalOptions="Start">
+                            <Grid x:Name="InspectorGrid" ColumnSpacing="16" RowSpacing="0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="64" />
+                                    <RowDefinition Height="0" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackLayout Grid.Row="0" Grid.Column="0" x:Name="InspectorTextLayout" Spacing="2" VerticalOptions="Center">
+                                    <StackLayout x:Name="InspectorTitleLayout" Orientation="Horizontal" Spacing="12">
+                                        <Label x:Name="InspectorTitleLabel" Text="" FontFamily="Immortal" FontSize="17" TextColor="Black" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                        <Label x:Name="InspectorContextLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                    </StackLayout>
+                                    <Label x:Name="InspectorActionLabel" Text="Select a key on the keyboard or an action in the list." FontFamily="LatoRegular" FontSize="14" TextColor="Black"
+                                           LineBreakMode="TailTruncation" MaxLines="1" />
+                                    <Label x:Name="InspectorCaptionLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" MaxLines="1" />
                                 </StackLayout>
-                                <Label x:Name="InspectorActionLabel" Text="Select a key on the keyboard or an action in the list." FontFamily="LatoRegular" FontSize="14" TextColor="Black"
-                                       LineBreakMode="TailTruncation" MaxLines="1" />
-                                <Label x:Name="InspectorCaptionLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" MaxLines="1" />
-                            </StackLayout>
-                            <StackLayout Grid.Row="0" Grid.Column="1" x:Name="InspectorButtonsLayout" Orientation="Horizontal" Spacing="8" VerticalOptions="Center" HorizontalOptions="End">
-                                <controls:GHFlatButton x:Name="ChangeButton" Text="Change" Clicked="ChangeButton_Clicked" />
-                                <controls:GHFlatButton x:Name="AddKeyButton" Text="Add" Clicked="AddKeyButton_Clicked" />
-                                <controls:GHFlatButton x:Name="ClearButton" Text="Clear" Clicked="ClearButton_Clicked" />
-                                <controls:GHFlatButton x:Name="RestoreButton" Text="Restore" Clicked="RestoreButton_Clicked" />
-                                <controls:GHFlatButton x:Name="ShowInActionsButton" Text="Show" IsVisible="False" Clicked="ShowInActionsButton_Clicked" />
-                            </StackLayout>
-                        </Grid>
-                    </ContentView>
+                                <StackLayout Grid.Row="0" Grid.Column="1" x:Name="InspectorButtonsLayout" Orientation="Horizontal" Spacing="8" VerticalOptions="Center" HorizontalOptions="End">
+                                    <controls:GHFlatButton x:Name="ChangeButton" Text="Change" Clicked="ChangeButton_Clicked" />
+                                    <controls:GHFlatButton x:Name="AddKeyButton" Text="Add" Clicked="AddKeyButton_Clicked" />
+                                    <controls:GHFlatButton x:Name="ClearButton" Text="Clear" Clicked="ClearButton_Clicked" />
+                                    <controls:GHFlatButton x:Name="RestoreButton" Text="Restore" Clicked="RestoreButton_Clicked" />
+                                    <controls:GHFlatButton x:Name="ShowInActionsButton" Text="Show" IsVisible="False" Clicked="ShowInActionsButton_Clicked" />
+                                </StackLayout>
+                            </Grid>
+                        </ContentView>
+                    </Grid>
 
                     <!-- Actions panel: framed in code, with its header bar at the top -->
-                    <ContentView Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" x:Name="ActionPanel" HorizontalOptions="Fill" VerticalOptions="Fill">
+                    <ContentView Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" x:Name="ActionPanel" HorizontalOptions="Fill" VerticalOptions="Fill">
                         <Grid x:Name="ActionPanelGrid" RowSpacing="0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -184,7 +196,7 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <ContentView Grid.Row="0" x:Name="SearchBox" HorizontalOptions="Fill">
-                                    <Grid ColumnSpacing="4" HeightRequest="34">
+                                    <Grid x:Name="SearchGrid" ColumnSpacing="4" HeightRequest="34">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
@@ -193,14 +205,14 @@
                                         <Entry Grid.Column="0" x:Name="SearchEntry" Placeholder="Search actions" PlaceholderColor="Gray" TextColor="Black" BackgroundColor="Transparent"
                                                FontFamily="LatoRegular" FontSize="14" Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
                                                HeightRequest="34" VerticalOptions="Fill" VerticalTextAlignment="Center" TextChanged="SearchEntry_TextChanged" />
-                                        <Label Grid.Column="1" x:Name="SearchClearLabel" Text="&#x00D7;" IsVisible="False" FontFamily="LatoBold" FontSize="20" TextColor="Black"
-                                               WidthRequest="28" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" VerticalOptions="Fill">
-                                            <Label.GestureRecognizers>
+                                        <!-- The clear cross and the magnifier are drawn in code -->
+                                        <ContentView Grid.Column="1" x:Name="SearchClearButton" IsVisible="False" WidthRequest="32" BackgroundColor="Transparent"
+                                                     VerticalOptions="Fill">
+                                            <ContentView.GestureRecognizers>
                                                 <TapGestureRecognizer Tapped="SearchClear_Tapped" />
-                                            </Label.GestureRecognizers>
-                                        </Label>
-                                        <Label Grid.Column="2" x:Name="SearchGlyphLabel" Text="&#x2315;" FontFamily="DejaVuSansMono" FontSize="18" TextColor="Black"
-                                               WidthRequest="24" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" VerticalOptions="Fill" InputTransparent="True" />
+                                            </ContentView.GestureRecognizers>
+                                        </ContentView>
+                                        <ContentView Grid.Column="2" x:Name="SearchGlyphHost" WidthRequest="24" VerticalOptions="Fill" InputTransparent="True" />
                                     </Grid>
                                 </ContentView>
                                 <controls:GHSegmentedControl Grid.Row="1" x:Name="FilterSegments" HorizontalOptions="Start" SelectedIndexChanged="FilterSegments_SelectedIndexChanged" />
