@@ -933,7 +933,9 @@ namespace GnollHackX.Droid
                 {
                     int letter = (int)'a' + (keyCode - Keycode.A);
                     int identityLetter = shift ? char.ToUpperInvariant((char)letter) : letter;
-                    return GHApp.SendKeyPress(letter, ctrl, alt, GHKeyIdentity.FromCharacter(identityLetter, ctrl, alt, shift, physicalKey));
+                    /* Ctrl+Alt with a letter that has no AltGr character is Alt with the letter */
+                    bool identityCtrl = ctrl && !alt;
+                    return GHApp.SendKeyPress(letter, ctrl, alt, GHKeyIdentity.FromCharacter(identityLetter, identityCtrl, alt, shift, physicalKey));
                 }
 
                 /* The character of the key under Shift alone, so that Alt+Shift+1 is Alt with ! */

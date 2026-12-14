@@ -65,7 +65,7 @@ namespace GnollHackX.Pages.MainScreen
         private readonly GHKeyBindingEditor _editor;
         private readonly bool _isMac;
         private readonly bool _openedWithController;
-        private readonly GHKeyboardView _keyboardView = new GHKeyboardView();
+        private GHKeyboardView _keyboardView = new GHKeyboardView();
         private readonly List<GHKeyboardLayout> _layoutChoices = new List<GHKeyboardLayout>();
         private readonly List<CustomImageButton> _contextButtons = new List<CustomImageButton>();
         private readonly List<KeyValuePair<GHKeyboardLayer, CustomImageButton>> _layerButtons = new List<KeyValuePair<GHKeyboardLayer, CustomImageButton>>();
@@ -562,7 +562,10 @@ namespace GnollHackX.Pages.MainScreen
             if (_viewLayout != null && Math.Abs(_viewLayoutWidth - width) < 0.5f && Math.Abs(_viewLayoutHeight - height) < 0.5f)
                 return _viewLayout;
             Dictionary<GHPhysicalKey, GHKeyCapState> states = _states;
-            _viewLayout = GHKeyboardViewLayout.Build(width, height, _geometry, _keyboardView.MeasureText,
+            GHKeyboardView view = _keyboardView;
+            if (view == null)
+                return null;
+            _viewLayout = GHKeyboardViewLayout.Build(width, height, _geometry, view.MeasureText,
                 k =>
                 {
                     GHKeyCapState s;
@@ -581,13 +584,18 @@ namespace GnollHackX.Pages.MainScreen
         private void KeyboardCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
         {
             SKCanvas canvas = e.Surface.Canvas;
-            if (_geometry == null)
+            if (_geometry == null || _keyboardView == null)
             {
                 canvas.Clear(SKColors.Transparent);
                 return;
             }
             float scale = CanvasScale(e.Info.Width);
             GHKeyboardViewLayout layout = EnsureViewLayout(e.Info.Width / scale, e.Info.Height / scale);
+            if (layout == null)
+            {
+                canvas.Clear(SKColors.Transparent);
+                return;
+            }
             _keyboardView.Paint(canvas, scale, layout, _states, HighlightedKeys(), PressedModifierKeys(), _focusKey, _hoverKey, GHApp.DarkMode);
         }
 
@@ -1402,9 +1410,15 @@ namespace GnollHackX.Pages.MainScreen
             if (!move)
                 return;
             GHKeyBindingEditResult result = _editor.MigrateFromOptionsFile();
-            ApplyResult(result, default(GHKeyIdentity), false);
-            if (result.Succeeded && result.Changed)
-                Save();
+            if (!result.Succeeded || !result.Changed)
+            {
+                ApplyResult(result, default(GHKeyIdentity), false);
+                return;
+            }
+            bool saved = Save();
+            RefreshAll();
+            if (saved)
+                ShowToast(result.Toast + " This cannot be undone.", false, false);
         }
 
         /* ---------- Toast ---------- */
@@ -2030,6 +2044,15 @@ namespace GnollHackX.Pages.MainScreen
                     Preferences.Set("DefaultVIKeys", _editor.DefaultViKeys);
                 }
                 _editor.MarkSaved();
+                if (moved.Count > 0)
+                {
+                    /* The options file no longer holds the moved lines, so no earlier step can be undone */
+                    _editor.ClearHistory();
+                    UndoButton.IsEnabled = false;
+                    RedoButton.IsEnabled = false;
+                    ToastUndoButton.IsVisible = false;
+                    ToastSwapButton.IsVisible = false;
+                }
                 if (frontendChanged)
                     GHApp.ApplyKeyMap(GHKeyMapResolver.Create(_editor.FrontendEntries));
                 return true;
@@ -2110,12 +2133,16 @@ namespace GnollHackX.Pages.MainScreen
         {
             GHApp.BackButtonPressed += BackButtonPressed;
             GHApp.ModifiersChanged += GHApp_ModifiersChanged;
+            if (_keyboardView == null)
+            {
+                _keyboardView = new GHKeyboardView();
+                InvalidateLayout();
+            }
 #if GNH_MAUI
             Window window = Window;
             if (window != null)
             {
                 window.Stopped += Window_Stopped;
-                window.Deactivated += Window_Stopped;
             }
 #endif
             _gamepadNavigator.Attach();
@@ -2130,16 +2157,18 @@ namespace GnollHackX.Pages.MainScreen
             if (window != null)
             {
                 window.Stopped -= Window_Stopped;
-                window.Deactivated -= Window_Stopped;
             }
 #endif
             _gamepadNavigator.Detach();
-            if (_closing)
-                _keyboardView.Dispose();
+            GHKeyboardView view = _keyboardView;
+            _keyboardView = null;
+            _viewLayout = null;
+            if (view != null)
+                view.Dispose();
         }
 
 #if GNH_MAUI
-        /* The app goes to the background or loses the focus: the edits so far are saved */
+        /* The app goes to the background: the edits so far are saved */
         private void Window_Stopped(object sender, EventArgs e)
         {
             try

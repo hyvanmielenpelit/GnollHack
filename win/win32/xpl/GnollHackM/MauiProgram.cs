@@ -535,6 +535,7 @@ public static class MauiProgram
                             // Focused
                             GHApp.WindowFocused = true;
                             GHApp.UnfocusedMuteMode = false;
+                            KeyboardHook.SyncModifierState();
                             GHApp.MaybeWriteLowLevelGHLog("OnActivated: Window is focused. WindowActivationState: " + args.WindowActivationState.ToString() + ", Foreground: " + WindowFocusHelper.DescribeForeground(window) + ", Windowed Mode: " + GHApp.WindowedMode, true, GHConstants.SentryGnollHackGeneralCategoryName);
                         }
                         else
@@ -1198,6 +1199,7 @@ public class KeyboardHook
     }
 
     private const int LLKHF_EXTENDED = 0x01;
+    private const int LLKHF_INJECTED = 0x10;
     private const int LLKHF_ALTDOWN = 0x20;
     private const int VK_PACKET = 0xE7;
 
@@ -1230,6 +1232,15 @@ public class KeyboardHook
         return GHPhysicalKeys.FromWindowsScanCode(scanCode, (flags & LLKHF_EXTENDED) != 0);
     }
 
+    /* Sets CtrlDown, AltDown and ShiftDown from the keyboard, as the hook misses the releases of keys the system
+       takes, such as after Ctrl+Alt+Delete or Win+L */
+    public static void SyncModifierState()
+    {
+        GHApp.ShiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+        GHApp.CtrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+        GHApp.AltDown = (GetAsyncKeyState(0x12) & 0x8000) != 0;
+    }
+
     /* The extended left Shift the keyboard sends around a keypad key typed with Shift while Num Lock is on; it
        is not a press or release of Shift */
     private static bool IsKeypadShift(int vkCode, int scanCode, int flags)
@@ -1243,7 +1254,7 @@ public class KeyboardHook
     {
         if (physical == GHPhysicalKey.None || !GHApp.IsPhysicalKeyListenerOnTop)
             return false;
-        string text = isDown ? CharacterOf((uint)vkCode, (uint)scanCode, GHApp.ShiftDown, GHApp.CtrlDown, GHApp.AltDown) : null;
+        string text = isDown ? CharacterOf((uint)vkCode, (uint)scanCode, GHApp.ShiftDown, GHApp.CtrlDown, GHApp.AltDown, true) : null;
         return GHApp.SendPhysicalKey(physical, isDown, text);
     }
 
@@ -1254,16 +1265,15 @@ public class KeyboardHook
             NotifyPhysicalKey(physical, isDown, vkCode, scanCode);
     }
 
-    /* The special key of a key that has a name: function keys, navigation, the keypad (by position, whatever
-       Num Lock says) and Escape, Enter, Space and Tab; None for character keys and Print Screen */
-    private static GHSpecialKey NamedSpecialKeyOf(int vkCode, int flags, GHPhysicalKey physical)
+    /* The special key pages get for a key that has a name, by its virtual key: function keys, navigation, the
+       keypad and Escape, Enter, Space and Tab; None for character keys and Print Screen. A keypad key with Num Lock
+       off is the navigation key it types; its identity still names the keypad key. */
+    private static GHSpecialKey NamedSpecialKeyOf(int vkCode, int flags)
     {
-        if (physical >= GHPhysicalKey.Numpad0 && physical <= GHPhysicalKey.Numpad9)
-            return GHSpecialKey.NumberPad0 + (physical - GHPhysicalKey.Numpad0);
-        if (physical == GHPhysicalKey.NumpadDecimal)
-            return GHSpecialKey.Decimal;
         if (vkCode >= 0x60 && vkCode <= 0x69)
             return GHSpecialKey.NumberPad0 + (vkCode - 0x60);
+        if (vkCode == 0x0C) /* VK_CLEAR: keypad 5 with Num Lock off */
+            return GHSpecialKey.NumberPad5;
         if (vkCode >= 0x70 && vkCode <= 0x7B)
             return GHSpecialKey.F1 + (vkCode - 0x70);
         if (vkCode >= 0x7C && vkCode <= 0x87)
@@ -1316,6 +1326,15 @@ public class KeyboardHook
         }
     }
 
+    /* The identity of a key with a name: the keypad or other named key at its position, whatever Num Lock says,
+       else the key the virtual key names. An injected key is taken by its virtual key. */
+    private static GHKeyIdentity NamedKeyIdentity(GHSpecialKey spkey, GHPhysicalKey physical, int flags, bool shift, bool ctrl, bool alt)
+    {
+        if ((flags & LLKHF_INJECTED) == 0 && GHKeyIdentity.NamedKeyOf(physical) != GHNamedKey.None)
+            return GHKeyIdentity.From(physical, null, shift, ctrl, alt);
+        return GHApp.KeyIdentityOfSpecialKey(spkey, ctrl, alt, shift, (flags & LLKHF_INJECTED) == 0 ? physical : GHPhysicalKey.None);
+    }
+
     private static bool IsPassThroughSpecialKey(GHSpecialKey spkey)
     {
         return spkey == GHSpecialKey.Space || spkey == GHSpecialKey.Escape || spkey == GHSpecialKey.Enter || spkey == GHSpecialKey.Tab;
@@ -1361,9 +1380,9 @@ public class KeyboardHook
         bool ctrl = GHApp.CtrlDown;
         bool alt = GHApp.AltDown;
 
-        GHSpecialKey spkey = NamedSpecialKeyOf(vkCode, flags, physical);
+        GHSpecialKey spkey = NamedSpecialKeyOf(vkCode, flags);
         if (spkey != GHSpecialKey.None)
-            return GHApp.SendSpecialKeyPress(spkey, ctrl, alt, shift, GHApp.KeyIdentityOfSpecialKey(spkey, ctrl, alt, shift, physical));
+            return GHApp.SendSpecialKeyPress(spkey, ctrl, alt, shift, NamedKeyIdentity(spkey, physical, flags, shift, ctrl, alt));
 
         // Translate virtual key to actual character
         string character = VkCodeToUnicode(Convert.ToUInt32(vkCode));
@@ -1379,7 +1398,7 @@ public class KeyboardHook
         {
             /* Ctrl with a key that types nothing, such as a digit or most symbols: the character the key types
                without Ctrl */
-            GHKeyIdentity identity = GHKeyIdentity.From(physical, CharacterOf((uint)vkCode, (uint)scanCode, shift, false, false), shift, true, alt);
+            GHKeyIdentity identity = GHKeyIdentity.From(physical, CharacterOf((uint)vkCode, (uint)scanCode, shift, false, false, false), shift, true, alt);
             GHSpecialKey charKey = CharacterSpecialKeyOf(vkCode, scanCode);
             if (charKey != GHSpecialKey.None)
                 return GHApp.SendSpecialKeyPress(charKey, true, alt, shift, identity);
@@ -1390,20 +1409,20 @@ public class KeyboardHook
     }
 
     /* A key press with Alt and without Ctrl. Character keys carry the character the key types with the current
-       Shift, without Alt. Returns whether a page handled it. */
+       Shift, without Alt and Caps Lock. Returns whether a page handled it. */
     private static bool RouteAltKeyDown(int vkCode, int scanCode, int flags, GHPhysicalKey physical)
     {
         bool isShiftDown = GHApp.ShiftDown;
-        string textUnderShift = CharacterOf((uint)vkCode, (uint)scanCode, isShiftDown, false, false);
+        string textUnderShift = CharacterOf((uint)vkCode, (uint)scanCode, isShiftDown, false, false, false);
         GHKeyIdentity charIdentity = GHKeyIdentity.From(physical, textUnderShift, isShiftDown, false, true);
 
         /* Scan code 0x29 is the key left of 1 on every PC layout; unhandled, it continues as before */
         if (scanCode == 0x29 && GHApp.SendSpecialKeyPress(GHSpecialKey.Backquote, false, true, isShiftDown, charIdentity))
             return true;
 
-        GHSpecialKey spkey = NamedSpecialKeyOf(vkCode, flags, physical);
+        GHSpecialKey spkey = NamedSpecialKeyOf(vkCode, flags);
         if (spkey != GHSpecialKey.None && !IsPassThroughSpecialKey(spkey))
-            return GHApp.SendSpecialKeyPress(spkey, false, true, isShiftDown, GHApp.KeyIdentityOfSpecialKey(spkey, false, true, isShiftDown, physical));
+            return GHApp.SendSpecialKeyPress(spkey, false, true, isShiftDown, NamedKeyIdentity(spkey, physical, flags, isShiftDown, false, true));
 
         spkey = CharacterSpecialKeyOf(vkCode, scanCode);
         if (spkey != GHSpecialKey.None && spkey != GHSpecialKey.Backquote)
@@ -1438,9 +1457,9 @@ public class KeyboardHook
         return result > 0 ? sb.ToString() : "";
     }
 
-    /* The text a key types under the given modifiers and the current Caps Lock and layout; empty for a dead key
-       or a key that types nothing. Leaves the keyboard's dead-key state unchanged. */
-    private static string CharacterOf(uint vkCode, uint scanCode, bool shift, bool ctrl, bool alt)
+    /* The text a key types under the given modifiers and layout, with the current Caps Lock when capsLock is set;
+       empty for a dead key or a key that types nothing. Leaves the keyboard's dead-key state unchanged. */
+    private static string CharacterOf(uint vkCode, uint scanCode, bool shift, bool ctrl, bool alt, bool capsLock)
     {
         byte[] keyboardState = new byte[256];
         if (shift)
@@ -1449,7 +1468,7 @@ public class KeyboardHook
             keyboardState[VK_CONTROL] = 0x80;
         if (alt)
             keyboardState[0x12] = 0x80;
-        if ((GetKeyState(0x14) & 1) != 0)
+        if (capsLock && (GetKeyState(0x14) & 1) != 0)
             keyboardState[0x14] = 0x01; /* Caps Lock toggled */
 
         StringBuilder sb = new StringBuilder(10);
@@ -1472,6 +1491,9 @@ public class KeyboardHook
 
     [DllImport("user32.dll")]
     private static extern short GetKeyState(int nVirtKey);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int vKey);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetKeyboardState(byte[] lpKeyState);

@@ -326,6 +326,14 @@ namespace GnollHackX
             _frontendRewrite = false;
         }
 
+        /* Forgets every undo and redo step; called once moved options-file lines have been commented out, since no
+           step before that can restore them */
+        public void ClearHistory()
+        {
+            _undo.Clear();
+            _redo.Clear();
+        }
+
         public bool CanUndo
         {
             get { return _undo.Count > 0; }

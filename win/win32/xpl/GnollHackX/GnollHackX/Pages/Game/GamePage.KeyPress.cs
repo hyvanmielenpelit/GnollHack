@@ -159,6 +159,8 @@ namespace GnollHackX.Pages.Game
             bool handled = false;
             /* A non-ASCII character on a US letter key answers questions and selects menu items as that letter */
             int positionalLetter = key > 0x7F ? GHApp.CurrentKeyIdentity.PositionalLetter : 0;
+            /* Ctrl with a symbol or digit types nothing in questions, menus and replays */
+            bool isCtrlSymbol = isCtrl && key >= 0x20 && !((key >= 'a' && key <= 'z') || (key >= 'A' && key <= 'Z'));
             if (LoadingGrid.IsVisible || key == 13 || !GHApp.IsPageOnTopOfModalNavigationStack(this))
             {
                 /* Nothing */
@@ -187,6 +189,10 @@ namespace GnollHackX.Pages.Game
             {
                 PopupOkButton_Clicked(null, null);
                 handled = true;
+            }
+            else if (isCtrlSymbol && (YnGrid.IsVisible || MenuGrid.IsVisible || ReplayGrid.IsVisible))
+            {
+                /* Nothing */
             }
             else if (YnGrid.IsVisible && !string.IsNullOrWhiteSpace(_ynResponses) && _ynResponses.Contains((char)key))
             {
@@ -522,12 +528,9 @@ namespace GnollHackX.Pages.Game
                 if (id.IsEmpty)
                     id = GHApp.KeyIdentityOfSpecialKey(key, isCtrl, isMeta, isShift, GHPhysicalKey.None);
 
-                if (key >= GHSpecialKey.NumberPad0 && key <= GHSpecialKey.NumberPad9
-                    && ((MoreCommandsGrid.IsVisible && MoreCommandsFilterEntry.IsFocused) || (ForceAllMessages && MessageFilterEntry.IsFocused)))
-                {
-                    /* Not handled: a keypad digit reaches the focused filter as its digit character */
-                }
-                else if (MoreCommandsGrid.IsVisible && !MoreCommandsFilterEntry.IsFocused)
+                bool filterFocused = (MoreCommandsGrid.IsVisible && MoreCommandsFilterEntry.IsFocused) || (ForceAllMessages && MessageFilterEntry.IsFocused);
+
+                if (MoreCommandsGrid.IsVisible && !MoreCommandsFilterEntry.IsFocused)
                 {
                     CommandCanvas_Pressed(null, null);
                 }
@@ -549,6 +552,10 @@ namespace GnollHackX.Pages.Game
                     else if (key == GHSpecialKey.Space)
                         ScrollMessages(1200);
                     handled = true;
+                }
+                else if (filterFocused && key != GHSpecialKey.Escape)
+                {
+                    /* Not handled: the focused filter takes the key; a keypad digit reaches it as its digit character */
                 }
                 else if (!ForceAllMessages && !PlayingReplay && (key == GHSpecialKey.Enter || key == GHSpecialKey.Space) && IsGetPosCursor())
                 {

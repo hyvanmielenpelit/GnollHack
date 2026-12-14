@@ -304,6 +304,22 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void Migrate_SavedClearsTheHistory()
+        {
+            GHKeyBindingEditor ed = NewEditor(optionsText: "BINDINGS=K:search\n");
+            Assert.True(ed.MigrateFromOptionsFile().Succeeded);
+            Assert.True(ed.CanUndo);
+            ed.MarkSaved();
+            ed.ClearHistory();
+            Assert.False(ed.CanUndo);
+            Assert.False(ed.CanRedo);
+            Assert.False(ed.Undo());
+            Assert.False(ed.NeedsSave);
+            Assert.Equal("search", EngineCommand(ed, 'K'));
+            Assert.Empty(ed.OptionsFile.Items);
+        }
+
+        [Fact]
         public void Pending_InARunningGame()
         {
             GHKeyBindingEditor ed = NewEditor(running: true);

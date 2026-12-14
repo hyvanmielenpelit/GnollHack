@@ -98,6 +98,9 @@ namespace GnollHackM
         private static void OnKeyDown(object sender, KeyEventArgs e)
         {
             RouteKeyDown(e);
+            /* A key taken on KeyDown types no text, so a later TextInput, such as from an input method, is not its */
+            if (_keyDownRouted || e.Handled)
+                _textInputPhysicalKey = GHPhysicalKey.None;
             GHAvaloniaKeyLog.LogKey(e, true, GHAvaloniaGamepad.LastKeyDecision);
         }
 
@@ -179,10 +182,10 @@ namespace GnollHackM
                 }
 #endif
 
-                spkey = GetSpecialKey(e.Key, physical);
+                spkey = GetSpecialKey(e.Key);
                 if (spkey != GHSpecialKey.None && !IsPassThroughSpecialKey(spkey))
                 {
-                    handled = GHApp.SendSpecialKeyPress(spkey, false, true, shift, GHApp.KeyIdentityOfSpecialKey(spkey, false, true, shift, physical));
+                    handled = GHApp.SendSpecialKeyPress(spkey, false, true, shift, NamedKeyIdentity(spkey, physical, shift, false, true));
                 }
                 else
                 {
@@ -210,10 +213,10 @@ namespace GnollHackM
                 return;
             }
 
-            spkey = GetSpecialKey(e.Key, physical);
+            spkey = GetSpecialKey(e.Key);
             if (spkey != GHSpecialKey.None)
             {
-                handled = GHApp.SendSpecialKeyPress(spkey, ctrl, false, shift, GHApp.KeyIdentityOfSpecialKey(spkey, ctrl, false, shift, physical));
+                handled = GHApp.SendSpecialKeyPress(spkey, ctrl, false, shift, NamedKeyIdentity(spkey, physical, shift, ctrl, false));
                 _keyDownRouted = true;
                 e.Handled = handled;
                 return;
@@ -263,6 +266,11 @@ namespace GnollHackM
             string text = e.Text;
             if (string.IsNullOrEmpty(text))
                 return;
+
+            /* A key with a name types text only on the keypad; another named or modifier key is not this text's key */
+            if (!GHPhysicalKeys.IsKeypad(physical) && (GHKeyIdentity.NamedKeyOf(physical) != GHNamedKey.None
+                || GHPhysicalKeys.IsModifier(physical) || GHPhysicalKeys.IsLock(physical)))
+                physical = GHPhysicalKey.None;
 
             bool handled = false;
             if (text.Length == 1 || (text.Length == 2 && char.IsSurrogatePair(text[0], text[1])))
@@ -357,18 +365,23 @@ namespace GnollHackM
             return spkey == GHSpecialKey.Space || spkey == GHSpecialKey.Escape || spkey == GHSpecialKey.Enter || spkey == GHSpecialKey.Tab;
         }
 
-        /* The WinUI hook's special-key table: keys with a name, the keypad by position whatever Num Lock says;
-           Print Screen is not delivered */
-        private static GHSpecialKey GetSpecialKey(Key key, GHPhysicalKey physical)
+        /* The identity of a key with a name: the keypad or other named key at its position, whatever Num Lock says,
+           else the key Avalonia's key names */
+        private static GHKeyIdentity NamedKeyIdentity(GHSpecialKey spkey, GHPhysicalKey physical, bool shift, bool ctrl, bool alt)
         {
-            if (physical >= GHPhysicalKey.Numpad0 && physical <= GHPhysicalKey.Numpad9)
-                return GHSpecialKey.NumberPad0 + (physical - GHPhysicalKey.Numpad0);
-            if (physical == GHPhysicalKey.NumpadDecimal)
-                return GHSpecialKey.Decimal;
-            if (physical == GHPhysicalKey.NumpadEnter)
-                return GHSpecialKey.NumberPadEnter;
+            if (GHKeyIdentity.NamedKeyOf(physical) != GHNamedKey.None)
+                return GHKeyIdentity.From(physical, null, shift, ctrl, alt);
+            return GHApp.KeyIdentityOfSpecialKey(spkey, ctrl, alt, shift, physical);
+        }
+
+        /* The WinUI hook's special-key table, by Avalonia's key: a keypad key with Num Lock off is the navigation
+           key it types, and its identity still names the keypad key. Print Screen is not delivered. */
+        private static GHSpecialKey GetSpecialKey(Key key)
+        {
             if (key >= Key.NumPad0 && key <= Key.NumPad9)
                 return GHSpecialKey.NumberPad0 + (key - Key.NumPad0);
+            if (key == Key.Clear) /* keypad 5 with Num Lock off */
+                return GHSpecialKey.NumberPad5;
             if (key >= Key.F1 && key <= Key.F12)
                 return GHSpecialKey.F1 + (key - Key.F1);
             if (key >= Key.F13 && key <= Key.F24)
