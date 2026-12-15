@@ -32,10 +32,10 @@ namespace GnollHackX.Pages.MainScreen
     /* The Key Bindings screen: a drawn keyboard of the selected layout with the action of every key on a modifier layer
        in a context, a searchable list of the actions with their keys, and the edits of GHKeyBindingEditor. Edits are
        saved when the screen is left and when the app goes to the background; nothing is written when nothing changed.
-       Keys: Escape cancels a capture, then closes the popup, then saves and closes the screen; Ctrl+Z and Ctrl+Y undo
-       and redo outside text boxes; the arrows move the focus on the drawn keyboard and Enter opens its action picker;
-       in the action picker, Up and Down move the selection and Enter assigns it. With a controller, B saves and closes;
-       rebinding itself needs a keyboard. */
+       Keys: Escape cancels a capture, then closes the popup, then the search dropdown, then saves and closes the
+       screen; Ctrl+Z and Ctrl+Y undo and redo outside text boxes; the arrows move the focus on the drawn keyboard and
+       Enter opens its action picker; in the action picker, Up and Down move the selection and Enter assigns it. With a
+       controller, B closes the search dropdown, else saves and closes; rebinding itself needs a keyboard. */
     public partial class KeyBindingsPage : CustomModalPage, ICloseablePage, IMessagePopupPage, IGHGamepadHandlingPage, IGHGamepadPopupPage,
         IKeyPressHandlingPage, ISpecialKeyPressHandlingPage, IPhysicalKeyListeningPage, ISavesOnAppExit
     {
@@ -43,9 +43,7 @@ namespace GnollHackX.Pages.MainScreen
         public const string SizePreferenceKey = "KeyBindingsKeyboardSize";
         public const string LearnedLayoutPreferencePrefix = "KeyBindingsLearnedLayout_";
         public const string AutoLayoutId = "auto";
-        private const double NarrowWidth = 1024.0;
         private const int ToastMilliseconds = 8000;
-        private const double ActionPanelWidth = 400.0;
         /* Between the actions panel's width and its rows' width: the 1 DIP outline on each side, the list body's 12 DIP
            padding on each side and a 12 DIP allowance for the scroll bar */
         private const double ActionListChrome = 2.0 + 24.0 + 12.0;
@@ -68,27 +66,19 @@ namespace GnollHackX.Pages.MainScreen
         private const double FooterButtonHeight = 44.0;
         private const double DoneButtonMinWidth = 160.0;
         private const double MinCanvasHeight = 120.0;
-        /* Roughly the height above, beside and under the keyboard in the two-column form: the command bar with the
-           title, a note, the selectors, the legend, the inspector and the footer */
-        private const double InitialChromeHeightEstimate = 424.0;
         /* Between the title and the pickers when they share a row, in addition to the command bar's column spacing */
         private const double TitleInRowGap = 8.0;
         /* Under the title when it has a row of its own */
         private const double TitleRowBottomMargin = 12.0;
-        /* Above the command buttons when they have a row of their own, in the one-view form */
+        /* Above the command buttons when they have a row of their own */
         private const double CommandBarRowGap = 8.0;
         /* Width left free when deciding whether the title fits in the pickers' row */
         private const double TitleFitAllowance = 8.0;
         /* The inspector line's row when the buttons are under it */
         private const double InspectorLineHeight = 28.0;
         private const double InspectorPadding = 10.0;
-        /* The width from which the inspector's buttons are beside the line, and the extra width for their glyphs */
-        private const double InspectorOneRowMinWidth = 760.0;
-        private const double InspectorGlyphsWidth = 80.0;
         private const double InspectorTitleFontSize = 15.0;
         private const double InspectorFontSize = 14.0;
-        private const double WideSegmentTextPadding = 16.0;
-        private const double NarrowSegmentTextPadding = 10.0;
         private const double DisabledButtonOpacity = 0.5;
         private const double ToastMaxWidth = 720.0;
         private const double ToastMinWidth = 200.0;
@@ -211,16 +201,13 @@ namespace GnollHackX.Pages.MainScreen
         /* The text of the inspector's key cap */
         private Label _inspectorKeyLabel;
         private ActionFilter _filter = ActionFilter.All;
-        private bool _narrow = false;
         private bool _titleInRow = false;
-        private bool _showActions = false;
         private bool _updatingPickers = false;
         private bool _closing = false;
         /* The app is exiting: the page saves once and closes without asking */
         private bool _closingForAppExit = false;
         private bool _popping = false;
         private double _pageWidth = 0;
-        private bool _updatingLeftColumn = false;
         private double _contentSide = 0;
         private int _listRebindSerial = 0;
         private Label _emptyLabel;
@@ -237,10 +224,8 @@ namespace GnollHackX.Pages.MainScreen
         /* One layout pass is queued for any number of size events; what it last laid out for */
         private bool _layoutPassQueued = false;
         private bool _columnLayoutDirty = false;
-        private bool _viewModeApplied = false;
         private double _passContentWidth = -1;
         private double _passContentHeight = -1;
-        private double _passLeftWidth = -1;
         /* While the window is inactive or the app suspended, modifier changes are ignored and the keyboard is not
            repainted; activation resyncs the layer and repaints once */
         private bool _windowActive = true;
@@ -302,7 +287,7 @@ namespace GnollHackX.Pages.MainScreen
             ApplyDarkMode();
             ContentGrid.Opacity = 0;
             KeyboardCanvas.MousePointer += KeyboardCanvas_MousePointer;
-            _listRowHost = new RowHost(this, false, ActionPanelWidth - ActionListChrome);
+            _listRowHost = new RowHost(this, false, GHKeyBindingsPageLayout.SidePanelWidth - ActionListChrome);
             ActionsView.ItemTemplate = new KeyBindingsListTemplateSelector(_listRowHost);
             ActionsView.ItemsSource = _items;
 
@@ -659,59 +644,6 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* The keyboard's first height from the best estimate of the page's size, so that the first layout is close */
-        private void SetInitialCanvasHeight()
-        {
-            double width = 0;
-            double height = 0;
-            try
-            {
-                if (_gamePage != null && _gamePage.CurrentPageWidth > 0)
-                {
-                    width = _gamePage.CurrentPageWidth;
-                    height = _gamePage.CurrentPageHeight;
-                }
-                else
-                {
-#if GNH_MAUI
-                    Application app = Application.Current;
-                    if (app != null && app.Windows.Count > 0 && app.Windows[0] != null)
-                    {
-                        width = app.Windows[0].Width;
-                        height = app.Windows[0].Height;
-                    }
-#else
-                    Page main = Application.Current != null ? Application.Current.MainPage : null;
-                    if (main != null)
-                    {
-                        width = main.Width;
-                        height = main.Height;
-                    }
-#endif
-                }
-            }
-            catch (Exception ex)
-            {
-                GHApp.MaybeWriteGHLog("KeyBindingsPage: estimating the page size: " + ex.Message);
-                width = 0;
-            }
-            if (width <= 0 || height <= 0 || double.IsNaN(width) || double.IsNaN(height) || _layout == null)
-                return;
-
-            bool narrow = width < NarrowWidth;
-            double side = FrameBandInnerEdge * FrameScale(width, height) + ContentMargin;
-            double column = narrow ? width - 2 * side : width - 2 * side - ActionPanelWidth - 16;
-            if (column <= 0)
-                return;
-            GHKeyboardGeometry geometry = narrow ? GHKeyboardGeometry.Create(_layout.FormFactor, GHKeyboardSize.Compact, _isMac) : _geometry;
-            if (geometry == null)
-                return;
-            double canvas = GHKeyboardViewLayout.PreferredHeight((float)column, geometry);
-            if (!narrow)
-                canvas = Math.Min(canvas, height - InitialChromeHeightEstimate);
-            KeyboardCanvas.HeightRequest = Math.Max(MinCanvasHeight, Math.Floor(canvas));
-        }
-
         /* ---------- Setup ---------- */
 
         private static GHKeyBindingEditor CreateEditor(LoadInputs inputs)
@@ -817,6 +749,10 @@ namespace GnollHackX.Pages.MainScreen
             SearchGlyphHost.Content = KeyBindingsStyle.CreateMagnifierIcon(iconColor);
             SearchClearButton.Content = KeyBindingsStyle.CreateCrossIcon(iconColor);
             SearchClearButton.WidthRequest = GHApp.IsDesktop ? 32 : 44;
+            SearchDropButton.Content = KeyBindingsStyle.CreateChevronIcon(true, iconColor);
+            SearchDropButton.WidthRequest = GHApp.IsDesktop ? 32 : 44;
+            SetButtonDescription(SearchDropButton, "Show the actions");
+            UIUtils.SetViewCursorOnHandler(SearchDropButton, GameCursorType.Info);
             if (!GHApp.IsDesktop)
             {
                 SearchGrid.HeightRequest = 44;
@@ -876,21 +812,19 @@ namespace GnollHackX.Pages.MainScreen
             SetButtonDescription(ResetButton, "Reset all key bindings to the defaults...");
             SetButtonDescription(DoneButton, "Save and close");
 
-            ContextSegments.Items = new List<string> { "While playing", "Choosing a location", "Choosing a direction" };
+            ContextSegments.Items = new List<string>(ContextFullTexts);
             List<string> layers = new List<string>();
             foreach (GHKeyboardLayer layer in LayerOrder)
                 layers.Add(GHKeyboardViewStates.LayerDisplayName(layer, _isMac));
             LayerSegments.Items = layers;
             FilterSegments.Items = new List<string> { "All", "Changed", "No key" };
             FilterSegments.SelectedIndex = 0;
-            ViewSegments.Items = new List<string> { "Keyboard", "Actions" };
-            ViewSegments.SelectedIndex = 0;
             LayerHintLabel.Text = "Hold Shift, Ctrl or " + (_isMac ? "Option" : "Alt") + " to preview a layer";
+            LayerHintLineLabel.Text = LayerHintLabel.Text;
 
             HeaderLabel.SizeChanged += (s, e) => QueueLayoutPass(false);
             CommandButtonsLayout.SizeChanged += (s, e) => QueueLayoutPass(false);
             ContentGrid.SizeChanged += (s, e) => QueueLayoutPass(false);
-            LeftColumn.SizeChanged += (s, e) => QueueLayoutPass(false);
         }
 
         /* The longer description of a button with a short label, for screen readers and as a desktop tooltip */
@@ -1227,7 +1161,7 @@ namespace GnollHackX.Pages.MainScreen
                 ActionsHeaderLabel, PopupTitleLabel, PopupMessageLabel })
                 label.TextColor = text;
             foreach (Label label in new Label[] { LayoutLabel, SizeLabel, MovementLabel, MovementNoteLabel,
-                LayerHintLabel, PopupCaptionLabel, PickerStatusLabel, PickerCountLabel })
+                LayerHintLabel, LayerHintLineLabel, PopupCaptionLabel, PickerStatusLabel, PickerCountLabel })
                 label.TextColor = secondary;
             foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, UndoButton, RedoButton, MoveHereButton, ChangeButton, AddKeyButton,
                 ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
@@ -1242,38 +1176,23 @@ namespace GnollHackX.Pages.MainScreen
             SearchEntry.PlaceholderColor = secondary;
             PopupEntry.TextColor = text;
             PopupEntry.PlaceholderColor = secondary;
-            foreach (GHSegmentedControl segments in new GHSegmentedControl[] { ContextSegments, LayerSegments, FilterSegments, ViewSegments })
+            foreach (GHSegmentedControl segments in new GHSegmentedControl[] { ContextSegments, LayerSegments, FilterSegments })
                 segments.DarkMode = dark;
         }
 
-        /* The category swatches and names under the keyboard */
+        /* The category names and swatch colors of the legend under the keyboard; ApplyLegend builds its views */
         private void BuildLegend()
         {
-            LegendLayout.Children.Clear();
-            bool dark = GHApp.DarkMode;
+            _legendTexts.Clear();
+            _legendColors.Clear();
             foreach (KeyBindingsListItem item in _allItems)
             {
                 if (!item.IsHeader)
                     continue;
-                StackLayout entry = new StackLayout();
-                entry.Orientation = StackOrientation.Horizontal;
-                entry.Spacing = 6;
-                entry.Margin = new Thickness(0, 0, 16, 4);
-                View swatch = KeyBindingsStyle.CreateSwatch(ToColor(GHKeyboardView.CategoryColor(item.Category)), 2);
-                swatch.WidthRequest = 12;
-                swatch.HeightRequest = 12;
-                swatch.VerticalOptions = LayoutOptions.Center;
-                entry.Children.Add(swatch);
-                Label name = new Label();
-                name.Text = item.Title;
-                name.FontFamily = "LatoRegular";
-                name.FontSize = 12;
-                name.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
-                name.VerticalOptions = LayoutOptions.Center;
-                entry.Children.Add(name);
-                LegendLayout.Children.Add(entry);
+                _legendTexts.Add(item.Title);
+                _legendColors.Add(ToColor(GHKeyboardView.CategoryColor(item.Category)));
             }
-            LegendLayout.IsVisible = LegendLayout.Children.Count > 0;
+            _legendDirty = true;
             RequestLeftColumnLayout();
         }
 
@@ -1360,7 +1279,7 @@ namespace GnollHackX.Pages.MainScreen
 
         private void UpdateGeometry()
         {
-            GHKeyboardSize size = _narrow ? GHKeyboardSize.Compact : _size;
+            GHKeyboardSize size = _compactOnly ? GHKeyboardSize.Compact : _size;
             GHKeyboardFormFactor formFactor = _layout != null ? _layout.FormFactor : GHKeyboardFormFactor.Ansi;
             _geometry = GHKeyboardGeometry.Create(formFactor, size, _isMac);
             InvalidateLayout();
@@ -1490,7 +1409,6 @@ namespace GnollHackX.Pages.MainScreen
             if (ContextSegments.SelectedIndex == index)
                 return;
             ContextSegments.SelectedIndex = index;
-            RequestLeftColumnLayout();
         }
 
         /* The selected segment is the layer shown: the held modifiers' layer, else the latched one */
@@ -1500,7 +1418,6 @@ namespace GnollHackX.Pages.MainScreen
             if (LayerSegments.SelectedIndex == index)
                 return;
             LayerSegments.SelectedIndex = index;
-            RequestLeftColumnLayout();
         }
 
         private void RefreshBanner()
@@ -2064,10 +1981,8 @@ namespace GnollHackX.Pages.MainScreen
         private void RefreshDetails()
         {
             RefreshLayerMarks();
-            ShowInActionsButton.IsVisible = _narrow;
+            ShowInActionsButton.IsVisible = !_sidePanel;
             ShowInActionsButton.IsEnabled = false;
-            if (_narrow && _showActions)
-                InspectorCard.IsVisible = _selectedItem != null;
             if (_editor == null)
             {
                 SetInspectorLine(null, null, false, new List<InspectorPart>());
@@ -2103,7 +2018,7 @@ namespace GnollHackX.Pages.MainScreen
             string keyText = state.Identity.IsEmpty ? GHKeyboardViewLayout.DefaultCornerText(_selectedKey, _isMac)
                 : GHKeyBindingCommandText.KeyDisplayText(state.Identity, _isMac);
             GHKeyBindingDisplay d = state.Display;
-            ShowInActionsButton.IsEnabled = _narrow && d != null && d.HasAction;
+            ShowInActionsButton.IsEnabled = !_sidePanel && d != null && d.HasAction;
 
             if (state.Has(GHKeyCapFlags.Modifier))
             {
@@ -2265,12 +2180,6 @@ namespace GnollHackX.Pages.MainScreen
             RestoreButton.IsEnabled = restore;
         }
 
-        /* The buttons show glyphs in the two-column form, which needs more width */
-        private bool InspectorOneRow(double width)
-        {
-            return width >= InspectorOneRowMinWidth + (_narrow ? 0 : InspectorGlyphsWidth);
-        }
-
         private static double InspectorButtonHeight()
         {
             return GHApp.IsDesktop ? GHFlatButton.DesktopHeight : GHFlatButton.TouchHeight;
@@ -2279,9 +2188,8 @@ namespace GnollHackX.Pages.MainScreen
         /* The line and the buttons share one row, as high as a button, when the card is wide enough; else the buttons
            go under the line, which gets a row of its own. The card's height follows only from those, whatever is
            selected. */
-        private void ArrangeInspector(double width)
+        private void ArrangeInspector(bool oneRow)
         {
-            bool oneRow = InspectorOneRow(width);
             double buttonHeight = InspectorButtonHeight();
             double lineRowHeight = oneRow ? buttonHeight : InspectorLineHeight;
             if (Math.Abs(InspectorGrid.RowDefinitions[0].Height.Value - lineRowHeight) > 0.5)
@@ -2292,6 +2200,7 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     Grid.SetRow(InspectorButtonsLayout, 0);
                     Grid.SetColumn(InspectorButtonsLayout, 1);
+                    Grid.SetColumnSpan(InspectorButtonsLayout, 1);
                     Grid.SetColumnSpan(InspectorLineGrid, 1);
                     InspectorButtonsLayout.HorizontalOptions = LayoutOptions.End;
                     InspectorGrid.RowSpacing = 0;
@@ -2304,6 +2213,7 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     Grid.SetRow(InspectorButtonsLayout, 1);
                     Grid.SetColumn(InspectorButtonsLayout, 0);
+                    Grid.SetColumnSpan(InspectorButtonsLayout, 2);
                     Grid.SetColumnSpan(InspectorLineGrid, 2);
                     InspectorButtonsLayout.HorizontalOptions = LayoutOptions.Start;
                     InspectorGrid.RowSpacing = 8;
@@ -2509,6 +2419,8 @@ namespace GnollHackX.Pages.MainScreen
             SearchClearButton.IsVisible = !string.IsNullOrEmpty(SearchEntry.Text);
             if (_editor != null)
                 RebuildShownItems();
+            if (!_sidePanel && !_dropdownOpen && !string.IsNullOrEmpty(SearchEntry.Text))
+                OpenDropdown(false);
         }
 
         private void SearchClear_Tapped(object sender, EventArgs e)
@@ -2906,7 +2818,7 @@ namespace GnollHackX.Pages.MainScreen
             _filter = ActionFilter.All;
             _collapsedCategories.Remove(item.Category);
             RebuildShownItems();
-            SetShowActions(true);
+            OpenDropdown(false);
             OnItemTapped(item);
             ActionsView.ScrollTo(item, null, ScrollToPosition.Center, false);
         }
@@ -3058,6 +2970,7 @@ namespace GnollHackX.Pages.MainScreen
            opens shows them afterwards */
         private void ShowPopup(PopupMode mode, string title, string message, bool entry, string okText, string cancelText)
         {
+            CloseDropdown();
             ClearPickerState();
             _popupMode = mode;
             PopupTitleLabel.Text = title;
@@ -3372,9 +3285,14 @@ namespace GnollHackX.Pages.MainScreen
                 if (!_page.TryGetTarget(out page))
                     return;
                 if (_picker)
+                {
                     page.OnPickerRowTapped(item);
+                }
                 else
+                {
                     page.OnItemTapped(item);
+                    page.CloseDropdown();
+                }
             }
 
             public void OnChipTapped(KeyBindingsListItem item, GHKeyIdentity key)
@@ -3383,9 +3301,14 @@ namespace GnollHackX.Pages.MainScreen
                 if (!_page.TryGetTarget(out page))
                     return;
                 if (_picker)
+                {
                     page.OnPickerRowTapped(item);
+                }
                 else
+                {
                     page.OnChipTapped(item, key);
+                    page.CloseDropdown();
+                }
             }
 
             public void OnHeaderTapped(KeyBindingsListItem header)
@@ -4145,404 +4068,6 @@ namespace GnollHackX.Pages.MainScreen
                 ApplyResult(_editor.ApplyTemplate(plan), default(GHKeyIdentity), false);
         }
 
-        /* ---------- Page layout and the one-view form ---------- */
-
-        protected override void OnSizeAllocated(double width, double height)
-        {
-            base.OnSizeAllocated(width, height);
-            QueueLayoutPass(false);
-        }
-
-        /* Size events only queue one layout pass on the dispatcher; content changes in the keyboard column also make the
-           pass lay out the column again */
-        private void QueueLayoutPass(bool column)
-        {
-            if (column)
-                _columnLayoutDirty = true;
-            if (_layoutPassQueued)
-                return;
-            _layoutPassQueued = true;
-            MainThread.BeginInvokeOnMainThread(RunLayoutPass);
-        }
-
-        private void RequestLeftColumnLayout()
-        {
-            QueueLayoutPass(true);
-        }
-
-        /* Lays out for the settled sizes: the page's size, the frame margins and the keyboard column, each only when
-           what it depends on changed, and the title's place in every pass. A page below MinLayoutSide in either
-           direction is skipped. */
-        private void RunLayoutPass()
-        {
-            _layoutPassQueued = false;
-            try
-            {
-                double width = Width;
-                double height = Height;
-                if (width < MinLayoutSide || height < MinLayoutSide || double.IsNaN(width) || double.IsNaN(height))
-                    return;
-                bool pageChanged = width != _pageWidth || height != _pageHeight;
-                if (pageChanged)
-                {
-                    _pageWidth = width;
-                    _pageHeight = height;
-                    ApplyFrameMargins();
-                    ApplyPageSize(width, height);
-                }
-                UpdateTitlePlacement();
-
-                double contentWidth = ContentGrid.Width;
-                double contentHeight = ContentGrid.Height;
-                double leftWidth = LeftColumn.Width;
-                if (pageChanged || _columnLayoutDirty || contentWidth != _passContentWidth || contentHeight != _passContentHeight
-                    || leftWidth != _passLeftWidth)
-                {
-                    _passContentWidth = contentWidth;
-                    _passContentHeight = contentHeight;
-                    _passLeftWidth = leftWidth;
-                    _columnLayoutDirty = false;
-                    UpdateLeftColumnLayout();
-                }
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
-        }
-
-        /* The popup's and the toast's widths, the narrow form and the rows' width for a new page size; the view mode is
-           applied only when the narrow form changes */
-        private void ApplyPageSize(double width, double height)
-        {
-            ApplyPopupSize();
-#if GNH_MAUI
-            ToastFrame.MaximumWidthRequest = Math.Max(ToastMinWidth, Math.Min(ToastMaxWidth, width - 2 * Math.Max(10, _contentSide)));
-#endif
-            double popupListLimit = Math.Max(120, Math.Min(420, height - 240));
-#if GNH_MAUI
-            PopupScrollView.MaximumHeightRequest = popupListLimit;
-#else
-            PopupScrollView.HeightRequest = popupListLimit;
-#endif
-
-            bool narrow = width > 0 && width < NarrowWidth;
-            bool modeChanged = narrow != _narrow || !_viewModeApplied;
-            if (narrow != _narrow)
-            {
-                _narrow = narrow;
-                UpdateGeometry();
-                RebuildStates();
-            }
-            if (modeChanged)
-            {
-                _viewModeApplied = true;
-                ApplyViewMode();
-            }
-            UpdateActionRowWidth();
-        }
-
-        /* The rows' width is a page-level value from the page's size, never from the list's own layout: the actions
-           panel's fixed width in the two-column form, the content width in the one-view form. When it changes, the list
-           is bound again once, a moment later, so every row decides its lines anew. */
-        private void UpdateActionRowWidth()
-        {
-            double width = _narrow ? _pageWidth - 2 * _contentSide - ActionListChrome : ActionPanelWidth - ActionListChrome;
-            if (width <= 0 || Math.Abs(_listRowHost.RowWidth - width) < 0.5)
-                return;
-            _listRowHost.RowWidth = width;
-            RebindActionListLater();
-        }
-
-        private async void RebindActionListLater()
-        {
-            try
-            {
-                int serial = ++_listRebindSerial;
-                await Task.Delay(ListRebindDelayMilliseconds);
-                if (serial != _listRebindSerial || _closing)
-                    return;
-                ActionsView.ItemsSource = null;
-                ActionsView.ItemsSource = _items;
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
-        }
-
-        /* The scale BackgroundView draws its frame bitmaps at, in DIPs per bitmap pixel */
-        private static double FrameScale(double width, double height)
-        {
-            double verticalWidth = GHApp.SimpleFrameLeftVerticalBitmap != null ? GHApp.SimpleFrameLeftVerticalBitmap.Width : 44;
-            double horizontalHeight = GHApp.SimpleFrameTopHorizontalBitmap != null ? GHApp.SimpleFrameTopHorizontalBitmap.Height : 44;
-            double sx = (width / GHConstants.BackgroundBorderDivisor / 6) / Math.Max(1.0, verticalWidth);
-            double sy = (height / GHConstants.BackgroundBorderDivisor / 6) / Math.Max(1.0, horizontalHeight);
-            return Math.Max(0.1, Math.Min(10.0, Math.Sqrt(Math.Max(0.0, sx * sy))));
-        }
-
-        /* The frame band's inner line plus a content margin on every side */
-        private void ApplyFrameMargins()
-        {
-            double width = _pageWidth;
-            double height = _pageHeight;
-            if (width <= 0 || height <= 0)
-                return;
-            double band = FrameBandInnerEdge * FrameScale(width, height);
-            double side = band + ContentMargin;
-            _contentSide = side;
-            Thickness padding = new Thickness(side, band + 8, side, band + 12);
-            if (!MainGrid.Padding.Equals(padding))
-                MainGrid.Padding = padding;
-        }
-
-        /* The keyboard column's layout pass. The keyboard takes the column's full width and the height that width
-           gives it; in the two-column form it shrinks, keeping its aspect, only when the selectors above it and the
-           legend and the fixed-height inspector under it would not fit. Any height left over goes to the column's empty
-           last row. The inputs are the content area's size and the desired heights of the selectors and the legend at
-           the column's width, none of which depends on the keyboard's height, so one pass settles it. */
-        private void UpdateLeftColumnLayout()
-        {
-            if (_updatingLeftColumn)
-                return;
-            _updatingLeftColumn = true;
-            try
-            {
-                double width = _narrow ? ContentGrid.Width : ContentGrid.Width - ActionPanelWidth - ContentGrid.ColumnSpacing;
-                if (width <= 0)
-                    return;
-                bool measured = !_narrow && ContentGrid.Height > 0 && _geometry != null;
-                double height = _geometry != null ? GHKeyboardViewLayout.PreferredHeight((float)width, _geometry) : 0;
-                double selectors = 0;
-                double legend = 0;
-                double gaps = 0;
-                if (measured)
-                {
-                    selectors = DesiredHeight(SelectorsLayout, width);
-                    legend = LegendLayout.IsVisible ? DesiredHeight(LegendLayout, width) : 0;
-                    gaps = (LeftColumn.RowDefinitions.Count - 1) * LeftColumn.RowSpacing;
-                }
-                ArrangeInspector(width);
-                if (_geometry == null)
-                    return;
-                if (measured)
-                {
-                    double available = ContentGrid.Height - selectors - legend - InspectorCard.HeightRequest - gaps;
-                    height = Math.Min(height, available);
-                }
-                height = Math.Max(MinCanvasHeight, Math.Floor(height));
-                if (Math.Abs(KeyboardCanvas.HeightRequest - height) >= 0.5)
-                    KeyboardCanvas.HeightRequest = height;
-                if (!_columnSettled && (_narrow || ContentGrid.Height > 0))
-                {
-                    _columnSettled = true;
-                    TryShowContent();
-                }
-            }
-            finally
-            {
-                _updatingLeftColumn = false;
-            }
-        }
-
-        /* The height a view asks for at a width with no height limit */
-        private static double DesiredHeight(View view, double width)
-        {
-#if GNH_MAUI
-            Size size = view.Measure(width, double.PositiveInfinity);
-            return size.Height;
-#else
-            return view.Measure(width, double.PositiveInfinity).Request.Height;
-#endif
-        }
-
-        /* The width a view asks for with no limits, with its own margin */
-        private static double DesiredWidth(View view)
-        {
-#if GNH_MAUI
-            Size size = view.Measure(double.PositiveInfinity, double.PositiveInfinity);
-            return size.Width;
-#else
-            SizeRequest request = view.Measure(double.PositiveInfinity, double.PositiveInfinity,
-                MeasureFlags.IncludeMargins);
-            return request.Request.Width;
-#endif
-        }
-
-        /* The title shares the pickers' row in the two-column form when the row has room for the title, every visible
-           picker on one line and the command buttons. A width that cannot be measured yet counts as no room. */
-        private bool TitleFitsInCommandRow()
-        {
-            if (_narrow || _pageWidth <= 0 || _contentSide <= 0)
-                return false;
-            double title = DesiredWidth(HeaderLabel) - HeaderLabel.Margin.HorizontalThickness;
-            double buttons = DesiredWidth(CommandButtonsLayout) - CommandButtonsLayout.Margin.HorizontalThickness;
-            if (title <= 0 || buttons <= 0)
-                return false;
-            double pickers = 0;
-            foreach (View group in new View[] { LayoutPickerGroup, SizePickerGroup, MovementPickerGroup })
-            {
-                if (!group.IsVisible)
-                    continue;
-                double width = DesiredWidth(group);
-                if (width <= 0)
-                    return false;
-                pickers += width;
-            }
-            if (pickers <= 0)
-                return false;
-            double available = _pageWidth - 2 * _contentSide;
-            double spacing = CommandBarGrid.ColumnSpacing;
-            double needed = title + TitleInRowGap + spacing + pickers + spacing + buttons + TitleFitAllowance;
-            return needed <= available;
-        }
-
-        private void UpdateTitlePlacement()
-        {
-            bool inRow = TitleFitsInCommandRow();
-            if (inRow == _titleInRow)
-                return;
-            _titleInRow = inRow;
-            ArrangeCommandBar();
-        }
-
-        /* The command bar's three forms. Two-column: the title at the left of the pickers' row, level with the picker
-           boxes, or centered in a row of its own above it, with the command buttons at the row's right end. One-view:
-           the title, the pickers and the command buttons each in a row. */
-        private void ArrangeCommandBar()
-        {
-            bool inRow = _titleInRow && !_narrow;
-            Grid.SetRow(HeaderLabel, inRow ? 1 : 0);
-            Grid.SetColumnSpan(HeaderLabel, inRow ? 1 : 3);
-            HeaderLabel.HorizontalOptions = inRow ? LayoutOptions.Start : LayoutOptions.Center;
-            HeaderLabel.VerticalOptions = inRow ? LayoutOptions.End : LayoutOptions.Start;
-            HeaderLabel.HeightRequest = inRow ? CommandButtonHeight : -1;
-            HeaderLabel.Margin = inRow ? new Thickness(0, 0, TitleInRowGap, 0)
-                : new Thickness(0, 0, 0, TitleRowBottomMargin);
-
-            Grid.SetColumn(PickersLayout, inRow ? 1 : 0);
-            Grid.SetColumnSpan(PickersLayout, _narrow ? 3 : (inRow ? 1 : 2));
-
-            Grid.SetRow(CommandButtonsLayout, _narrow ? 2 : 1);
-            Grid.SetColumn(CommandButtonsLayout, _narrow ? 0 : 2);
-            Grid.SetColumnSpan(CommandButtonsLayout, _narrow ? 3 : 1);
-            CommandButtonsLayout.HorizontalOptions = _narrow ? LayoutOptions.Start : LayoutOptions.End;
-            CommandButtonsLayout.Margin = _narrow ? new Thickness(0, CommandBarRowGap, 0, 0) : new Thickness(0);
-        }
-
-        /* The selectors head the keyboard column in both forms, so the actions panel starts level with them. Below
-           NarrowWidth one view shows at a time: the keyboard with the selectors and the inspector, scrolling, or the
-           action list with the inspector of a selected action under it. */
-        private void ApplyViewMode()
-        {
-            ViewSegments.IsVisible = _narrow;
-            ViewSegments.SelectedIndex = _showActions ? 1 : 0;
-            double padding = _narrow ? NarrowSegmentTextPadding : WideSegmentTextPadding;
-            foreach (GHSegmentedControl segments in new GHSegmentedControl[] { ContextSegments, LayerSegments, FilterSegments, ViewSegments })
-                segments.TextPadding = padding;
-            foreach (Label caption in new Label[] { LayoutLabel, SizeLabel, MovementLabel })
-                caption.IsVisible = !_narrow;
-            /* The one-view form always shows the compact keyboard */
-            SizePickerGroup.IsVisible = !_narrow;
-            _titleInRow = TitleFitsInCommandRow();
-            ArrangeCommandBar();
-            MoveLeftColumn(_narrow);
-            MoveInspector(!_narrow || !_showActions);
-            if (!_narrow)
-            {
-                ContentGrid.ColumnDefinitions[1].Width = new GridLength(ActionPanelWidth);
-                ContentGrid.ColumnSpacing = 16;
-                Grid.SetRow(ActionPanel, 0);
-                Grid.SetRowSpan(ActionPanel, 2);
-                Grid.SetColumn(ActionPanel, 1);
-                ActionPanel.IsVisible = true;
-                LeftScroll.IsVisible = false;
-                LeftColumn.IsVisible = true;
-                InspectorCard.IsVisible = true;
-            }
-            else
-            {
-                ContentGrid.ColumnDefinitions[1].Width = new GridLength(0);
-                ContentGrid.ColumnSpacing = 0;
-                Grid.SetRow(ActionPanel, 0);
-                Grid.SetRowSpan(ActionPanel, 1);
-                Grid.SetColumn(ActionPanel, 0);
-                ActionPanel.IsVisible = _showActions;
-                LeftScroll.IsVisible = !_showActions;
-                InspectorCard.IsVisible = !_showActions || _selectedItem != null;
-            }
-            /* The inspector's buttons show glyphs in the two-column form only */
-            ChangeButton.Glyph = _narrow ? null : ChangeGlyph;
-            AddKeyButton.Glyph = _narrow ? null : AddGlyph;
-            ClearButton.Glyph = _narrow ? null : ClearGlyph;
-            RestoreButton.Glyph = _narrow ? null : RestoreGlyph;
-            RefreshDetails();
-            RequestLeftColumnLayout();
-        }
-
-        /* The keyboard column fills the content area's left column in the two-column form; in the one-view form it
-           scrolls, and its empty last row takes no height */
-        private void MoveLeftColumn(bool intoScrollView)
-        {
-            if (intoScrollView)
-            {
-                if (ReferenceEquals(LeftColumn.Parent, ContentGrid))
-                {
-                    ContentGrid.Children.Remove(LeftColumn);
-                    LeftColumn.RowDefinitions[4].Height = new GridLength(0);
-                    LeftScroll.Content = LeftColumn;
-                }
-            }
-            else if (ReferenceEquals(LeftColumn.Parent, LeftScroll))
-            {
-                LeftScroll.Content = null;
-                LeftColumn.RowDefinitions[4].Height = GridLength.Star;
-                Grid.SetRow(LeftColumn, 0);
-                Grid.SetColumn(LeftColumn, 0);
-                ContentGrid.Children.Add(LeftColumn);
-            }
-        }
-
-        /* The inspector sits in the keyboard column, under the legend; under the action list of the one-view form it
-           takes the content area's second row */
-        private void MoveInspector(bool intoKeyboardColumn)
-        {
-            if (intoKeyboardColumn)
-            {
-                if (ReferenceEquals(InspectorCard.Parent, ContentGrid))
-                {
-                    ContentGrid.Children.Remove(InspectorCard);
-                    InspectorCard.Margin = new Thickness(0);
-                    Grid.SetRow(InspectorCard, 3);
-                    Grid.SetColumn(InspectorCard, 0);
-                    LeftColumn.Children.Add(InspectorCard);
-                }
-            }
-            else if (ReferenceEquals(InspectorCard.Parent, LeftColumn))
-            {
-                LeftColumn.Children.Remove(InspectorCard);
-                InspectorCard.Margin = new Thickness(0, 12, 0, 0);
-                Grid.SetRow(InspectorCard, 1);
-                Grid.SetColumn(InspectorCard, 0);
-                ContentGrid.Children.Add(InspectorCard);
-            }
-        }
-
-        private void SetShowActions(bool show)
-        {
-            _showActions = show;
-            ApplyViewMode();
-        }
-
-        private void ViewSegments_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            int index = ViewSegments.SelectedIndex;
-            if (index < 0)
-                return;
-            AppUtils.PlayButtonClickedSound();
-            SetShowActions(index == 1);
-        }
-
         /* ---------- Saving and closing ---------- */
 
         /* Save with a failure shown in the toast */
@@ -4704,8 +4229,8 @@ namespace GnollHackX.Pages.MainScreen
             await GHApp.PopModalPageAsync();
         }
 
-        /* Escape outside a capture: the popups first, then the screen. While GHApp closes the pages for the app's exit
-           the screen closes at once, saving once and asking nothing. */
+        /* Escape outside a capture: the popups first, then the search dropdown, then the screen. While GHApp closes
+           the pages for the app's exit the screen closes at once, saving once and asking nothing. */
         public void ClosePage()
         {
             bool forAppExit = GHApp.ClosingModalPagesForExit;
@@ -4719,6 +4244,8 @@ namespace GnollHackX.Pages.MainScreen
                         MessagePopup.ClosePopup();
                     else if (IsInPagePopupOpen)
                         ClosePopup(true);
+                    else if (_dropdownOpen)
+                        CloseDropdown();
                     else
                         SaveAndClose();
                 }
@@ -4735,6 +4262,8 @@ namespace GnollHackX.Pages.MainScreen
                 MessagePopup.ClosePopup();
             else if (IsInPagePopupOpen)
                 ClosePopup(false);
+            else if (_dropdownOpen)
+                CloseDropdown();
             else
                 SaveAndClose();
             return Task.FromResult(false);
@@ -4854,7 +4383,7 @@ namespace GnollHackX.Pages.MainScreen
                 DoRedo();
                 return true;
             }
-            if ((key == '\r' || key == '\n') && _focusKey != GHPhysicalKey.None)
+            if ((key == '\r' || key == '\n') && _focusKey != GHPhysicalKey.None && !_dropdownOpen)
             {
                 OpenActionPickerForSelectedKey();
                 return true;
@@ -4926,7 +4455,23 @@ namespace GnollHackX.Pages.MainScreen
                 DoRedo();
                 return true;
             }
-            if (!isCtrl && !isMeta && !isShift && (!_narrow || !_showActions))
+            if (!isCtrl && !isMeta && !isShift && _dropdownOpen)
+            {
+                /* With the search dropdown open and its box not focused, the arrows and Enter do nothing. They count as
+                   handled, because a picker that has the native focus would change its selection on them. */
+                switch (key)
+                {
+                case GHSpecialKey.Left:
+                case GHSpecialKey.Right:
+                case GHSpecialKey.Up:
+                case GHSpecialKey.Down:
+                case GHSpecialKey.Enter:
+                    return true;
+                default:
+                    return false;
+                }
+            }
+            if (!isCtrl && !isMeta && !isShift)
             {
                 switch (key)
                 {
@@ -5069,7 +4614,8 @@ namespace GnollHackX.Pages.MainScreen
 
         /* ---------- Controller ---------- */
 
-        /* The main layer holds Close, and B saves and closes; an open popup's Cancel closes it with B */
+        /* The main layer holds Close, and B closes an open search dropdown, else saves and closes; an open popup's
+           Cancel closes it with B */
         private void InitializeGamepadNavigation()
         {
             GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
@@ -5077,7 +4623,10 @@ namespace GnollHackX.Pages.MainScreen
             main.SetInitialFocus(DoneButton);
             main.Back = () =>
             {
-                SaveAndClose();
+                if (_dropdownOpen)
+                    CloseDropdown();
+                else
+                    SaveAndClose();
                 return true;
             };
 

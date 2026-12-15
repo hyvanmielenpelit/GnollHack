@@ -511,6 +511,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\ImportExportPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\EditorPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.xaml.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.Layout.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHPhysicalKey.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyIdentity.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyCode.cs" />
@@ -931,6 +932,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\ImportExportPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\EditorPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.xaml.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.Layout.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHPhysicalKey.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyIdentity.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyCode.cs" />
