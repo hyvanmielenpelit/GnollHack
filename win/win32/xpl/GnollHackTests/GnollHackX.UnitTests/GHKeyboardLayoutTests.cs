@@ -18,7 +18,7 @@ namespace GnollHackX.UnitTests
         public void BuiltInLayouts_HaveUniqueIdsAndStartWithEnglishUs()
         {
             IReadOnlyList<GHKeyboardLayout> layouts = GHKeyboardLayout.BuiltInLayouts;
-            Assert.Equal(28, layouts.Count);
+            Assert.Equal(29, layouts.Count);
             Assert.Equal(GHKeyboardLayout.EnglishUsId, layouts[0].Id);
             HashSet<string> ids = new HashSet<string>();
             foreach (GHKeyboardLayout layout in layouts)
@@ -43,6 +43,10 @@ namespace GnollHackX.UnitTests
         [InlineData("us", GHPhysicalKey.Digit2, GHKeyboardLevel.Shift, "@")]
         [InlineData("ru", GHPhysicalKey.KeyA, GHKeyboardLevel.Base, "ф")]
         [InlineData("ru", GHPhysicalKey.KeyQ, GHKeyboardLevel.Shift, "Й")]
+        [InlineData("nl", GHPhysicalKey.Semicolon, GHKeyboardLevel.Base, "+")]
+        [InlineData("nl", GHPhysicalKey.Minus, GHKeyboardLevel.Base, "/")]
+        [InlineData("nl", GHPhysicalKey.IntlBackslash, GHKeyboardLevel.Base, "]")]
+        [InlineData("be", GHPhysicalKey.KeyQ, GHKeyboardLevel.Base, "a")]
         public void Levels_TypeTheLayoutsCharacters(string id, GHPhysicalKey key, GHKeyboardLevel level, string expected)
         {
             Assert.Equal(expected, Layout(id).GetText(key, level));
@@ -74,6 +78,7 @@ namespace GnollHackX.UnitTests
             Assert.Equal(GHKeyboardFormFactor.Jis, Layout("jp").FormFactor);
             Assert.Equal(GHKeyboardFormFactor.Abnt2, Layout("br").FormFactor);
             Assert.Equal(GHKeyboardFormFactor.Korean, Layout("kr").FormFactor);
+            Assert.Equal(GHKeyboardFormFactor.Iso, Layout("nl").FormFactor);
         }
 
         [Theory]
@@ -82,6 +87,7 @@ namespace GnollHackX.UnitTests
         [InlineData("de", GHPhysicalKey.Backquote, GHKeyboardLevel.Base, "^")]
         [InlineData("fr", GHPhysicalKey.BracketLeft, GHKeyboardLevel.Base, "^")]
         [InlineData("us-intl", GHPhysicalKey.Quote, GHKeyboardLevel.Base, "'")]
+        [InlineData("nl", GHPhysicalKey.Quote, GHKeyboardLevel.Base, "´")]
         public void DeadKeys_AreMarkedWithTheirAccent(string id, GHPhysicalKey key, GHKeyboardLevel level, string accent)
         {
             GHKeyboardLayout layout = Layout(id);
@@ -135,6 +141,9 @@ namespace GnollHackX.UnitTests
         [InlineData("fr-FR", "fr")]
         [InlineData("fr-BE", "be")]
         [InlineData("fr-CA", "us")]
+        [InlineData("nl-NL", "us")]
+        [InlineData("nl-BE", "be")]
+        [InlineData("nl", "us")]
         [InlineData("ru", "ru")]
         [InlineData("ru-RU", "ru")]
         [InlineData("uk-UA", "ua")]
@@ -168,16 +177,50 @@ namespace GnollHackX.UnitTests
         }
 
         [Theory]
-        [InlineData("us", "", "us")]
-        [InlineData("us", "dvorak", "us-dvorak")]
-        [InlineData("us", "intl", "us-intl")]
-        [InlineData("se", "", "fi")]
-        [InlineData("fi,us", ",", "fi")]
-        [InlineData("de", "nodeadkeys", null)]
-        [InlineData("xx", "", null)]
-        public void LayoutIdForXkb_MapsXkbNames(string layout, string variant, string expected)
+        [InlineData(0x61L, "a", false)]
+        [InlineData(0xF6L, "ö", false)]
+        [InlineData(0x20ACL, "€", false)]
+        [InlineData(0x1000292L, "ʒ", false)]
+        [InlineData(0xFE51L, "´", true)]
+        [InlineData(0xFE57L, "¨", true)]
+        [InlineData(0xFF0DL, null, false)]
+        [InlineData(0xFE60L, null, false)]
+        public void TextOfXKeysym_GivesTheTypedText(long keysym, string expected, bool expectedDead)
         {
-            Assert.Equal(expected, GHKeyboardLayout.LayoutIdForXkb(layout, variant));
+            bool isDead;
+            Assert.Equal(expected, GHKeyboardLayout.TextOfXKeysym(keysym, out isDead));
+            Assert.Equal(expectedDead, isDead);
+        }
+
+        [Fact]
+        public void FindMatchingBuiltIn_IgnoresAltGrAndModelKeys()
+        {
+            GHKeyboardLayout fi = Layout("fi").Clone("live");
+            fi.SetLevel(GHPhysicalKey.KeyQ, GHKeyboardLevel.AltGr, "\u2603", false);
+            Assert.Same(Layout("fi"), GHKeyboardLayout.FindMatchingBuiltIn(fi));
+
+            GHKeyboardLayout us = Layout("us").Clone("live");
+            us.SetLevel(GHPhysicalKey.IntlBackslash, GHKeyboardLevel.Base, "<", false);
+            Assert.Same(Layout("us"), GHKeyboardLayout.FindMatchingBuiltIn(us));
+        }
+
+        [Fact]
+        public void FindMatchingBuiltIn_RejectsAChangedBaseLetter()
+        {
+            GHKeyboardLayout de = Layout("de").Clone("live");
+            de.SetLevel(GHPhysicalKey.KeyA, GHKeyboardLevel.Base, "x", false);
+            Assert.Null(GHKeyboardLayout.FindMatchingBuiltIn(de));
+        }
+
+        [Fact]
+        public void TableId_IsStableAndFollowsTheTable()
+        {
+            string id = Layout("fi").TableId();
+            Assert.Matches("^[0-9a-f]{8}$", id);
+            Assert.Equal(id, Layout("fi").Clone("other", "Other").TableId());
+            GHKeyboardLayout changed = Layout("fi").Clone();
+            changed.SetLevel(GHPhysicalKey.KeyA, GHKeyboardLevel.Base, "x", false);
+            Assert.NotEqual(id, changed.TableId());
         }
 
         [Fact]
@@ -186,6 +229,9 @@ namespace GnollHackX.UnitTests
             Assert.Equal("fi", GHKeyboardLayout.FindByWindowsKlid("0000040B").Id);
             Assert.Equal("fi", GHKeyboardLayout.FindByWindowsKlid("0000041d").Id);
             Assert.Equal("us-dvorak", GHKeyboardLayout.FindByWindowsKlid("00010409").Id);
+            Assert.Equal("be", GHKeyboardLayout.FindByWindowsKlid("00000813").Id);
+            Assert.Equal("be", GHKeyboardLayout.FindByWindowsKlid("0001080C").Id);
+            Assert.Equal("nl", GHKeyboardLayout.FindByWindowsKlid("00000413").Id);
             Assert.Null(GHKeyboardLayout.FindByWindowsKlid("12345678"));
         }
 

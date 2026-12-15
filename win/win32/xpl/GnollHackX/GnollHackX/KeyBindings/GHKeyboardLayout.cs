@@ -304,6 +304,41 @@ namespace GnollHackX
             return GHKeyboardFormFactor.Iso;
         }
 
+        /* Eight hexadecimal digits that stay the same between runs for the same character table: FNV-1a over the
+           texts and dead flags of the character keys */
+        public string TableId()
+        {
+            uint hash = 2166136261;
+            int i, level;
+            for (i = 0; i < CharacterKeys.Count; i++)
+            {
+                GHPhysicalKey key = CharacterKeys[i];
+                for (level = 0; level < LevelCount; level++)
+                {
+                    string text = GetText(key, (GHKeyboardLevel)level);
+                    if (text != null)
+                    {
+                        byte[] bytes = Encoding.UTF8.GetBytes(text);
+                        int j;
+                        for (j = 0; j < bytes.Length; j++)
+                            hash = FnvStep(hash, bytes[j]);
+                    }
+                    hash = FnvStep(hash, 0x1F);
+                }
+                hash = FnvStep(hash, (byte)GetDeadKeys(key));
+                hash = FnvStep(hash, 0x1E);
+            }
+            return hash.ToString("x8", CultureInfo.InvariantCulture);
+        }
+
+        private static uint FnvStep(uint hash, byte value)
+        {
+            unchecked
+            {
+                return (hash ^ value) * 16777619;
+            }
+        }
+
         public void MakeReadOnly()
         {
             IsReadOnly = true;
@@ -501,38 +536,74 @@ namespace GnollHackX
             }
         }
 
-        /* The built-in layout id for an XKB layout and variant as setxkbmap -query reports them, such as "us" and
-           "dvorak"; null when no built-in layout matches */
-        public static string LayoutIdForXkb(string layout, string variant)
+        /* Spacing accents of the X dead keysyms dead_grave (0xFE50) to dead_ogonek (0xFE5C) */
+        private static readonly string[] XDeadKeysymAccents = new string[]
         {
-            if (string.IsNullOrEmpty(layout))
-                return null;
-            string name = layout.Trim().ToLowerInvariant();
-            int comma = name.IndexOf(',');
-            if (comma >= 0)
-                name = name.Substring(0, comma);
-            string v = (variant ?? "").Trim().ToLowerInvariant();
-            comma = v.IndexOf(',');
-            if (comma >= 0)
-                v = v.Substring(0, comma);
+            "`", "´", "^", "~", "¯", "˘", "˙", "¨", "˚", "˝", "ˇ", "¸", "˛",
+        };
 
-            if (name == "us")
+        /* The text an X keysym types, null when none or when it is not known without libxkbcommon. A dead keysym gives
+           its spacing accent. */
+        public static string TextOfXKeysym(long keysym, out bool isDead)
+        {
+            isDead = false;
+            string text = null;
+            if (keysym >= 0xFE50 && keysym <= 0xFE93)
             {
-                if (v == "intl" || v == "alt-intl")
-                    return "us-intl";
-                if (v == "dvorak")
-                    return "us-dvorak";
-                if (v == "colemak")
-                    return "us-colemak";
-                return v.Length == 0 ? EnglishUsId : null;
-            }
-            if (name == "se")
-                return "fi";
-            if (name == "uk")
-                name = "gb";
-            if (v.Length > 0 && !(name == "kr" && v == "kr104"))
+                if (keysym - 0xFE50 < XDeadKeysymAccents.Length)
+                {
+                    isDead = true;
+                    return XDeadKeysymAccents[keysym - 0xFE50];
+                }
                 return null;
-            return GetBuiltIn(name) != null ? name : null;
+            }
+            if ((keysym >= 0x20 && keysym <= 0x7E) || (keysym >= 0xA0 && keysym <= 0xFF))
+                text = ((char)keysym).ToString();
+            else if (keysym >= 0x01000100 && keysym <= 0x0110FFFF)
+            {
+                long codePoint = keysym - 0x01000000;
+                if (codePoint >= 0xD800 && codePoint <= 0xDFFF)
+                    return null;
+                text = char.ConvertFromUtf32((int)codePoint);
+            }
+            else if (keysym == 0x20AC)
+                text = "€";
+            if (text == null || text.Length == 0 || char.IsControl(text[0]))
+                return null;
+            return text;
+        }
+
+        /* The first built-in layout whose Base and Shift levels equal the layout's on every character key, the keys
+           that depend on the keyboard model excepted; null when none does */
+        public static GHKeyboardLayout FindMatchingBuiltIn(GHKeyboardLayout live)
+        {
+            if (live == null)
+                return null;
+            IReadOnlyList<GHKeyboardLayout> layouts = BuiltInLayouts;
+            int i;
+            for (i = 0; i < layouts.Count; i++)
+            {
+                if (HaveSameBaseAndShift(live, layouts[i]))
+                    return layouts[i];
+            }
+            return null;
+        }
+
+        private static bool HaveSameBaseAndShift(GHKeyboardLayout a, GHKeyboardLayout b)
+        {
+            GHKeyboardDeadKeys deadMask = GHKeyboardDeadKeys.Base | GHKeyboardDeadKeys.Shift;
+            int i;
+            for (i = 0; i < CharacterKeys.Count; i++)
+            {
+                GHPhysicalKey key = CharacterKeys[i];
+                if (key == GHPhysicalKey.IntlBackslash || key == GHPhysicalKey.IntlYen || key == GHPhysicalKey.IntlRo)
+                    continue;
+                if (a.GetText(key, GHKeyboardLevel.Base) != b.GetText(key, GHKeyboardLevel.Base)
+                    || a.GetText(key, GHKeyboardLevel.Shift) != b.GetText(key, GHKeyboardLevel.Shift)
+                    || (a.GetDeadKeys(key) & deadMask) != (b.GetDeadKeys(key) & deadMask))
+                    return false;
+            }
+            return true;
         }
     }
 

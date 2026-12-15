@@ -3254,8 +3254,6 @@ namespace GnollHackX.Pages.MainScreen
             PopupTitleLabel.Text = title;
             PopupKeyCapHost.IsVisible = false;
             PopupCaptionLabel.IsVisible = false;
-            PopupBadgeHost.Content = null;
-            PopupBadgeHost.IsVisible = false;
             PopupMessageLabel.Text = message ?? "";
             PopupMessageLabel.IsVisible = !string.IsNullOrEmpty(message);
             PickerCurrentHost.IsVisible = false;
@@ -4253,9 +4251,8 @@ namespace GnollHackX.Pages.MainScreen
                 out trimmed);
         }
 
-        /* The header's pill with the active template, the system templates' cards, the custom templates' cards and,
-           when the screen has learned characters for the selected layout, the learned keys' card, each group under its
-           caption */
+        /* The system templates' cards, the custom templates' cards and, when the screen has learned characters for the
+           selected layout, the learned keys' card, each group under its caption */
         private void FillTemplatesList()
         {
             bool dark = GHApp.DarkMode;
@@ -4272,20 +4269,13 @@ namespace GnollHackX.Pages.MainScreen
                 active = null;
             bool activeModified = active != null && !_editor.Matches(active.Snapshot);
 
-            /* A system template is active only while its bindings are in use exactly; changed, they are custom */
-            SetPopupHeader(null, systemModified ? CustomBindingsName(activeSystem) : null);
-            string badge = null;
-            if (systemActive && !systemModified)
-                badge = "ACTIVE: " + activeSystem.DisplayName;
-            else if (active != null)
-                badge = "ACTIVE: " + active.Name + (activeModified ? " " + CaptionSeparator.Trim() + " unsaved changes" : "");
-            PopupBadgeHost.Content = badge != null ? CreateActivePill(badge, dark, true) : null;
-            PopupBadgeHost.IsVisible = badge != null;
+            SetPopupHeader(null, null);
 
             PopupListLayout.Children.Add(CreatePopupCaption("SYSTEM TEMPLATES", dark));
             _optionApplyButton = null;
             foreach (GHKeyBindingTemplate template in GHKeyBindingTemplates.All)
             {
+                /* A system template is active only while its bindings are in use exactly; changed, they are custom */
                 bool exact = systemActive && !systemModified && activeSystem.Kind == template.Kind;
                 bool otherOption = exact && template.HasShiftMovesFarOption
                     && _templateShiftMovesFar != activeSystemOptions.ShiftMovesFar;
@@ -4425,7 +4415,7 @@ namespace GnollHackX.Pages.MainScreen
             titleRow.Children.Add(name);
             if (active)
             {
-                View pill = CreateActivePill("ACTIVE", dark, false);
+                View pill = CreateActivePill("ACTIVE", dark);
                 pill.VerticalOptions = LayoutOptions.Center;
                 Grid.SetColumn(pill, 1);
                 titleRow.Children.Add(pill);
@@ -4434,11 +4424,11 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* A pill outlined in the active color: a drawn check mark and the text in small letter-spaced capitals, in the
-           active color; the header's pill truncates its text at the end */
-        private static View CreateActivePill(string text, bool dark, bool header)
+           active color */
+        private static View CreateActivePill(string text, bool dark)
         {
             Color color = KeyBindingsStyle.ActiveColor(dark);
-            double iconSize = header ? 13 : 11;
+            double iconSize = 11;
             StackLayout row = new StackLayout();
             row.Orientation = StackOrientation.Horizontal;
             row.Spacing = 4;
@@ -4450,16 +4440,14 @@ namespace GnollHackX.Pages.MainScreen
             check.Source = GHButtonIcons.ImageSourceFor(GHButtonIcon.Check, color, iconSize);
             row.Children.Add(check);
             Label label = new Label();
-            label.Text = header ? text : text.ToUpperInvariant();
+            label.Text = text.ToUpperInvariant();
             label.FontFamily = "LatoBold";
-            label.FontSize = header ? 12 : 10;
-            label.CharacterSpacing = header ? 0.5 : 1;
+            label.FontSize = 10;
+            label.CharacterSpacing = 1;
             label.TextColor = color;
             label.VerticalOptions = LayoutOptions.Center;
-            label.LineBreakMode = LineBreakMode.TailTruncation;
             row.Children.Add(label);
-            return KeyBindingsStyle.CreateBox(row, color, GHColors.Transparent, header ? 6 : 4,
-                header ? new Thickness(8, 2, 8, 2) : new Thickness(6, 1, 6, 1));
+            return KeyBindingsStyle.CreateBox(row, color, GHColors.Transparent, 4, new Thickness(6, 1, 6, 1));
         }
 
         /* The WASD template's Shift moves far option, On or Off, kept in _templateShiftMovesFar */

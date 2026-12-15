@@ -21,6 +21,7 @@ namespace GnollHackX
                 CreateCh(),
                 CreateFr(),
                 CreateBe(),
+                CreateNl(),
                 CreateEs(),
                 CreateIt(),
                 CreatePt(),
@@ -546,11 +547,11 @@ namespace GnollHackX
             return layout;
         }
 
-        /* Belgian French, from Windows KLID 0000080C */
+        /* Belgian, from Windows KLID 0000080C */
         private static GHKeyboardLayout CreateBe()
         {
-            GHKeyboardLayout layout = new GHKeyboardLayout("be", "Belgian French", GHKeyboardFormFactor.Iso, true);
-            layout.SetWindowsKlids("0000080C");
+            GHKeyboardLayout layout = new GHKeyboardLayout("be", "Belgian", GHKeyboardFormFactor.Iso, true);
+            layout.SetWindowsKlids("0000080C", "00000813", "0001080C");
             layout.SetKey(GHPhysicalKey.Backquote, "\u00B2", "\u00B3", null, null, GHKeyboardDeadKeys.None);
             layout.SetKey(GHPhysicalKey.Digit1, "&", "1", "|", null, GHKeyboardDeadKeys.None);
             layout.SetKey(GHPhysicalKey.Digit2, "\u00E9", "2", "@", null, GHKeyboardDeadKeys.None);
@@ -599,6 +600,62 @@ namespace GnollHackX
             layout.SetKey(GHPhysicalKey.Comma, ";", ".", null, null, GHKeyboardDeadKeys.None);
             layout.SetKey(GHPhysicalKey.Period, ":", "/", null, null, GHKeyboardDeadKeys.None);
             layout.SetKey(GHPhysicalKey.Slash, "=", "+", "~", "~", GHKeyboardDeadKeys.AltGr | GHKeyboardDeadKeys.AltGrShift);
+            return layout;
+        }
+
+        /* Dutch, from Windows KLID 00000413 */
+        private static GHKeyboardLayout CreateNl()
+        {
+            GHKeyboardLayout layout = new GHKeyboardLayout("nl", "Dutch", GHKeyboardFormFactor.Iso, true);
+            layout.SetWindowsKlids("00000413");
+            layout.SetKey(GHPhysicalKey.Backquote, "@", "\u00A7", "\u00AC", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit1, "1", "!", "\u00B9", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit2, "2", "\"", "\u00B2", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit3, "3", "#", "\u00B3", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit4, "4", "$", "\u00BC", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit5, "5", "%", "\u00BD", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit6, "6", "&", "\u00BE", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit7, "7", "_", "\u00A3", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit8, "8", "(", "{", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit9, "9", ")", "}", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Digit0, "0", "'", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Minus, "/", "?", "\\", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Equal, "\u00B0", "~", "\u00B8", null, GHKeyboardDeadKeys.Shift | GHKeyboardDeadKeys.AltGr);
+            layout.SetKey(GHPhysicalKey.KeyQ, "q", "Q", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyW, "w", "W", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyE, "e", "E", "\u20AC", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyR, "r", "R", "\u00B6", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyT, "t", "T", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyY, "y", "Y", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyU, "u", "U", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyI, "i", "I", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyO, "o", "O", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyP, "p", "P", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.BracketLeft, "\u00A8", "^", null, null, GHKeyboardDeadKeys.Base | GHKeyboardDeadKeys.Shift);
+            layout.SetKey(GHPhysicalKey.BracketRight, "*", "|", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Backslash, "<", ">", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyA, "a", "A", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyS, "s", "S", "\u00DF", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyD, "d", "D", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyF, "f", "F", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyG, "g", "G", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyH, "h", "H", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyJ, "j", "J", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyK, "k", "K", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyL, "l", "L", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Semicolon, "+", "\u00B1", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Quote, "\u00B4", "`", null, null, GHKeyboardDeadKeys.Base | GHKeyboardDeadKeys.Shift);
+            layout.SetKey(GHPhysicalKey.IntlBackslash, "]", "[", "\u00A6", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyZ, "z", "Z", "\u00AB", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyX, "x", "X", "\u00BB", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyC, "c", "C", "\u00A2", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyV, "v", "V", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyB, "b", "B", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyN, "n", "N", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.KeyM, "m", "M", "\u00B5", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Comma, ",", ";", null, null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Period, ".", ":", "\u00B7", null, GHKeyboardDeadKeys.None);
+            layout.SetKey(GHPhysicalKey.Slash, "-", "=", null, null, GHKeyboardDeadKeys.None);
             return layout;
         }
 

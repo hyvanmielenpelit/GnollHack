@@ -88,7 +88,7 @@ namespace GnollHackM
             { "ABC-Extended", "us-intl" }, { "Finnish", "fi" }, { "FinnishExtended", "fi" }, { "FinnishSami-PC", "fi" },
             { "Swedish", "fi" }, { "Swedish-Pro", "fi" }, { "Norwegian", "no" }, { "NorwegianExtended", "no" },
             { "Danish", "dk" }, { "German", "de" }, { "SwissGerman", "ch" }, { "French", "fr" }, { "French-PC", "fr" },
-            { "French-numerical", "fr" }, { "Belgian", "be" }, { "Spanish", "es" }, { "Spanish-ISO", "es" },
+            { "French-numerical", "fr" }, { "Belgian", "be" }, { "Dutch", "nl" }, { "Spanish", "es" }, { "Spanish-ISO", "es" },
             { "Italian", "it" }, { "Italian-Pro", "it" }, { "Portuguese", "pt" }, { "Brazilian", "br" },
             { "Brazilian-ABNT2", "br" }, { "Brazilian-Pro", "br" }, { "Polish", "pl" }, { "PolishPro", "pl" },
             { "Czech", "cz" }, { "Turkish-QWERTY", "tr" }, { "Turkish-QWERTY-PC", "tr" }, { "Dvorak", "us-dvorak" },
