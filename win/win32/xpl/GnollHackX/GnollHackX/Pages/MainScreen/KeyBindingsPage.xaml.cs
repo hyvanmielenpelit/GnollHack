@@ -33,8 +33,9 @@ namespace GnollHackX.Pages.MainScreen
        in a context, a searchable list of the actions with their keys, and the edits of GHKeyBindingEditor. Edits are
        saved when the screen is left and when the app goes to the background; nothing is written when nothing changed.
        Keys: Escape cancels a capture, then closes the popup, then saves and closes the screen; Ctrl+Z and Ctrl+Y undo
-       and redo outside text boxes; the arrows move the focus on the drawn keyboard and Enter opens its action picker.
-       With a controller, B saves and closes; rebinding itself needs a keyboard. */
+       and redo outside text boxes; the arrows move the focus on the drawn keyboard and Enter opens its action picker;
+       in the action picker, Up and Down move the selection and Enter assigns it. With a controller, B saves and closes;
+       rebinding itself needs a keyboard. */
     public partial class KeyBindingsPage : CustomModalPage, ICloseablePage, IMessagePopupPage, IGHGamepadHandlingPage, IGHGamepadPopupPage,
         IKeyPressHandlingPage, ISpecialKeyPressHandlingPage, IPhysicalKeyListeningPage, ISavesOnAppExit
     {
@@ -91,6 +92,26 @@ namespace GnollHackX.Pages.MainScreen
         private const double DisabledButtonOpacity = 0.5;
         private const double ToastMaxWidth = 720.0;
         private const double ToastMinWidth = 200.0;
+        /* The popups' widths: the action picker and the two template popups are wide, the others small; at least
+           PopupMinWidth and at most the page's width less 20 DIP. Under PopupStackedFooterWidth the image buttons of
+           the action picker and the template preview get a row of their own, and under PickerShortTitleWidth the
+           action picker's title is shortened. */
+        private const double PopupWideWidth = 640.0;
+        private const double PopupSmallWidth = 480.0;
+        private const double PopupMinWidth = 280.0;
+        private const double PopupStackedFooterWidth = 500.0;
+        private const double PickerShortTitleWidth = 420.0;
+        /* The action picker's list height is the page's height less the rest of the popup, within these limits; a page
+           lower than PickerCompactPageHeight gets the compact form, without the category chips, the status line and the
+           current action's detail line */
+        private const double PickerListMaxHeight = 460.0;
+        private const double PickerListMinHeight = 120.0;
+        private const double PickerChromeHeight = 400.0;
+        private const double PickerCompactChromeHeight = 290.0;
+        private const double PickerCompactPageHeight = 620.0;
+        /* Between the popup's width and the action picker's rows' width: the panel's 1 DIP outline on each side, the
+           body's 14 DIP padding on each side, the list card's outline and a 12 DIP allowance for the scroll bar */
+        private const double PickerListChrome = 2.0 + 28.0 + 2.0 + 12.0;
         /* GHSpecialKey names only A and Z of the letters */
         private const GHSpecialKey SpecialKeyY = GHSpecialKey.A + ('Y' - 'A');
 
@@ -101,6 +122,8 @@ namespace GnollHackX.Pages.MainScreen
         private static readonly string AddGlyph = "+";
         private static readonly string ClearGlyph = ((char)0x2715).ToString();
         private static readonly string RestoreGlyph = ((char)0x21BA).ToString();
+        /* A middle dot with a space on each side, between the parts of a popup's caption */
+        private static readonly string CaptionSeparator = " " + ((char)0x00B7).ToString() + " ";
 
         /* The inner line of the frame's straight band lies FrameBandInnerEdge bitmap pixels from the window edge */
         private const double FrameBandInnerEdge = 31.0;
@@ -142,6 +165,8 @@ namespace GnollHackX.Pages.MainScreen
         private readonly List<GHKeyboardLayout> _layoutChoices = new List<GHKeyboardLayout>();
         private readonly KeyBindingsItemCollection _items = new KeyBindingsItemCollection();
         private readonly List<KeyBindingsListItem> _allItems = new List<KeyBindingsListItem>();
+        /* What the rows of the actions panel's list report to and take their width from */
+        private readonly RowHost _listRowHost;
         private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
 
         private GHKeyboardLayout _detectedLayout;
@@ -225,9 +250,29 @@ namespace GnollHackX.Pages.MainScreen
         private PopupMode _popupMode = PopupMode.None;
         private GHKeyIdentity _popupKey;
         private GHKeyContextKind _popupContext;
+        /* The text of the popup header's key cap */
+        private Label _popupKeyLabel;
+        /* The action rows the action picker lists, in order */
         private List<KeyBindingsListItem> _pickerCandidates = new List<KeyBindingsListItem>();
-        private readonly List<PickerGroup> _pickerGroups = new List<PickerGroup>();
-        private View _pickerCurrentRow;
+        /* The action picker's rows: copies of the page's rows valid in the popup's context, under their headers, and
+           the listed ones */
+        private readonly List<KeyBindingsListItem> _pickerAllItems = new List<KeyBindingsListItem>();
+        private readonly KeyBindingsItemCollection _pickerItems = new KeyBindingsItemCollection();
+        private KeyBindingsListItem _pickerSelected;
+        /* The category chip chosen; null for All */
+        private GHKeyBindingCategory? _pickerCategory;
+        /* The popup key's binding when the picker opened */
+        private GHKeyBindingDisplay _pickerDisplay;
+        /* True from the moment an opening has filled the picker until the popup closes */
+        private bool _pickerReady = false;
+        private int _pickerRebindSerial = 0;
+        /* The action picker's views, built when it first opens */
+        private RowHost _pickerRowHost;
+        private CollectionView _pickerView;
+        private View _pickerCurrentBar;
+        private Label _pickerCurrentName;
+        private Label _pickerCurrentDetail;
+        private readonly List<PickerChip> _pickerChips = new List<PickerChip>();
         private KeyBindingsListItem _captureItem;
         private GHKeyIdentity _capturedKey;
         private GHPhysicalKey _capturePhysicalKey = GHPhysicalKey.None;
@@ -257,8 +302,8 @@ namespace GnollHackX.Pages.MainScreen
             ApplyDarkMode();
             ContentGrid.Opacity = 0;
             KeyboardCanvas.MousePointer += KeyboardCanvas_MousePointer;
-            ActionsView.ItemTemplate = new KeyBindingsListTemplateSelector(this);
-            KeyBindingsActionRowView.RowWidth = ActionPanelWidth - ActionListChrome;
+            _listRowHost = new RowHost(this, false, ActionPanelWidth - ActionListChrome);
+            ActionsView.ItemTemplate = new KeyBindingsListTemplateSelector(_listRowHost);
             ActionsView.ItemsSource = _items;
 
             InitializeLayouts();
@@ -728,8 +773,8 @@ namespace GnollHackX.Pages.MainScreen
             return GHKeyBindingPlatform.Windows;
         }
 
-        /* Frames the pickers, information bars, inspector, actions panel and search box, and sizes the image buttons to
-           their texts */
+        /* Frames the pickers, information bars, inspector, actions panel, search box and the popups' panel, and sizes
+           the image buttons to their texts */
         private void BuildChrome()
         {
             bool dark = GHApp.DarkMode;
@@ -777,6 +822,43 @@ namespace GnollHackX.Pages.MainScreen
                 SearchGrid.HeightRequest = 44;
                 SearchEntry.HeightRequest = 44;
             }
+
+            /* The popups' panel, header bar and entry box; the entry box's magnifier is set by EnsurePickerViews */
+            View popupContent = PopupPanel.Content;
+            PopupPanel.Content = null;
+            PopupPanel.Content = KeyBindingsStyle.CreateBox(popupContent, outline, KeyBindingsStyle.PopupFill(dark), 10,
+                new Thickness(0));
+            View popupHeader = PopupHeaderBar.Content;
+            PopupHeaderBar.Content = null;
+            PopupHeaderBar.Content = KeyBindingsStyle.CreateHeaderBox(popupHeader,
+                KeyBindingsStyle.CardHeaderFill(dark), 9, new Thickness(14, 10, 8, 10));
+            View popupEntry = PopupEntryBox.Content;
+            PopupEntryBox.Content = null;
+            PopupEntryBox.Content = KeyBindingsStyle.CreateBox(popupEntry, outline, KeyBindingsStyle.SearchFill(dark),
+                6, new Thickness(8, 0, 4, 0));
+            FitSearchEntry(PopupEntry);
+            PopupEntryClearButton.Content = KeyBindingsStyle.CreateCrossIcon(iconColor);
+            PopupEntryClearButton.WidthRequest = GHApp.IsDesktop ? 32 : 44;
+            if (!GHApp.IsDesktop)
+            {
+                PopupEntryGrid.HeightRequest = 44;
+                PopupEntry.HeightRequest = 44;
+            }
+            PopupCloseButton.Content = KeyBindingsStyle.CreateCrossIcon(iconColor);
+            if (!GHApp.IsDesktop)
+            {
+                PopupCloseButton.WidthRequest = 44;
+                PopupCloseButton.HeightRequest = 44;
+            }
+            SetButtonDescription(PopupCloseButton, "Close");
+            UIUtils.SetViewCursorOnHandler(PopupCloseButton, GameCursorType.Info);
+            _popupKeyLabel = new Label();
+            PopupKeyCapHost.Content = KeyBindingsStyle.CreateKeyCap(_popupKeyLabel, dark);
+            PickerClearButton.Glyph = ClearGlyph;
+            SetButtonDescription(PickerClearButton, "Clear the key");
+            SetButtonDescription(PickerCodeButton, "Send a key code...");
+            SetButtonDescription(PopupBackButton, "Back to the templates");
+
             BuildEmptyView(dark);
             SetSelectorCaptionWidths();
 
@@ -1142,13 +1224,14 @@ namespace GnollHackX.Pages.MainScreen
             Color text = GHSegmentedControl.BodyTextColor(dark);
             Color secondary = KeyBindingsStyle.SecondaryTextColor(dark);
             foreach (Label label in new Label[] { HeaderLabel, KeyboardNoteLabel, PendingLabel, LegacyBannerLabel, ContextLabel, LayerLabel,
-                ActionsHeaderLabel })
+                ActionsHeaderLabel, PopupTitleLabel, PopupMessageLabel })
                 label.TextColor = text;
             foreach (Label label in new Label[] { LayoutLabel, SizeLabel, MovementLabel, MovementNoteLabel,
-                LayerHintLabel })
+                LayerHintLabel, PopupCaptionLabel, PickerStatusLabel, PickerCountLabel })
                 label.TextColor = secondary;
             foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, UndoButton, RedoButton, MoveHereButton, ChangeButton, AddKeyButton,
-                ClearButton, RestoreButton, ShowInActionsButton })
+                ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
+                PopupBackButton })
                 button.DarkMode = dark;
             foreach (Picker picker in new Picker[] { LayoutPicker, SizePicker, MovementPicker })
             {
@@ -1157,9 +1240,10 @@ namespace GnollHackX.Pages.MainScreen
             }
             SearchEntry.TextColor = text;
             SearchEntry.PlaceholderColor = secondary;
+            PopupEntry.TextColor = text;
+            PopupEntry.PlaceholderColor = secondary;
             foreach (GHSegmentedControl segments in new GHSegmentedControl[] { ContextSegments, LayerSegments, FilterSegments, ViewSegments })
                 segments.DarkMode = dark;
-            PopupFrame.BackgroundColor = dark ? GHColors.MsgBoxDarkModeBkgColor : GHColors.MsgBoxLightModeBkgColor;
         }
 
         /* The category swatches and names under the keyboard */
@@ -2082,10 +2166,18 @@ namespace GnollHackX.Pages.MainScreen
             SetInspectorLine(keyText, title, !hasAction, parts);
 
             bool locked = state.Has(GHKeyCapFlags.SchemeKey) || state.Has(GHKeyCapFlags.CountDigit);
-            bool isSpecial = d != null && d.Action.Kind == GHKeyTargetKind.Name && _catalog != null && _catalog.IsSpecialKey(d.Action.Name)
-                && d.Layer != GHKeyBindingLayer.Frontend;
-            SetInspectorButtons(editable && !locked, false, editable && !locked && d != null && d.HasAction && !isSpecial,
+            SetInspectorButtons(editable && !locked, false, editable && !locked && CanClearKey(d),
                 editable && state.Has(GHKeyCapFlags.Changed));
+        }
+
+        /* A key can be cleared when it has an action that is not a special key of the engine layer */
+        private bool CanClearKey(GHKeyBindingDisplay d)
+        {
+            if (d == null || !d.HasAction)
+                return false;
+            bool isSpecial = d.Action.Kind == GHKeyTargetKind.Name && _catalog != null
+                && _catalog.IsSpecialKey(d.Action.Name) && d.Layer != GHKeyBindingLayer.Frontend;
+            return !isSpecial;
         }
 
         /* A part of the inspector line after the title; a muted part is drawn in the caption color */
@@ -2962,24 +3054,116 @@ namespace GnollHackX.Pages.MainScreen
             get { return _popupMode != PopupMode.None; }
         }
 
+        /* Shows the popup with what every popup has; the parts only some popups show are hidden, and the popup that
+           opens shows them afterwards */
         private void ShowPopup(PopupMode mode, string title, string message, bool entry, string okText, string cancelText)
         {
-            ClearPickerRows();
+            ClearPickerState();
             _popupMode = mode;
             PopupTitleLabel.Text = title;
+            PopupKeyCapHost.IsVisible = false;
+            PopupCaptionLabel.IsVisible = false;
             PopupMessageLabel.Text = message ?? "";
             PopupMessageLabel.IsVisible = !string.IsNullOrEmpty(message);
-            PopupEntry.IsVisible = entry;
+            PickerCurrentHost.IsVisible = false;
+            PickerFilterLayout.IsVisible = false;
+            PickerListHost.IsVisible = false;
+            PickerStatusGrid.IsVisible = false;
+            PickerClearButton.IsVisible = false;
+            PickerCodeButton.IsVisible = false;
+            PopupBackButton.IsVisible = false;
+            PopupEntryBox.IsVisible = entry;
+            PopupEntryGlyphHost.IsVisible = mode == PopupMode.ActionPicker;
             PopupEntry.Text = "";
+            PopupEntryClearButton.IsVisible = false;
             PopupListLayout.Children.Clear();
             PopupOkButton.Text = okText ?? "OK";
             PopupOkButton.IsVisible = okText != null;
             PopupOkButton.IsEnabled = true;
             PopupCancelButton.Text = cancelText ?? "Cancel";
             PopupScrollView.IsVisible = true;
+            ApplyPopupSize();
             PopupGrid.IsVisible = true;
             if (entry && !_openedWithController)
                 PopupEntry.Focus();
+        }
+
+        /* The key cap when keyText is not empty and the caption under the title when caption is not empty */
+        private void SetPopupHeader(string keyText, string caption)
+        {
+            bool hasKey = !string.IsNullOrEmpty(keyText);
+            _popupKeyLabel.Text = hasKey ? keyText : "";
+            PopupKeyCapHost.IsVisible = hasKey;
+            bool hasCaption = !string.IsNullOrEmpty(caption);
+            PopupCaptionLabel.Text = hasCaption ? caption : "";
+            PopupCaptionLabel.IsVisible = hasCaption;
+        }
+
+        /* The popup's width for its kind and the page's width, the footer's arrangement for that width, and, once this
+           opening has filled the action picker, its title, its list's height, the compact form and its rows' width.
+           When the rows' width changes while the list has rows, the list is bound again once, a moment later. */
+        private void ApplyPopupSize()
+        {
+            bool wide = _popupMode == PopupMode.ActionPicker || _popupMode == PopupMode.Templates
+                || _popupMode == PopupMode.TemplatePreview;
+            double maxWidth = wide ? PopupWideWidth : PopupSmallWidth;
+            double width = _pageWidth > 0 ? Math.Min(maxWidth, Math.Max(PopupMinWidth, _pageWidth - 20)) : maxWidth;
+            if (Math.Abs(PopupContainer.WidthRequest - width) >= 0.5)
+                PopupContainer.WidthRequest = width;
+
+            bool picker = _popupMode == PopupMode.ActionPicker;
+            bool sideButtons = picker || _popupMode == PopupMode.TemplatePreview;
+            bool stacked = sideButtons && width < PopupStackedFooterWidth;
+            int row = stacked ? 1 : 0;
+            int column = stacked ? 0 : 2;
+            int span = stacked ? 3 : 1;
+            if (Grid.GetRow(PopupMainButtons) != row || Grid.GetColumn(PopupMainButtons) != column
+                || Grid.GetColumnSpan(PopupMainButtons) != span)
+            {
+                Grid.SetRow(PopupMainButtons, row);
+                Grid.SetColumn(PopupMainButtons, column);
+                Grid.SetColumnSpan(PopupMainButtons, span);
+                PopupFooterGrid.RowSpacing = stacked ? 8 : 0;
+            }
+
+            if (!picker || _pickerView == null || !_pickerReady)
+                return;
+            PopupTitleLabel.Text = width < PickerShortTitleWidth ? "Assign Action" : "Assign Action to Key";
+            bool compact = _pageHeight > 0 && _pageHeight < PickerCompactPageHeight;
+            double listHeight = PickerListMaxHeight;
+            if (_pageHeight > 0)
+                listHeight = Math.Max(PickerListMinHeight, Math.Min(PickerListMaxHeight,
+                    _pageHeight - (compact ? PickerCompactChromeHeight : PickerChromeHeight)));
+            if (Math.Abs(PickerListHost.HeightRequest - listHeight) >= 0.5)
+                PickerListHost.HeightRequest = listHeight;
+            PickerFilterLayout.IsVisible = !compact && _pickerChips.Count > 2;
+            PickerStatusGrid.IsVisible = !compact;
+            _pickerCurrentDetail.IsVisible = !compact;
+
+            double rowWidth = width - PickerListChrome;
+            if (rowWidth > 0 && Math.Abs(_pickerRowHost.RowWidth - rowWidth) >= 0.5)
+            {
+                _pickerRowHost.RowWidth = rowWidth;
+                if (_pickerItems.Count > 0)
+                    RebindPickerListLater();
+            }
+        }
+
+        private async void RebindPickerListLater()
+        {
+            try
+            {
+                int serial = ++_pickerRebindSerial;
+                await Task.Delay(ListRebindDelayMilliseconds);
+                if (serial != _pickerRebindSerial || _closing || !_pickerReady || _pickerView == null)
+                    return;
+                _pickerView.ItemsSource = null;
+                _pickerView.ItemsSource = _pickerItems;
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private void ClosePopup(bool playSound)
@@ -2993,9 +3177,33 @@ namespace GnollHackX.Pages.MainScreen
             _capturedKey = default(GHKeyIdentity);
             _capturePhysicalKey = GHPhysicalKey.None;
             _templatePlan = null;
-            ClearPickerRows();
+            ClearPickerState();
             PopupListLayout.Children.Clear();
             PopupGrid.IsVisible = false;
+        }
+
+        private void PopupClose_Tapped(object sender, EventArgs e)
+        {
+            try
+            {
+                ClosePopup(true);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        private void PopupEntryClear_Tapped(object sender, EventArgs e)
+        {
+            try
+            {
+                PopupEntry.Text = "";
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private void PopupBackdrop_Tapped(object sender, EventArgs e)
@@ -3024,7 +3232,7 @@ namespace GnollHackX.Pages.MainScreen
                 ApplyTemplatePlan();
                 break;
             case PopupMode.ActionPicker:
-                PickFirstCandidate();
+                AssignPickerSelection(false);
                 break;
             default:
                 ClosePopup(false);
@@ -3034,8 +3242,9 @@ namespace GnollHackX.Pages.MainScreen
 
         private void PopupEntry_TextChanged(object sender, TextChangedEventArgs e)
         {
+            PopupEntryClearButton.IsVisible = !string.IsNullOrEmpty(PopupEntry.Text);
             if (_popupMode == PopupMode.ActionPicker)
-                FilterActionPickerList();
+                RebuildPickerItems(true);
             else if (_popupMode == PopupMode.KeyCode)
                 RefreshKeyCodePopup();
         }
@@ -3043,47 +3252,9 @@ namespace GnollHackX.Pages.MainScreen
         private void PopupEntry_Completed(object sender, EventArgs e)
         {
             if (_popupMode == PopupMode.ActionPicker)
-                PickFirstCandidate();
+                AssignPickerSelection(true);
             else if (_popupMode == PopupMode.KeyCode)
                 ApplyKeyCode();
-        }
-
-        private View CreatePopupRow(string text, Color barColor, bool bold, Action tapped)
-        {
-            Grid row = new Grid();
-            row.ColumnSpacing = 6;
-            row.Padding = new Thickness(2, 3, 2, 3);
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
-            ContentView bar = new ContentView();
-            bar.BackgroundColor = barColor;
-            row.Children.Add(bar);
-            Label label = new Label();
-            label.Text = text;
-            label.FontFamily = bold ? "LatoBold" : "LatoRegular";
-            label.FontSize = 15;
-            label.TextColor = GHColors.White;
-            label.VerticalOptions = LayoutOptions.Center;
-            Grid.SetColumn(label, 1);
-            row.Children.Add(label);
-            if (tapped != null)
-            {
-                TapGestureRecognizer tap = new TapGestureRecognizer();
-                tap.Tapped += (s, e) =>
-                {
-                    try
-                    {
-                        tapped();
-                    }
-                    catch (Exception ex)
-                    {
-                        GHApp.ReportCaughtException(ex);
-                    }
-                };
-                row.GestureRecognizers.Add(tap);
-                UIUtils.SetViewCursorOnHandler(row, GameCursorType.Info);
-            }
-            return row;
         }
 
         private static Color ToColor(SKColor c)
@@ -3091,8 +3262,9 @@ namespace GnollHackX.Pages.MainScreen
             return Color.FromRgba(c.Red / 255.0, c.Green / 255.0, c.Blue / 255.0, c.Alpha / 255.0);
         }
 
-        /* The action picker of a key: its current action first, then every action valid in the context by category,
-           and Send a key code... last */
+        /* The action picker of a key: the key's current action in a card, a search box, category chips, and every
+           action valid in the context by category in a list whose rows are the actions panel's own; a click selects a
+           row, and Assign, Enter or a click on the selected row assigns its action to the key */
         private void OpenActionPickerForSelectedKey()
         {
             if (_editor == null || _openedWithController)
@@ -3108,13 +3280,43 @@ namespace GnollHackX.Pages.MainScreen
 
         private void OpenActionPicker(GHKeyIdentity id, GHKeyContextKind context)
         {
+            if (_editor == null)
+                return;
             _popupKey = id;
             _popupContext = context;
-            _pickerCandidates.Clear();
-            ShowPopup(PopupMode.ActionPicker, "Action for " + GHKeyBindingCommandText.KeyDisplayText(id, _isMac),
-                ContextDisplayName(context), true, null, "Cancel");
+            ShowPopup(PopupMode.ActionPicker, "Assign Action to Key", null, true, "Assign", "Cancel");
+            SetPopupHeader(GHKeyBindingCommandText.KeyDisplayText(id, _isMac), ContextDisplayName(context));
             PopupEntry.Placeholder = "Search actions";
-            BuildActionPickerList();
+            PopupScrollView.IsVisible = false;
+            EnsurePickerViews();
+            PickerCurrentHost.IsVisible = true;
+            PickerListHost.IsVisible = true;
+            PickerStatusGrid.IsVisible = true;
+            PickerClearButton.IsVisible = true;
+            PickerCodeButton.IsVisible = true;
+            FillPickerCurrent();
+
+            _pickerAllItems.Clear();
+            GHKeyBindingCategory? lastCategory = null;
+            foreach (KeyBindingsListItem item in _allItems)
+            {
+                if (item.IsHeader || !IsValidInContext(item, context))
+                    continue;
+                if (lastCategory == null || lastCategory.Value != item.Category)
+                {
+                    lastCategory = item.Category;
+                    _pickerAllItems.Add(KeyBindingsListItem.ForHeader(item.Category));
+                }
+                _pickerAllItems.Add(item.CopyForPicker());
+            }
+            BuildPickerChips();
+
+            _pickerCategory = null;
+            _pickerSelected = null;
+            _pickerReady = true;
+            /* The title, the list's height, the rows' width and the compact form are set before the rows are bound */
+            ApplyPopupSize();
+            RebuildPickerItems(false);
         }
 
         private static string ContextDisplayName(GHKeyContextKind context)
@@ -3134,134 +3336,446 @@ namespace GnollHackX.Pages.MainScreen
             return GHKeyCode.ContextOfName(item.Target.Name) == context;
         }
 
-        /* A row of the action picker with its action */
-        private sealed class PickerRow
+        /* A category chip of the action picker: null for All */
+        private sealed class PickerChip
         {
-            public KeyBindingsListItem Item;
             public View View;
+            public Label Label;
+            public GHKeyBindingCategory? Category;
         }
 
-        /* A category of the action picker: its header and its rows */
-        private sealed class PickerGroup
+        /* What the rows of an action list report to and take their width from: the actions panel's list or the action
+           picker's. It holds the page weakly, so that a list's templates never keep the page alive. */
+        private sealed class RowHost : IKeyBindingsRowHost
         {
-            public View Header;
-            public readonly List<PickerRow> Rows = new List<PickerRow>();
+            private readonly WeakReference<KeyBindingsPage> _page;
+            private readonly bool _picker;
+
+            public RowHost(KeyBindingsPage page, bool picker, double rowWidth)
+            {
+                _page = new WeakReference<KeyBindingsPage>(page);
+                _picker = picker;
+                RowWidth = rowWidth;
+            }
+
+            /* Set by the page from its own size or the popup's width; UI thread only */
+            public double RowWidth { get; set; }
+
+            public bool HeadersCollapse
+            {
+                get { return !_picker; }
+            }
+
+            public void OnRowTapped(KeyBindingsListItem item)
+            {
+                KeyBindingsPage page;
+                if (!_page.TryGetTarget(out page))
+                    return;
+                if (_picker)
+                    page.OnPickerRowTapped(item);
+                else
+                    page.OnItemTapped(item);
+            }
+
+            public void OnChipTapped(KeyBindingsListItem item, GHKeyIdentity key)
+            {
+                KeyBindingsPage page;
+                if (!_page.TryGetTarget(out page))
+                    return;
+                if (_picker)
+                    page.OnPickerRowTapped(item);
+                else
+                    page.OnChipTapped(item, key);
+            }
+
+            public void OnHeaderTapped(KeyBindingsListItem header)
+            {
+                KeyBindingsPage page;
+                if (!_picker && _page.TryGetTarget(out page))
+                    page.OnHeaderTapped(header);
+            }
         }
 
-        private void ClearPickerRows()
+        /* Ends the action picker's opening: its rows, selection and filter are dropped */
+        private void ClearPickerState()
         {
-            _pickerGroups.Clear();
-            _pickerCurrentRow = null;
+            _pickerReady = false;
+            _pickerAllItems.Clear();
             _pickerCandidates.Clear();
+            _pickerSelected = null;
+            _pickerCategory = null;
+            _pickerDisplay = null;
+            if (_pickerItems.Count > 0)
+                _pickerItems.ReplaceAll(null);
         }
 
-        /* The picker's rows are made once per opening; the search only shows and hides them */
-        private void BuildActionPickerList()
+        /* The action picker's current card, magnifier and list card, built by its first opening; opening the page
+           builds none of them */
+        private void EnsurePickerViews()
         {
-            PopupListLayout.Children.Clear();
-            ClearPickerRows();
-            if (_editor == null)
+            if (_pickerView != null)
                 return;
-            GHKeyBindingDisplay current = _editor.Resolver.Resolve(_popupKey, _popupContext);
-            if (current.HasAction)
-            {
-                string text = "Current: " + GHKeyBindingCommandText.ActionDisplayName(current.Action, _isMac);
-                _pickerCurrentRow = CreatePopupRow(text, ToColor(GHKeyboardView.CategoryColor(
-                    GHKeyBindingCommandText.ActionCategory(current.Action, _catalog))), true, null);
-                PopupListLayout.Children.Add(_pickerCurrentRow);
-            }
+            bool dark = GHApp.DarkMode;
+            Color outline = GHSegmentedControl.OutlineColor(dark);
+            Color body = GHSegmentedControl.BodyTextColor(dark);
+            Color secondary = KeyBindingsStyle.SecondaryTextColor(dark);
 
-            GHKeyBindingCategory? lastCategory = null;
-            PickerGroup group = null;
-            foreach (KeyBindingsListItem item in _allItems)
-            {
-                if (item.IsHeader || !IsValidInContext(item, _popupContext))
-                    continue;
-                if (lastCategory == null || lastCategory.Value != item.Category)
-                {
-                    lastCategory = item.Category;
-                    Label header = new Label();
-                    header.Text = GHKeyBindingCommandText.CategoryDisplayName(item.Category);
-                    header.FontFamily = "Immortal";
-                    header.FontSize = 15;
-                    header.TextColor = GHColors.TitleGoldColor;
-                    header.Margin = new Thickness(0, 6, 0, 0);
-                    PopupListLayout.Children.Add(header);
-                    group = new PickerGroup();
-                    group.Header = header;
-                    _pickerGroups.Add(group);
-                }
-                KeyBindingsListItem it = item;
-                string text = it.Title + (it.KeysText.Length > 0 ? "   " + it.KeysText : "");
-                View row = CreatePopupRow(text, ToColor(GHKeyboardView.CategoryColor(it.Category)), false, () =>
-                {
-                    GHKeyIdentity key = _popupKey;
-                    GHKeyContextKind ctx = _popupContext;
-                    ClosePopup(true);
-                    AssignAction(key, ctx, it.Target);
-                });
-                PickerRow pickerRow = new PickerRow();
-                pickerRow.Item = it;
-                pickerRow.View = row;
-                group.Rows.Add(pickerRow);
-                PopupListLayout.Children.Add(row);
-            }
+            Grid current = new Grid();
+            current.ColumnSpacing = 10;
+            current.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+            current.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
+            _pickerCurrentBar = KeyBindingsStyle.CreateSwatch(GHColors.Transparent, 0);
+            current.Children.Add(_pickerCurrentBar);
+            StackLayout texts = new StackLayout();
+            texts.Spacing = 1;
+            Label caption = new Label();
+            caption.Text = "CURRENT";
+            caption.FontFamily = "LatoBold";
+            caption.FontSize = 11;
+            caption.CharacterSpacing = 1;
+            caption.TextColor = secondary;
+            texts.Children.Add(caption);
+            _pickerCurrentName = new Label();
+            _pickerCurrentName.FontFamily = "LatoBold";
+            _pickerCurrentName.FontSize = 15;
+            _pickerCurrentName.TextColor = body;
+            _pickerCurrentName.LineBreakMode = LineBreakMode.TailTruncation;
+            _pickerCurrentName.MaxLines = 1;
+            texts.Children.Add(_pickerCurrentName);
+            _pickerCurrentDetail = new Label();
+            _pickerCurrentDetail.FontFamily = "LatoRegular";
+            _pickerCurrentDetail.FontSize = 12;
+            _pickerCurrentDetail.TextColor = secondary;
+            _pickerCurrentDetail.LineBreakMode = LineBreakMode.TailTruncation;
+            _pickerCurrentDetail.MaxLines = 1;
+            texts.Children.Add(_pickerCurrentDetail);
+            Grid.SetColumn(texts, 1);
+            current.Children.Add(texts);
+            PickerCurrentHost.Content = KeyBindingsStyle.CreateBox(current, outline, KeyBindingsStyle.CardFill(dark), 8,
+                new Thickness(12, 8, 12, 8));
 
-            PopupListLayout.Children.Add(CreatePopupRow("Send a key code...", GHColors.Gray, true, () =>
-            {
-                GHKeyIdentity key = _popupKey;
-                ClosePopup(true);
-                OpenKeyCodePopup(key);
-            }));
-            FilterActionPickerList();
+            PopupEntryGlyphHost.Content = KeyBindingsStyle.CreateMagnifierIcon(body);
+
+            Grid captions = new Grid();
+            captions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
+            captions.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Label actionCaption = new Label();
+            actionCaption.Text = "ACTION";
+            actionCaption.FontFamily = "LatoBold";
+            actionCaption.FontSize = 11;
+            actionCaption.CharacterSpacing = 1;
+            actionCaption.TextColor = secondary;
+            captions.Children.Add(actionCaption);
+            Label keysCaption = new Label();
+            keysCaption.Text = "KEYS";
+            keysCaption.FontFamily = "LatoBold";
+            keysCaption.FontSize = 11;
+            keysCaption.CharacterSpacing = 1;
+            keysCaption.TextColor = secondary;
+            keysCaption.HorizontalOptions = LayoutOptions.End;
+            Grid.SetColumn(keysCaption, 1);
+            captions.Children.Add(keysCaption);
+
+            Grid list = new Grid();
+            list.RowSpacing = 0;
+            list.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            list.RowDefinitions.Add(new RowDefinition { Height = GridLength.Star });
+            list.Children.Add(KeyBindingsStyle.CreateHeaderBox(captions, KeyBindingsStyle.CardHeaderFill(dark), 7,
+                new Thickness(12, 6, 24, 6)));
+
+            /* The rows' width is set before the list is bound, so that the first rows are bound at the right width */
+            _pickerRowHost = new RowHost(this, true, PopupContainer.WidthRequest - PickerListChrome);
+            _pickerView = new CollectionView();
+            _pickerView.SelectionMode = SelectionMode.None;
+            _pickerView.ItemSizingStrategy = ItemSizingStrategy.MeasureAllItems;
+            _pickerView.BackgroundColor = GHColors.Transparent;
+            _pickerView.VerticalScrollBarVisibility = ScrollBarVisibility.Always;
+            _pickerView.HorizontalOptions = LayoutOptions.Fill;
+            _pickerView.VerticalOptions = LayoutOptions.Fill;
+            _pickerView.ItemTemplate = new KeyBindingsListTemplateSelector(_pickerRowHost);
+            _pickerView.ItemsSource = _pickerItems;
+            Grid.SetRow(_pickerView, 1);
+            list.Children.Add(_pickerView);
+            PickerListHost.Content = KeyBindingsStyle.CreateBox(list, outline, KeyBindingsStyle.CardFill(dark), 8,
+                new Thickness(0));
+#if DEBUG && GNH_MAUI
+            AssertNoWin2DViews();
+#endif
         }
 
-        /* Shows the rows that match the search and the headers of their categories; the current action shows only
-           without a search. The shown rows in order are the candidates. */
-        private void FilterActionPickerList()
+        /* The current card from the key's binding in the popup's context: the action's name and category color, or
+           Nothing, and a line with its description and its default; the binding is kept for the status line */
+        private void FillPickerCurrent()
         {
-            _pickerCandidates.Clear();
+            GHKeyBindingDisplay d = _editor.Resolver.Resolve(_popupKey, _popupContext);
+            _pickerDisplay = d;
+            bool dark = GHApp.DarkMode;
+            bool hasAction = d != null && d.HasAction;
+            _pickerCurrentName.Text = hasAction ? GHKeyBindingCommandText.ActionDisplayName(d.Action, _isMac)
+                : "Nothing";
+            _pickerCurrentName.TextColor = hasAction ? GHSegmentedControl.BodyTextColor(dark)
+                : KeyBindingsStyle.SecondaryTextColor(dark);
+            _pickerCurrentBar.BackgroundColor = hasAction
+                ? ToColor(GHKeyboardView.CategoryColor(GHKeyBindingCommandText.ActionCategory(d.Action, _catalog)))
+                : GHColors.Transparent;
+
+            List<string> parts = new List<string>();
+            string description = d != null ? ActionDescription(d.Action) : null;
+            if (!string.IsNullOrEmpty(description))
+                parts.Add(description);
+            if (d != null)
+            {
+                string def = d.DefaultAction.Kind != GHKeyTargetKind.None
+                    && d.DefaultAction.Kind != GHKeyTargetKind.Nothing
+                    ? GHKeyBindingCommandText.ActionDisplayName(d.DefaultAction, _isMac) : "none";
+                parts.Add("Default: " + def);
+            }
+            _pickerCurrentDetail.Text = string.Join(InspectorSeparator, parts.ToArray());
+            PickerClearButton.IsEnabled = CanClearKey(d);
+        }
+
+        /* All, then one chip with a dot in the category's color for each category the picker lists */
+        private void BuildPickerChips()
+        {
+            PickerFilterLayout.Children.Clear();
+            _pickerChips.Clear();
+            AddPickerChip("All", null);
+            foreach (KeyBindingsListItem item in _pickerAllItems)
+            {
+                if (item.IsHeader)
+                    AddPickerChip(GHKeyBindingCommandText.CategoryDisplayName(item.Category), item.Category);
+            }
+        }
+
+        private void AddPickerChip(string text, GHKeyBindingCategory? category)
+        {
+            View dot = null;
+            if (category.HasValue)
+            {
+                dot = KeyBindingsStyle.CreateSwatch(ToColor(GHKeyboardView.CategoryColor(category.Value)), 4);
+                dot.WidthRequest = 8;
+                dot.HeightRequest = 8;
+                dot.VerticalOptions = LayoutOptions.Center;
+            }
+            Label label = new Label();
+            label.Text = text;
+            View chip = KeyBindingsStyle.CreateFilterChip(label, dot);
+            TapGestureRecognizer tap = new TapGestureRecognizer();
+            tap.Tapped += (s, e) =>
+            {
+                try
+                {
+                    OnPickerChipTapped(category);
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                }
+            };
+            chip.GestureRecognizers.Add(tap);
+            UIUtils.SetViewCursorOnHandler(chip, GameCursorType.Info);
+            PickerChip pickerChip = new PickerChip();
+            pickerChip.View = chip;
+            pickerChip.Label = label;
+            pickerChip.Category = category;
+            _pickerChips.Add(pickerChip);
+            PickerFilterLayout.Children.Add(chip);
+        }
+
+        private void OnPickerChipTapped(GHKeyBindingCategory? category)
+        {
+            if (_popupMode != PopupMode.ActionPicker || !_pickerReady)
+                return;
+            AppUtils.PlayButtonClickedSound();
+            _pickerCategory = category;
+            RebuildPickerItems(false);
+        }
+
+        private void UpdatePickerChipStyles()
+        {
+            bool dark = GHApp.DarkMode;
+            foreach (PickerChip chip in _pickerChips)
+                KeyBindingsStyle.SetFilterChipStyle(chip.View, chip.Label, chip.Category == _pickerCategory, dark);
+        }
+
+        /* Lists the rows that match the search and, while a category chip is chosen, are in its category; a header
+           precedes its first listed row while All is chosen. Every other listed row of a category is banded, starting
+           with its second. After a search change the first match is selected, or nothing without a search; otherwise
+           the selection stays while its row is listed. */
+        private void RebuildPickerItems(bool searchChanged)
+        {
+            if (!_pickerReady)
+                return;
             string search = (PopupEntry.Text ?? "").Trim().ToLowerInvariant();
             bool searching = search.Length > 0;
-            if (_pickerCurrentRow != null && _pickerCurrentRow.IsVisible == searching)
-                _pickerCurrentRow.IsVisible = !searching;
-            foreach (PickerGroup group in _pickerGroups)
+            List<KeyBindingsListItem> shown = new List<KeyBindingsListItem>();
+            _pickerCandidates.Clear();
+            KeyBindingsListItem header = null;
+            int rowInCategory = 0;
+            foreach (KeyBindingsListItem item in _pickerAllItems)
             {
-                bool any = false;
-                foreach (PickerRow row in group.Rows)
+                if (item.IsHeader)
                 {
-                    bool show = !searching || row.Item.MatchesLowercaseSearch(search);
-                    if (row.View.IsVisible != show)
-                        row.View.IsVisible = show;
-                    if (show)
-                    {
-                        any = true;
-                        _pickerCandidates.Add(row.Item);
-                    }
+                    header = item;
+                    rowInCategory = 0;
+                    continue;
                 }
-                if (group.Header.IsVisible != any)
-                    group.Header.IsVisible = any;
+                if (_pickerCategory.HasValue && item.Category != _pickerCategory.Value)
+                    continue;
+                if (searching && !item.MatchesLowercaseSearch(search))
+                    continue;
+                if (header != null)
+                {
+                    if (!_pickerCategory.HasValue)
+                        shown.Add(header);
+                    header = null;
+                }
+                item.IsBanded = rowInCategory % 2 == 1;
+                rowInCategory++;
+                shown.Add(item);
+                _pickerCandidates.Add(item);
             }
+
+            KeyBindingsListItem first = searching && _pickerCandidates.Count > 0 ? _pickerCandidates[0] : null;
+            KeyBindingsListItem selected;
+            if (searchChanged)
+                selected = first;
+            else if (_pickerSelected != null && _pickerCandidates.Contains(_pickerSelected))
+                selected = _pickerSelected;
+            else
+                selected = first;
+
+            bool same = shown.Count == _pickerItems.Count;
+            int i;
+            for (i = 0; same && i < shown.Count; i++)
+                same = ReferenceEquals(shown[i], _pickerItems[i]);
+            if (!same)
+                _pickerItems.ReplaceAll(shown);
+            UpdatePickerChipStyles();
+            SetPickerSelected(selected);
         }
 
-        /* Enter in the picker takes the first match of a search; without a search it does nothing */
-        private void PickFirstCandidate()
+        private void SetPickerSelected(KeyBindingsListItem item)
         {
-            if ((PopupEntry.Text ?? "").Trim().Length == 0 || _pickerCandidates.Count == 0)
+            if (!ReferenceEquals(_pickerSelected, item))
+            {
+                if (_pickerSelected != null)
+                    _pickerSelected.IsSelected = false;
+                _pickerSelected = item;
+                if (item != null)
+                    item.IsSelected = true;
+            }
+            RefreshPickerStatus();
+        }
+
+        /* The status line says what Assign will do, and Assign is enabled only when it would change the key */
+        private void RefreshPickerStatus()
+        {
+            string keyText = GHKeyBindingCommandText.KeyDisplayText(_popupKey, _isMac);
+            GHKeyBindingDisplay d = _pickerDisplay;
+            KeyBindingsListItem item = _pickerSelected;
+            int count = _pickerCandidates.Count;
+            bool canAssign = false;
+            string status;
+            if (count == 0)
+            {
+                status = "No actions match \"" + (PopupEntry.Text ?? "").Trim() + "\".";
+            }
+            else if (item == null)
+            {
+                status = "Select an action for " + keyText + ".";
+            }
+            else if (d != null && d.HasAction && item.Matches(d.Action))
+            {
+                status = keyText + " already has this action.";
+            }
+            else if (d != null && d.HasAction && !GHKeyBindingResolver.IsAliasDefault(d))
+            {
+                status = keyText + " is " + GHKeyBindingCommandText.ActionDisplayName(d.Action, _isMac)
+                    + " now; it will be replaced.";
+                canAssign = true;
+            }
+            else
+            {
+                status = "Assigns " + item.Title + " to " + keyText + ".";
+                canAssign = true;
+            }
+            PickerStatusLabel.Text = status;
+            PickerCountLabel.Text = count == 0 ? "" : count == 1 ? "1 action"
+                : count.ToString(CultureInfo.InvariantCulture) + " actions";
+            PopupOkButton.IsEnabled = canAssign;
+        }
+
+        /* A click or tap on a row of the action picker selects it; on the selected row it assigns the row's action */
+        internal void OnPickerRowTapped(KeyBindingsListItem item)
+        {
+            if (item == null || item.IsHeader || _popupMode != PopupMode.ActionPicker || !_pickerReady
+                || !_pickerCandidates.Contains(item))
                 return;
-            KeyBindingsListItem item = _pickerCandidates[0];
+            if (ReferenceEquals(item, _pickerSelected))
+                AssignPickerSelection(true);
+            else
+                SetPickerSelected(item);
+        }
+
+        /* Up and Down: the neighbor of the selected row, stopping at the ends; with no selection, the first row for
+           Down and the last for Up */
+        private void MovePickerSelection(int delta)
+        {
+            if (!_pickerReady || _pickerCandidates.Count == 0)
+                return;
+            int index = _pickerSelected != null ? _pickerCandidates.IndexOf(_pickerSelected) : -1;
+            int next;
+            if (index < 0)
+                next = delta > 0 ? 0 : _pickerCandidates.Count - 1;
+            else
+                next = Math.Max(0, Math.Min(_pickerCandidates.Count - 1, index + delta));
+            KeyBindingsListItem item = _pickerCandidates[next];
+            SetPickerSelected(item);
+            if (_pickerView != null)
+                _pickerView.ScrollTo(item, null, ScrollToPosition.MakeVisible, false);
+        }
+
+        /* Assigns the selected row's action to the key and closes the picker, when Assign is enabled */
+        private void AssignPickerSelection(bool playSound)
+        {
+            if (_popupMode != PopupMode.ActionPicker || !_pickerReady || _pickerSelected == null
+                || !PopupOkButton.IsEnabled)
+                return;
             GHKeyIdentity key = _popupKey;
             GHKeyContextKind ctx = _popupContext;
+            GHKeyTarget target = _pickerSelected.Target;
+            ClosePopup(playSound);
+            AssignAction(key, ctx, target);
+        }
+
+        private void PickerClearButton_Clicked(object sender, EventArgs e)
+        {
+            AppUtils.PlayButtonClickedSound();
+            if (_popupMode != PopupMode.ActionPicker || _editor == null)
+                return;
+            GHKeyIdentity key = _popupKey;
+            GHKeyContextKind ctx = _popupContext;
+            ClosePopup(false);
+            ApplyResult(_editor.Clear(key, ctx), default(GHKeyIdentity), false);
+        }
+
+        private void PickerCodeButton_Clicked(object sender, EventArgs e)
+        {
+            if (_popupMode != PopupMode.ActionPicker)
+                return;
+            GHKeyIdentity key = _popupKey;
             ClosePopup(true);
-            AssignAction(key, ctx, item.Target);
+            OpenKeyCodePopup(key);
         }
 
         /* A key code: any classic key as the options file writes it (M-x, ^x, a character) or a byte value */
         private void OpenKeyCodePopup(GHKeyIdentity id)
         {
             _popupKey = id;
-            ShowPopup(PopupMode.KeyCode, "Send a Key Code with " + GHKeyBindingCommandText.KeyDisplayText(id, _isMac),
+            ShowPopup(PopupMode.KeyCode, "Send a Key Code",
                 "Type a key such as M-x, ^x or ? , or a code from 1 to 255.", true, "OK", "Cancel");
+            SetPopupHeader(GHKeyBindingCommandText.KeyDisplayText(id, _isMac), null);
             PopupEntry.Placeholder = "Key or code";
             PopupScrollView.IsVisible = false;
             RefreshKeyCodePopup();
@@ -3308,7 +3822,8 @@ namespace GnollHackX.Pages.MainScreen
             _captureItem = item;
             _capturedKey = default(GHKeyIdentity);
             _capturePhysicalKey = GHPhysicalKey.None;
-            ShowPopup(PopupMode.Capture, "Press the key for " + item.Title + "... (Esc to cancel)", "", false, "Assign", "Cancel");
+            ShowPopup(PopupMode.Capture, "Press a Key", "", false, "Assign", "Cancel");
+            SetPopupHeader(null, "For " + item.Title + CaptionSeparator + "Esc cancels");
             PopupScrollView.IsVisible = false;
             RefreshCapturePopup();
         }
@@ -3397,40 +3912,116 @@ namespace GnollHackX.Pages.MainScreen
             FillTemplatesList();
         }
 
+        /* A card per template, then, when the screen has learned characters for the selected layout, the learned keys'
+           card under its caption */
         private void FillTemplatesList()
         {
+            bool dark = GHApp.DarkMode;
             PopupListLayout.Children.Clear();
             foreach (GHKeyBindingTemplate template in GHKeyBindingTemplates.All)
-            {
-                GHKeyBindingTemplate t = template;
-                PopupListLayout.Children.Add(CreatePopupRow(t.DisplayName, GHColors.TitleGoldColor, true, () => OpenTemplatePreview(t)));
-                Label description = new Label();
-                description.Text = t.Description;
-                description.FontFamily = "LatoRegular";
-                description.FontSize = 13;
-                description.TextColor = GHColors.LightGray;
-                description.Margin = new Thickness(12, 0, 0, 4);
-                PopupListLayout.Children.Add(description);
-                if (t.HasShiftMovesFarOption)
-                {
-                    PopupListLayout.Children.Add(CreatePopupRow("Shift moves far: " + (_templateShiftMovesFar ? "On" : "Off"), GHColors.Gray, false, () =>
-                    {
-                        _templateShiftMovesFar = !_templateShiftMovesFar;
-                        FillTemplatesList();
-                    }));
-                }
-            }
+                PopupListLayout.Children.Add(CreateTemplateCard(template));
             if (_overrides != null && _overrides.Count > 0)
             {
-                PopupListLayout.Children.Add(CreatePopupRow("Forget learned keys", GHColors.Gray, true, ForgetLearnedKeys));
+                Label caption = new Label();
+                caption.Text = "LEARNED KEYS";
+                caption.FontFamily = "LatoBold";
+                caption.FontSize = 11;
+                caption.CharacterSpacing = 1;
+                caption.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
+                caption.Margin = new Thickness(0, 4, 0, 0);
+                PopupListLayout.Children.Add(caption);
+
                 Label description = new Label();
-                description.Text = "Forgets the characters this screen learned from your keyboard for " + SelectedLayoutName() + ".";
+                description.Text = "Forgets the characters this screen learned from your keyboard for "
+                    + SelectedLayoutName() + ".";
                 description.FontFamily = "LatoRegular";
                 description.FontSize = 13;
-                description.TextColor = GHColors.LightGray;
-                description.Margin = new Thickness(12, 0, 0, 4);
-                PopupListLayout.Children.Add(description);
+                description.TextColor = GHSegmentedControl.BodyTextColor(dark);
+                description.LineBreakMode = LineBreakMode.WordWrap;
+                description.VerticalOptions = LayoutOptions.Center;
+                GHFlatButton forget = new GHFlatButton();
+                forget.Text = "Forget";
+                forget.DarkMode = dark;
+                forget.VerticalOptions = LayoutOptions.Center;
+                SetButtonDescription(forget, "Forget the learned keys");
+                forget.Clicked += (s, e) => ForgetLearnedKeys();
+                PopupListLayout.Children.Add(CreatePopupCard(description, forget, dark));
             }
+        }
+
+        /* A template's name and description, the WASD template's Shift moves far option, and its Preview button */
+        private View CreateTemplateCard(GHKeyBindingTemplate t)
+        {
+            bool dark = GHApp.DarkMode;
+            StackLayout text = new StackLayout();
+            text.Spacing = 2;
+            Label name = new Label();
+            name.Text = t.DisplayName;
+            name.FontFamily = "LatoBold";
+            name.FontSize = 15;
+            name.TextColor = GHSegmentedControl.BodyTextColor(dark);
+            text.Children.Add(name);
+            Label description = new Label();
+            description.Text = t.Description;
+            description.FontFamily = "LatoRegular";
+            description.FontSize = 13;
+            description.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
+            description.LineBreakMode = LineBreakMode.WordWrap;
+            text.Children.Add(description);
+            if (t.HasShiftMovesFarOption)
+            {
+                StackLayout option = new StackLayout();
+                option.Orientation = StackOrientation.Horizontal;
+                option.Spacing = 10;
+                option.Margin = new Thickness(0, 6, 0, 0);
+                Label optionLabel = new Label();
+                optionLabel.Text = "Shift moves far";
+                optionLabel.FontFamily = "LatoRegular";
+                optionLabel.FontSize = 13;
+                optionLabel.TextColor = GHSegmentedControl.BodyTextColor(dark);
+                optionLabel.VerticalOptions = LayoutOptions.Center;
+                option.Children.Add(optionLabel);
+                GHSegmentedControl onOff = new GHSegmentedControl();
+                onOff.Items = new string[] { "On", "Off" };
+                onOff.SelectedIndex = _templateShiftMovesFar ? 0 : 1;
+                onOff.DarkMode = dark;
+                if (GHApp.IsDesktop)
+                    onOff.SegmentHeight = 30;
+                onOff.VerticalOptions = LayoutOptions.Center;
+                onOff.SelectedIndexChanged += (s, e) =>
+                {
+                    AppUtils.PlayButtonClickedSound();
+                    _templateShiftMovesFar = onOff.SelectedIndex == 0;
+                };
+                option.Children.Add(onOff);
+                text.Children.Add(option);
+            }
+
+            GHFlatButton preview = new GHFlatButton();
+            preview.Text = "Preview";
+            preview.DarkMode = dark;
+            preview.VerticalOptions = LayoutOptions.Center;
+            SetButtonDescription(preview, "Preview " + t.DisplayName + "...");
+            preview.Clicked += (s, e) =>
+            {
+                AppUtils.PlayButtonClickedSound();
+                OpenTemplatePreview(t);
+            };
+            return CreatePopupCard(text, preview, dark);
+        }
+
+        /* A card of the Templates popup: the content at the left and the button at the right */
+        private static View CreatePopupCard(View content, View button, bool dark)
+        {
+            Grid grid = new Grid();
+            grid.ColumnSpacing = 12;
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(content);
+            Grid.SetColumn(button, 1);
+            grid.Children.Add(button);
+            return KeyBindingsStyle.CreateBox(grid, GHSegmentedControl.OutlineColor(dark), KeyBindingsStyle.CardFill(dark),
+                8, new Thickness(12, 10, 12, 10));
         }
 
         private string SelectedLayoutName()
@@ -3478,37 +4069,72 @@ namespace GnollHackX.Pages.MainScreen
             }
             ShowPopup(PopupMode.TemplatePreview, template.DisplayName, string.Join(" ", plan.Notes.ToArray()), false, "Apply", "Cancel");
             _templatePlan = plan;
+            SetPopupHeader(null, "Preview");
+            PopupBackButton.IsVisible = true;
             PopupScrollView.IsVisible = true;
 
-            Grid table = new Grid();
-            table.ColumnSpacing = 8;
-            table.RowSpacing = 2;
-            table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-            table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            AddTableRow(table, 0, "Action", "was", "will be", true);
-            int row = 1;
+            /* The table: a caption bar and the rows, every other one on a band, in one card */
+            bool dark = GHApp.DarkMode;
+            StackLayout layout = new StackLayout();
+            layout.Spacing = 0;
+            layout.Children.Add(KeyBindingsStyle.CreateHeaderBox(CreatePreviewRow("ACTION", "WAS", "WILL BE", true),
+                KeyBindingsStyle.CardHeaderFill(dark), 7, new Thickness(12, 6, 12, 6)));
+            int index = 0;
             foreach (GHTemplatePreviewRow r in plan.Rows)
-                AddTableRow(table, row++, r.Action, r.Was, r.WillBe, false);
-            PopupListLayout.Children.Add(table);
+            {
+                Grid row = CreatePreviewRow(r.Action, r.Was, r.WillBe, false);
+                row.Padding = new Thickness(12, 5, 12, 5);
+                if (index % 2 == 1)
+                    row.BackgroundColor = KeyBindingsStyle.BandFill(dark);
+                layout.Children.Add(row);
+                index++;
+            }
+            PopupListLayout.Children.Add(KeyBindingsStyle.CreateBox(layout, GHSegmentedControl.OutlineColor(dark),
+                KeyBindingsStyle.CardFill(dark), 8, new Thickness(0)));
         }
 
-        private static void AddTableRow(Grid table, int row, string a, string b, string c, bool header)
+        /* A row of the preview's table, in columns 4 : 3 : 4; the caption row is in small letter-spaced capitals */
+        private static Grid CreatePreviewRow(string action, string was, string willBe, bool caption)
         {
-            table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            string[] texts = { a, b, c };
+            bool dark = GHApp.DarkMode;
+            Color text = GHSegmentedControl.BodyTextColor(dark);
+            Color secondary = KeyBindingsStyle.SecondaryTextColor(dark);
+            Grid row = new Grid();
+            row.ColumnSpacing = 12;
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4, GridUnitType.Star) });
+            string[] texts = { action, was, willBe };
             int col;
             for (col = 0; col < 3; col++)
             {
                 Label label = new Label();
                 label.Text = texts[col] ?? "";
-                label.FontFamily = header ? "LatoBold" : "LatoRegular";
-                label.FontSize = 14;
-                label.TextColor = header ? GHColors.TitleGoldColor : GHColors.White;
-                Grid.SetRow(label, row);
+                label.LineBreakMode = LineBreakMode.WordWrap;
+                if (caption)
+                {
+                    label.FontFamily = "LatoBold";
+                    label.FontSize = 11;
+                    label.CharacterSpacing = 1;
+                    label.TextColor = secondary;
+                }
+                else
+                {
+                    label.FontFamily = col == 2 ? "LatoBold" : "LatoRegular";
+                    label.FontSize = 14;
+                    label.TextColor = col == 1 ? secondary : text;
+                }
                 Grid.SetColumn(label, col);
-                table.Children.Add(label);
+                row.Children.Add(label);
             }
+            return row;
+        }
+
+        private void PopupBackButton_Clicked(object sender, EventArgs e)
+        {
+            AppUtils.PlayButtonClickedSound();
+            _templatePlan = null;
+            OpenTemplates();
         }
 
         private void ApplyTemplatePlan()
@@ -3589,11 +4215,16 @@ namespace GnollHackX.Pages.MainScreen
            applied only when the narrow form changes */
         private void ApplyPageSize(double width, double height)
         {
-            PopupContainer.WidthRequest = Math.Min(560, Math.Max(280, width - 20));
+            ApplyPopupSize();
 #if GNH_MAUI
             ToastFrame.MaximumWidthRequest = Math.Max(ToastMinWidth, Math.Min(ToastMaxWidth, width - 2 * Math.Max(10, _contentSide)));
 #endif
-            PopupScrollView.HeightRequest = Math.Max(120, Math.Min(420, height - 240));
+            double popupListLimit = Math.Max(120, Math.Min(420, height - 240));
+#if GNH_MAUI
+            PopupScrollView.MaximumHeightRequest = popupListLimit;
+#else
+            PopupScrollView.HeightRequest = popupListLimit;
+#endif
 
             bool narrow = width > 0 && width < NarrowWidth;
             bool modeChanged = narrow != _narrow || !_viewModeApplied;
@@ -3617,9 +4248,9 @@ namespace GnollHackX.Pages.MainScreen
         private void UpdateActionRowWidth()
         {
             double width = _narrow ? _pageWidth - 2 * _contentSide - ActionListChrome : ActionPanelWidth - ActionListChrome;
-            if (width <= 0 || Math.Abs(KeyBindingsActionRowView.RowWidth - width) < 0.5)
+            if (width <= 0 || Math.Abs(_listRowHost.RowWidth - width) < 0.5)
                 return;
-            KeyBindingsActionRowView.RowWidth = width;
+            _listRowHost.RowWidth = width;
             RebindActionListLater();
         }
 
@@ -4178,7 +4809,7 @@ namespace GnollHackX.Pages.MainScreen
 
         private bool IsTextBoxFocused
         {
-            get { return SearchEntry.IsFocused || (PopupEntry.IsVisible && PopupEntry.IsFocused); }
+            get { return SearchEntry.IsFocused || (PopupEntryBox.IsVisible && PopupEntry.IsFocused); }
         }
 
         public bool HandleKeyPress(int key, bool isCtrl, bool isMeta)
@@ -4268,10 +4899,18 @@ namespace GnollHackX.Pages.MainScreen
             }
             if (IsInPagePopupOpen)
             {
-                if (key == GHSpecialKey.Enter && _popupMode == PopupMode.ActionPicker && !PopupEntry.IsFocused)
+                if (_popupMode == PopupMode.ActionPicker)
                 {
-                    PickFirstCandidate();
-                    return true;
+                    if (key == GHSpecialKey.Enter && !PopupEntry.IsFocused)
+                    {
+                        AssignPickerSelection(true);
+                        return true;
+                    }
+                    if ((key == GHSpecialKey.Up || key == GHSpecialKey.Down) && !isCtrl && !isMeta)
+                    {
+                        MovePickerSelection(key == GHSpecialKey.Up ? -1 : 1);
+                        return true;
+                    }
                 }
                 return false;
             }
@@ -4602,6 +5241,26 @@ namespace GnollHackX.Pages.MainScreen
             return item;
         }
 
+        /* A copy of an action row for the action picker, which lists the same actions while the page's list shows
+           them: the same action, texts and keys, not selected and not banded */
+        public KeyBindingsListItem CopyForPicker()
+        {
+            KeyBindingsListItem copy = new KeyBindingsListItem();
+            copy.IsHeader = IsHeader;
+            copy.Category = Category;
+            copy.Title = Title;
+            copy.Description = Description;
+            copy.Target = Target;
+            copy._targets.AddRange(_targets);
+            copy._searchText = _searchText;
+            copy.Chips = new List<string>(Chips);
+            copy.ChipKeys = new List<GHKeyIdentity>(ChipKeys);
+            copy.KeysText = KeysText;
+            copy.DefaultKeysText = DefaultKeysText;
+            copy.IsChanged = IsChanged;
+            return copy;
+        }
+
         public bool Matches(GHKeyTarget action)
         {
             foreach (GHKeyTarget t in _targets)
@@ -4681,17 +5340,27 @@ namespace GnollHackX.Pages.MainScreen
         }
     }
 
-    /* Header rows and action rows of the action list */
+    /* What the rows of an action list report to and take their width from */
+    public interface IKeyBindingsRowHost
+    {
+        double RowWidth { get; }
+        /* Category headers show a chevron and collapse their rows when tapped */
+        bool HeadersCollapse { get; }
+        void OnRowTapped(KeyBindingsListItem item);
+        void OnChipTapped(KeyBindingsListItem item, GHKeyIdentity key);
+        void OnHeaderTapped(KeyBindingsListItem header);
+    }
+
+    /* Header rows and action rows of an action list */
     public sealed class KeyBindingsListTemplateSelector : DataTemplateSelector
     {
         private readonly DataTemplate _header;
         private readonly DataTemplate _action;
 
-        public KeyBindingsListTemplateSelector(KeyBindingsPage page)
+        public KeyBindingsListTemplateSelector(IKeyBindingsRowHost host)
         {
-            WeakReference<KeyBindingsPage> pageRef = new WeakReference<KeyBindingsPage>(page);
-            _header = new DataTemplate(() => new KeyBindingsHeaderRowView(pageRef));
-            _action = new DataTemplate(() => new KeyBindingsActionRowView(pageRef));
+            _header = new DataTemplate(() => new KeyBindingsHeaderRowView(host));
+            _action = new DataTemplate(() => new KeyBindingsActionRowView(host));
         }
 
         protected override DataTemplate OnSelectTemplate(object item, BindableObject container)
@@ -4703,19 +5372,20 @@ namespace GnollHackX.Pages.MainScreen
 
     /* A category header: the category color as a bar, a chevron pointing down when expanded and right when collapsed,
        the name in letter-spaced capitals and a hairline to the right edge; a tap anywhere on the row collapses or
-       expands the category */
+       expands the category. Where the host's headers do not collapse, the chevron is hidden, its column keeps its
+       width, and the row takes no taps. */
     public sealed class KeyBindingsHeaderRowView : ContentView
     {
-        private readonly WeakReference<KeyBindingsPage> _page;
+        private readonly IKeyBindingsRowHost _host;
         private readonly Label _label = new Label();
         private readonly Label _chevron;
         private readonly ContentView _bar = new ContentView();
         private readonly ContentView _rule = new ContentView();
         private KeyBindingsListItem _item;
 
-        public KeyBindingsHeaderRowView(WeakReference<KeyBindingsPage> page)
+        public KeyBindingsHeaderRowView(IKeyBindingsRowHost host)
         {
-            _page = page;
+            _host = host;
             bool dark = GHApp.DarkMode;
             Grid grid = new Grid();
             grid.ColumnSpacing = 8;
@@ -4729,6 +5399,7 @@ namespace GnollHackX.Pages.MainScreen
             _chevron = KeyBindingsStyle.CreateChevronIcon(true, KeyBindingsStyle.SecondaryTextColor(dark));
             _chevron.VerticalOptions = LayoutOptions.Center;
             _chevron.HorizontalOptions = LayoutOptions.Center;
+            _chevron.IsVisible = host.HeadersCollapse;
             Grid.SetColumn(_chevron, 1);
             grid.Children.Add(_chevron);
             _label.FontFamily = "LatoBold";
@@ -4744,10 +5415,13 @@ namespace GnollHackX.Pages.MainScreen
             _rule.Margin = new Thickness(4, 0, 0, 0);
             Grid.SetColumn(_rule, 3);
             grid.Children.Add(_rule);
-            TapGestureRecognizer tap = new TapGestureRecognizer();
-            tap.Tapped += Header_Tapped;
-            grid.GestureRecognizers.Add(tap);
-            UIUtils.SetViewCursorOnHandler(grid, GameCursorType.Info);
+            if (host.HeadersCollapse)
+            {
+                TapGestureRecognizer tap = new TapGestureRecognizer();
+                tap.Tapped += Header_Tapped;
+                grid.GestureRecognizers.Add(tap);
+                UIUtils.SetViewCursorOnHandler(grid, GameCursorType.Info);
+            }
             Content = grid;
         }
 
@@ -4755,11 +5429,10 @@ namespace GnollHackX.Pages.MainScreen
         {
             try
             {
-                KeyBindingsPage page;
-                if (_item != null && _page.TryGetTarget(out page))
+                if (_item != null)
                 {
                     AppUtils.PlayButtonClickedSound();
-                    page.OnHeaderTapped(_item);
+                    _host.OnHeaderTapped(_item);
                 }
             }
             catch (Exception ex)
@@ -4800,9 +5473,10 @@ namespace GnollHackX.Pages.MainScreen
        right-aligned line that never wraps, at most MaxChips and a "+N" chip. The chips share the name's line when both
        fit at their measured widths, else they go to a line of their own under the name; when even that line is too
        narrow, fewer chips show and "+N" counts the rest. The decision is made only when the row is bound or its item
-       changes, from RowWidth and the texts' widths measured with Skia; the row never reacts to its own size, since a
-       virtualized list must not have its items' structure changed during layout. A tap selects the action. A tap on a key
-       chip also shows that key on the keyboard. The first chip is created with the row; the others are created in order
+       changes, from the host's RowWidth and the texts' widths measured with Skia; the row never reacts to its own size,
+       since a virtualized list must not have its items' structure changed during layout. A tap is reported to the host,
+       and a tap on a key chip with its key: in the actions panel it selects the action, and a chip also shows its key
+       on the keyboard. The first chip is created with the row; the others are created in order
        when a bound item first needs them, are hidden when unused and never removed, and each chip's gesture is set
        when the chip is created and never changes. On desktop the "+N" chip's tooltip lists the keys it counts. A
        selected row has the accent bar and fill; otherwise every other row in a category is banded. */
@@ -4823,10 +5497,7 @@ namespace GnollHackX.Pages.MainScreen
         /* Text measuring for the rows; UI thread only */
         private static GHSkiaFontPaint _measurePaint;
 
-        /* The width of the list's rows, set by the page from its own size; UI thread only */
-        public static double RowWidth = 360;
-
-        private readonly WeakReference<KeyBindingsPage> _page;
+        private readonly IKeyBindingsRowHost _host;
         private readonly Grid _grid = new Grid();
         private readonly ContentView _bar = new ContentView();
         private readonly Label _name = new Label();
@@ -4842,9 +5513,9 @@ namespace GnollHackX.Pages.MainScreen
         /* The number of key chips shown before the "+N" chip */
         private int _shownChips = 0;
 
-        public KeyBindingsActionRowView(WeakReference<KeyBindingsPage> page)
+        public KeyBindingsActionRowView(IKeyBindingsRowHost host)
         {
-            _page = page;
+            _host = host;
             _dark = GHApp.DarkMode;
             _grid.ColumnSpacing = 0;
             _grid.RowSpacing = 0;
@@ -4911,9 +5582,8 @@ namespace GnollHackX.Pages.MainScreen
         {
             try
             {
-                KeyBindingsPage page;
-                if (_item != null && _page.TryGetTarget(out page))
-                    page.OnItemTapped(_item);
+                if (_item != null)
+                    _host.OnRowTapped(_item);
             }
             catch (Exception ex)
             {
@@ -4921,19 +5591,18 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* A key chip shows its key; "No key", "+N" and "(internal)" select the action as the row does */
+        /* A key chip reports its key; "No key", "+N" and "(internal)" are taps on the row */
         private void Chip_Tapped(int slot)
         {
             try
             {
                 KeyBindingsListItem item = _item;
-                KeyBindingsPage page;
-                if (item == null || !_page.TryGetTarget(out page))
+                if (item == null)
                     return;
                 if (slot < _shownChips && slot < item.ChipKeys.Count)
-                    page.OnChipTapped(item, item.ChipKeys[slot]);
+                    _host.OnChipTapped(item, item.ChipKeys[slot]);
                 else
-                    page.OnItemTapped(item);
+                    _host.OnRowTapped(item);
             }
             catch (Exception ex)
             {
@@ -4987,8 +5656,8 @@ namespace GnollHackX.Pages.MainScreen
             ArrangeLines();
         }
 
-        /* Chooses how many chips show and whether they share the name's line, from RowWidth and the measured text
-           widths; the grid placement changes only when the choice does */
+        /* Chooses how many chips show and whether they share the name's line, from the host's RowWidth and the measured
+           text widths; the grid placement changes only when the choice does */
         private void ArrangeLines()
         {
             KeyBindingsListItem item = _item;
@@ -4996,7 +5665,8 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             int count = item.Chips.Count;
             int shown = count > MaxChips ? MaxChips : count;
-            double available = RowWidth > 0 ? RowWidth - 2 * SidePadding : double.PositiveInfinity;
+            double rowWidth = _host.RowWidth;
+            double available = rowWidth > 0 ? rowWidth - 2 * SidePadding : double.PositiveInfinity;
 
             double chipsWidth = ChipsWidth(item, shown);
             while (shown > 1 && chipsWidth > available)
@@ -5158,6 +5828,13 @@ namespace GnollHackX.Pages.MainScreen
         public static Color CardFill(bool dark)
         {
             return dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.06) : Color.FromRgba(1.0, 0.98, 0.94, 0.55);
+        }
+
+        /* The popups' panel, opaque: CardFill over the average color of the parchment and of the dark marble */
+        public static Color PopupFill(bool dark)
+        {
+            return dark ? Color.FromRgba(0x24 / 255.0, 0x24 / 255.0, 0x24 / 255.0, 1.0)
+                : Color.FromRgba(0xEE / 255.0, 0xDE / 255.0, 0xC5 / 255.0, 1.0);
         }
 
         public static Color CardHeaderFill(bool dark)
@@ -5452,6 +6129,49 @@ namespace GnollHackX.Pages.MainScreen
         {
             SetBoxColors(chip, ChipStroke(muted, dark), ChipFill(muted, dark));
             label.TextColor = muted ? SecondaryTextColor(dark) : GHSegmentedControl.BodyTextColor(dark);
+        }
+
+        /* A filter pill: the dot, if any, and the label in Lato 13 with 6 DIP between them, in a box of radius 14 and
+           height 28, or 18 and 36 on touch platforms; SetFilterChipStyle gives its colors */
+        public static View CreateFilterChip(Label label, View dot)
+        {
+            bool touch = !GHApp.IsDesktop;
+            StackLayout content = new StackLayout();
+            content.Orientation = StackOrientation.Horizontal;
+            content.Spacing = 6;
+            content.VerticalOptions = LayoutOptions.Center;
+            if (dot != null)
+                content.Children.Add(dot);
+            label.FontFamily = "LatoRegular";
+            label.FontSize = 13;
+            label.LineBreakMode = LineBreakMode.NoWrap;
+            label.VerticalOptions = LayoutOptions.Center;
+            content.Children.Add(label);
+            View chip = CreateBox(content, GHColors.Transparent, GHColors.Transparent, touch ? 18 : 14,
+                new Thickness(10, 0, 10, 0));
+            chip.HeightRequest = touch ? 36 : 28;
+            chip.Margin = new Thickness(0, 0, 6, 6);
+            chip.HorizontalOptions = LayoutOptions.Start;
+            chip.VerticalOptions = LayoutOptions.Center;
+            return chip;
+        }
+
+        /* A selected filter pill is filled with the accent color; the others have the field's fill and the outline */
+        public static void SetFilterChipStyle(View chip, Label label, bool selected, bool dark)
+        {
+            if (selected)
+            {
+                Color accent = GHSegmentedControl.AccentColor(dark);
+                SetBoxColors(chip, accent, accent);
+                label.TextColor = GHSegmentedControl.AccentTextColor(dark);
+                label.FontFamily = "LatoBold";
+            }
+            else
+            {
+                SetBoxColors(chip, GHSegmentedControl.OutlineColor(dark), FieldFill(dark));
+                label.TextColor = GHSegmentedControl.BodyTextColor(dark);
+                label.FontFamily = "LatoRegular";
+            }
         }
     }
 }

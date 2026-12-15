@@ -529,6 +529,7 @@
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingTemplates.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCommandText.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardViewLayout.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPageLayout.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardView.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\VersionPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GameMenuPage.xaml.cs" />
@@ -948,6 +949,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingTemplates.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCommandText.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardViewLayout.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPageLayout.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardView.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\VersionPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GameMenuPage.xaml.cs" />

@@ -38,6 +38,9 @@ namespace GnollHackX.Controls
         private bool _isAccent;
         private bool _hover;
         private bool _pressed;
+        private StackLayout _row;
+        private double _horizontalTextPadding = TextPadding;
+        private double _fontSize = ButtonFontSize;
 
         public event EventHandler Clicked;
 
@@ -123,12 +126,13 @@ namespace GnollHackX.Controls
                     row.HorizontalOptions = LayoutOptions.Center;
                     row.VerticalOptions = LayoutOptions.Center;
                     row.InputTransparent = true;
-                    row.Margin = new Thickness(TextPadding, 0, TextPadding, 0);
+                    row.Margin = new Thickness(_horizontalTextPadding, 0, _horizontalTextPadding, 0);
                     _box.Content = null;
                     _label.Margin = new Thickness(0);
                     row.Children.Add(_glyph);
                     row.Children.Add(_label);
                     _box.Content = row;
+                    _row = row;
                 }
                 _glyph.Text = value;
                 _glyph.IsVisible = hasGlyph;
@@ -169,6 +173,36 @@ namespace GnollHackX.Controls
             {
                 if (value > 0)
                     _box.HeightRequest = value;
+            }
+        }
+
+        /* The room left and right of the content; TextPadding by default */
+        public double HorizontalTextPadding
+        {
+            get { return _horizontalTextPadding; }
+            set
+            {
+                if (value < 0 || Math.Abs(_horizontalTextPadding - value) < 0.01)
+                    return;
+                _horizontalTextPadding = value;
+                Thickness margin = new Thickness(_horizontalTextPadding, 0, _horizontalTextPadding, 0);
+                if (_row != null)
+                    _row.Margin = margin;
+                else
+                    _label.Margin = margin;
+            }
+        }
+
+        /* The font size of the text, not of the glyph; ButtonFontSize by default */
+        public double FontSize
+        {
+            get { return _fontSize; }
+            set
+            {
+                if (value <= 0 || Math.Abs(_fontSize - value) < 0.01)
+                    return;
+                _fontSize = value;
+                _label.FontSize = _fontSize;
             }
         }
 

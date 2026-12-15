@@ -51,6 +51,7 @@ namespace GnollHackX.Controls
         private bool _darkMode;
         private double _segmentHeight;
         private double _textPadding = SegmentTextPadding;
+        private double _fontSize = SegmentFontSize;
 
         /* Raised when the user chooses a segment other than the selected one; not when SelectedIndex is set in code */
         public event EventHandler SelectedIndexChanged;
@@ -186,6 +187,38 @@ namespace GnollHackX.Controls
             }
         }
 
+        /* The font size of the segments' texts; SegmentFontSize by default */
+        public double FontSize
+        {
+            get { return _fontSize; }
+            set
+            {
+                if (value <= 0 || Math.Abs(_fontSize - value) < 0.01)
+                    return;
+                _fontSize = value;
+                foreach (Segment s in _segments)
+                    s.Label.FontSize = _fontSize;
+            }
+        }
+
+        /* Replaces the texts in place, keeping the selection and the hidden and marked segments, when the count is
+           unchanged; otherwise the same as setting Items. Raises no SelectedIndexChanged. */
+        public void SetItemTexts(IList<string> texts)
+        {
+            int count = texts != null ? texts.Count : 0;
+            if (_segments.Count == 0 || count != _segments.Count)
+            {
+                Items = texts;
+                return;
+            }
+            int i;
+            for (i = 0; i < count; i++)
+            {
+                _items[i] = texts[i];
+                _segments[i].Label.Text = texts[i] ?? "";
+            }
+        }
+
         public int Count
         {
             get { return _segments.Count; }
@@ -253,7 +286,7 @@ namespace GnollHackX.Controls
                 Label label = new Label();
                 label.Text = _items[i] ?? "";
                 label.FontFamily = "LatoRegular";
-                label.FontSize = SegmentFontSize;
+                label.FontSize = _fontSize;
                 label.HorizontalTextAlignment = TextAlignment.Center;
                 label.VerticalTextAlignment = TextAlignment.Center;
                 label.HorizontalOptions = LayoutOptions.Center;

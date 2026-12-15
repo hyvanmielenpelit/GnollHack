@@ -133,7 +133,7 @@ namespace GnollHackX
         public const string OtherBindingsStayText = "Your other bindings stay as they are.";
 
         public static readonly GHKeyBindingTemplate GnollHackDefault = new GHKeyBindingTemplate(GHKeyBindingTemplateKind.GnollHackDefault,
-            "default", "GnollHack default", "Restores the game's default key bindings, as Reset to Defaults does.", false);
+            "default", "GnollHack default", "Restores the game's default key bindings, as Reset does.", false);
 
         public static readonly GHKeyBindingTemplate Wasd = new GHKeyBindingTemplate(GHKeyBindingTemplateKind.Wasd,
             "wasd", "WASD", "Moves with the keys at the W, A, S and D positions, the diagonals on Q, E, Z and C, and waits with X.", true);
