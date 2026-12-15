@@ -45,6 +45,7 @@ namespace GnollHackX.UnitTests
             Assert.True(r.Succeeded);
             Assert.True(r.Changed);
             Assert.Null(r.Toast);
+            Assert.False(r.NeedsAttention);
             Assert.False(r.IsPending);
             Assert.Single(ed.FrontendEntries);
             Assert.True(ed.EngineBindings.IsEmpty);
@@ -61,6 +62,7 @@ namespace GnollHackX.UnitTests
             GHKeyBindingEditResult r = ed.Assign(Key('s'), GHKeyContextKind.Play, Name("kick"));
             Assert.True(r.Succeeded);
             Assert.Equal("s was Search. Search now has no key.", r.Toast);
+            Assert.True(r.NeedsAttention);
             Assert.Equal(Name("search"), r.DisplacedAction);
             Assert.Equal("kick", EngineCommand(ed, 's'));
             Assert.Equal(0x9F, ed.EngineBindings.InternalKeyOf("search"));
@@ -81,6 +83,7 @@ namespace GnollHackX.UnitTests
             GHKeyBindingEditResult r = ed.Assign(Key('h'), GHKeyContextKind.Play, Name("kick"));
             Assert.True(r.Succeeded);
             Assert.Equal("h was Help.", r.Toast);
+            Assert.False(r.NeedsAttention);
             Assert.Equal(0, ed.EngineBindings.InternalKeyOf("help"));
         }
 
@@ -94,6 +97,7 @@ namespace GnollHackX.UnitTests
             Assert.Equal(Name("run"), r.Relocations[0].Action);
             Assert.Equal(KeyBindingTestData.M('b'), r.Relocations[0].To.ClassicByte);
             Assert.Equal("G was Run (prefix). Run (prefix) moved to Alt+B.", r.Toast);
+            Assert.True(r.NeedsAttention);
             int b;
             Assert.True(ed.EngineBindings.TryGetSpecialKey("run", out b));
             Assert.Equal(KeyBindingTestData.M('b'), b);
@@ -107,6 +111,7 @@ namespace GnollHackX.UnitTests
             GHKeyBindingEditResult r = ed.Assign(Key('R'), GHKeyContextKind.Play, Name("run"));
             Assert.True(r.Succeeded);
             Assert.Equal("R was Remove accessory. Remove accessory now has no key.", r.Toast);
+            Assert.True(r.NeedsAttention);
             int b;
             Assert.True(ed.EngineBindings.TryGetSpecialKey("run", out b));
             Assert.Equal('R', b);
@@ -188,6 +193,7 @@ namespace GnollHackX.UnitTests
             Assert.Null(EngineCommand(ed, 'h'));
             Assert.Single(r.Notes);
             Assert.Equal("1 binding on h was removed: Vi-keys uses that key.", r.Notes[0]);
+            Assert.True(r.NeedsAttention);
             Assert.True(ed.DefaultViKeysChanged);
 
             Assert.True(ed.Undo());
@@ -291,6 +297,7 @@ namespace GnollHackX.UnitTests
             GHKeyBindingEditResult r = ed.MigrateFromOptionsFile();
             Assert.True(r.Succeeded);
             Assert.Equal("1 binding was moved from your options file.", r.Toast);
+            Assert.False(r.NeedsAttention);
             Assert.Equal("search", EngineCommand(ed, 'K'));
             Assert.Equal(new int[] { 1 }, new List<int>(ed.OptionsFileLinesToComment).ToArray());
             Assert.Empty(ed.OptionsFile.Items);
@@ -339,6 +346,7 @@ namespace GnollHackX.UnitTests
             GHKeyBindingEditResult r = ed.Swap(Key('o'), Key('c'), GHKeyContextKind.Play);
             Assert.True(r.Succeeded);
             Assert.Equal("o and c were swapped.", r.Toast);
+            Assert.False(r.NeedsAttention);
             Assert.Equal(Name("close"), ed.Resolver.Resolve(Key('o'), GHKeyContextKind.Play).Action);
             Assert.Equal(Name("open"), ed.Resolver.Resolve(Key('c'), GHKeyContextKind.Play).Action);
             Assert.Empty(ed.EngineBindings.InternalKeys);
@@ -351,6 +359,7 @@ namespace GnollHackX.UnitTests
             GHKeyBindingEditResult r = ed.Assign(Key('w'), GHKeyContextKind.Play, GHKeyTarget.FromMove(GHMoveDir.N, GHMoveMode.Step));
             Assert.True(r.Succeeded);
             Assert.Equal("w was Wield weapon. Wield weapon now has no key.", r.Toast);
+            Assert.True(r.NeedsAttention);
             Assert.True(ed.EngineBindings.IsEmpty); /* wield keeps its byte 'w' in the engine */
             Assert.Single(ed.FrontendEntries);
 

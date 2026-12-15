@@ -52,6 +52,10 @@ namespace GnollHackX
         /* An engine-layer change made while a game runs: it takes effect at the next game start or load */
         public bool IsPending { get; internal set; }
 
+        /* True when the edit did more than the person picked: an action lost its last key or one of its keys, moved to
+           another key, or bindings were removed. The screen shows the toast only then. */
+        public bool NeedsAttention { get; internal set; }
+
         public GHKeyIdentity Key { get; internal set; }
         public GHKeyContextKind Context { get; internal set; }
 
@@ -494,6 +498,7 @@ namespace GnollHackX
                 {
                     result.Toast = result.Toast == null ? lost : result.Toast + " " + lost;
                     result.Notes.Add(lost);
+                    result.NeedsAttention = true;
                 }
             }
             return result;
@@ -678,7 +683,10 @@ namespace GnollHackX
             string note = RemovedNote(removed, viKeys);
             GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null, note);
             if (result.Succeeded && note != null)
+            {
                 result.Notes.Add(note);
+                result.NeedsAttention = true;
+            }
             return result;
         }
 
@@ -738,8 +746,11 @@ namespace GnollHackX
 
             GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null,
                 plan.Template.DisplayName + " was applied.");
-            if (result.Succeeded)
+            if (result.Succeeded && notes.Count > 0)
+            {
                 result.Notes.AddRange(notes);
+                result.NeedsAttention = true;
+            }
             return result;
         }
 
@@ -1173,7 +1184,9 @@ namespace GnollHackX
             if (before != null)
             {
                 result.DisplacedAction = before.HasAction && !GHKeyBindingResolver.IsAliasDefault(before) ? before.Action : default(GHKeyTarget);
-                result.Toast = BuildToast(id, context, before, after, trace);
+                bool needsAttention;
+                result.Toast = BuildToast(id, context, before, after, trace, out needsAttention);
+                result.NeedsAttention = needsAttention;
             }
             else
             {
@@ -1187,8 +1200,11 @@ namespace GnollHackX
             return result;
         }
 
-        private string BuildToast(GHKeyIdentity id, GHKeyContextKind context, GHKeyBindingDisplay before, GHKeyBindingResolver after, EditTrace trace)
+        /* needsAttention is true when the displaced action moved to another key or has no key left */
+        private string BuildToast(GHKeyIdentity id, GHKeyContextKind context, GHKeyBindingDisplay before, GHKeyBindingResolver after, EditTrace trace,
+            out bool needsAttention)
         {
+            needsAttention = false;
             if (!before.HasAction || GHKeyBindingResolver.IsAliasDefault(before))
                 return null;
             GHKeyBindingDisplay now = after.Resolve(id, context);
@@ -1199,11 +1215,17 @@ namespace GnollHackX
             foreach (GHKeyBindingRelocation rel in trace.Relocations)
             {
                 if (rel.Action == before.Action)
+                {
+                    needsAttention = true;
                     return text + " " + prev + " moved to " + KeyText(rel.To) + ".";
+                }
             }
             GHKeyContextKind actionContext = before.Action.Kind == GHKeyTargetKind.Name ? GHKeyCode.ContextOfName(before.Action.Name) : context;
             if (!after.HasKeyboardKey(before.Action, actionContext))
+            {
+                needsAttention = true;
                 return text + " " + prev + " now has no key.";
+            }
             return text;
         }
 

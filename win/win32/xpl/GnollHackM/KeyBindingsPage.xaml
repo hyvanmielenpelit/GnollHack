@@ -280,7 +280,8 @@
                 </Grid>
             </Grid>
 
-            <!-- Toast with Undo and Swap; the text wraps, and the toast's maximum width is set in code. A hidden button's margin takes no room. -->
+            <!-- Toast with Undo, Swap and a close cross; the text wraps, and the toast's maximum width is set in code. A hidden button's margin takes no room.
+                 The cross, a glyph, is set in code. -->
             <Grid x:Name="ToastGrid" IsVisible="False" HorizontalOptions="Center" VerticalOptions="End" Margin="10,0,10,70">
                 <Border x:Name="ToastFrame" BackgroundColor="{x:Static gnh:GHColors.MsgBoxDarkModeBkgColor}" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
                     <Grid x:Name="ToastContentGrid" ColumnSpacing="0" RowSpacing="0">
@@ -288,10 +289,16 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Label Grid.Column="0" x:Name="ToastLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="White" LineBreakMode="WordWrap" VerticalOptions="Center" />
                         <controls:GHFlatButton Grid.Column="1" x:Name="ToastUndoButton" Text="Undo" Margin="8,0,0,0" VerticalOptions="Center" Clicked="ToastUndoButton_Clicked" />
                         <controls:GHFlatButton Grid.Column="2" x:Name="ToastSwapButton" Text="Swap" Margin="8,0,0,0" VerticalOptions="Center" Clicked="ToastSwapButton_Clicked" />
+                        <ContentView Grid.Column="3" x:Name="ToastCloseButton" WidthRequest="32" BackgroundColor="Transparent" Margin="4,0,0,0" VerticalOptions="Fill">
+                            <ContentView.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="ToastClose_Tapped" />
+                            </ContentView.GestureRecognizers>
+                        </ContentView>
                     </Grid>
                 </Border>
             </Grid>

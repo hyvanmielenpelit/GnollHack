@@ -806,6 +806,11 @@ namespace GnollHackX.Pages.MainScreen
             _doneButtonWidth = DoneButton.WidthRequest;
             ToastUndoButton.DarkMode = true;
             ToastSwapButton.DarkMode = true;
+            /* The toast is always dark */
+            ToastCloseButton.Content = KeyBindingsStyle.CreateCrossIcon(GHColors.White);
+            ToastCloseButton.WidthRequest = GHApp.IsDesktop ? 32 : 44;
+            SetButtonDescription(ToastCloseButton, "Close");
+            UIUtils.SetViewCursorOnHandler(ToastCloseButton, GameCursorType.Info);
             SetButtonDescription(TemplatesButton, "Templates...");
             SetButtonDescription(ChangeButton, "Change the key's action...");
             SetButtonDescription(AddKeyButton, "Add a key to the action...");
@@ -2701,6 +2706,13 @@ namespace GnollHackX.Pages.MainScreen
             }
             if (!result.Changed)
                 return false;
+            /* The toast is only for side effects that are easy to miss; the keyboard and the list show the rest */
+            if (!result.NeedsAttention)
+            {
+                HideToast();
+                RefreshAll();
+                return true;
+            }
 
             List<string> parts = new List<string>();
             if (!string.IsNullOrEmpty(result.Toast))
@@ -2710,14 +2722,12 @@ namespace GnollHackX.Pages.MainScreen
                 if (!parts.Contains(note))
                     parts.Add(note);
             }
-            if (result.IsPending)
-                parts.Add("It takes effect when you next start or load a game.");
             _toastSwapA = result.Key;
             _toastSwapB = swapB;
             _toastSwapContext = result.Context;
             bool canSwap = allowSwap && result.DisplacedAction.Kind != GHKeyTargetKind.None && !swapB.IsEmpty && !result.Key.IsEmpty;
             RefreshAll();
-            ShowToast(parts.Count > 0 ? string.Join(" ", parts.ToArray()) : "Done.", true, canSwap);
+            ShowToast(string.Join(" ", parts.ToArray()), true, canSwap);
             return true;
         }
 
@@ -2940,10 +2950,9 @@ namespace GnollHackX.Pages.MainScreen
                 ApplyResult(result, default(GHKeyIdentity), false);
                 return;
             }
-            bool saved = Save();
+            if (Save())
+                HideToast();
             RefreshAll();
-            if (saved)
-                ShowToast(result.Toast + " This cannot be undone.", false, false);
         }
 
         /* ---------- Toast ---------- */
@@ -2981,6 +2990,12 @@ namespace GnollHackX.Pages.MainScreen
         {
             _toastSerial++;
             ToastGrid.IsVisible = false;
+        }
+
+        private void ToastClose_Tapped(object sender, EventArgs e)
+        {
+            AppUtils.PlayButtonClickedSound();
+            HideToast();
         }
 
         private void ToastUndoButton_Clicked(object sender, EventArgs e)
@@ -3955,7 +3970,6 @@ namespace GnollHackX.Pages.MainScreen
             BuildLayerButtons();
             RebuildStates();
             RefreshDetails();
-            ShowToast("The keys learned for " + SelectedLayoutName() + " were forgotten.", false, false);
         }
 
         private void OpenTemplatePreview(GHKeyBindingTemplate template)
