@@ -117,6 +117,7 @@
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardViewLayout.cs" Link="Shared\GHKeyboardViewLayout.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPageLayout.cs" Link="Shared\GHKeyBindingsPageLayout.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPopupLayout.cs" Link="Shared\GHKeyBindingsPopupLayout.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsRowLayout.cs" Link="Shared\GHKeyBindingsRowLayout.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCatalog.cs" Link="Shared\GHKeyBindingCatalog.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingFile.cs" Link="Shared\GHKeyBindingFile.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHInternalKeys.cs" Link="Shared\GHInternalKeys.cs" />

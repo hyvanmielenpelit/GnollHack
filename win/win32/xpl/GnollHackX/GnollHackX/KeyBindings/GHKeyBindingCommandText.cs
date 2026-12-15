@@ -373,7 +373,7 @@ namespace GnollHackX
             case GHKeyBindingCategory.Info: return "Info";
             case GHKeyBindingCategory.Game: return "Game";
             case GHKeyBindingCategory.Interface: return "Interface";
-            case GHKeyBindingCategory.Debug: return "Debug (wizard mode)";
+            case GHKeyBindingCategory.Debug: return "Debug";
             default: return "Other";
             }
         }

@@ -47,7 +47,7 @@ namespace GnollHackX.Pages.MainScreen
         /* Between the actions panel's width and its rows' width: the 1 DIP outline on each side, the list body's 12 DIP
            padding on each side and a 12 DIP allowance for the scroll bar */
         private const double ActionListChrome = 2.0 + 24.0 + 12.0;
-        private const int ListRebindDelayMilliseconds = 150;
+        /* The rows are told of a new row width this long after it is set, once for a series of changes */
         private const uint ContentFadeMilliseconds = 150;
         private const int ContentFadeFallbackMilliseconds = 600;
         private const int ContentFadeFrameDelayMilliseconds = 16;
@@ -199,9 +199,11 @@ namespace GnollHackX.Pages.MainScreen
         /* The app is exiting: the page saves once and closes without asking */
         private bool _closingForAppExit = false;
         private bool _popping = false;
+        /* The footer buttons' widths where the page has room for both */
+        private double _resetButtonWidth = 0;
+        private double _doneButtonWidth = 0;
         private double _pageWidth = 0;
         private double _contentSide = 0;
-        private int _listRebindSerial = 0;
         private Label _emptyLabel;
         private View _emptyView;
         private bool _loadApplied = false;
@@ -213,7 +215,8 @@ namespace GnollHackX.Pages.MainScreen
         private bool _loadReady = false;
         private bool _loadGateOpen = false;
         private bool _mainShown = false;
-        /* One layout pass is queued for any number of size events; what it last laid out for */
+        /* One layout pass serves any number of size events and runs after the layout they come from; what it last laid
+           out for */
         private bool _layoutPassQueued = false;
         private bool _columnLayoutDirty = false;
         private double _passContentWidth = -1;
@@ -240,7 +243,6 @@ namespace GnollHackX.Pages.MainScreen
         private GHKeyBindingDisplay _pickerDisplay;
         /* True from the moment an opening has filled the picker until the popup closes */
         private bool _pickerReady = false;
-        private int _pickerRebindSerial = 0;
         /* The action picker's views, built when it first opens */
         private RowHost _pickerRowHost;
         private CollectionView _pickerView;
@@ -800,6 +802,8 @@ namespace GnollHackX.Pages.MainScreen
 
             StyleImageButton(ResetButton, FooterButtonHeight, DoneButtonMinWidth, ResetButton.TextColor);
             StyleImageButton(DoneButton, FooterButtonHeight, DoneButtonMinWidth, GHColors.White);
+            _resetButtonWidth = ResetButton.WidthRequest;
+            _doneButtonWidth = DoneButton.WidthRequest;
             ToastUndoButton.DarkMode = true;
             ToastSwapButton.DarkMode = true;
             SetButtonDescription(TemplatesButton, "Templates...");
@@ -3053,7 +3057,7 @@ namespace GnollHackX.Pages.MainScreen
         /* The popup's width for its kind and the page's width, the footer's arrangement for that width, the image
            buttons' width, the scrolled list's height limit, and, once this opening has filled the action picker, its
            title, which of its parts show, its list's height and its rows' width, from GHKeyBindingsPopupLayout. When
-           the rows' width changes while the list has rows, the list is bound again once, a moment later. */
+           the rows' width changes, the rows are told so and arrange themselves anew in place. */
         private void ApplyPopupSize()
         {
             bool wide = _popupMode == PopupMode.ActionPicker || _popupMode == PopupMode.Templates
@@ -3117,25 +3121,7 @@ namespace GnollHackX.Pages.MainScreen
             if (rowWidth > 0 && Math.Abs(_pickerRowHost.RowWidth - rowWidth) >= 0.5)
             {
                 _pickerRowHost.RowWidth = rowWidth;
-                if (_pickerItems.Count > 0)
-                    RebindPickerListLater();
-            }
-        }
-
-        private async void RebindPickerListLater()
-        {
-            try
-            {
-                int serial = ++_pickerRebindSerial;
-                await Task.Delay(ListRebindDelayMilliseconds);
-                if (serial != _pickerRebindSerial || _closing || !_pickerReady || _pickerView == null)
-                    return;
-                _pickerView.ItemsSource = null;
-                _pickerView.ItemsSource = _pickerItems;
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
+                NotifyRowWidthChanged(_pickerAllItems);
             }
         }
 
@@ -3319,7 +3305,8 @@ namespace GnollHackX.Pages.MainScreen
                 RowWidth = rowWidth;
             }
 
-            /* Set by the page from its own size or the popup's width; UI thread only */
+            /* Set by the page from its own size or the popup's width, which then tells the rows of a change through
+               their items; UI thread only */
             public double RowWidth { get; set; }
 
             public bool HeadersCollapse
@@ -4880,6 +4867,15 @@ namespace GnollHackX.Pages.MainScreen
                 RaisePropertyChanged(nameof(KeysText));
         }
 
+        /* The property name with which an item tells its row that the list's row width changed */
+        public const string RowWidthPropertyName = "RowWidth";
+
+        /* Tells the item's row that the list's row width changed, so that it arranges itself again */
+        public void NotifyRowWidthChanged()
+        {
+            RaisePropertyChanged(RowWidthPropertyName);
+        }
+
         private void RaisePropertyChanged(string name)
         {
             PropertyChangedEventHandler handler = PropertyChanged;
@@ -5024,8 +5020,11 @@ namespace GnollHackX.Pages.MainScreen
             Fill();
         }
 
+        /* A header does not depend on the row width */
         private void Item_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == KeyBindingsListItem.RowWidthPropertyName)
+                return;
             Fill();
         }
 
@@ -5042,138 +5041,96 @@ namespace GnollHackX.Pages.MainScreen
         }
     }
 
-    /* An action row: the name (bold with a dot when changed from the default) and the keys as chips in one
-       right-aligned line that never wraps, at most MaxChips and a "+N" chip. The chips share the name's line when both
-       fit at their measured widths, else they go to a line of their own under the name; when even that line is too
-       narrow, fewer chips show and "+N" counts the rest. The decision is made only when the row is bound or its item
-       changes, from the host's RowWidth and the texts' widths measured with Skia; the row never reacts to its own size,
-       since a virtualized list must not have its items' structure changed during layout. A tap is reported to the host,
-       and a tap on a key chip with its key: in the actions panel it selects the action, and a chip also shows its key
-       on the keyboard. The first chip is created with the row; the others are created in order
-       when a bound item first needs them, are hidden when unused and never removed, and each chip's gesture is set
-       when the chip is created and never changes. On desktop the "+N" chip's tooltip lists the keys it counts. A
-       selected row has the accent bar and fill; otherwise every other row in a category is banded. */
+    /* An action row, drawn on one canvas as GHKeyBindingsRowLayout arranges it: the name (bold with a dot when changed
+       from the default) and the keys as chips in one right-aligned line that never wraps, at most MaxChips and a "+N"
+       chip. The chips share the name's line when both fit at their measured widths, else they go to a line of their
+       own under the name, which takes at most two lines; when even that line is too narrow, fewer chips show and "+N"
+       counts the rest. The arrangement is decided only when the row is bound, when its item changes and when its item
+       reports a new row width, from the host's RowWidth and the texts' widths measured with Skia; the row never reacts
+       to its own size and painting sets no property, since a virtualized list must not have its items change during
+       layout. The chips are drawn right-aligned to the canvas's own width. A tap is reported to the host, and a tap
+       on or next to a key chip with its key: in the actions panel it selects the action, and a chip also shows its key
+       on the keyboard. On desktop the row's tooltip lists the keys "+N" counts, and a screen reader reads the name and
+       the keys as one text. A selected row has the accent bar and fill; otherwise every other row in a category is
+       banded. */
     public sealed class KeyBindingsActionRowView : ContentView
     {
-        private const int MaxChips = 4;
-        private const double SidePadding = 12;
-        private const double VerticalPadding = 6;
-        private const double LineSpacing = 4;
-        private const double NameChipsGap = 12;
-        private const double ChipSpacing = 6;
-        private const double BarWidth = 3;
-        private const double NameFontSize = 14;
-        private const double DotFontSize = 9;
-        private const double ChipFontSize = 12;
-        private const double ChipHorizontalPadding = 6;
-
-        /* Text measuring for the rows; UI thread only */
-        private static GHSkiaFontPaint _measurePaint;
+        /* Text measuring and drawing for every row, and through its paint the rows' shapes; UI thread only, and set
+           completely before each use */
+        private static GHSkiaFontPaint _sharedPaint;
+        /* A failed paint is reported once */
+        private static bool _paintFailureReported = false;
 
         private readonly IKeyBindingsRowHost _host;
-        private readonly Grid _grid = new Grid();
-        private readonly ContentView _bar = new ContentView();
-        private readonly Label _name = new Label();
-        private readonly StackLayout _chips = new StackLayout();
-        private readonly View[] _chipViews = new View[MaxChips + 1];
-        private readonly Label[] _chipLabels = new Label[MaxChips + 1];
 #if GNH_MAUI
-        private readonly string[] _chipTips = new string[MaxChips + 1];
+        private readonly SkiaSharp.Views.Maui.Controls.SKCanvasView _canvas =
+            new SkiaSharp.Views.Maui.Controls.SKCanvasView();
+#else
+        private readonly SKCanvasView _canvas = new SKCanvasView();
 #endif
-        private readonly bool _dark;
+        private readonly SKColor _textColor;
+        private readonly SKColor _secondaryTextColor;
+        private readonly SKColor _accentColor;
+        private readonly SKColor _bandFill;
+        private readonly SKColor _selectedFill;
+        private readonly SKColor _chipStroke;
+        private readonly SKColor _chipFill;
+        private readonly SKColor _mutedChipStroke;
+        private readonly SKColor _mutedChipFill;
         private KeyBindingsListItem _item;
-        private bool _oneLine = true;
-        /* The number of key chips shown before the "+N" chip */
-        private int _shownChips = 0;
+        /* The arrangement of _item; null without an item */
+        private GHKeyBindingsRowLayout _layout;
+#if GNH_MAUI
+        private string _toolTip;
+#endif
+        private string _description;
 
         public KeyBindingsActionRowView(IKeyBindingsRowHost host)
         {
             _host = host;
-            _dark = GHApp.DarkMode;
-            _grid.ColumnSpacing = 0;
-            _grid.RowSpacing = 0;
-            _grid.Padding = new Thickness(0, VerticalPadding, SidePadding, VerticalPadding);
-            if (!GHApp.IsDesktop)
-                _grid.MinimumHeightRequest = 44;
-            _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BarWidth) });
-            _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(SidePadding - BarWidth) });
-            _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
-            _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            _grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0) });
-            Grid.SetRowSpan(_bar, 2);
-            _grid.Children.Add(_bar);
+            bool dark = GHApp.DarkMode;
+            _textColor = GHSegmentedControl.BodyTextColor(dark).ToSKColor();
+            _secondaryTextColor = KeyBindingsStyle.SecondaryTextColor(dark).ToSKColor();
+            _accentColor = GHSegmentedControl.AccentColor(dark).ToSKColor();
+            _bandFill = KeyBindingsStyle.BandFill(dark).ToSKColor();
+            _selectedFill = KeyBindingsStyle.SelectedRowFill(dark).ToSKColor();
+            _chipStroke = KeyBindingsStyle.ChipStroke(false, dark).ToSKColor();
+            _chipFill = KeyBindingsStyle.ChipFill(false, dark).ToSKColor();
+            _mutedChipStroke = KeyBindingsStyle.ChipStroke(true, dark).ToSKColor();
+            _mutedChipFill = KeyBindingsStyle.ChipFill(true, dark).ToSKColor();
 
-            _name.FontFamily = "LatoRegular";
-            _name.FontSize = NameFontSize;
-            _name.VerticalOptions = LayoutOptions.Center;
-            _name.LineBreakMode = LineBreakMode.WordWrap;
-            _name.MaxLines = 2;
-            _name.TextColor = GHSegmentedControl.BodyTextColor(_dark);
-            Grid.SetColumn(_name, 2);
-            _grid.Children.Add(_name);
-
-            _chips.Orientation = StackOrientation.Horizontal;
-            _chips.Spacing = ChipSpacing;
-            _chips.HorizontalOptions = LayoutOptions.End;
-            _chips.VerticalOptions = LayoutOptions.Center;
-            _chips.Margin = new Thickness(NameChipsGap, 0, 0, 0);
-            EnsureChip(0);
-            Grid.SetColumn(_chips, 3);
-            _grid.Children.Add(_chips);
-
+            _canvas.HorizontalOptions = LayoutOptions.Fill;
+            _canvas.VerticalOptions = LayoutOptions.Fill;
+            _canvas.PaintSurface += Canvas_PaintSurface;
             TapGestureRecognizer tap = new TapGestureRecognizer();
             tap.Tapped += Row_Tapped;
-            _grid.GestureRecognizers.Add(tap);
-            UIUtils.SetViewCursorOnHandler(_grid, GameCursorType.Info);
-            Content = _grid;
+            _canvas.GestureRecognizers.Add(tap);
+            UIUtils.SetViewCursorOnHandler(_canvas, GameCursorType.Info);
+            Content = _canvas;
         }
 
-        /* Creates the chips up to the slot, in order, each hidden and with its gesture */
-        private void EnsureChip(int slot)
-        {
-            int i;
-            for (i = 0; i <= slot && i <= MaxChips; i++)
-            {
-                if (_chipViews[i] != null)
-                    continue;
-                Label label = new Label();
-                View chip = KeyBindingsStyle.CreateChip(label, false, _dark);
-                chip.Margin = new Thickness(0);
-                chip.IsVisible = false;
-                int chipSlot = i;
-                TapGestureRecognizer chipTap = new TapGestureRecognizer();
-                chipTap.Tapped += (s, e) => Chip_Tapped(chipSlot);
-                chip.GestureRecognizers.Add(chipTap);
-                _chipLabels[i] = label;
-                _chipViews[i] = chip;
-                _chips.Children.Add(chip);
-            }
-        }
-
+        /* A tap on or next to a key chip reports its key; elsewhere, and on "No key", "+N" and "(internal)", it is a
+           tap on the row. The legacy build has no tap position and reports the row. */
         private void Row_Tapped(object sender, EventArgs e)
-        {
-            try
-            {
-                if (_item != null)
-                    _host.OnRowTapped(_item);
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
-        }
-
-        /* A key chip reports its key; "No key", "+N" and "(internal)" are taps on the row */
-        private void Chip_Tapped(int slot)
         {
             try
             {
                 KeyBindingsListItem item = _item;
                 if (item == null)
                     return;
-                if (slot < _shownChips && slot < item.ChipKeys.Count)
-                    _host.OnChipTapped(item, item.ChipKeys[slot]);
+                int key = -1;
+#if GNH_MAUI
+                GHKeyBindingsRowLayout layout = _layout;
+                TappedEventArgs tapped = e as TappedEventArgs;
+                Microsoft.Maui.Graphics.Point? point = tapped != null ? tapped.GetPosition(_canvas) : null;
+                if (layout != null && point.HasValue)
+                {
+                    double width = _canvas.Width > 0 ? _canvas.Width : layout.Width;
+                    key = layout.ChipAt(point.Value.X - (width - layout.Width), point.Value.Y);
+                }
+#endif
+                if (key >= 0 && key < item.ChipKeys.Count)
+                    _host.OnChipTapped(item, item.ChipKeys[key]);
                 else
                     _host.OnRowTapped(item);
             }
@@ -5194,134 +5151,46 @@ namespace GnollHackX.Pages.MainScreen
             Fill();
         }
 
+        /* The selection and the band change only the drawing */
         private void Item_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
+            if (_layout != null && (e.PropertyName == nameof(KeyBindingsListItem.IsSelected)
+                || e.PropertyName == nameof(KeyBindingsListItem.IsBanded)))
+            {
+                _canvas.InvalidateSurface();
+                return;
+            }
             Fill();
         }
 
+        /* Arranges the row for its item at the host's RowWidth and asks for a paint; the height, the tooltip and the
+           description are set only when they change */
         private void Fill()
         {
             KeyBindingsListItem item = _item;
             if (item == null)
+            {
+                _layout = null;
+                _canvas.InvalidateSurface();
                 return;
-            bool dark = _dark;
-            FormattedString name = new FormattedString();
-            Span title = new Span();
-            title.Text = item.Title;
-            title.FontFamily = item.IsChanged ? "LatoBold" : "LatoRegular";
-            title.FontSize = NameFontSize;
-            title.TextColor = GHSegmentedControl.BodyTextColor(dark);
-            name.Spans.Add(title);
-            if (item.IsChanged)
-            {
-                Span dot = new Span();
-                dot.Text = " \u25CF";
-                dot.FontFamily = "DejaVuSansMono";
-                dot.FontSize = DotFontSize;
-                dot.TextColor = GHSegmentedControl.AccentColor(dark);
-                name.Spans.Add(dot);
             }
-            _name.FormattedText = name;
-
-            _bar.BackgroundColor = item.IsSelected ? GHSegmentedControl.AccentColor(dark) : GHColors.Transparent;
-            _grid.BackgroundColor = item.IsSelected ? KeyBindingsStyle.SelectedRowFill(dark)
-                : item.IsBanded ? KeyBindingsStyle.BandFill(dark) : GHColors.Transparent;
-            ArrangeLines();
-        }
-
-        /* Chooses how many chips show and whether they share the name's line, from the host's RowWidth and the measured
-           text widths; the grid placement changes only when the choice does */
-        private void ArrangeLines()
-        {
-            KeyBindingsListItem item = _item;
-            if (item == null)
-                return;
-            int count = item.Chips.Count;
-            int shown = count > MaxChips ? MaxChips : count;
-            double rowWidth = _host.RowWidth;
-            double available = rowWidth > 0 ? rowWidth - 2 * SidePadding : double.PositiveInfinity;
-
-            double chipsWidth = ChipsWidth(item, shown);
-            while (shown > 1 && chipsWidth > available)
-            {
-                shown--;
-                chipsWidth = ChipsWidth(item, shown);
-            }
-            double nameWidth = MeasureText(item.Title, item.IsChanged ? GHApp.LatoBold : GHApp.LatoRegular, NameFontSize);
-            if (item.IsChanged)
-                nameWidth += MeasureText(" \u25CF", GHApp.DejaVuSansMonoTypeface, DotFontSize);
-            bool oneLine = nameWidth + NameChipsGap + chipsWidth <= available;
-            _shownChips = shown;
-
-            int i;
-            for (i = 0; i <= MaxChips; i++)
-            {
-                string text = ChipText(item, i, shown);
-                if (text == null)
-                {
-                    if (_chipViews[i] != null)
-                    {
+            GHKeyBindingsRowLayoutInput input = new GHKeyBindingsRowLayoutInput();
+            input.Name = item.Title;
+            input.IsChanged = item.IsChanged;
+            input.Keys = item.Chips;
+            input.RowWidth = _host.RowWidth;
+            input.Touch = !GHApp.IsDesktop;
+            input.Measure = MeasureText;
+            GHKeyBindingsRowLayout layout = GHKeyBindingsRowLayout.Arrange(input);
+            _layout = layout;
+            if (Math.Abs(_canvas.HeightRequest - layout.Height) >= 0.01)
+                _canvas.HeightRequest = layout.Height;
 #if GNH_MAUI
-                        if (GHApp.IsDesktop)
-                            SetChipTip(i, null);
+            if (GHApp.IsDesktop)
+                SetToolTip(layout.HiddenKeys > 0 ? HiddenChipsText(item, layout.ShownKeys) : null);
 #endif
-                        _chipViews[i].IsVisible = false;
-                    }
-                    continue;
-                }
-                EnsureChip(i);
-#if GNH_MAUI
-                if (GHApp.IsDesktop)
-                    SetChipTip(i, i == shown && item.Chips.Count > shown ? HiddenChipsText(item, shown) : null);
-#endif
-                _chipLabels[i].Text = text;
-                KeyBindingsStyle.SetChipStyle(_chipViews[i], _chipLabels[i], IsMutedChip(item, i, shown), _dark);
-                _chipViews[i].IsVisible = true;
-            }
-
-            if (oneLine == _oneLine)
-                return;
-            _oneLine = oneLine;
-            if (oneLine)
-            {
-                Grid.SetColumnSpan(_name, 1);
-                _name.VerticalOptions = LayoutOptions.Center;
-                Grid.SetRow(_chips, 0);
-                Grid.SetColumn(_chips, 3);
-                Grid.SetColumnSpan(_chips, 1);
-                _chips.Margin = new Thickness(NameChipsGap, 0, 0, 0);
-                _grid.RowSpacing = 0;
-                _grid.RowDefinitions[1].Height = new GridLength(0);
-            }
-            else
-            {
-                Grid.SetColumnSpan(_name, 2);
-                _name.VerticalOptions = LayoutOptions.Start;
-                Grid.SetRow(_chips, 1);
-                Grid.SetColumn(_chips, 2);
-                Grid.SetColumnSpan(_chips, 2);
-                _chips.Margin = new Thickness(0);
-                _grid.RowSpacing = LineSpacing;
-                _grid.RowDefinitions[1].Height = GridLength.Auto;
-            }
-        }
-
-        /* The text of chip slot i when shown chips are listed: the keys, then "+N" for the rest; "No key" alone */
-        private static string ChipText(KeyBindingsListItem item, int i, int shown)
-        {
-            int count = item.Chips.Count;
-            if (count == 0)
-                return i == 0 ? "No key" : null;
-            if (i < shown)
-                return item.Chips[i];
-            if (i == shown && count > shown)
-                return "+" + (count - shown).ToString(CultureInfo.InvariantCulture);
-            return null;
-        }
-
-        private static bool IsMutedChip(KeyBindingsListItem item, int i, int shown)
-        {
-            return item.Chips.Count == 0 || i >= shown;
+            SetDescription(Description(item));
+            _canvas.InvalidateSurface();
         }
 
         /* The keys the "+N" chip counts, one per line */
@@ -5339,52 +5208,218 @@ namespace GnollHackX.Pages.MainScreen
         }
 
 #if GNH_MAUI
-        /* A chip slot's desktop tooltip, null for none; set only when it changes */
-        private void SetChipTip(int slot, string tip)
+        /* The row's desktop tooltip, null for none */
+        private void SetToolTip(string tip)
         {
-            if (string.Equals(_chipTips[slot], tip, StringComparison.Ordinal))
+            if (string.Equals(_toolTip, tip, StringComparison.Ordinal))
                 return;
-            _chipTips[slot] = tip;
-            ToolTipProperties.SetText(_chipViews[slot], tip);
+            _toolTip = tip;
+            ToolTipProperties.SetText(_canvas, tip);
         }
 #endif
 
-        /* The width of the chip line with shown chips and the "+N" chip, with the spacing between them */
-        private static double ChipsWidth(KeyBindingsListItem item, int shown)
+        /* The name, then "No key", or "Key:" or "Keys:" and every key */
+        private static string Description(KeyBindingsListItem item)
         {
-            double width = 0;
-            int chips = 0;
-            int i;
-            for (i = 0; i <= MaxChips; i++)
-            {
-                string text = ChipText(item, i, shown);
-                if (text == null)
-                    continue;
-                width += MeasureText(text, GHApp.LatoRegular, ChipFontSize) + 2 * ChipHorizontalPadding + 2;
-                chips++;
-            }
-            if (chips > 1)
-                width += (chips - 1) * ChipSpacing;
-            return Math.Ceiling(width);
+            int count = item.Chips.Count;
+            string keys = count == 0 ? GHKeyBindingsRowLayout.NoKeyText
+                : (count == 1 ? "Key: " : "Keys: ") + item.KeysText;
+            return (item.Title ?? "") + ", " + keys;
         }
 
-        private static double MeasureText(string text, SKTypeface typeface, double size)
+        /* The row's text for screen readers */
+        private void SetDescription(string description)
+        {
+            if (string.Equals(_description, description, StringComparison.Ordinal))
+                return;
+            _description = description;
+#if WINDOWS
+            /* The list names a row's container from the description of the template's root */
+            SemanticProperties.SetDescription(this, description);
+#elif GNH_MAUI
+            SemanticProperties.SetDescription(_canvas, description);
+#else
+            AutomationProperties.SetName(_canvas, description);
+#endif
+        }
+
+        private static GHSkiaFontPaint SharedPaint()
+        {
+            if (_sharedPaint == null)
+                _sharedPaint = new GHSkiaFontPaint();
+            return _sharedPaint;
+        }
+
+        /* ChangedMark in DejaVu Sans Mono, every other text in Lato */
+        private static SKTypeface TextTypeface(bool mark, bool bold)
+        {
+            SKTypeface typeface = mark ? GHApp.DejaVuSansMonoTypeface : bold ? GHApp.LatoBold : GHApp.LatoRegular;
+            return typeface ?? GHApp.LatoRegular ?? SKTypeface.Default;
+        }
+
+        /* A text's width for GHKeyBindingsRowLayout: the Skia width rounded up, plus 1 */
+        private static double MeasureText(string text, double size, bool bold)
         {
             if (string.IsNullOrEmpty(text))
                 return 0;
             try
             {
-                if (_measurePaint == null)
-                    _measurePaint = new GHSkiaFontPaint();
-                _measurePaint.Typeface = typeface ?? GHApp.LatoRegular ?? SKTypeface.Default;
-                _measurePaint.TextSize = (float)size;
-                return Math.Ceiling(_measurePaint.MeasureText(text)) + 1;
+                bool mark = size == GHKeyBindingsRowLayout.DotFontSize
+                    && string.Equals(text, GHKeyBindingsRowLayout.ChangedMark, StringComparison.Ordinal);
+                GHSkiaFontPaint paint = SharedPaint();
+                paint.Reset();
+                paint.Typeface = TextTypeface(mark, bold);
+                paint.TextSize = (float)size;
+                return Math.Ceiling(paint.MeasureText(text)) + 1;
             }
             catch (Exception ex)
             {
                 GHApp.MaybeWriteGHLog("KeyBindingsActionRowView: measuring a text: " + ex.Message);
                 return size * 0.6 * text.Length;
             }
+        }
+
+        /* Draws whenever the surface has a size: the whole canvas is cleared, then the row is drawn in DIPs, clipped to
+           the row */
+        private void Canvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
+        {
+            try
+            {
+                SKCanvas canvas = e.Surface.Canvas;
+                canvas.Clear(SKColors.Transparent);
+                KeyBindingsListItem item = _item;
+                GHKeyBindingsRowLayout layout = _layout;
+                if (item == null || layout == null || e.Info.Width <= 0 || e.Info.Height <= 0)
+                    return;
+                float scale = PaintScale(e.Info, layout);
+                float width = e.Info.Width / scale;
+                float height = e.Info.Height / scale;
+                int saved = canvas.Save();
+                try
+                {
+                    canvas.Scale(scale);
+                    canvas.ClipRect(new SKRect(0, 0, width, height));
+                    PaintRow(canvas, item, layout, width, height);
+                }
+                finally
+                {
+                    canvas.RestoreToCount(saved);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!_paintFailureReported)
+                {
+                    _paintFailureReported = true;
+                    GHApp.ReportCaughtException(ex);
+                }
+            }
+        }
+
+        /* Pixels per DIP: the surface's width over the canvas's; where the canvas has no width yet, the surface's
+           height over the row's; else the display's density */
+        private float PaintScale(SKImageInfo info, GHKeyBindingsRowLayout layout)
+        {
+            double scale = 0;
+            double canvasWidth = _canvas.Width;
+            if (canvasWidth > 0)
+                scale = info.Width / canvasWidth;
+            else if (layout.Height > 0)
+                scale = info.Height / layout.Height;
+            if (scale > 0 && !double.IsInfinity(scale))
+                return (float)scale;
+            float density = GHApp.DisplayDensity;
+            return density > 0 ? density : 1.0f;
+        }
+
+        private void PaintRow(SKCanvas canvas, KeyBindingsListItem item, GHKeyBindingsRowLayout layout, float width,
+            float height)
+        {
+            GHSkiaFontPaint paint = SharedPaint();
+            if (item.IsSelected || item.IsBanded)
+            {
+                SKPaint fill = ShapePaint(paint, item.IsSelected ? _selectedFill : _bandFill, false);
+                canvas.DrawRect(0, 0, width, height, fill);
+            }
+            if (item.IsSelected)
+            {
+                SKPaint bar = ShapePaint(paint, _accentColor, false);
+                float barTop = (float)GHKeyBindingsRowLayout.VerticalPadding;
+                canvas.DrawRect(0, barTop, (float)GHKeyBindingsRowLayout.BarWidth, height - 2 * barTop, bar);
+            }
+
+            /* The name's lines, and the dot on the last line's baseline */
+            SetTextPaint(paint, TextTypeface(false, item.IsChanged), GHKeyBindingsRowLayout.NameFontSize, _textColor);
+            float nameOffset = BaselineOffset(paint, GHKeyBindingsRowLayout.NameLineHeight);
+            float left = (float)GHKeyBindingsRowLayout.SidePadding;
+            float baseline = 0;
+            string last = "";
+            int i;
+            for (i = 0; i < layout.NameLines.Count; i++)
+            {
+                last = layout.NameLines[i] ?? "";
+                baseline = (float)(layout.NameTop + i * GHKeyBindingsRowLayout.NameLineHeight) + nameOffset;
+                if (last.Length > 0)
+                    paint.DrawTextOnCanvas(canvas, last, left, baseline);
+            }
+            if (item.IsChanged && layout.NameLines.Count > 0)
+            {
+                float markLeft = left + (last.Length > 0 ? paint.MeasureText(last) : 0);
+                SetTextPaint(paint, TextTypeface(true, false), GHKeyBindingsRowLayout.DotFontSize, _accentColor);
+                paint.DrawTextOnCanvas(canvas, GHKeyBindingsRowLayout.ChangedMark, markLeft, baseline);
+            }
+
+            /* The chips, right-aligned to the drawn width: the fill and the 1 DIP outline on the same rounded rectangle
+               half a DIP inside the chip, then the text */
+            float shift = (float)(width - layout.Width);
+            float inset = (float)GHKeyBindingsRowLayout.ChipOutline / 2;
+            float radius = (float)GHKeyBindingsRowLayout.ChipCornerRadius;
+            float textLeft = (float)(GHKeyBindingsRowLayout.ChipOutline + GHKeyBindingsRowLayout.ChipHorizontalPadding);
+            for (i = 0; i < layout.Chips.Count; i++)
+            {
+                GHKeyBindingsRowChip chip = layout.Chips[i];
+                float x = (float)chip.X + shift;
+                float y = (float)chip.Y;
+                SKRect rect = new SKRect(x + inset, y + inset, x + (float)chip.Width - inset,
+                    y + (float)chip.Height - inset);
+                SKColor fill = chip.Muted ? _mutedChipFill : _chipFill;
+                if (fill.Alpha > 0)
+                    canvas.DrawRoundRect(rect, radius, radius, ShapePaint(paint, fill, false));
+                SKColor stroke = chip.Muted ? _mutedChipStroke : _chipStroke;
+                canvas.DrawRoundRect(rect, radius, radius, ShapePaint(paint, stroke, true));
+                SetTextPaint(paint, TextTypeface(false, false), GHKeyBindingsRowLayout.ChipFontSize,
+                    chip.Muted ? _secondaryTextColor : _textColor);
+                paint.DrawTextOnCanvas(canvas, chip.Text, x + textLeft, y + BaselineOffset(paint, chip.Height));
+            }
+        }
+
+        /* The shared paint for a filled shape or a 1 DIP outline */
+        private static SKPaint ShapePaint(GHSkiaFontPaint paint, SKColor color, bool outline)
+        {
+            paint.Reset();
+            SKPaint shape = paint.Paint;
+            shape.IsAntialias = true;
+            shape.Style = outline ? SKPaintStyle.Stroke : SKPaintStyle.Fill;
+            shape.StrokeWidth = outline ? (float)GHKeyBindingsRowLayout.ChipOutline : 0;
+            shape.Color = color;
+            return shape;
+        }
+
+        private static void SetTextPaint(GHSkiaFontPaint paint, SKTypeface typeface, double size, SKColor color)
+        {
+            paint.Reset();
+            paint.IsAntialias = true;
+            paint.Typeface = typeface;
+            paint.TextSize = (float)size;
+            paint.Color = color;
+        }
+
+        /* From the top of a line to the baseline of the paint's font, with the font's ascent and descent centered in
+           the line */
+        private static float BaselineOffset(GHSkiaFontPaint paint, double lineHeight)
+        {
+            SKFontMetrics metrics = paint.FontMetrics;
+            return (float)((lineHeight - (metrics.Descent - metrics.Ascent)) / 2) - metrics.Ascent;
         }
     }
 
@@ -5453,14 +5488,16 @@ namespace GnollHackX.Pages.MainScreen
             return dark ? Color.FromRgba(0xC9 / 255.0, 0xCC / 255.0, 0xD1 / 255.0, alpha) : Color.FromRgba(0x8C / 255.0, 0x62 / 255.0, 0x00 / 255.0, alpha);
         }
 
-        private static Color ChipStroke(bool muted, bool dark)
+        /* A key chip's outline and fill, also the key cap's; a muted chip ("No key", "+N") has a faint outline and no
+           fill */
+        internal static Color ChipStroke(bool muted, bool dark)
         {
             if (muted)
                 return dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.25) : Color.FromRgba(0.0, 0.0, 0.0, 0.25);
             return GHSegmentedControl.OutlineColor(dark);
         }
 
-        private static Color ChipFill(bool muted, bool dark)
+        internal static Color ChipFill(bool muted, bool dark)
         {
             if (muted)
                 return GHColors.Transparent;
@@ -5654,30 +5691,6 @@ namespace GnollHackX.Pages.MainScreen
             return box;
         }
 
-        /* A key chip: Lato 12 in a box of radius 4 with padding 6 x 2; a muted chip ("No key", "+N") has caption text
-           and a faint outline */
-        public static View CreateChip(string text, bool muted, bool dark)
-        {
-            Label label = new Label();
-            label.Text = text;
-            View chip = CreateChip(label, muted, dark);
-            return chip;
-        }
-
-        public static View CreateChip(Label label, bool muted, bool dark)
-        {
-            label.FontFamily = "LatoRegular";
-            label.FontSize = 12;
-            label.LineBreakMode = LineBreakMode.NoWrap;
-            label.VerticalOptions = LayoutOptions.Center;
-            View chip = CreateBox(label, ChipStroke(muted, dark), ChipFill(muted, dark), 4, new Thickness(6, 2, 6, 2));
-            chip.Margin = new Thickness(0, 0, 4, 4);
-            chip.HorizontalOptions = LayoutOptions.Start;
-            chip.VerticalOptions = LayoutOptions.Center;
-            label.TextColor = muted ? SecondaryTextColor(dark) : GHSegmentedControl.BodyTextColor(dark);
-            return chip;
-        }
-
         /* The inspector's key cap: Lato Bold 14, centered in a box of radius 5 with the key chip's colors, at least
            28 DIP wide and 28 DIP high */
         public static View CreateKeyCap(Label label, bool dark)
@@ -5696,12 +5709,6 @@ namespace GnollHackX.Pages.MainScreen
             cap.HorizontalOptions = LayoutOptions.Start;
             cap.VerticalOptions = LayoutOptions.Center;
             return cap;
-        }
-
-        public static void SetChipStyle(View chip, Label label, bool muted, bool dark)
-        {
-            SetBoxColors(chip, ChipStroke(muted, dark), ChipFill(muted, dark));
-            label.TextColor = muted ? SecondaryTextColor(dark) : GHSegmentedControl.BodyTextColor(dark);
         }
     }
 }

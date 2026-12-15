@@ -267,7 +267,7 @@
                 </Grid>
 
                 <!-- Footer: the destructive action on the left, the primary action on the right -->
-                <Grid Grid.Row="2" x:Name="FooterGrid" ColumnSpacing="16" HorizontalOptions="Fill">
+                <Grid Grid.Row="2" x:Name="FooterGrid" ColumnSpacing="8" HorizontalOptions="Fill">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />

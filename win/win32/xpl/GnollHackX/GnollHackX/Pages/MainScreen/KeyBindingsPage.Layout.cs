@@ -130,8 +130,8 @@ namespace GnollHackX.Pages.MainScreen
             QueueLayoutPass(false);
         }
 
-        /* Size events only queue one layout pass on the dispatcher; content changes in the keyboard column also make the
-           pass lay out the column again */
+        /* Size events only queue one layout pass, posted to the dispatcher so that it runs after the layout they come
+           from; content changes in the keyboard column also make the pass lay out the column again */
         private void QueueLayoutPass(bool column)
         {
             if (column)
@@ -139,7 +139,27 @@ namespace GnollHackX.Pages.MainScreen
             if (_layoutPassQueued)
                 return;
             _layoutPassQueued = true;
-            MainThread.BeginInvokeOnMainThread(RunLayoutPass);
+            try
+            {
+                PostToUiThread(RunLayoutPass);
+            }
+            catch (Exception ex)
+            {
+                _layoutPassQueued = false;
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* Queues an action on the UI thread through the page's dispatcher, which runs it after the current work. Where
+           the page has no dispatcher or it refuses, MainThread takes it, which runs it at once on the UI thread. */
+        private void PostToUiThread(Action action)
+        {
+#if GNH_MAUI
+            if (Dispatcher == null || !Dispatcher.Dispatch(action))
+                MainThread.BeginInvokeOnMainThread(action);
+#else
+            Device.BeginInvokeOnMainThread(action);
+#endif
         }
 
         private void RequestLeftColumnLayout()
@@ -153,6 +173,8 @@ namespace GnollHackX.Pages.MainScreen
         private void RunLayoutPass()
         {
             _layoutPassQueued = false;
+            if (_popping)
+                return;
             try
             {
                 double width = Width;
@@ -187,18 +209,38 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* The popups' and the toast's sizes for a new page size */
+        /* The popups', the footer buttons' and the toast's sizes for a new page size */
         private void ApplyPageSize(double width, double height)
         {
             ApplyPopupSize();
+            UpdateFooterButtons();
 #if GNH_MAUI
             ToastFrame.MaximumWidthRequest = Math.Max(ToastMinWidth, Math.Min(ToastMaxWidth, width - 2 * Math.Max(10, _contentSide)));
 #endif
         }
 
+        /* Reset and Close at their own widths where both fit the width inside the side margins, else each at half of
+           it less the gap between them, which is the footer's column spacing on both sides of its empty middle column */
+        private void UpdateFooterButtons()
+        {
+            double available = _pageWidth - 2 * _contentSide - 2 * FooterGrid.ColumnSpacing;
+            if (available <= 0)
+                return;
+            bool fits = _resetButtonWidth + _doneButtonWidth <= available;
+            SetImageButtonWidth(ResetButton, fits ? _resetButtonWidth : Math.Floor(available / 2));
+            SetImageButtonWidth(DoneButton, fits ? _doneButtonWidth : Math.Floor(available / 2));
+        }
+
+        /* The button's own WidthRequest, which also sizes what it draws; changes under 0.5 DIP are skipped */
+        private static void SetImageButtonWidth(CustomImageButton button, double width)
+        {
+            if (Math.Abs(button.WidthRequest - width) >= 0.5)
+                button.WidthRequest = width;
+        }
+
         /* The rows' width is a page-level value, never from the list's own layout: the side panel's fixed width, or the
-           search box's width in the one-column form. When it changes, the list is bound again once, a moment later, so
-           every row decides its lines anew. */
+           search box's width in the one-column form. When it changes, every row is told so and arranges itself anew in
+           place. */
         private void UpdateActionRowWidth()
         {
             double panel = _sidePanel || _pageLayout == null ? GHKeyBindingsPageLayout.SidePanelWidth
@@ -207,24 +249,16 @@ namespace GnollHackX.Pages.MainScreen
             if (width <= 0 || Math.Abs(_listRowHost.RowWidth - width) < 0.5)
                 return;
             _listRowHost.RowWidth = width;
-            RebindActionListLater();
+            NotifyRowWidthChanged(_allItems);
         }
 
-        private async void RebindActionListLater()
+        /* Tells every item of a list, shown or not, that the row width changed: a row kept for reuse holds its item and
+           is not bound again when it shows the same one. Only called outside a layout, since rows change their heights
+           on it. */
+        private static void NotifyRowWidthChanged(List<KeyBindingsListItem> items)
         {
-            try
-            {
-                int serial = ++_listRebindSerial;
-                await Task.Delay(ListRebindDelayMilliseconds);
-                if (serial != _listRebindSerial || _closing)
-                    return;
-                ActionsView.ItemsSource = null;
-                ActionsView.ItemsSource = _items;
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
+            foreach (KeyBindingsListItem item in items)
+                item.NotifyRowWidthChanged();
         }
 
         /* The scale BackgroundView draws its frame bitmaps at, in DIPs per bitmap pixel */

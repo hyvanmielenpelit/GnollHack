@@ -336,7 +336,7 @@ namespace GnollHackX.UnitTests
             Assert.False(GHKeyBindingCommandText.IsOffered(Catalog.GetCommand("deletesavedgame")));
             Assert.True(GHKeyBindingCommandText.IsOffered(Catalog.GetCommand("kick")));
             Assert.True(GHKeyBindingCommandText.IsOffered(Catalog.GetCommand("wizwish")));
-            Assert.Equal("Debug (wizard mode)", GHKeyBindingCommandText.CategoryDisplayName(GHKeyBindingCategory.Debug));
+            Assert.Equal("Debug", GHKeyBindingCommandText.CategoryDisplayName(GHKeyBindingCategory.Debug));
             Assert.Equal("Wield weapon", GHKeyBindingCommandText.DisplayName("wield"));
             Assert.Equal("frobnicate", GHKeyBindingCommandText.DisplayName("frobnicate"));
             Assert.Equal(GHKeyBindingCategory.Other, GHKeyBindingCommandText.Category("frobnicate"));
