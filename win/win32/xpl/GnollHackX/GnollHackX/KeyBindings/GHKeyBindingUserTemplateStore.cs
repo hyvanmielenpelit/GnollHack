@@ -36,8 +36,9 @@ namespace GnollHackX
     }
 
     /* The custom key binding templates in their folder, one <id>.gnh file each, where the id is 32 lower-case
-       hexadecimal characters. The name is inside the file, so renaming never renames a file. Methods throw on I/O
-       failure, and ArgumentException on an invalid id before any path is built from it. */
+       hexadecimal characters. The name is inside the file, so renaming never renames a file. Rename and the shared
+       copy keep the lines this version does not understand. Methods throw on I/O failure, and ArgumentException on
+       an invalid id before any path is built from it. */
     public sealed class GHKeyBindingUserTemplateStore
     {
         public const int MaxTemplates = 100;
@@ -103,14 +104,15 @@ namespace GnollHackX
             return Read(id, path, diagnostics);
         }
 
-        /* Writes a new template with a new id, saved now; name is trimmed */
+        /* Writes a new template with a new id, saved now, named NormalizeName(name); ArgumentException when that is
+           empty */
         public GHKeyBindingUserTemplate Create(string name, GHKeyBindingSnapshot snapshot)
         {
             if (snapshot == null)
                 throw new ArgumentNullException(nameof(snapshot));
-            string trimmed = (name ?? "").Trim();
+            string normalized = NormalizedName(name);
             DateTime saved = Now();
-            string text = GHKeyBindingUserTemplateFile.Format(trimmed, saved, snapshot, Environment.NewLine);
+            string text = GHKeyBindingUserTemplateFile.Format(normalized, saved, snapshot, Environment.NewLine);
             Directory.CreateDirectory(_directory);
             string id;
             string path;
@@ -121,27 +123,39 @@ namespace GnollHackX
             }
             while (File.Exists(path));
             GHAtomicFile.WriteAllText(path, text, null);
-            return new GHKeyBindingUserTemplate(id, trimmed, saved, snapshot);
+            return new GHKeyBindingUserTemplate(id, normalized, saved, snapshot);
         }
 
-        /* Replaces a template's snapshot; keeps NAME and sets SAVED to now */
+        /* Replaces a template's snapshot, rewriting the whole file; keeps NAME and sets SAVED to now */
         public void Save(string id, GHKeyBindingSnapshot snapshot)
         {
             if (snapshot == null)
                 throw new ArgumentNullException(nameof(snapshot));
             string path = PathOf(id);
-            GHKeyBindingUserTemplate existing = ReadExisting(id, path);
+            string text;
+            GHKeyBindingUserTemplate existing = ReadExisting(id, path, out text);
             GHAtomicFile.WriteAllText(path, GHKeyBindingUserTemplateFile.Format(existing.Name, Now(), snapshot,
                 Environment.NewLine), null);
         }
 
-        /* Gives a template another name; keeps the snapshot and SAVED */
+        /* Names a readable template NormalizeName(newName) by changing its NAME line only: SAVED and every other line,
+           including those this version does not understand, stay as they were read. ArgumentException when the name
+           is empty. */
         public void Rename(string id, string newName)
         {
             string path = PathOf(id);
-            GHKeyBindingUserTemplate existing = ReadExisting(id, path);
-            GHAtomicFile.WriteAllText(path, GHKeyBindingUserTemplateFile.Format(newName, existing.SavedUtc,
-                existing.Snapshot, Environment.NewLine), null);
+            string normalized = NormalizedName(newName);
+            string text;
+            ReadExisting(id, path, out text);
+            GHAtomicFile.WriteAllText(path, GHKeyBindingUserTemplateFile.ReplaceName(text, normalized), null);
+        }
+
+        private static string NormalizedName(string name)
+        {
+            string normalized = GHKeyBindingUserTemplateFile.NormalizeName(name);
+            if (normalized.Length == 0)
+                throw new ArgumentException("The template name is empty.", nameof(name));
+            return normalized;
         }
 
         public void Delete(string id)
@@ -151,18 +165,20 @@ namespace GnollHackX
                 File.Delete(path);
         }
 
-        /* Writes Format(name, SavedUtc, snapshot, "\n") of the stored template to directory/ExportFileName(name) with
-           GHAtomicFile.WriteAllText, replacing a file of that name, and returns its path. The directory must exist.
-           Throws for an invalid id, a missing or unreadable template, or an I/O failure. */
+        /* Writes the stored template's text, with "\n" line ends and its NAME line set to the name it is read with,
+           to directory/ExportFileName(name) with GHAtomicFile.WriteAllText, replacing a file of that name, and returns
+           its path. Lines this version does not understand are kept. The directory must exist. Throws for an invalid
+           id, a missing or unreadable template, or an I/O failure. */
         public string WriteExportCopy(string id, string directory)
         {
             string path = PathOf(id);
             if (string.IsNullOrEmpty(directory))
                 throw new ArgumentException("The folder is not set.", nameof(directory));
-            GHKeyBindingUserTemplate existing = ReadExisting(id, path);
+            string text;
+            GHKeyBindingUserTemplate existing = ReadExisting(id, path, out text);
             string target = Path.Combine(directory, GHKeyBindingUserTemplateFile.ExportFileName(existing.Name));
-            GHAtomicFile.WriteAllText(target, GHKeyBindingUserTemplateFile.Format(existing.Name, existing.SavedUtc,
-                existing.Snapshot, "\n"), null);
+            GHAtomicFile.WriteAllText(target, GHKeyBindingUserTemplateFile.ReplaceName(text.Replace("\r\n", "\n"),
+                existing.Name), null);
             return target;
         }
 
@@ -299,13 +315,13 @@ namespace GnollHackX
             return result;
         }
 
-        /* A readable template that Save and Rename can rewrite; throws FileNotFoundException when there is no file and
-           InvalidDataException when it cannot be parsed */
-        private GHKeyBindingUserTemplate ReadExisting(string id, string path)
+        /* A readable template that Save, Rename and WriteExportCopy can rewrite, and the text it was read from; throws
+           FileNotFoundException when there is no file and InvalidDataException when it cannot be parsed */
+        private GHKeyBindingUserTemplate ReadExisting(string id, string path, out string text)
         {
             if (!File.Exists(path))
                 throw new FileNotFoundException("The template file does not exist.", path);
-            string text = File.ReadAllText(path, Utf8NoBom);
+            text = File.ReadAllText(path, Utf8NoBom);
             string name;
             DateTime? saved;
             GHKeyBindingSnapshot snapshot;

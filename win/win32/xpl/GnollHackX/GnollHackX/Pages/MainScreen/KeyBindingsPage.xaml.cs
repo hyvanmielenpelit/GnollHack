@@ -4147,6 +4147,9 @@ namespace GnollHackX.Pages.MainScreen
             }
             foreach (string diagnostic in diagnostics)
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
+            /* Without a listing, neither the template limit nor the names in use can be checked */
+            TemplateNewButton.IsEnabled = !_userTemplatesReadFailed;
+            TemplateImportButton.IsEnabled = !_userTemplatesReadFailed;
             FillTemplatesList();
             SetPopupMessage(message);
             RefreshTemplateSubtitle();
@@ -4795,10 +4798,12 @@ namespace GnollHackX.Pages.MainScreen
 
         /* Imports the files the player picks, in order, as new custom templates, and says what happened in the
            Templates popup's message, or in the toast when that popup has closed or changed meanwhile. Nothing is loaded
-           or activated. With MaxTemplates custom templates, the Templates popup says so instead. */
+           or activated. With MaxTemplates custom templates, the Templates popup says so instead. Nothing is imported
+           while the custom templates cannot be listed. */
         private async Task ImportTemplatesAsync()
         {
-            if (_templateFileOperationBusy || _editor == null || _popupMode != PopupMode.Templates)
+            if (_templateFileOperationBusy || _editor == null || _popupMode != PopupMode.Templates
+                || _userTemplatesReadFailed)
                 return;
             if (_userTemplates.Count >= GHKeyBindingUserTemplateStore.MaxTemplates)
             {
@@ -4813,7 +4818,7 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     PickerTitle = "Import Key Binding Templates"
                 });
-                if (files == null || _closing)
+                if (files == null || _closing || _userTemplatesReadFailed)
                     return;
                 List<FileResult> picked = new List<FileResult>();
                 foreach (FileResult file in files)
@@ -4846,6 +4851,9 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     if (_closing)
                         return;
+                    /* A listing that failed meanwhile leaves nothing to check the limit and the names against */
+                    if (_userTemplatesReadFailed)
+                        break;
 
                     List<string> diagnostics = new List<string>();
                     GHKeyBindingImportResult result;
@@ -4925,7 +4933,8 @@ namespace GnollHackX.Pages.MainScreen
            starts from. With MaxTemplates custom templates, the Templates popup says so instead. */
         private void OpenNewTemplate()
         {
-            if (_editor == null || _openedWithController || _popupMode != PopupMode.Templates)
+            if (_editor == null || _openedWithController || _popupMode != PopupMode.Templates
+                || _userTemplatesReadFailed)
                 return;
             if (_userTemplates.Count >= GHKeyBindingUserTemplateStore.MaxTemplates)
             {
