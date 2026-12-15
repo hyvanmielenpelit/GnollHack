@@ -245,10 +245,10 @@ namespace GnollHackX.UnitTests
         [Fact]
         public void TemplateCardButtonsGoBelowInANarrowPopup()
         {
-            Assert.Equal(400.0, PopupLayout.TemplateCardButtonsBelowWidth, 6);
-            Assert.True(PopupLayout.TemplateCardButtonsBelow(399.9));
+            Assert.Equal(440.0, PopupLayout.TemplateCardButtonsBelowWidth, 6);
+            Assert.True(PopupLayout.TemplateCardButtonsBelow(439.9));
             Assert.True(PopupLayout.TemplateCardButtonsBelow(300));
-            Assert.False(PopupLayout.TemplateCardButtonsBelow(400));
+            Assert.False(PopupLayout.TemplateCardButtonsBelow(440));
             Assert.False(PopupLayout.TemplateCardButtonsBelow(640));
         }
 

@@ -74,7 +74,7 @@ namespace GnollHackX
         public const double MaximumScrollHeight = 420;
         public const double MinimumScrollHeight = 40;
         /* A custom template card's buttons go under its text in a popup narrower than this */
-        public const double TemplateCardButtonsBelowWidth = 400.0;
+        public const double TemplateCardButtonsBelowWidth = 440.0;
 
         /* The action picker's forms, tried in order: everything; without the current card's description line;
            without the status line too; without the current card too */

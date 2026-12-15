@@ -82,6 +82,13 @@ namespace GnollHackX
         public const string SavedFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
         public const string DefaultNameBase = "My template";
 
+        /* Shared copies: their extension, the largest file an import reads, the name of an imported template whose
+           own name is empty, and the longest file name before the extension */
+        public const string ExportFileExtension = ".gnhkeys";
+        public const int MaxImportBytes = 256 * 1024;
+        public const string DefaultImportName = "Imported template";
+        public const int MaxExportFileNameLength = 60;
+
         public const string EmptyNameText = "Type a name for the template.";
         public const string NameTooLongText = "Use at most 40 characters.";
         public const string ControlCharacterText = "The name cannot contain control characters.";
@@ -126,9 +133,20 @@ namespace GnollHackX
         public static bool TryParse(string text, GHKeyBindingCatalog catalog, out string name, out DateTime? savedUtc,
             out GHKeyBindingSnapshot snapshot, List<string> diagnostics)
         {
+            int skippedBindings;
+            return TryParse(text, catalog, out name, out savedUtc, out snapshot, diagnostics, out skippedBindings);
+        }
+
+        /* TryParse with the number of bindings the parsers left out: the diagnostics ParseKeyBindingsText and
+           ParseKeymapText add for BINDINGS= and KEYMAP= lines, one per dropped item or line. A bad VIKEYS value adds a
+           diagnostic but is not counted; skippedBindings is 0 when the text cannot be read. */
+        public static bool TryParse(string text, GHKeyBindingCatalog catalog, out string name, out DateTime? savedUtc,
+            out GHKeyBindingSnapshot snapshot, List<string> diagnostics, out int skippedBindings)
+        {
             name = null;
             savedUtc = null;
             snapshot = null;
+            skippedBindings = 0;
             List<string> messages = diagnostics ?? new List<string>();
             try
             {
@@ -203,14 +221,22 @@ namespace GnollHackX
                 GHKeyBindingsFileReadResult engine = GHKeyBindingFile.ParseKeyBindingsText(bindings.ToString(),
                     catalog);
                 GHKeymapFileReadResult frontend = GHKeyBindingFile.ParseKeymapText(keymap.ToString());
+                int skipped = 0;
                 if (engine.Diagnostics != null)
+                {
                     messages.AddRange(engine.Diagnostics);
+                    skipped += engine.Diagnostics.Count;
+                }
                 if (frontend.Diagnostics != null)
+                {
                     messages.AddRange(frontend.Diagnostics);
+                    skipped += frontend.Diagnostics.Count;
+                }
 
                 name = readName;
                 savedUtc = readSaved;
                 snapshot = new GHKeyBindingSnapshot(viKeys, engine.Bindings, frontend.Entries);
+                skippedBindings = skipped;
                 return true;
             }
             catch (Exception ex)
@@ -219,6 +245,7 @@ namespace GnollHackX
                 name = null;
                 savedUtc = null;
                 snapshot = null;
+                skippedBindings = 0;
                 return false;
             }
         }
@@ -276,6 +303,130 @@ namespace GnollHackX
             return DefaultNameBase;
         }
 
+        private const string ForbiddenFileNameCharacters = "\\/:*?\"<>|";
+
+        private static readonly string[] WindowsDeviceNames =
+        {
+            "CON", "PRN", "AUX", "NUL",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        };
+
+        /* A file name for the shared copy: the name with \ / : * ? " < > | and control characters replaced by '_',
+           leading and trailing spaces and dots trimmed, cut to MaxExportFileNameLength characters without splitting a
+           surrogate pair, "template" when nothing is left, and a leading '_' for a Windows device name (CON, PRN, AUX,
+           NUL, COM1-COM9, LPT1-LPT9, any case); then ExportFileExtension */
+        public static string ExportFileName(string name)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (char c in name ?? "")
+            {
+                if (char.IsControl(c) || ForbiddenFileNameCharacters.IndexOf(c) >= 0)
+                    sb.Append('_');
+                else
+                    sb.Append(c);
+            }
+            string baseName = Cut(sb.ToString().Trim(' ', '.'), MaxExportFileNameLength);
+            if (baseName.Length == 0)
+                baseName = "template";
+            foreach (string device in WindowsDeviceNames)
+            {
+                if (string.Equals(baseName, device, StringComparison.OrdinalIgnoreCase))
+                {
+                    baseName = "_" + baseName;
+                    break;
+                }
+            }
+            return baseName + ExportFileExtension;
+        }
+
+        /* The name an imported template gets: control characters removed, trimmed, a trailing " (n)" removed, cut to
+           MaxNameLength without splitting a surrogate pair, DefaultImportName when empty; then, while it equals a
+           system template's name or an existing one (OrdinalIgnoreCase), " (2)", " (3)", ... with the base cut so that
+           the whole fits MaxNameLength */
+        public static string ImportName(string name, IEnumerable<GHKeyBindingUserTemplate> existing,
+            IEnumerable<string> builtInNames)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (char c in name ?? "")
+            {
+                if (!char.IsControl(c))
+                    sb.Append(c);
+            }
+            string baseName = RemoveNumberSuffix(sb.ToString().Trim());
+            baseName = Cut(baseName, MaxNameLength).TrimEnd();
+            if (baseName.Length == 0)
+                baseName = DefaultImportName;
+
+            List<string> taken = new List<string>();
+            if (existing != null)
+            {
+                foreach (GHKeyBindingUserTemplate t in existing)
+                {
+                    if (t != null && t.Name != null)
+                        taken.Add(t.Name);
+                }
+            }
+            if (builtInNames != null)
+            {
+                foreach (string builtIn in builtInNames)
+                {
+                    if (builtIn != null)
+                        taken.Add(builtIn);
+                }
+            }
+
+            if (!IsTaken(taken, baseName))
+                return baseName;
+            int n;
+            for (n = 2; n < int.MaxValue; n++)
+            {
+                string suffix = " (" + n.ToString(CultureInfo.InvariantCulture) + ")";
+                string candidate = Cut(baseName, MaxNameLength - suffix.Length).TrimEnd() + suffix;
+                if (!IsTaken(taken, candidate))
+                    return candidate;
+            }
+            return baseName;
+        }
+
+        private static bool IsTaken(List<string> taken, string candidate)
+        {
+            foreach (string s in taken)
+            {
+                if (string.Equals(s, candidate, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        /* text without one trailing " (n)", n being one or more digits */
+        private static string RemoveNumberSuffix(string text)
+        {
+            if (text.Length < 4 || text[text.Length - 1] != ')')
+                return text;
+            int open = text.LastIndexOf('(');
+            if (open < 1 || open > text.Length - 3 || text[open - 1] != ' ')
+                return text;
+            int i;
+            for (i = open + 1; i < text.Length - 1; i++)
+            {
+                if (text[i] < '0' || text[i] > '9')
+                    return text;
+            }
+            return text.Substring(0, open - 1).TrimEnd();
+        }
+
+        /* The first maxLength characters of text, one fewer when the last would be half of a surrogate pair */
+        private static string Cut(string text, int maxLength)
+        {
+            if (text.Length <= maxLength)
+                return text;
+            int length = maxLength;
+            if (length > 0 && char.IsHighSurrogate(text[length - 1]))
+                length--;
+            return text.Substring(0, length);
+        }
+
         private static bool HasControlCharacter(string text)
         {
             foreach (char c in text)
@@ -284,6 +435,102 @@ namespace GnollHackX
                     return true;
             }
             return false;
+        }
+    }
+
+    /* The message the Templates popup shows after an import: at most four lines, built from counts so that many files
+       cannot make it longer. Names are quoted, with control characters shown as spaces. */
+    public static class GHKeyBindingImportSummary
+    {
+        private const string CannotUseText = " because this version of GnollHack cannot use them.";
+
+        /* The imported templates, the templates that lost bindings and how many, the files that were too large or
+           could not be read, the files that are not templates, and the number refused by the template limit. Empty
+           when all are empty. */
+        public static string Text(IList<string> importedNames, IList<KeyValuePair<string, int>> skippedByTemplate,
+            IList<string> failedFileNames, IList<string> notTemplateFileNames, int limitRefused)
+        {
+            List<string> lines = new List<string>();
+
+            int imported = importedNames != null ? importedNames.Count : 0;
+            if (imported == 1)
+                lines.Add("Imported " + Quote(importedNames[0]) + ".");
+            else if (imported > 1)
+                lines.Add("Imported " + Count(imported) + " templates: " + NameList(importedNames, 3) + ".");
+
+            List<KeyValuePair<string, int>> skipped = new List<KeyValuePair<string, int>>();
+            if (skippedByTemplate != null)
+            {
+                foreach (KeyValuePair<string, int> kv in skippedByTemplate)
+                {
+                    if (kv.Value > 0)
+                        skipped.Add(kv);
+                }
+            }
+            if (skipped.Count == 1)
+                lines.Add(Count(skipped[0].Value) + " of the bindings in " + Quote(skipped[0].Key) + " were left out"
+                    + CannotUseText);
+            else if (skipped.Count > 1)
+                lines.Add("Some bindings were left out of " + Count(skipped.Count) + " templates" + CannotUseText);
+
+            int failedCount = failedFileNames != null ? failedFileNames.Count : 0;
+            int notTemplateCount = notTemplateFileNames != null ? notTemplateFileNames.Count : 0;
+            if (failedCount > 0)
+            {
+                List<string> files = new List<string>(failedFileNames);
+                if (notTemplateCount > 0)
+                    files.AddRange(notTemplateFileNames);
+                if (files.Count == 1)
+                    lines.Add(Quote(files[0]) + " could not be imported.");
+                else
+                    lines.Add(Count(files.Count) + " files could not be imported: " + NameList(files, 2) + ".");
+            }
+            else if (notTemplateCount == 1)
+            {
+                lines.Add(Quote(notTemplateFileNames[0]) + " is not a GnollHack key binding template.");
+            }
+            else if (notTemplateCount > 1)
+            {
+                lines.Add(Count(notTemplateCount) + " files are not GnollHack key binding templates: "
+                    + NameList(notTemplateFileNames, 2) + ".");
+            }
+
+            if (limitRefused > 0)
+                lines.Add(Count(limitRefused) + (limitRefused == 1 ? " file was" : " files were")
+                    + " not imported: you can have at most " + Count(GHKeyBindingUserTemplateStore.MaxTemplates)
+                    + " custom templates.");
+
+            return string.Join("\n", lines.ToArray());
+        }
+
+        private static string Count(int n)
+        {
+            return n.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /* "A", "B" and "C" when there are at most maxNamed names; else the first maxNamed and "and <n> more" */
+        private static string NameList(IList<string> names, int maxNamed)
+        {
+            StringBuilder sb = new StringBuilder();
+            int named = names.Count <= maxNamed ? names.Count : maxNamed;
+            int i;
+            for (i = 0; i < named; i++)
+            {
+                if (i > 0)
+                    sb.Append(i == named - 1 && names.Count <= maxNamed ? " and " : ", ");
+                sb.Append(Quote(names[i]));
+            }
+            if (names.Count > maxNamed)
+                sb.Append(" and ").Append(Count(names.Count - maxNamed)).Append(" more");
+            return sb.ToString();
+        }
+
+        private static string Quote(string name)
+        {
+            StringBuilder sb = new StringBuilder("\"");
+            foreach (char c in name ?? "")
+                sb.Append(char.IsControl(c) ? ' ' : c);
+            return sb.Append('"').ToString();
         }
     }
 }

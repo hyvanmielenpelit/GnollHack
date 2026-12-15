@@ -35,9 +35,13 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <!-- The title: a row of its own here; at the left of the pickers' row when that row has room, placed in code -->
-                        <Label Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" x:Name="HeaderLabel" Text="Key Bindings" FontFamily="Diablo" FontSize="24" FontAttributes="Bold" TextColor="Black"
-                               Margin="0,0,0,12" LineBreakMode="NoWrap" HorizontalOptions="Center" VerticalOptions="Start" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        <!-- The title and the active template's line: a row of their own here; at the left of the pickers' row when that row has room, placed in code -->
+                        <StackLayout Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" x:Name="TitleStack" Spacing="0" Margin="0,0,0,12" HorizontalOptions="Center" VerticalOptions="Start">
+                            <Label x:Name="HeaderLabel" Text="Key Bindings" FontFamily="Diablo" FontSize="24" FontAttributes="Bold" TextColor="Black"
+                                   LineBreakMode="NoWrap" HorizontalOptions="Center" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                            <Label x:Name="TemplateSubtitleLabel" Text="" IsVisible="False" FontFamily="LatoRegular" FontSize="13" TextColor="Black"
+                                   LineBreakMode="TailTruncation" HorizontalOptions="Center" HorizontalTextAlignment="Center" />
+                        </StackLayout>
                         <FlexLayout Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" x:Name="PickersLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="End" AlignContent="Start" HorizontalOptions="Fill">
                             <StackLayout x:Name="LayoutPickerGroup" Spacing="4" Margin="0,0,12,0">
                                 <Label x:Name="LayoutLabel" Text="Keyboard" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
@@ -389,6 +393,7 @@
                                         <controls:GHFlatButton x:Name="PickerCodeButton" Text="Code" IsVisible="False" VerticalOptions="Center" Clicked="PickerCodeButton_Clicked" />
                                         <controls:GHFlatButton x:Name="PopupBackButton" Text="Back" IsVisible="False" VerticalOptions="Center" Clicked="PopupBackButton_Clicked" />
                                         <controls:GHFlatButton x:Name="TemplateNewButton" Text="New..." IsVisible="False" VerticalOptions="Center" Clicked="TemplateNewButton_Clicked" />
+                                        <controls:GHFlatButton x:Name="TemplateImportButton" Text="Import..." IsVisible="False" VerticalOptions="Center" Clicked="TemplateImportButton_Clicked" />
                                     </StackLayout>
                                     <StackLayout Grid.Row="0" Grid.Column="2" x:Name="PopupMainButtons" Orientation="Horizontal" Spacing="8" HorizontalOptions="End">
                                         <controls:CustomImageButton x:Name="PopupOkButton" Text="OK" FontSize="16" WidthRequest="150" HeightRequest="50" FontFamily="Diablo"

@@ -331,7 +331,7 @@ namespace GnollHackX.Pages.MainScreen
         {
             if (_pageWidth <= 0 || _contentSide <= 0)
                 return false;
-            double title = DesiredWidth(HeaderLabel) - HeaderLabel.Margin.HorizontalThickness;
+            double title = DesiredWidth(TitleStack) - TitleStack.Margin.HorizontalThickness;
             double buttons = DesiredWidth(CommandButtonsLayout) - CommandButtonsLayout.Margin.HorizontalThickness;
             if (title <= 0 || buttons <= 0)
                 return false;
@@ -381,26 +381,33 @@ namespace GnollHackX.Pages.MainScreen
         {
             bool commandsBelow = !CommandButtonsFitInPickersRow();
             bool inRow = !commandsBelow && TitleFitsInCommandRow();
-            if (inRow == _titleInRow && commandsBelow == _commandsBelow)
+            bool subtitleShown = TemplateSubtitleLabel.IsVisible;
+            if (inRow == _titleInRow && commandsBelow == _commandsBelow && subtitleShown == _titleSubtitleShown)
                 return;
             _titleInRow = inRow;
             _commandsBelow = commandsBelow;
             ArrangeCommandBar();
         }
 
-        /* The command bar: the title at the left of the pickers' row, level with the picker boxes, or centered in a row
-           of its own above it; the command buttons at the right end of the pickers' row, or in a row of their own
-           under it */
+        /* The command bar: the title and the active template's line at the left of the pickers' row, the last line
+           level with the picker boxes' bottom, or centered in a row of their own above it; the command buttons at the
+           right end of the pickers' row, or in a row of their own under it */
         private void ArrangeCommandBar()
         {
             bool inRow = _titleInRow && !_commandsBelow;
-            Grid.SetRow(HeaderLabel, inRow ? 1 : 0);
-            Grid.SetColumnSpan(HeaderLabel, inRow ? 1 : 3);
-            HeaderLabel.HorizontalOptions = inRow ? LayoutOptions.Start : LayoutOptions.Center;
-            HeaderLabel.VerticalOptions = inRow ? LayoutOptions.End : LayoutOptions.Start;
-            HeaderLabel.HeightRequest = inRow ? CommandButtonHeight : -1;
-            HeaderLabel.Margin = inRow ? new Thickness(0, 0, TitleInRowGap, 0)
+            _titleSubtitleShown = TemplateSubtitleLabel.IsVisible;
+            Grid.SetRow(TitleStack, inRow ? 1 : 0);
+            Grid.SetColumnSpan(TitleStack, inRow ? 1 : 3);
+            TitleStack.HorizontalOptions = inRow ? LayoutOptions.Start : LayoutOptions.Center;
+            TitleStack.VerticalOptions = inRow ? LayoutOptions.End : LayoutOptions.Start;
+            TitleStack.Margin = inRow ? new Thickness(0, 0, TitleInRowGap, 0)
                 : new Thickness(0, 0, 0, TitleRowBottomMargin);
+            foreach (Label label in new Label[] { HeaderLabel, TemplateSubtitleLabel })
+            {
+                label.HorizontalOptions = inRow ? LayoutOptions.Start : LayoutOptions.Center;
+                label.HorizontalTextAlignment = inRow ? TextAlignment.Start : TextAlignment.Center;
+            }
+            HeaderLabel.HeightRequest = inRow && !_titleSubtitleShown ? CommandButtonHeight : -1;
 
             Grid.SetColumn(PickersLayout, inRow ? 1 : 0);
             Grid.SetColumnSpan(PickersLayout, _commandsBelow ? 3 : (inRow ? 1 : 2));

@@ -111,9 +111,8 @@ namespace GnollHackX.Pages.MainScreen
         private static readonly string AddGlyph = "+";
         private static readonly string ClearGlyph = ((char)0x2715).ToString();
         private static readonly string RestoreGlyph = ((char)0x21BA).ToString();
-        /* The custom template cards' Load and Save glyphs: a downwards and an upwards white arrow */
-        private static readonly string LoadTemplateGlyph = ((char)0x21E9).ToString();
-        private static readonly string SaveTemplateGlyph = ((char)0x21E7).ToString();
+        /* The Import button's glyph: a south west arrow */
+        private static readonly string ImportTemplateGlyph = ((char)0x2199).ToString();
         /* A middle dot with a space on each side, between the parts of a popup's caption */
         private static readonly string CaptionSeparator = " " + ((char)0x00B7).ToString() + " ";
 
@@ -206,6 +205,8 @@ namespace GnollHackX.Pages.MainScreen
         private Label _inspectorKeyLabel;
         private ActionFilter _filter = ActionFilter.All;
         private bool _titleInRow = false;
+        /* Whether the active template's line under the title was shown when the command bar was last arranged */
+        private bool _titleSubtitleShown = false;
         private bool _updatingPickers = false;
         private bool _closing = false;
         /* The app is exiting: the page saves once and closes without asking */
@@ -274,8 +275,16 @@ namespace GnollHackX.Pages.MainScreen
         /* The custom templates as the Templates popup last listed them, and whether that listing failed */
         private List<GHKeyBindingUserTemplate> _userTemplates = new List<GHKeyBindingUserTemplate>();
         private bool _userTemplatesReadFailed = false;
+        /* The active custom template as last read for the line under the title, and the id it was read for; null when
+           none was found or read */
+        private GHKeyBindingUserTemplate _activeTemplate;
+        private string _activeTemplateReadId;
+        /* The custom templates were listed successfully at least once */
+        private bool _userTemplatesListed = false;
         /* The template the Rename Template popup renames */
         private string _renameTemplateId;
+        /* A custom template is being shared or templates imported; another share or import does nothing meanwhile */
+        private bool _templateFileOperationBusy = false;
         /* What the New Template popup starts from: 0 the current bindings, 1 GnollHack default, 2 WASD, 3 Vi-keys; and
            the cards that choose it */
         private int _newTemplateBase = 0;
@@ -343,6 +352,8 @@ namespace GnollHackX.Pages.MainScreen
             public bool DefaultViKeys;
             /* Empty for none */
             public string ActiveTemplateId;
+            /* Null when the custom templates' folder is not known */
+            public GHKeyBindingUserTemplateStore TemplateStore;
             public GHEngineBindings RunningEngineBindings;
             public GHKeyBindingPlatform Platform;
             public bool GamepadBridgeActive;
@@ -358,6 +369,9 @@ namespace GnollHackX.Pages.MainScreen
         private sealed class LoadResult
         {
             public GHKeyBindingEditor Editor;
+            /* The active custom template as read; ActiveTemplateMissing when its folder has no such template */
+            public GHKeyBindingUserTemplate ActiveTemplate;
+            public bool ActiveTemplateMissing;
             public List<KeyBindingsListItem> Items;
             public GHKeyBindingResolver DefaultResolver;
             public bool DefaultViKeys;
@@ -488,6 +502,7 @@ namespace GnollHackX.Pages.MainScreen
             inputs.RestOnSpace = isRunningGame && string.Equals(GHApp.GetLiveCommandName(' '), "wait", StringComparison.Ordinal);
             inputs.DefaultViKeys = Preferences.Get("DefaultVIKeys", false);
             inputs.ActiveTemplateId = Preferences.Get(ActiveTemplatePreferenceKey, "");
+            inputs.TemplateStore = _templateStore;
             inputs.RunningEngineBindings = isRunningGame ? GHApp.RunningEngineBindings : null;
             inputs.Platform = CurrentPlatform();
             inputs.GamepadBridgeActive = GHGamepadKeyMap.BridgeActive;
@@ -507,6 +522,7 @@ namespace GnollHackX.Pages.MainScreen
             result.Editor = CreateEditor(inputs);
             if (result.Editor == null)
                 return result;
+            ReadActiveTemplate(inputs, result);
             result.Items = CreateActionItems(inputs.Catalog, inputs.Mac);
 
             GHKeyBindingResolver resolver = result.Editor.Resolver;
@@ -537,6 +553,29 @@ namespace GnollHackX.Pages.MainScreen
             return result;
         }
 
+        /* Worker thread: reads the editor's active custom template; a failed read leaves the result without it and
+           forgets nothing */
+        private static void ReadActiveTemplate(LoadInputs inputs, LoadResult result)
+        {
+            string id = result.Editor.ActiveTemplateId;
+            if (string.IsNullOrEmpty(id) || inputs.TemplateStore == null)
+                return;
+            List<string> diagnostics = new List<string>();
+            try
+            {
+                result.ActiveTemplate = inputs.TemplateStore.Find(id, diagnostics);
+                result.ActiveTemplateMissing = result.ActiveTemplate == null;
+            }
+            catch (Exception ex)
+            {
+                result.ActiveTemplate = null;
+                result.ActiveTemplateMissing = false;
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: reading the active custom template: " + ex.Message);
+            }
+            foreach (string diagnostic in diagnostics)
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
+        }
+
         /* Assigns the load's results and refreshes the page from them; the resolvers and the rows' keys were computed
            on the worker */
         private void ApplyLoad(LoadResult result)
@@ -563,6 +602,12 @@ namespace GnollHackX.Pages.MainScreen
                 SetEditingAvailable(true);
                 ShowLayoutNote();
             }
+
+            _activeTemplate = result.ActiveTemplate;
+            _activeTemplateReadId = _editor.ActiveTemplateId;
+            if (result.ActiveTemplateMissing && _editor.ActiveTemplateId != null)
+                _editor.ForgetTemplate(_editor.ActiveTemplateId);
+            RefreshTemplateSubtitle();
 
             PendingBar.IsVisible = _editor.IsRunningGame;
             _allItems.Clear();
@@ -835,6 +880,8 @@ namespace GnollHackX.Pages.MainScreen
             SetButtonDescription(PopupBackButton, "Back to the templates");
             TemplateNewButton.Glyph = AddGlyph;
             SetButtonDescription(TemplateNewButton, "New custom template...");
+            TemplateImportButton.Glyph = ImportTemplateGlyph;
+            SetButtonDescription(TemplateImportButton, "Import key binding templates...");
 
             BuildEmptyView(dark);
             SetSelectorCaptionWidths();
@@ -851,6 +898,27 @@ namespace GnollHackX.Pages.MainScreen
             SetButtonDescription(ToastCloseButton, "Close");
             UIUtils.SetViewCursorOnHandler(ToastCloseButton, GameCursorType.Info);
             SetButtonDescription(TemplatesButton, "Templates...");
+#if GNH_MAUI
+            TemplateSubtitleLabel.FontAutoScalingEnabled = false;
+#endif
+            SetButtonDescription(TemplateSubtitleLabel, "Templates...");
+            TapGestureRecognizer subtitleTap = new TapGestureRecognizer();
+            subtitleTap.Tapped += (s, e) =>
+            {
+                try
+                {
+                    if (IsInPagePopupOpen || MessagePopup.IsPopupOpen)
+                        return;
+                    AppUtils.PlayButtonClickedSound();
+                    OpenTemplates();
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                }
+            };
+            TemplateSubtitleLabel.GestureRecognizers.Add(subtitleTap);
+            UIUtils.SetViewCursorOnHandler(TemplateSubtitleLabel, GameCursorType.Info);
             SetButtonDescription(ChangeButton, "Change the key's action...");
             SetButtonDescription(AddKeyButton, "Add a key to the action...");
             SetButtonDescription(ClearButton, "Clear the key");
@@ -871,6 +939,8 @@ namespace GnollHackX.Pages.MainScreen
             LayerHintLineLabel.Text = LayerHintLabel.Text;
 
             HeaderLabel.SizeChanged += (s, e) => QueueLayoutPass(false);
+            TitleStack.SizeChanged += (s, e) => QueueLayoutPass(false);
+            TemplateSubtitleLabel.SizeChanged += (s, e) => QueueLayoutPass(false);
             CommandButtonsLayout.SizeChanged += (s, e) => QueueLayoutPass(false);
             ContentGrid.SizeChanged += (s, e) => QueueLayoutPass(false);
         }
@@ -1248,11 +1318,11 @@ namespace GnollHackX.Pages.MainScreen
                 ActionsHeaderLabel, PopupTitleLabel, PopupMessageLabel })
                 label.TextColor = text;
             foreach (Label label in new Label[] { LayoutLabel, SizeLabel, MovementLabel, MovementNoteLabel,
-                LayerHintLabel, LayerHintLineLabel, PopupCaptionLabel, PickerStatusLabel, PickerCountLabel })
+                LayerHintLabel, LayerHintLineLabel, PopupCaptionLabel, PickerStatusLabel, PickerCountLabel, TemplateSubtitleLabel })
                 label.TextColor = secondary;
             foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, UndoButton, RedoButton, MoveHereButton, ChangeButton, AddKeyButton,
                 ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
-                PopupBackButton, TemplateNewButton })
+                PopupBackButton, TemplateNewButton, TemplateImportButton })
                 button.DarkMode = dark;
             foreach (Picker picker in new Picker[] { LayoutPicker, SizePicker, MovementPicker })
             {
@@ -1462,6 +1532,50 @@ namespace GnollHackX.Pages.MainScreen
             RebuildStates();
             RefreshItems();
             RefreshDetails();
+            RefreshTemplateSubtitle();
+        }
+
+        /* The active custom template's line under the title: hidden when none is active or it cannot be read; the
+           template is looked up in the listed templates when they were listed, else read from its file */
+        private void RefreshTemplateSubtitle()
+        {
+            string text = null;
+            string id = _editor != null ? _editor.ActiveTemplateId : null;
+            if (id != null)
+            {
+                if (!string.Equals(_activeTemplateReadId, id, StringComparison.Ordinal))
+                {
+                    _activeTemplate = null;
+                    _activeTemplateReadId = id;
+                    if (_userTemplatesListed)
+                    {
+                        _activeTemplate = FindUserTemplate(id);
+                    }
+                    else if (_templateStore != null)
+                    {
+                        List<string> diagnostics = new List<string>();
+                        try
+                        {
+                            _activeTemplate = _templateStore.Find(id, diagnostics);
+                        }
+                        catch (Exception ex)
+                        {
+                            GHApp.MaybeWriteGHLog("KeyBindingsPage: reading the active custom template: " + ex.Message);
+                        }
+                        foreach (string diagnostic in diagnostics)
+                            GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
+                    }
+                }
+                if (_activeTemplate != null && _activeTemplate.IsReadable)
+                    text = _activeTemplate.Name
+                        + (_editor.Matches(_activeTemplate.Snapshot) ? "" : " (unsaved changes)");
+            }
+            bool visible = text != null;
+            if (TemplateSubtitleLabel.IsVisible == visible && (!visible || TemplateSubtitleLabel.Text == text))
+                return;
+            TemplateSubtitleLabel.Text = text ?? "";
+            TemplateSubtitleLabel.IsVisible = visible;
+            QueueLayoutPass(false);
         }
 
         private void RefreshMovementSelector()
@@ -1537,7 +1651,8 @@ namespace GnollHackX.Pages.MainScreen
 
         private void RebuildStates()
         {
-            _shownLayer = EffectiveLayer();
+            if (!IsKeyboardHeldByPopup || _shownLayer == GHKeyboardLayer.None)
+                _shownLayer = EffectiveLayer();
             RefreshLayerButtons();
             SetStates(GHKeyboardViewStates.BuildAll(_geometry, _shownLayer, _context, _layout, _editor != null ? _editor.Resolver : null, _isMac),
                 _shownLayer, _context);
@@ -1948,10 +2063,11 @@ namespace GnollHackX.Pages.MainScreen
             SyncShownLayer();
         }
 
-        /* Shows the layer of the held modifiers, else the latched one, when it is not shown */
+        /* Shows the layer of the held modifiers, else the latched one, when it is not shown and no popup holds the
+           keyboard */
         private void SyncShownLayer()
         {
-            if (_editor == null)
+            if (_editor == null || IsKeyboardHeldByPopup)
                 return;
             GHKeyboardLayer layer = EffectiveLayer();
             if (layer == _shownLayer)
@@ -3065,6 +3181,12 @@ namespace GnollHackX.Pages.MainScreen
             get { return _popupMode != PopupMode.None; }
         }
 
+        /* An in-page popup other than key capture, or the message box, is open: the keyboard under it keeps its layer */
+        private bool IsKeyboardHeldByPopup
+        {
+            get { return (IsInPagePopupOpen && _popupMode != PopupMode.Capture) || MessagePopup.IsPopupOpen; }
+        }
+
         /* Shows the popup with what every popup has; the parts only some popups show are hidden, and the popup that
            opens shows them afterwards */
         private void ShowPopup(PopupMode mode, string title, string message, bool entry, string okText, string cancelText)
@@ -3084,6 +3206,7 @@ namespace GnollHackX.Pages.MainScreen
             PickerCodeButton.IsVisible = false;
             PopupBackButton.IsVisible = false;
             TemplateNewButton.IsVisible = false;
+            TemplateImportButton.IsVisible = false;
             if (!entry && PopupEntry.IsFocused)
                 PopupEntry.Unfocus();
             PopupEntryBox.IsVisible = entry;
@@ -3208,6 +3331,7 @@ namespace GnollHackX.Pages.MainScreen
             ClearPickerState();
             PopupListLayout.Children.Clear();
             PopupGrid.IsVisible = false;
+            SyncShownLayer();
         }
 
         /* Cancel, Escape, the close cross and a tap on the backdrop: the name popups return to the Templates popup, and
@@ -3930,6 +4054,7 @@ namespace GnollHackX.Pages.MainScreen
             ShowPopup(PopupMode.Templates, "Templates", TemplatesText, false, null, "Close");
             PopupScrollView.IsVisible = true;
             TemplateNewButton.IsVisible = true;
+            TemplateImportButton.IsVisible = true;
             RefreshTemplates(failure);
         }
 
@@ -3940,10 +4065,13 @@ namespace GnollHackX.Pages.MainScreen
         {
             string message = failure ?? TemplatesText;
             List<string> diagnostics = new List<string>();
+            _activeTemplate = null;
+            _activeTemplateReadId = null;
             try
             {
                 _userTemplates = TemplateStore.List(diagnostics);
                 _userTemplatesReadFailed = false;
+                _userTemplatesListed = true;
                 string active = _editor.ActiveTemplateId;
                 if (active != null && FindUserTemplate(active) == null)
                     _editor.ForgetTemplate(active);
@@ -3953,6 +4081,7 @@ namespace GnollHackX.Pages.MainScreen
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: listing the custom templates: " + ex.Message);
                 _userTemplates = new List<GHKeyBindingUserTemplate>();
                 _userTemplatesReadFailed = true;
+                _userTemplatesListed = false;
                 message = (failure != null ? failure + "\n" : "") + "Your custom templates could not be read: "
                     + ex.Message;
             }
@@ -3960,6 +4089,7 @@ namespace GnollHackX.Pages.MainScreen
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
             FillTemplatesList();
             SetPopupMessage(message);
+            RefreshTemplateSubtitle();
         }
 
         /* The custom templates' folder; throws when its path was not known */
@@ -4029,7 +4159,8 @@ namespace GnollHackX.Pages.MainScreen
             else if (!_userTemplatesReadFailed)
             {
                 Label empty = new Label();
-                empty.Text = "You have no custom templates yet. Choose New to save your current key bindings as one.";
+                empty.Text = "You have no custom templates yet. Choose New to save your current key bindings as one, "
+                    + "or Import to add one someone shared.";
                 empty.FontFamily = "LatoRegular";
                 empty.FontSize = 13;
                 empty.TextColor = GHSegmentedControl.BodyTextColor(dark);
@@ -4175,8 +4306,9 @@ namespace GnollHackX.Pages.MainScreen
         /* A custom template's card: its name, with an ACTIVE pill on the active template, and on the second line that
            the active template has unsaved changes or when the template was saved; the active card is filled as
            selected. Its glyph buttons are beside the text, or under it in a narrow popup: Load on a template that is
-           not active and Save on the active one share the first slot, then Rename and Delete. An unreadable template
-           has only Delete, in the third slot. A tap on the text of a template that is not active loads it. */
+           not active and Save on the active one share the first slot, then Rename, Share and Delete. An unreadable
+           template has only Delete, after three empty slots. A tap on the text of a template that is not active loads
+           it. */
         private View CreateUserTemplateCard(GHKeyBindingUserTemplate t, bool active, bool activeModified,
             bool buttonsBelow)
         {
@@ -4249,14 +4381,14 @@ namespace GnollHackX.Pages.MainScreen
             buttons.Orientation = StackOrientation.Horizontal;
             buttons.Spacing = 6;
             buttons.VerticalOptions = LayoutOptions.Center;
-            GHFlatButton delete = CreateTemplateIconButton(ClearGlyph,
+            GHFlatButton delete = CreateTemplateIconButton(GHButtonIcon.Delete,
                 readable ? "Delete \"" + t.Name + "\"..." : "Delete the unreadable template...",
                 () => RunTemplateConfirmation(() => ConfirmDeleteTemplateAsync(t)));
             if (readable)
             {
                 if (active)
                 {
-                    GHFlatButton save = CreateTemplateIconButton(SaveTemplateGlyph,
+                    GHFlatButton save = CreateTemplateIconButton(GHButtonIcon.Save,
                         "Save your current key bindings to \"" + t.Name + "\"...",
                         () => RunTemplateConfirmation(ConfirmSaveActiveTemplateAsync));
                     save.IsEnabled = activeModified;
@@ -4264,17 +4396,19 @@ namespace GnollHackX.Pages.MainScreen
                 }
                 else
                 {
-                    buttons.Children.Add(CreateTemplateIconButton(LoadTemplateGlyph, "Load \"" + t.Name + "\"",
+                    buttons.Children.Add(CreateTemplateIconButton(GHButtonIcon.Load,"Load \"" + t.Name + "\"",
                         () => LoadUserTemplate(t)));
                 }
-                buttons.Children.Add(CreateTemplateIconButton(ChangeGlyph, "Rename \"" + t.Name + "\"...",
+                buttons.Children.Add(CreateTemplateIconButton(GHButtonIcon.Rename, "Rename \"" + t.Name + "\"...",
                     () => OpenRenameTemplate(t)));
+                buttons.Children.Add(CreateTemplateIconButton(GHButtonIcon.Share,"Share \"" + t.Name + "\"...",
+                    () => RunTemplateConfirmation(() => ShareUserTemplateAsync(t))));
             }
             else
             {
-                /* Empty first and second slots keep Delete in the third column */
+                /* Empty first to third slots keep Delete in the fourth column */
                 int slot;
-                for (slot = 0; slot < 2; slot++)
+                for (slot = 0; slot < 3; slot++)
                 {
                     ContentView spacer = new ContentView();
                     spacer.WidthRequest = delete.ButtonHeight;
@@ -4287,16 +4421,16 @@ namespace GnollHackX.Pages.MainScreen
             return CreatePopupCard(text, buttons, dark, fill, buttonsBelow);
         }
 
-        /* A square glyph-only button of a custom template's card, named by its description; a click plays the click
+        /* A square icon-only button of a custom template's card, named by its description; a click plays the click
            sound and runs onClick */
-        private static GHFlatButton CreateTemplateIconButton(string glyph, string description, Action onClick)
+        private static GHFlatButton CreateTemplateIconButton(GHButtonIcon icon, string description, Action onClick)
         {
             GHFlatButton button = new GHFlatButton();
             button.HorizontalTextPadding = 0;
             button.Text = "";
-            button.Glyph = glyph;
-            button.WidthRequest = button.ButtonHeight;
             button.DarkMode = GHApp.DarkMode;
+            button.Icon = icon;
+            button.WidthRequest = button.ButtonHeight;
             button.VerticalOptions = LayoutOptions.Center;
             SetButtonDescription(button, description);
             button.Clicked += (s, e) =>
@@ -4380,6 +4514,182 @@ namespace GnollHackX.Pages.MainScreen
                 failure = "The template could not be deleted: " + ex.Message;
             }
             RefreshTemplates(failure);
+        }
+
+        /* Writes a copy of a custom template into the archive folder and shares it. On the active template with unsaved
+           changes, the player first confirms that the changes are left out. The Templates popup stays open. */
+        private async Task ShareUserTemplateAsync(GHKeyBindingUserTemplate t)
+        {
+            if (_templateFileOperationBusy || _editor == null || t == null || !t.IsReadable
+                || _popupMode != PopupMode.Templates)
+                return;
+            _templateFileOperationBusy = true;
+            try
+            {
+                if (string.Equals(_editor.ActiveTemplateId, t.Id, StringComparison.Ordinal)
+                    && !_editor.Matches(t.Snapshot))
+                {
+                    bool share = await ShowMessagePopupAsync("Share Template?", "Your unsaved changes are not in the "
+                        + "shared file. Save the template first to include them.", "Share", "Cancel");
+                    if (!share || _closing || _popupMode != PopupMode.Templates)
+                        return;
+                }
+
+                string path;
+                try
+                {
+                    string folder = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
+                    Directory.CreateDirectory(folder);
+                    path = TemplateStore.WriteExportCopy(t.Id, folder);
+                }
+                catch (Exception ex) when (ex is ArgumentException || ex is IOException || ex is InvalidDataException
+                    || ex is UnauthorizedAccessException)
+                {
+                    GHApp.MaybeWriteGHLog("KeyBindingsPage: sharing a custom template: " + ex.Message);
+                    SetPopupMessage("The template could not be shared: " + ex.Message);
+                    return;
+                }
+                await AppUtils.ShareFile(this, path, "GnollHack Key Binding Template");
+            }
+            finally
+            {
+                _templateFileOperationBusy = false;
+            }
+        }
+
+        private async void TemplateImportButton_Clicked(object sender, EventArgs e)
+        {
+            try
+            {
+                AppUtils.PlayButtonClickedSound();
+                await ImportTemplatesAsync();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* Imports the files the player picks, in order, as new custom templates, and says what happened in the
+           Templates popup's message, or in the toast when that popup has closed or changed meanwhile. Nothing is loaded
+           or activated. With MaxTemplates custom templates, the Templates popup says so instead. */
+        private async Task ImportTemplatesAsync()
+        {
+            if (_templateFileOperationBusy || _editor == null || _popupMode != PopupMode.Templates)
+                return;
+            if (_userTemplates.Count >= GHKeyBindingUserTemplateStore.MaxTemplates)
+            {
+                SetPopupMessage(TooManyTemplatesText());
+                return;
+            }
+            _templateFileOperationBusy = true;
+            try
+            {
+                /* Any file type: the content decides */
+                IEnumerable<FileResult> files = await FilePicker.PickMultipleAsync(new PickOptions
+                {
+                    PickerTitle = "Import Key Binding Templates"
+                });
+                if (files == null || _closing)
+                    return;
+                List<FileResult> picked = new List<FileResult>();
+                foreach (FileResult file in files)
+                {
+                    if (file != null)
+                        picked.Add(file);
+                }
+                if (picked.Count == 0)
+                    return;
+
+                List<string> imported = new List<string>();
+                List<KeyValuePair<string, int>> skipped = new List<KeyValuePair<string, int>>();
+                List<string> failed = new List<string>();
+                List<string> notTemplates = new List<string>();
+                int limitRefused = 0;
+                foreach (FileResult file in picked)
+                {
+                    byte[] bytes;
+                    try
+                    {
+                        bytes = await ReadPickedTemplateFileAsync(file);
+                    }
+                    catch (Exception ex)
+                    {
+                        GHApp.MaybeWriteGHLog("KeyBindingsPage: reading a picked file: " + ex.Message);
+                        if (_closing)
+                            return;
+                        failed.Add(file.FileName);
+                        continue;
+                    }
+                    if (_closing)
+                        return;
+
+                    List<string> diagnostics = new List<string>();
+                    GHKeyBindingImportResult result;
+                    try
+                    {
+                        result = TemplateStore.ImportBytes(bytes, _userTemplates, SystemTemplateNames(), diagnostics);
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException
+                        || ex is InvalidOperationException)
+                    {
+                        GHApp.MaybeWriteGHLog("KeyBindingsPage: importing a custom template: " + ex.Message);
+                        result = null;
+                    }
+                    foreach (string diagnostic in diagnostics)
+                        GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
+                    if (result == null)
+                        failed.Add(file.FileName);
+                    else if (result.Failure == GHKeyBindingImportFailure.None && result.Template != null)
+                    {
+                        imported.Add(result.Template.Name);
+                        if (result.SkippedBindings > 0)
+                            skipped.Add(new KeyValuePair<string, int>(result.Template.Name, result.SkippedBindings));
+                    }
+                    else if (result.Failure == GHKeyBindingImportFailure.NotATemplate)
+                        notTemplates.Add(file.FileName);
+                    else if (result.Failure == GHKeyBindingImportFailure.LimitReached)
+                        limitRefused++;
+                    else
+                        failed.Add(file.FileName);
+                }
+
+                string summary = GHKeyBindingImportSummary.Text(imported, skipped, failed, notTemplates, limitRefused);
+                if (_popupMode == PopupMode.Templates)
+                    RefreshTemplates(string.IsNullOrEmpty(summary) ? null : summary);
+                else if (!string.IsNullOrEmpty(summary))
+                    ShowToast(summary, false, false);
+            }
+            finally
+            {
+                _templateFileOperationBusy = false;
+            }
+        }
+
+        /* At most MaxImportBytes + 1 bytes of a picked file, so that a larger file is found too large without reading
+           all of it */
+        private static async Task<byte[]> ReadPickedTemplateFileAsync(FileResult file)
+        {
+            int limit = GHKeyBindingUserTemplateFile.MaxImportBytes + 1;
+            byte[] buffer = new byte[limit];
+            int total = 0;
+            using (Stream stream = await AppUtils.OpenPickedFileAsync(file))
+            {
+                if (stream == null)
+                    throw new IOException("The file could not be opened.");
+                while (total < limit)
+                {
+                    int read = await stream.ReadAsync(buffer, total, limit - total);
+                    if (read <= 0)
+                        break;
+                    total += read;
+                }
+            }
+            if (total == limit)
+                return buffer;
+            byte[] bytes = new byte[total];
+            Array.Copy(buffer, bytes, total);
+            return bytes;
         }
 
         private void TemplateNewButton_Clicked(object sender, EventArgs e)
@@ -5374,13 +5684,20 @@ namespace GnollHackX.Pages.MainScreen
         void IMessagePopupPage.ClosePopup() => MessagePopup.ClosePopup();
         public bool SendKeyToPopup(int key, bool isCtrl, bool isMeta) => MessagePopup.SendKeyToPopup(key, isCtrl, isMeta);
         public bool SendSpecialKeyToPopup(GHSpecialKey spkey, bool isCtrl, bool isMeta, bool isShift) => MessagePopup.SendSpecialKeyToPopup(spkey, isCtrl, isMeta, isShift);
-        public Task<bool> ShowMessagePopupAsync(string title, string message, string okButtonText, string cancelButtonText = null,
+        /* The keyboard under the message box keeps its layer until the box closes */
+        public async Task<bool> ShowMessagePopupAsync(string title, string message, string okButtonText, string cancelButtonText = null,
 #if GNH_MAUI
             Color titleColor = null,
 #else
             Color? titleColor = null,
 #endif
-            bool acceptEnterSpaceForOkCancel = false) => MessagePopup.ShowMessagePopupAsync(title, message, okButtonText, cancelButtonText, titleColor, acceptEnterSpaceForOkCancel);
+            bool acceptEnterSpaceForOkCancel = false)
+        {
+            bool result = await MessagePopup.ShowMessagePopupAsync(title, message, okButtonText, cancelButtonText, titleColor, acceptEnterSpaceForOkCancel);
+            if (!_closing)
+                SyncShownLayer();
+            return result;
+        }
     }
 
     /* The shown rows of the action list; ReplaceAll changes them with one Reset notification */

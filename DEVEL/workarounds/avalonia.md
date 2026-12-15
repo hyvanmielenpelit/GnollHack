@@ -840,8 +840,8 @@ Checks:
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/AppUtils.cs` (`AppUtils.OpenPickedFileAsync`)
 - Remove when: `FileResult.OpenReadAsync`, called through a `FileResult` reference, works on the Avalonia flavor in a release GnollHack uses, and Verify removal passes.
 
-**Symptom.** Import Saved Games and Import Replays fail with an error as soon as a file is
-chosen.
+**Symptom.** Import Saved Games, Import Replays and the Key Bindings screen's template Import
+fail with an error as soon as a file is chosen.
 
 **Cause.** `AvaloniaFileResult` only shadows `OpenReadAsync`, as
 `FileBase.PlatformOpenReadAsync` is internal. A call through a `FileResult` reference, which
@@ -854,7 +854,9 @@ Avalonia flavor, where picked files have local paths.
 
 **Verify removal.** Make `AppUtils.OpenPickedFileAsync` call `file.OpenReadAsync()` everywhere.
 Build the Avalonia flavor, and import a saved game with the system's dialog. The import must
-succeed.
+succeed. Then, on the Key Bindings screen, choose **Templates**, **Import...** and pick two
+shared `.gnhkeys` files at once: this is the only caller of `FilePicker.PickMultipleAsync`,
+whose results go through the same method, and both templates must import.
 
 Checks:
 - 2026-10-30 | Avalonia.Controls.Maui.Essentials 11.0.0-rc.2.26287.618 | still-needed | Read in the decompiled package and MAUI's source; no upstream issue found.

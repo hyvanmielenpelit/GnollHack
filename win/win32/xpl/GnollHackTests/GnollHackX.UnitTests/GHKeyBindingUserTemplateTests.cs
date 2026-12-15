@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Xunit;
 
 namespace GnollHackX.UnitTests
@@ -8,7 +9,8 @@ namespace GnollHackX.UnitTests
     /* Covers custom key binding templates: the file's text round-trips every kind of binding, the Movement keys, the
        saved time and a non-ASCII name; unreadable texts; the name rules and the first free name; and the store in its
        own folder under the system temp directory: create, list order, save, rename, delete, a missing folder, an
-       unreadable file, skipped file names and invalid ids. */
+       unreadable file, skipped file names and invalid ids. Sharing: export file names, import names, the count of
+       left-out bindings, the import summary, the shared copy and importing its bytes. */
     public class GHKeyBindingUserTemplateTests : IDisposable
     {
         private readonly string _root;
@@ -398,6 +400,511 @@ namespace GnollHackX.UnitTests
             Assert.Throws<ArgumentException>(() => store.Rename(Id('A'), "Mine"));
             Assert.Throws<ArgumentException>(() => store.Delete(Id('a') + ".gnh"));
             Assert.False(Directory.Exists(_dir));
+        }
+
+        /* ---------- Sharing: names ---------- */
+
+        private const string Emoji = "😀";
+
+        private static string ImportName(List<GHKeyBindingUserTemplate> existing, string name)
+        {
+            return GHKeyBindingUserTemplateFile.ImportName(name, existing, SystemNames());
+        }
+
+        [Fact]
+        public void ExportFileName_ReplacesForbiddenAndControlCharacters()
+        {
+            Assert.Equal("Laptop.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("Laptop"));
+            Assert.Equal("a_b_c_d_e_f_g_h_i_j.gnhkeys",
+                GHKeyBindingUserTemplateFile.ExportFileName("a\\b/c:d*e?f\"g<h>i|j"));
+            Assert.Equal("a_b_c.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("a\tb\u0001c"));
+            Assert.Equal("___.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("***"));
+            Assert.Equal("Näppäimet ⚔.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("Näppäimet ⚔"));
+        }
+
+        [Fact]
+        public void ExportFileName_TrimsDotsAndSpacesAtTheEnds()
+        {
+            Assert.Equal("My keys.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(" .. My keys. . "));
+            Assert.Equal("a.b.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("a.b"));
+            Assert.Equal("template.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(" . . "));
+            Assert.Equal("template.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(""));
+            Assert.Equal("template.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(null));
+        }
+
+        [Fact]
+        public void ExportFileName_CutsWithoutSplittingASurrogatePair()
+        {
+            Assert.Equal(60, GHKeyBindingUserTemplateFile.MaxExportFileNameLength);
+            Assert.Equal(new string('x', 60) + ".gnhkeys",
+                GHKeyBindingUserTemplateFile.ExportFileName(new string('x', 70)));
+            Assert.Equal(new string('x', 59) + ".gnhkeys",
+                GHKeyBindingUserTemplateFile.ExportFileName(new string('x', 59) + Emoji + "yyy"));
+            Assert.Equal(new string('x', 58) + Emoji + ".gnhkeys",
+                GHKeyBindingUserTemplateFile.ExportFileName(new string('x', 58) + Emoji + "y"));
+        }
+
+        [Fact]
+        public void ExportFileName_PrefixesWindowsDeviceNames()
+        {
+            Assert.Equal("_con.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("con"));
+            Assert.Equal("_LPT1.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("LPT1"));
+            Assert.Equal("_Com9.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("Com9"));
+            Assert.Equal("_nul.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(" nul. "));
+            Assert.Equal("_PRN.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("PRN"));
+            Assert.Equal("_aux.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("aux"));
+            Assert.Equal("CONSOLE.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("CONSOLE"));
+            Assert.Equal("COM10.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("COM10"));
+            Assert.Equal("LPT0.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("LPT0"));
+        }
+
+        [Fact]
+        public void ImportName_CleansTheName()
+        {
+            List<GHKeyBindingUserTemplate> none = new List<GHKeyBindingUserTemplate>();
+            Assert.Equal("Laptop", ImportName(none, "  Lap\ttop\u0001 "));
+            Assert.Equal("Laptop", ImportName(none, "Laptop (2)"));
+            Assert.Equal("Laptop", ImportName(none, "Laptop (12) "));
+            Assert.Equal("Laptop (2)", ImportName(none, "Laptop (2) (3)"));
+            Assert.Equal("Laptop (x)", ImportName(none, "Laptop (x)"));
+            Assert.Equal("Laptop ()", ImportName(none, "Laptop ()"));
+            Assert.Equal("Laptop(2)", ImportName(none, "Laptop(2)"));
+            Assert.Equal("(2)", ImportName(none, " (2)"));
+        }
+
+        [Fact]
+        public void ImportName_EmptyGivesTheDefault()
+        {
+            List<GHKeyBindingUserTemplate> none = new List<GHKeyBindingUserTemplate>();
+            Assert.Equal("Imported template", GHKeyBindingUserTemplateFile.DefaultImportName);
+            Assert.Equal("Imported template", ImportName(none, ""));
+            Assert.Equal("Imported template", ImportName(none, "   "));
+            Assert.Equal("Imported template", ImportName(none, "\t\u0001"));
+            Assert.Equal("Imported template", ImportName(none, null));
+            Assert.Equal("Imported template", GHKeyBindingUserTemplateFile.ImportName("", null, null));
+        }
+
+        [Fact]
+        public void ImportName_CutsWithoutSplittingASurrogatePair()
+        {
+            List<GHKeyBindingUserTemplate> none = new List<GHKeyBindingUserTemplate>();
+            Assert.Equal(new string('x', 40), ImportName(none, new string('x', 45)));
+            Assert.Equal(new string('x', 39), ImportName(none, new string('x', 39) + Emoji));
+            Assert.Equal(new string('x', 38) + Emoji, ImportName(none, new string('x', 38) + Emoji));
+            Assert.Equal(new string('x', 39), ImportName(none, new string('x', 39) + " abc"));
+        }
+
+        [Fact]
+        public void ImportName_NumbersATakenName()
+        {
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            existing.Add(Template(Id('a'), "Laptop"));
+            existing.Add(new GHKeyBindingUserTemplate(Id('b'), null, Saved, null));
+
+            Assert.Equal("Laptop (2)", ImportName(existing, "Laptop"));
+            Assert.Equal("lAPTOP (2)", ImportName(existing, "lAPTOP"));
+            Assert.Equal("Laptop (2)", ImportName(existing, "Laptop (5)"));
+            existing.Add(Template(Id('c'), "laptop (2)"));
+            Assert.Equal("Laptop (3)", ImportName(existing, "Laptop (2)"));
+            Assert.Equal("Desk", ImportName(existing, "Desk"));
+
+            Assert.Equal("wasd (2)", ImportName(existing, "wasd"));
+            existing.Add(Template(Id('d'), "WASD (2)"));
+            Assert.Equal("wasd (3)", ImportName(existing, "wasd"));
+        }
+
+        [Fact]
+        public void ImportName_ANumberedNameStillFits()
+        {
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            string full = new string('y', 40);
+            existing.Add(Template(Id('a'), full));
+            string numbered = ImportName(existing, full);
+            Assert.Equal(new string('y', 36) + " (2)", numbered);
+            Assert.Equal(40, numbered.Length);
+
+            string spaced = new string('a', 35) + " bbbb";
+            existing.Add(Template(Id('b'), spaced));
+            Assert.Equal(new string('a', 35) + " (2)", ImportName(existing, spaced));
+
+            string pair = new string('x', 35) + Emoji + "zzz";
+            existing.Add(Template(Id('c'), pair));
+            Assert.Equal(new string('x', 35) + " (2)", ImportName(existing, pair));
+
+            int n;
+            for (n = 2; n <= 9; n++)
+                existing.Add(Template(Guid.NewGuid().ToString("N"), new string('y', 36) + " (" + n + ")"));
+            string tenth = ImportName(existing, full);
+            Assert.Equal(new string('y', 35) + " (10)", tenth);
+            Assert.Equal(40, tenth.Length);
+
+            string trimmed;
+            Assert.Null(Validate(existing, tenth, null, out trimmed));
+        }
+
+        /* ---------- Sharing: left-out bindings ---------- */
+
+        [Fact]
+        public void TryParse_CountsLeftOutBindingsOnly()
+        {
+            string plain = GHKeyBindingUserTemplateFile.Format("Mine", Saved, FullSnapshot(true), "\n");
+            string name;
+            DateTime? saved;
+            GHKeyBindingSnapshot snapshot;
+            int skipped;
+            List<string> diagnostics = new List<string>();
+            Assert.True(GHKeyBindingUserTemplateFile.TryParse(plain, Catalog, out name, out saved, out snapshot,
+                diagnostics, out skipped));
+            Assert.Equal(0, skipped);
+            Assert.Empty(diagnostics);
+
+            string text = plain
+                + "BINDINGS=k:frobnicate\n"
+                + "KEYMAP=w\n"
+                + "VIKEYS=x\n"
+                + "# a comment\n"
+                + "FOO=bar\n";
+            Assert.True(GHKeyBindingUserTemplateFile.TryParse(text, Catalog, out name, out saved, out snapshot,
+                diagnostics, out skipped));
+            Assert.Equal(2, skipped);
+            Assert.Equal(3, diagnostics.Count);
+            Assert.Equal("Mine", name);
+            AssertSameSnapshot(FullSnapshot(true), snapshot);
+
+            Assert.True(GHKeyBindingUserTemplateFile.TryParse(text, Catalog, out name, out saved, out snapshot, null,
+                out skipped));
+            Assert.Equal(2, skipped);
+
+            Assert.False(GHKeyBindingUserTemplateFile.TryParse(text.Replace("VERSION=1", "VERSION=2"), Catalog,
+                out name, out saved, out snapshot, null, out skipped));
+            Assert.Equal(0, skipped);
+        }
+
+        /* ---------- Sharing: import summary ---------- */
+
+        private static string Summary(string[] imported, KeyValuePair<string, int>[] skipped, string[] failed,
+            string[] notTemplates, int limitRefused)
+        {
+            return GHKeyBindingImportSummary.Text(imported, skipped, failed, notTemplates, limitRefused);
+        }
+
+        private static string[] Names(string prefix, int count)
+        {
+            string[] names = new string[count];
+            int i;
+            for (i = 0; i < count; i++)
+                names[i] = prefix + i;
+            return names;
+        }
+
+        private static KeyValuePair<string, int> Skip(string name, int count)
+        {
+            return new KeyValuePair<string, int>(name, count);
+        }
+
+        [Fact]
+        public void Summary_Imports()
+        {
+            Assert.Equal("", Summary(null, null, null, null, 0));
+            Assert.Equal("", Summary(new string[0], new KeyValuePair<string, int>[0], new string[0], new string[0], 0));
+            Assert.Equal("Imported \"Laptop (2)\".", Summary(new[] { "Laptop (2)" }, null, null, null, 0));
+            Assert.Equal("Imported 2 templates: \"A\" and \"B\".", Summary(new[] { "A", "B" }, null, null, null, 0));
+            Assert.Equal("Imported 3 templates: \"A\", \"B\" and \"C\".",
+                Summary(new[] { "A", "B", "C" }, null, null, null, 0));
+            Assert.Equal("Imported 12 templates: \"A\", \"B\", \"C\" and 9 more.",
+                Summary(new[] { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L" }, null, null, null, 0));
+        }
+
+        [Fact]
+        public void Summary_SkippedBindings()
+        {
+            Assert.Equal("2 of the bindings in \"Laptop (2)\" were left out because this version of GnollHack cannot "
+                + "use them.", Summary(null, new[] { Skip("Laptop (2)", 2), Skip("Desk", 0) }, null, null, 0));
+            Assert.Equal("1 of the bindings in \"Desk\" were left out because this version of GnollHack cannot use "
+                + "them.", Summary(null, new[] { Skip("Desk", 1) }, null, null, 0));
+            Assert.Equal("Some bindings were left out of 3 templates because this version of GnollHack cannot use "
+                + "them.", Summary(null, new[] { Skip("A", 1), Skip("B", 0), Skip("C", 4), Skip("D", 2) }, null,
+                null, 0));
+            Assert.Equal("", Summary(null, new[] { Skip("A", 0) }, null, null, 0));
+        }
+
+        [Fact]
+        public void Summary_FilesNotImported()
+        {
+            Assert.Equal("\"notes.txt\" is not a GnollHack key binding template.",
+                Summary(null, null, null, new[] { "notes.txt" }, 0));
+            Assert.Equal("2 files are not GnollHack key binding templates: \"a.txt\" and \"b.ini\".",
+                Summary(null, null, null, new[] { "a.txt", "b.ini" }, 0));
+            Assert.Equal("3 files are not GnollHack key binding templates: \"a.txt\", \"b.ini\" and 1 more.",
+                Summary(null, null, null, new[] { "a.txt", "b.ini", "c.png" }, 0));
+            Assert.Equal("\"big.gnhkeys\" could not be imported.",
+                Summary(null, null, new[] { "big.gnhkeys" }, null, 0));
+            Assert.Equal("2 files could not be imported: \"big.gnhkeys\" and \"notes.txt\".",
+                Summary(null, null, new[] { "big.gnhkeys" }, new[] { "notes.txt" }, 0));
+            Assert.Equal("3 files could not be imported: \"a\", \"b\" and 1 more.",
+                Summary(null, null, new[] { "a" }, new[] { "b", "c" }, 0));
+        }
+
+        [Fact]
+        public void Summary_Limit()
+        {
+            Assert.Equal("2 files were not imported: you can have at most 100 custom templates.",
+                Summary(null, null, null, null, 2));
+            Assert.Equal("1 file was not imported: you can have at most 100 custom templates.",
+                Summary(null, null, null, null, 1));
+        }
+
+        [Fact]
+        public void Summary_NeverMoreThanFourLines()
+        {
+            string[] imported = Names("T", 100);
+            imported[0] = "Two\nlines";
+            KeyValuePair<string, int>[] skipped = { Skip("T1", 1), Skip("T2", 2), Skip("T3", 3) };
+            string text = Summary(imported, skipped, Names("F", 50), Names("N", 50), 5);
+            Assert.Equal("Imported 100 templates: \"Two lines\", \"T1\", \"T2\" and 97 more.\n"
+                + "Some bindings were left out of 3 templates because this version of GnollHack cannot use them.\n"
+                + "100 files could not be imported: \"F0\", \"F1\" and 98 more.\n"
+                + "5 files were not imported: you can have at most 100 custom templates.", text);
+            Assert.Equal(4, text.Split('\n').Length);
+            Assert.DoesNotContain("\r", text);
+        }
+
+        /* ---------- Sharing: the shared copy ---------- */
+
+        private string ArchiveDir()
+        {
+            string dir = Path.Combine(_root, "archive");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        /* A stored template whose file holds the given name, SAVED and snapshot */
+        private GHKeyBindingUserTemplate StoreTemplate(GHKeyBindingUserTemplateStore store, string name, DateTime saved,
+            GHKeyBindingSnapshot snapshot)
+        {
+            GHKeyBindingUserTemplate t = store.Create(name, snapshot);
+            File.WriteAllText(Path.Combine(_dir, t.Id + GHKeyBindingUserTemplateStore.FileExtension),
+                GHKeyBindingUserTemplateFile.Format(name, saved, snapshot, "\r\n"));
+            return t;
+        }
+
+        private static byte[] Utf8(string text)
+        {
+            return new UTF8Encoding(false).GetBytes(text);
+        }
+
+        private static byte[] Concat(byte[] a, byte[] b)
+        {
+            byte[] result = new byte[a.Length + b.Length];
+            Array.Copy(a, result, a.Length);
+            Array.Copy(b, 0, result, a.Length, b.Length);
+            return result;
+        }
+
+        [Fact]
+        public void WriteExportCopy_WritesTheStoredTemplate()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            GHKeyBindingUserTemplate t = StoreTemplate(store, "Lap:top", Saved, FullSnapshot(true));
+            string dir = ArchiveDir();
+
+            string path = store.WriteExportCopy(t.Id, dir);
+            Assert.Equal(Path.Combine(dir, "Lap_top.gnhkeys"), path);
+            byte[] bytes = File.ReadAllBytes(path);
+            Assert.DoesNotContain((byte)0x0D, bytes);
+            Assert.NotEqual(0xEF, bytes[0]);
+            string text = new UTF8Encoding(false, true).GetString(bytes);
+            Assert.Equal(GHKeyBindingUserTemplateFile.Format("Lap:top", Saved, FullSnapshot(true), "\n"), text);
+
+            string name;
+            DateTime? saved;
+            GHKeyBindingSnapshot snapshot;
+            Assert.True(GHKeyBindingUserTemplateFile.TryParse(text, Catalog, out name, out saved, out snapshot, null));
+            Assert.Equal("Lap:top", name);
+            Assert.Equal(Saved, saved.Value);
+            AssertSameSnapshot(FullSnapshot(true), snapshot);
+        }
+
+        [Fact]
+        public void WriteExportCopy_ReplacesAnEarlierCopy()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            GHKeyBindingUserTemplate t = StoreTemplate(store, "Laptop", Saved, FullSnapshot(false));
+            string dir = ArchiveDir();
+            string first = store.WriteExportCopy(t.Id, dir);
+
+            store.Save(t.Id, SmallSnapshot());
+            string second = store.WriteExportCopy(t.Id, dir);
+            Assert.Equal(first, second);
+            Assert.Single(Directory.GetFiles(dir));
+
+            string name;
+            DateTime? saved;
+            GHKeyBindingSnapshot snapshot;
+            Assert.True(GHKeyBindingUserTemplateFile.TryParse(File.ReadAllText(second), Catalog, out name, out saved,
+                out snapshot, null));
+            Assert.Equal("Laptop", name);
+            AssertSameSnapshot(SmallSnapshot(), snapshot);
+        }
+
+        [Fact]
+        public void WriteExportCopy_Throws()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            GHKeyBindingUserTemplate t = store.Create("Mine", SmallSnapshot());
+            string dir = ArchiveDir();
+            File.WriteAllText(Path.Combine(_dir, Id('a') + ".gnh"), "garbage\nVERSION=1\n");
+
+            Assert.Throws<ArgumentException>(() => store.WriteExportCopy("foo", dir));
+            Assert.Throws<ArgumentException>(() => store.WriteExportCopy(t.Id, ""));
+            Assert.Throws<FileNotFoundException>(() => store.WriteExportCopy(Id('c'), dir));
+            Assert.Throws<InvalidDataException>(() => store.WriteExportCopy(Id('a'), dir));
+            string missing = Path.Combine(_root, "missing");
+            Assert.ThrowsAny<IOException>(() => store.WriteExportCopy(t.Id, missing));
+            Assert.False(Directory.Exists(missing));
+            Assert.Empty(Directory.GetFiles(dir));
+        }
+
+        /* ---------- Sharing: import ---------- */
+
+        [Fact]
+        public void ImportBytes_ASharedCopyImportsAsANewTemplate()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            DateTime old = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            GHKeyBindingUserTemplate t = StoreTemplate(store, "Laptop", old, FullSnapshot(true));
+            byte[] bytes = File.ReadAllBytes(store.WriteExportCopy(t.Id, ArchiveDir()));
+
+            List<GHKeyBindingUserTemplate> existing = store.List(null);
+            List<string> diagnostics = new List<string>();
+            GHKeyBindingImportResult r = store.ImportBytes(bytes, existing, SystemNames(), diagnostics);
+            Assert.Equal(GHKeyBindingImportFailure.None, r.Failure);
+            Assert.Equal(0, r.SkippedBindings);
+            Assert.Empty(diagnostics);
+            Assert.NotNull(r.Template);
+            Assert.NotEqual(t.Id, r.Template.Id);
+            Assert.Equal("Laptop (2)", r.Template.Name);
+            Assert.True(r.Template.SavedUtc > old);
+            AssertSameSnapshot(FullSnapshot(true), r.Template.Snapshot);
+            Assert.Equal(2, existing.Count);
+            Assert.Same(r.Template, existing[1]);
+
+            GHKeyBindingUserTemplate found = store.Find(r.Template.Id, null);
+            Assert.Equal("Laptop (2)", found.Name);
+            AssertSameSnapshot(FullSnapshot(true), found.Snapshot);
+
+            GHKeyBindingImportResult again = store.ImportBytes(bytes, existing, SystemNames(), null);
+            Assert.Equal(GHKeyBindingImportFailure.None, again.Failure);
+            Assert.Equal("Laptop (3)", again.Template.Name);
+            Assert.Equal(3, existing.Count);
+            Assert.Equal(3, store.List(null).Count);
+        }
+
+        [Fact]
+        public void ImportBytes_RejectsWhatIsNotATemplate()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            string text = GHKeyBindingUserTemplateFile.Format("Mine", Saved, SmallSnapshot(), "\n");
+            List<string> diagnostics = new List<string>();
+
+            GHKeyBindingImportResult r = store.ImportBytes(new byte[GHKeyBindingUserTemplateFile.MaxImportBytes + 1],
+                existing, SystemNames(), diagnostics);
+            Assert.Equal(GHKeyBindingImportFailure.TooLarge, r.Failure);
+            Assert.Null(r.Template);
+            Assert.Equal(GHKeyBindingImportFailure.TooLarge,
+                store.ImportBytes(null, existing, SystemNames(), diagnostics).Failure);
+
+            byte[] withNul = Utf8(text.Replace("NAME=Mine", "NAME=Mi\0ne"));
+            byte[] invalid = Concat(Utf8(text), new byte[] { 0xC3, 0x28, 0x0A });
+            string[] notTemplates =
+            {
+                text.Replace("VERSION=1\n", ""),
+                text.Replace("VERSION=1", "VERSION=2"),
+                "NAME=Laptop\n",
+                "[General]\nname=foo\nwidth=3\n",
+                "",
+            };
+            Assert.Equal(GHKeyBindingImportFailure.NotATemplate,
+                store.ImportBytes(withNul, existing, SystemNames(), diagnostics).Failure);
+            Assert.Equal(GHKeyBindingImportFailure.NotATemplate,
+                store.ImportBytes(invalid, existing, SystemNames(), diagnostics).Failure);
+            foreach (string s in notTemplates)
+            {
+                r = store.ImportBytes(Utf8(s), existing, SystemNames(), null);
+                Assert.Equal(GHKeyBindingImportFailure.NotATemplate, r.Failure);
+                Assert.Null(r.Template);
+                Assert.Equal(0, r.SkippedBindings);
+            }
+            Assert.NotEmpty(diagnostics);
+            Assert.Empty(existing);
+            Assert.Empty(store.List(null));
+        }
+
+        [Fact]
+        public void ImportBytes_SkipsAByteOrderMarkAndReadsCrLf()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            byte[] bom = { 0xEF, 0xBB, 0xBF };
+
+            GHKeyBindingImportResult r = store.ImportBytes(Concat(bom, Utf8("VERSION=1\nNAME=Bom\n")), existing,
+                SystemNames(), null);
+            Assert.Equal(GHKeyBindingImportFailure.None, r.Failure);
+            Assert.Equal("Bom", r.Template.Name);
+
+            r = store.ImportBytes(Concat(bom, Utf8("VERSION=2\nNAME=Bom two\n")), existing, SystemNames(), null);
+            Assert.Equal(GHKeyBindingImportFailure.NotATemplate, r.Failure);
+
+            r = store.ImportBytes(Utf8(GHKeyBindingUserTemplateFile.Format("Crlf", Saved, FullSnapshot(false), "\r\n")),
+                existing, SystemNames(), null);
+            Assert.Equal(GHKeyBindingImportFailure.None, r.Failure);
+            Assert.Equal("Crlf", r.Template.Name);
+            AssertSameSnapshot(FullSnapshot(false), r.Template.Snapshot);
+            Assert.Equal(2, existing.Count);
+            Assert.Equal(2, store.List(null).Count);
+        }
+
+        [Fact]
+        public void ImportBytes_LimitCountsUnreadableTemplates()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            byte[] bytes = Utf8(GHKeyBindingUserTemplateFile.Format("Mine", Saved, SmallSnapshot(), "\n"));
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            existing.Add(new GHKeyBindingUserTemplate(Id('b'), null, Saved, null));
+            int n;
+            for (n = 1; n < GHKeyBindingUserTemplateStore.MaxTemplates; n++)
+                existing.Add(Template(Guid.NewGuid().ToString("N"), "T" + n));
+
+            List<string> diagnostics = new List<string>();
+            GHKeyBindingImportResult r = store.ImportBytes(bytes, existing, SystemNames(), diagnostics);
+            Assert.Equal(GHKeyBindingImportFailure.LimitReached, r.Failure);
+            Assert.Null(r.Template);
+            Assert.Equal(GHKeyBindingUserTemplateStore.MaxTemplates, existing.Count);
+            Assert.False(Directory.Exists(_dir));
+
+            existing.RemoveAt(existing.Count - 1);
+            r = store.ImportBytes(bytes, existing, SystemNames(), diagnostics);
+            Assert.Equal(GHKeyBindingImportFailure.None, r.Failure);
+            Assert.Equal("Mine", r.Template.Name);
+            Assert.Equal(GHKeyBindingUserTemplateStore.MaxTemplates, existing.Count);
+        }
+
+        [Fact]
+        public void ImportBytes_CountsLeftOutBindings()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            string text = GHKeyBindingUserTemplateFile.Format("Mine", Saved, SmallSnapshot(), "\n")
+                + "BINDINGS=k:frobnicate\n"
+                + "KEYMAP=w\n";
+            List<string> diagnostics = new List<string>();
+
+            GHKeyBindingImportResult r = store.ImportBytes(Utf8(text), existing, SystemNames(), diagnostics);
+            Assert.Equal(GHKeyBindingImportFailure.None, r.Failure);
+            Assert.Equal(2, r.SkippedBindings);
+            Assert.Equal(2, diagnostics.Count);
+            AssertSameSnapshot(SmallSnapshot(), r.Template.Snapshot);
         }
     }
 }

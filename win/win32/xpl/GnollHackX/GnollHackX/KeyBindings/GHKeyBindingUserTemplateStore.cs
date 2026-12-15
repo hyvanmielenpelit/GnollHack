@@ -1,11 +1,40 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using GnollHackX.Performance;
 
 namespace GnollHackX
 {
+    /* Why a shared file was not imported */
+    public enum GHKeyBindingImportFailure
+    {
+        None = 0,
+        TooLarge,
+        NotATemplate,
+        LimitReached,
+    }
+
+    /* One shared file's import: the new template, or null and the reason, and how many bindings were left out */
+    public sealed class GHKeyBindingImportResult
+    {
+        /* Null on failure */
+        public GHKeyBindingUserTemplate Template { get; }
+
+        public GHKeyBindingImportFailure Failure { get; }
+
+        public int SkippedBindings { get; }
+
+        public GHKeyBindingImportResult(GHKeyBindingUserTemplate template, GHKeyBindingImportFailure failure,
+            int skippedBindings)
+        {
+            Template = template;
+            Failure = failure;
+            SkippedBindings = skippedBindings;
+        }
+    }
+
     /* The custom key binding templates in their folder, one <id>.gnh file each, where the id is 32 lower-case
        hexadecimal characters. The name is inside the file, so renaming never renames a file. Methods throw on I/O
        failure, and ArgumentException on an invalid id before any path is built from it. */
@@ -16,6 +45,7 @@ namespace GnollHackX
         public const int IdLength = 32;
 
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
+        private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
         private readonly string _directory;
         private readonly GHKeyBindingCatalog _catalog;
@@ -119,6 +149,100 @@ namespace GnollHackX
             string path = PathOf(id);
             if (File.Exists(path))
                 File.Delete(path);
+        }
+
+        /* Writes Format(name, SavedUtc, snapshot, "\n") of the stored template to directory/ExportFileName(name) with
+           GHAtomicFile.WriteAllText, replacing a file of that name, and returns its path. The directory must exist.
+           Throws for an invalid id, a missing or unreadable template, or an I/O failure. */
+        public string WriteExportCopy(string id, string directory)
+        {
+            string path = PathOf(id);
+            if (string.IsNullOrEmpty(directory))
+                throw new ArgumentException("The folder is not set.", nameof(directory));
+            GHKeyBindingUserTemplate existing = ReadExisting(id, path);
+            string target = Path.Combine(directory, GHKeyBindingUserTemplateFile.ExportFileName(existing.Name));
+            GHAtomicFile.WriteAllText(target, GHKeyBindingUserTemplateFile.Format(existing.Name, existing.SavedUtc,
+                existing.Snapshot, "\n"), null);
+            return target;
+        }
+
+        /* Imports one shared file's bytes as a new custom template and appends it to existing: TooLarge for null or
+           above MaxImportBytes; NotATemplate when the bytes (after a leading EF BB BF, which is skipped) contain NUL,
+           are not UTF-8, have no VERSION line equal to CurrentVersion, or TryParse fails; LimitReached when
+           existing.Count is MaxTemplates or more; else Create(ImportName(...), snapshot), saved now. The reason and
+           the parsers' messages are added to diagnostics. Throws only on an I/O failure. */
+        public GHKeyBindingImportResult ImportBytes(byte[] bytes, List<GHKeyBindingUserTemplate> existing,
+            IEnumerable<string> builtInNames, List<string> diagnostics)
+        {
+            if (existing == null)
+                throw new ArgumentNullException(nameof(existing));
+            if (bytes == null || bytes.Length > GHKeyBindingUserTemplateFile.MaxImportBytes)
+                return ImportFailure(GHKeyBindingImportFailure.TooLarge,
+                    bytes == null ? "the file has no content" : "the file is too large", diagnostics);
+
+            int start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+            int i;
+            for (i = start; i < bytes.Length; i++)
+            {
+                if (bytes[i] == 0)
+                    return ImportFailure(GHKeyBindingImportFailure.NotATemplate, "the file is not text", diagnostics);
+            }
+            string text;
+            try
+            {
+                text = StrictUtf8.GetString(bytes, start, bytes.Length - start);
+            }
+            catch (DecoderFallbackException)
+            {
+                return ImportFailure(GHKeyBindingImportFailure.NotATemplate, "the file is not UTF-8 text", diagnostics);
+            }
+            if (!HasCurrentVersionLine(text))
+                return ImportFailure(GHKeyBindingImportFailure.NotATemplate, "the file has no VERSION="
+                    + GHKeyBindingUserTemplateFile.CurrentVersion.ToString(CultureInfo.InvariantCulture) + " line",
+                    diagnostics);
+
+            string name;
+            DateTime? saved;
+            GHKeyBindingSnapshot snapshot;
+            int skipped;
+            if (!GHKeyBindingUserTemplateFile.TryParse(text, _catalog, out name, out saved, out snapshot, diagnostics,
+                out skipped))
+                return new GHKeyBindingImportResult(null, GHKeyBindingImportFailure.NotATemplate, 0);
+            if (existing.Count >= MaxTemplates)
+                return ImportFailure(GHKeyBindingImportFailure.LimitReached, "there are already "
+                    + MaxTemplates.ToString(CultureInfo.InvariantCulture) + " templates", diagnostics);
+
+            GHKeyBindingUserTemplate created = Create(GHKeyBindingUserTemplateFile.ImportName(name, existing,
+                builtInNames), snapshot);
+            existing.Add(created);
+            return new GHKeyBindingImportResult(created, GHKeyBindingImportFailure.None, skipped);
+        }
+
+        private static GHKeyBindingImportResult ImportFailure(GHKeyBindingImportFailure failure, string message,
+            List<string> diagnostics)
+        {
+            if (diagnostics != null)
+                diagnostics.Add(message);
+            return new GHKeyBindingImportResult(null, failure, 0);
+        }
+
+        /* Whether a line, read as TryParse reads it, is VERSION=CurrentVersion */
+        private static bool HasCurrentVersionLine(string text)
+        {
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.TrimEnd('\r').Trim();
+                if (line.Length == 0 || line[0] == '#')
+                    continue;
+                if (!line.StartsWith(GHKeyBindingUserTemplateFile.VersionPrefix, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                int version;
+                string value = line.Substring(GHKeyBindingUserTemplateFile.VersionPrefix.Length).Trim();
+                if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out version)
+                    && version == GHKeyBindingUserTemplateFile.CurrentVersion)
+                    return true;
+            }
+            return false;
         }
 
         /* The current UTC time to the second, as SAVED keeps it */

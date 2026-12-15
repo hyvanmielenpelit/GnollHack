@@ -14,8 +14,8 @@ namespace GnollHackX.Controls
     /* A flat outlined button in the look of GHSegmentedControl: Lato 14 in a rounded 1 DIP outline, its width from the
        text. On desktop a hovered button is shaded; a pressed one is shaded more. The accent style is filled with the
        accent color. A disabled button has no fill, its text and outline at half strength, and raises no Clicked. Built in code from a Border (MAUI)
-       or Frame (Xamarin), a Label and gestures. An optional glyph of DejaVu Sans Mono goes left of the text, in its
-       color; with no text, the glyph shows alone, centered. UI thread only. */
+       or Frame (Xamarin), a Label and gestures. An optional glyph of DejaVu Sans Mono, or a drawn icon, goes left of
+       the text, in its color; with no text, the glyph or icon shows alone, centered. UI thread only. */
     public sealed class GHFlatButton : ContentView
     {
         public const double DesktopHeight = 36;
@@ -29,6 +29,10 @@ namespace GnollHackX.Controls
 
         private readonly Label _label = new Label();
         private readonly Label _glyph = new Label();
+        private readonly Image _icon = new Image();
+        private GHButtonIcon _iconKind = GHButtonIcon.None;
+        private GHButtonIcon _shownIcon = GHButtonIcon.None;
+        private Color _shownIconColor;
 #if GNH_MAUI
         private readonly Border _box = new Border();
 #else
@@ -64,6 +68,14 @@ namespace GnollHackX.Controls
             _glyph.InputTransparent = true;
             _glyph.Margin = new Thickness(0, 0, GlyphSpacing, 0);
             _glyph.IsVisible = false;
+            double iconSize = GHApp.IsDesktop ? GHButtonIcons.DesktopIconSize : GHButtonIcons.TouchIconSize;
+            _icon.WidthRequest = iconSize;
+            _icon.HeightRequest = iconSize;
+            _icon.Aspect = Aspect.AspectFit;
+            _icon.VerticalOptions = LayoutOptions.Center;
+            _icon.InputTransparent = true;
+            _icon.Margin = new Thickness(0, 0, GlyphSpacing, 0);
+            _icon.IsVisible = false;
 #if GNH_MAUI
             _box.StrokeThickness = 1;
             _box.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(OutlineCornerRadius) };
@@ -122,36 +134,65 @@ namespace GnollHackX.Controls
             set
             {
                 bool hasGlyph = !string.IsNullOrEmpty(value);
-                if (hasGlyph && _box.Content == _label)
-                {
-                    StackLayout row = new StackLayout();
-                    row.Orientation = StackOrientation.Horizontal;
-                    row.Spacing = 0;
-                    row.HorizontalOptions = LayoutOptions.Center;
-                    row.VerticalOptions = LayoutOptions.Center;
-                    row.InputTransparent = true;
-                    row.Margin = new Thickness(_horizontalTextPadding, 0, _horizontalTextPadding, 0);
-                    _box.Content = null;
-                    _label.Margin = new Thickness(0);
-                    row.Children.Add(_glyph);
-                    row.Children.Add(_label);
-                    _box.Content = row;
-                    _row = row;
-                }
+                if (hasGlyph)
+                    EnsureRow();
                 _glyph.Text = value;
-                _glyph.IsVisible = hasGlyph;
+                _glyph.IsVisible = hasGlyph && _iconKind == GHButtonIcon.None;
                 UpdateGlyphOnly();
             }
         }
 
-        /* A glyph with no text shows alone: centered with no spacing after it, the empty label hidden, and the outline
-           as wide as the button, so a WidthRequest makes it square. A button with text, or without a glyph, keeps its
-           form. */
+        /* A drawn icon left of the text, in the text's color; None for none. An icon hides the glyph. */
+        public GHButtonIcon Icon
+        {
+            get { return _iconKind; }
+            set
+            {
+                if (_iconKind == value)
+                    return;
+                _iconKind = value;
+                bool hasIcon = value != GHButtonIcon.None;
+                if (hasIcon)
+                    EnsureRow();
+                _icon.IsVisible = hasIcon;
+                _glyph.IsVisible = !hasIcon && !string.IsNullOrEmpty(_glyph.Text);
+                UpdateGlyphOnly();
+                UpdateColors();
+            }
+        }
+
+        /* Holds the glyph, the icon and the text in a row, built the first time a glyph or an icon is given */
+        private void EnsureRow()
+        {
+            if (_row != null)
+                return;
+            StackLayout row = new StackLayout();
+            row.Orientation = StackOrientation.Horizontal;
+            row.Spacing = 0;
+            row.HorizontalOptions = LayoutOptions.Center;
+            row.VerticalOptions = LayoutOptions.Center;
+            row.InputTransparent = true;
+            row.Margin = new Thickness(_horizontalTextPadding, 0, _horizontalTextPadding, 0);
+            _box.Content = null;
+            _label.Margin = new Thickness(0);
+            row.Children.Add(_glyph);
+            row.Children.Add(_icon);
+            row.Children.Add(_label);
+            _box.Content = row;
+            _row = row;
+        }
+
+        /* A glyph or icon with no text shows alone: centered with no spacing after it, the empty label hidden, and the
+           outline as wide as the button, so a WidthRequest makes it square. A button with text, or without a glyph or
+           icon, keeps its form. */
         private void UpdateGlyphOnly()
         {
-            bool glyphOnly = _row != null && !string.IsNullOrEmpty(_glyph.Text) && string.IsNullOrEmpty(_label.Text);
+            bool hasSymbol = _iconKind != GHButtonIcon.None || !string.IsNullOrEmpty(_glyph.Text);
+            bool glyphOnly = _row != null && hasSymbol && string.IsNullOrEmpty(_label.Text);
             _label.IsVisible = !glyphOnly;
-            _glyph.Margin = new Thickness(0, 0, glyphOnly ? 0 : GlyphSpacing, 0);
+            Thickness symbolMargin = new Thickness(0, 0, glyphOnly ? 0 : GlyphSpacing, 0);
+            _glyph.Margin = symbolMargin;
+            _icon.Margin = symbolMargin;
             _box.HorizontalOptions = glyphOnly ? LayoutOptions.Fill : LayoutOptions.Start;
         }
 
@@ -318,7 +359,27 @@ namespace GnollHackX.Controls
             _box.BackgroundColor = fill;
             _label.TextColor = text;
             _glyph.TextColor = text;
+            UpdateIconSource(text);
             _box.Opacity = IsEnabled && _isAccent && (_pressed || _hover) ? 0.85 : 1.0;
+        }
+
+        /* Redraws the icon only when the icon or its color differs from the one shown */
+        private void UpdateIconSource(Color color)
+        {
+            if (_iconKind == GHButtonIcon.None)
+            {
+                if (_shownIcon != GHButtonIcon.None)
+                {
+                    _icon.Source = null;
+                    _shownIcon = GHButtonIcon.None;
+                }
+                return;
+            }
+            if (_shownIcon == _iconKind && _shownIconColor.Equals(color))
+                return;
+            _icon.Source = GHButtonIcons.ImageSourceFor(_iconKind, color, _icon.WidthRequest);
+            _shownIcon = _iconKind;
+            _shownIconColor = color;
         }
     }
 }
