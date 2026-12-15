@@ -331,6 +331,8 @@
                                             <ContentView x:Name="PopupKeyCapHost" IsVisible="False" VerticalOptions="Center" />
                                         </StackLayout>
                                         <Label x:Name="PopupCaptionLabel" Text="" IsVisible="False" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" />
+                                        <!-- The Templates popup's active-template pill, built in code -->
+                                        <ContentView x:Name="PopupBadgeHost" IsVisible="False" HorizontalOptions="Start" Margin="0,2,0,0" />
                                     </StackLayout>
                                     <ContentView Grid.Column="1" x:Name="PopupCloseButton" WidthRequest="36" HeightRequest="36" BackgroundColor="Transparent" VerticalOptions="Start">
                                         <ContentView.GestureRecognizers>

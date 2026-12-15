@@ -657,7 +657,7 @@ namespace GnollHackX.UnitTests
             Assert.True(ed.Redo());
             Assert.False(ed.ActiveTemplateChanged);
 
-            /* A system template keeps the active template */
+            /* A system template applied on top keeps the active template */
             GHTemplatePlan plan = GHKeyBindingTemplates.Plan(GHKeyBindingTemplates.Wasd, new GHKeyBindingTemplateOptions(),
                 GHKeyboardLayout.EnglishUs, ed.Resolver);
             Assert.True(ed.ApplyTemplate(plan).Succeeded);
@@ -736,6 +736,248 @@ namespace GnollHackX.UnitTests
             Assert.False(npVi.ViKeys);
             Assert.Single(notes);
             Assert.Equal("Set by your options file (number_pad:2): the Movement keys are not changed.", notes[0]);
+        }
+
+        /* ---------- System templates as active templates ---------- */
+
+        private const string NumberPadNote = "Set by your options file (number_pad:2): the Movement keys are not changed.";
+
+        private static readonly string[] SystemIds =
+        {
+            GHKeyBindingTemplates.GnollHackDefaultActiveId, GHKeyBindingTemplates.ViKeysActiveId,
+            GHKeyBindingTemplates.WasdActiveId, GHKeyBindingTemplates.WasdNearActiveId,
+        };
+
+        [Fact]
+        public void ActiveId_RoundTripsTheSystemTemplates()
+        {
+            Assert.Equal("system:default", GHKeyBindingTemplates.ActiveId(GHKeyBindingTemplates.GnollHackDefault, null));
+            Assert.Equal("system:vikeys", GHKeyBindingTemplates.ActiveId(GHKeyBindingTemplates.ViKeys, null));
+            Assert.Equal("system:wasd", GHKeyBindingTemplates.ActiveId(GHKeyBindingTemplates.Wasd, null));
+            Assert.Equal("system:wasd", GHKeyBindingTemplates.ActiveId(GHKeyBindingTemplates.Wasd, new GHKeyBindingTemplateOptions()));
+            GHKeyBindingTemplateOptions near = new GHKeyBindingTemplateOptions();
+            near.ShiftMovesFar = false;
+            Assert.Equal("system:wasd-near", GHKeyBindingTemplates.ActiveId(GHKeyBindingTemplates.Wasd, near));
+            Assert.Equal("system:default", GHKeyBindingTemplates.ActiveId(GHKeyBindingTemplates.GnollHackDefault, near));
+
+            GHKeyBindingTemplateKind[] kinds =
+            {
+                GHKeyBindingTemplateKind.GnollHackDefault, GHKeyBindingTemplateKind.ViKeys,
+                GHKeyBindingTemplateKind.Wasd, GHKeyBindingTemplateKind.Wasd,
+            };
+            int i;
+            for (i = 0; i < SystemIds.Length; i++)
+            {
+                GHKeyBindingTemplate template;
+                GHKeyBindingTemplateOptions options;
+                Assert.True(GHKeyBindingTemplates.IsSystemActiveId(SystemIds[i]));
+                Assert.True(GHKeyBindingTemplates.TryParseActiveId(SystemIds[i], out template, out options));
+                Assert.Equal(kinds[i], template.Kind);
+                Assert.NotNull(options);
+                Assert.Equal(SystemIds[i], GHKeyBindingTemplates.ActiveId(template, options));
+            }
+        }
+
+        [Fact]
+        public void IsSystemActiveId_AndTryParseActiveId_OtherIds()
+        {
+            Assert.False(GHKeyBindingTemplates.IsSystemActiveId(IdA));
+            Assert.False(GHKeyBindingTemplates.IsSystemActiveId(null));
+            Assert.False(GHKeyBindingTemplates.IsSystemActiveId(""));
+            Assert.True(GHKeyBindingTemplates.IsSystemActiveId("system:unknown"));
+
+            string[] ids = { IdA, null, "", "system:unknown", "system:" };
+            foreach (string id in ids)
+            {
+                GHKeyBindingTemplate template;
+                GHKeyBindingTemplateOptions options;
+                Assert.False(GHKeyBindingTemplates.TryParseActiveId(id, out template, out options));
+                Assert.Null(template);
+                Assert.Null(options);
+            }
+        }
+
+        [Theory]
+        [InlineData(GHKeyBindingTemplates.GnollHackDefaultActiveId)]
+        [InlineData(GHKeyBindingTemplates.ViKeysActiveId)]
+        [InlineData(GHKeyBindingTemplates.WasdActiveId)]
+        [InlineData(GHKeyBindingTemplates.WasdNearActiveId)]
+        public void ActivateBuiltIn_SetsTheIdAndTheBindings_AndUndoRestoresThePrevious(string id)
+        {
+            GHKeyBindingTemplate template;
+            GHKeyBindingTemplateOptions options;
+            Assert.True(GHKeyBindingTemplates.TryParseActiveId(id, out template, out options));
+            GHKeyBindingEditor ed = NewEditor(activeTemplateId: IdA);
+            Assert.True(ed.Assign(Key('s'), GHKeyContextKind.Play, Name("kick")).Succeeded);
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Name("search")).Succeeded);
+            string engineBefore = ed.FormatKeyBindingsText("\n");
+            string keymapBefore = ed.FormatKeymapText("\n");
+            GHKeyBindingSnapshot snapshot = ed.SnapshotFromBuiltIn(template, options, GHKeyboardLayout.EnglishUs, null);
+
+            GHKeyBindingEditResult r = ed.ActivateBuiltIn(template, options, GHKeyboardLayout.EnglishUs);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.True(r.Changed);
+            Assert.Equal(template.DisplayName + " is active.", r.Toast);
+            Assert.Empty(r.Notes);
+            Assert.False(r.NeedsAttention);
+            Assert.Equal(id, ed.ActiveTemplateId);
+            Assert.True(ed.Matches(snapshot));
+            Assert.Equal(snapshot.ViKeys, ed.DefaultViKeys);
+            Assert.True(ed.EngineBindings.ContentEquals(snapshot.Engine));
+            Assert.Equal(GHKeyBindingFile.FormatKeymapText(snapshot.Frontend, "\n"), ed.FormatKeymapText("\n"));
+
+            Assert.True(ed.Undo());
+            Assert.Equal(IdA, ed.ActiveTemplateId);
+            Assert.False(ed.DefaultViKeys);
+            Assert.Equal(engineBefore, ed.FormatKeyBindingsText("\n"));
+            Assert.Equal(keymapBefore, ed.FormatKeymapText("\n"));
+            Assert.True(ed.Redo());
+            Assert.Equal(id, ed.ActiveTemplateId);
+
+            GHKeyBindingEditResult again = ed.ActivateBuiltIn(template, options, GHKeyboardLayout.EnglishUs);
+            Assert.True(again.Succeeded);
+            Assert.False(again.Changed);
+            Assert.Equal(id, ed.ActiveTemplateId);
+        }
+
+        [Fact]
+        public void ActivateBuiltIn_MatchingBindingsWithACustomTemplateActive_ChangesOnlyTheId()
+        {
+            GHKeyBindingEditor ed = NewEditor(activeTemplateId: IdA);
+            GHKeyBindingEditResult r = ed.ActivateBuiltIn(GHKeyBindingTemplates.GnollHackDefault, null, null);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.True(r.Changed);
+            Assert.Equal(GHKeyBindingTemplates.GnollHackDefaultActiveId, ed.ActiveTemplateId);
+            Assert.True(ed.EngineBindings.IsEmpty);
+            Assert.Empty(ed.FrontendEntries);
+            Assert.False(ed.LayersNeedSave);
+            Assert.True(ed.ActiveTemplateChanged);
+
+            Assert.True(ed.Undo());
+            Assert.Equal(IdA, ed.ActiveTemplateId);
+            Assert.False(ed.CanUndo);
+        }
+
+        [Fact]
+        public void ActivateBuiltIn_SetsTheMovementKeys()
+        {
+            GHKeyBindingEditor ed = NewEditor(viKeys: true);
+            Assert.True(ed.ActivateBuiltIn(GHKeyBindingTemplates.GnollHackDefault, null, null).Changed);
+            Assert.False(ed.DefaultViKeys);
+            Assert.True(ed.ActivateBuiltIn(GHKeyBindingTemplates.ViKeys, null, null).Changed);
+            Assert.True(ed.DefaultViKeys);
+            Assert.Equal(GHKeyBindingTemplates.ViKeysActiveId, ed.ActiveTemplateId);
+            Assert.True(ed.ActivateBuiltIn(GHKeyBindingTemplates.Wasd, null, GHKeyboardLayout.EnglishUs).Changed);
+            Assert.False(ed.DefaultViKeys);
+        }
+
+        [Fact]
+        public void ActivateBuiltIn_OptionsFileNumberPadKeepsTheMovementKeys()
+        {
+            GHKeyBindingEditor ed = NewEditor(optionsText: "OPTIONS=number_pad:2\n");
+            GHKeyBindingEditResult r = ed.ActivateBuiltIn(GHKeyBindingTemplates.ViKeys, null, null);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.True(r.Changed);
+            Assert.False(ed.DefaultViKeys);
+            Assert.Equal(GHKeyBindingTemplates.ViKeysActiveId, ed.ActiveTemplateId);
+            Assert.Single(r.Notes);
+            Assert.Equal(NumberPadNote, r.Notes[0]);
+            Assert.True(r.NeedsAttention);
+
+            /* A stored Vi-keys setting stays too, and the note is given once */
+            GHKeyBindingEditor vi = NewEditor(viKeys: true, optionsText: "OPTIONS=number_pad:2\n");
+            GHKeyBindingEditResult rv = vi.ActivateBuiltIn(GHKeyBindingTemplates.ViKeys, null, null);
+            Assert.True(rv.Succeeded, rv.RefusalReason);
+            Assert.True(vi.DefaultViKeys);
+            Assert.Single(rv.Notes);
+            Assert.Equal(NumberPadNote, rv.Notes[0]);
+
+            GHKeyBindingEditResult rd = vi.ActivateBuiltIn(GHKeyBindingTemplates.GnollHackDefault, null, null);
+            Assert.True(rd.Succeeded, rd.RefusalReason);
+            Assert.True(rd.Changed);
+            Assert.True(vi.DefaultViKeys);
+            Assert.Equal(GHKeyBindingTemplates.GnollHackDefaultActiveId, vi.ActiveTemplateId);
+            Assert.Single(rd.Notes);
+            Assert.Equal(NumberPadNote, rd.Notes[0]);
+        }
+
+        [Fact]
+        public void ResetAll_MakesGnollHackDefaultActive()
+        {
+            GHKeyBindingEditor ed = NewEditor(viKeys: true, activeTemplateId: IdA);
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Name("search")).Succeeded);
+            GHKeyBindingEditResult r = ed.ResetAll();
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.True(r.Changed);
+            Assert.Equal("All key bindings are back to the game's defaults.", r.Toast);
+            Assert.Equal(GHKeyBindingTemplates.GnollHackDefaultActiveId, ed.ActiveTemplateId);
+            Assert.False(ed.DefaultViKeys);
+            Assert.Empty(ed.FrontendEntries);
+
+            Assert.True(ed.Undo());
+            Assert.Equal(IdA, ed.ActiveTemplateId);
+            Assert.True(ed.DefaultViKeys);
+            Assert.Equal(Name("search"), ed.Resolver.Resolve(KeyBindingTestData.F(5), GHKeyContextKind.Play).Action);
+            Assert.True(ed.Redo());
+            Assert.False(ed.ResetAll().Changed);
+        }
+
+        [Fact]
+        public void ApplyTemplate_ResetAllMakesGnollHackDefaultActive()
+        {
+            GHKeyBindingEditor ed = NewEditor(activeTemplateId: IdA);
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Name("search")).Succeeded);
+            GHTemplatePlan plan = GHKeyBindingTemplates.Plan(GHKeyBindingTemplates.GnollHackDefault, null, null, ed.Resolver);
+            Assert.True(ed.ApplyTemplate(plan).Succeeded);
+            Assert.Equal(GHKeyBindingTemplates.GnollHackDefaultActiveId, ed.ActiveTemplateId);
+            Assert.Empty(ed.FrontendEntries);
+        }
+
+        [Fact]
+        public void ResolveStoredActiveTemplateId_StoredIdOrTheSystemTemplateOfEmptyLayers()
+        {
+            GHEngineBindings engine = new GHEngineBindings();
+            engine.SetCommand('K', "kick", false);
+            List<GHKeyMapEntry> frontend = new List<GHKeyMapEntry>();
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(5), Name("search")));
+
+            Assert.Equal(IdA, GHKeyBindingEditor.ResolveStoredActiveTemplateId(IdA, false, engine, frontend));
+            Assert.Equal(GHKeyBindingTemplates.WasdActiveId,
+                GHKeyBindingEditor.ResolveStoredActiveTemplateId(GHKeyBindingTemplates.WasdActiveId, true, null, null));
+
+            Assert.Equal(GHKeyBindingTemplates.GnollHackDefaultActiveId,
+                GHKeyBindingEditor.ResolveStoredActiveTemplateId(null, false, null, null));
+            Assert.Equal(GHKeyBindingTemplates.ViKeysActiveId,
+                GHKeyBindingEditor.ResolveStoredActiveTemplateId("", true, new GHEngineBindings(), new List<GHKeyMapEntry>()));
+
+            Assert.Null(GHKeyBindingEditor.ResolveStoredActiveTemplateId(null, false, engine, null));
+            Assert.Null(GHKeyBindingEditor.ResolveStoredActiveTemplateId(null, true, null, frontend));
+            Assert.Null(GHKeyBindingEditor.ResolveStoredActiveTemplateId("", false, new GHEngineBindings(), frontend));
+        }
+
+        [Fact]
+        public void SnapshotFromBuiltIn_IsTheSameWhateverTheMovementKeys()
+        {
+            GHKeyBindingEditor np = NewEditor();
+            GHKeyBindingEditor vi = NewEditor(viKeys: true);
+            foreach (string id in SystemIds)
+            {
+                GHKeyBindingTemplate template;
+                GHKeyBindingTemplateOptions options;
+                Assert.True(GHKeyBindingTemplates.TryParseActiveId(id, out template, out options));
+                List<string> npNotes = new List<string>();
+                List<string> viNotes = new List<string>();
+                GHKeyBindingSnapshot a = np.SnapshotFromBuiltIn(template, options, GHKeyboardLayout.EnglishUs, npNotes);
+                GHKeyBindingSnapshot b = vi.SnapshotFromBuiltIn(template, options, GHKeyboardLayout.EnglishUs, viNotes);
+                Assert.Equal(template.Kind == GHKeyBindingTemplateKind.ViKeys, a.ViKeys);
+                Assert.Equal(a.ViKeys, b.ViKeys);
+                Assert.True(a.Engine.ContentEquals(b.Engine));
+                Assert.Equal(GHKeyBindingFile.FormatKeymapText(a.Frontend, "\n"), GHKeyBindingFile.FormatKeymapText(b.Frontend, "\n"));
+                Assert.Empty(npNotes);
+                Assert.Empty(viNotes);
+            }
+            Assert.True(vi.DefaultViKeys);
+            Assert.False(np.DefaultViKeys);
         }
     }
 }

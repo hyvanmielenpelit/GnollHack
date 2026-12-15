@@ -103,7 +103,7 @@ namespace GnollHackX
             public List<GHKeyMapEntry> Frontend;
             public GHOptionsFileBindings OptionsFile;
             public List<int> MigratedLines;
-            /* The custom template the bindings were loaded from; null for none */
+            /* The active template: a custom template's id, a system template's (system:...), or null for none */
             public string ActiveTemplateId;
 
             public State Clone()
@@ -143,7 +143,7 @@ namespace GnollHackX
         /* engineBindings and frontendEntries are the loaded files; runningEngineBindings is keybindings.gnh as the
            running game loaded it (engineBindings when null). Stale internal keys and frontend entries naming commands
            without a byte get internal keys at once; NeedsSave then says the files should be written. activeTemplateId
-           is the custom template last loaded, null or empty for none. */
+           is the active template's id (see ResolveStoredActiveTemplateId), null or empty for none. */
         public GHKeyBindingEditor(GHKeyBindingCatalog catalog, GHOptionsFileBindings optionsFile, GHEngineBindings engineBindings,
             IEnumerable<GHKeyMapEntry> frontendEntries, bool defaultViKeys, bool restOnSpace, bool isRunningGame,
             GHMovementScheme runningScheme, GHEngineBindings runningEngineBindings = null,
@@ -318,10 +318,30 @@ namespace GnollHackX
             get { return EngineLayerChanged || FrontendLayerChanged || DefaultViKeysChanged || _state.MigratedLines.Count > 0; }
         }
 
-        /* The custom template the bindings were loaded from; null for none */
+        /* The active template: a custom template's id, a system template's (system:...), or null for none */
         public string ActiveTemplateId
         {
             get { return _state.ActiveTemplateId; }
+        }
+
+        /* The active template id to start the screen with: the stored one; with none stored, GnollHack default or
+           Vi-keys (by the Movement keys) when the screen has no bindings, else null */
+        public static string ResolveStoredActiveTemplateId(string storedId, bool viKeys, GHEngineBindings engine,
+            IEnumerable<GHKeyMapEntry> frontend)
+        {
+            if (!string.IsNullOrEmpty(storedId))
+                return storedId;
+            if (engine != null && !engine.IsEmpty)
+                return null;
+            if (frontend != null)
+            {
+                foreach (GHKeyMapEntry e in frontend)
+                {
+                    if (e != null)
+                        return null;
+                }
+            }
+            return viKeys ? GHKeyBindingTemplates.ViKeysActiveId : GHKeyBindingTemplates.GnollHackDefaultActiveId;
         }
 
         /* Whether the active template differs from the saved one */
@@ -625,17 +645,39 @@ namespace GnollHackX
             return ApplyAction(s, id, context, target, trace);
         }
 
-        /* Removes every change of the screen: the engine layer and the frontend layer. The options file and the
-           movement scheme stay. */
+        /* Makes GnollHack default the active template: removes the engine layer and the frontend layer, and sets the
+           Movement keys to the default unless the options file sets number_pad. The options file stays. */
         public GHKeyBindingEditResult ResetAll()
         {
-            if (_state.Engine.IsEmpty && _state.Frontend.Count == 0)
-                return GHKeyBindingEditResult.NoChange();
-            State next = _state.Clone();
-            next.Engine.Clear();
-            next.Frontend.Clear();
-            return Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null,
+            return ActivateBuiltIn(GHKeyBindingTemplates.GnollHackDefault, null, null,
                 "All key bindings are back to the game's defaults.");
+        }
+
+        /* Replaces the bindings with a system template's complete set (SnapshotFromBuiltIn) and makes it the active
+           template, as one step. NoChange when the bindings match and it is already active; only the active template
+           changes when the bindings match and another one is active. What is not changed as planned goes to Notes. */
+        public GHKeyBindingEditResult ActivateBuiltIn(GHKeyBindingTemplate template, GHKeyBindingTemplateOptions options,
+            GHKeyboardLayout layout)
+        {
+            if (template == null)
+                return GHKeyBindingEditResult.Refused("No template was chosen.");
+            return ActivateBuiltIn(template, options, layout, template.DisplayName + " is active.");
+        }
+
+        private GHKeyBindingEditResult ActivateBuiltIn(GHKeyBindingTemplate template, GHKeyBindingTemplateOptions options,
+            GHKeyboardLayout layout, string toast)
+        {
+            List<string> notes = new List<string>();
+            GHKeyBindingSnapshot snapshot;
+            try
+            {
+                snapshot = SnapshotFromBuiltIn(template, options, layout, notes);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return GHKeyBindingEditResult.Refused(ex.Message);
+            }
+            return LoadSnapshot(snapshot, GHKeyBindingTemplates.ActiveId(template, options), notes, toast);
         }
 
         /* Copies the options file's bindings that the screen shows into the engine layer (the screen's own bindings
@@ -736,7 +778,8 @@ namespace GnollHackX
             return Commit(next, trace, id, GHKeyContextKind.Play, before, null);
         }
 
-        /* Applies a planned template as one step */
+        /* Applies a planned template on top of the bindings as one step; a plan that resets all makes GnollHack
+           default the active template, any other keeps the active template */
         public GHKeyBindingEditResult ApplyTemplate(GHTemplatePlan plan)
         {
             if (plan == null)
@@ -744,6 +787,8 @@ namespace GnollHackX
             State next = _state.Clone();
             List<string> notes = new List<string>();
             ApplyPlanTo(next, plan, notes);
+            if (plan.ResetAll)
+                next.ActiveTemplateId = GHKeyBindingTemplates.GnollHackDefaultActiveId;
 
             GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null,
                 plan.Template.DisplayName + " was applied.");
@@ -806,9 +851,16 @@ namespace GnollHackX
 
         /* Replaces the engine and frontend layers with a snapshot's, takes its Movement keys unless the options file
            sets them, and makes templateId the active template, as one step. The step's notes and extraNotes go to
-           Notes; NeedsAttention is true when there is one. */
+           Notes, an extra note the same as one of the step's only once; NeedsAttention is true when there is one. */
         public GHKeyBindingEditResult LoadSnapshot(GHKeyBindingSnapshot snapshot, string templateId,
             IEnumerable<string> extraNotes)
+        {
+            return LoadSnapshot(snapshot, templateId, extraNotes, null);
+        }
+
+        /* LoadSnapshot with the toast of a changed step */
+        private GHKeyBindingEditResult LoadSnapshot(GHKeyBindingSnapshot snapshot, string templateId,
+            IEnumerable<string> extraNotes, string toast)
         {
             if (snapshot == null)
                 return GHKeyBindingEditResult.Refused("No template was chosen.");
@@ -822,7 +874,7 @@ namespace GnollHackX
                 return GHKeyBindingEditResult.NoChange();
 
             GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play,
-                null, null);
+                null, toast);
             if (result.Succeeded)
             {
                 result.Notes.AddRange(notes);
@@ -830,7 +882,7 @@ namespace GnollHackX
                 {
                     foreach (string note in extraNotes)
                     {
-                        if (!string.IsNullOrEmpty(note))
+                        if (!string.IsNullOrEmpty(note) && !notes.Contains(note))
                             result.Notes.Add(note);
                     }
                 }
@@ -858,9 +910,10 @@ namespace GnollHackX
                 s.ActiveTemplateId = null;
         }
 
-        /* A system template applied to empty layers with the current options file and Movement keys, as a snapshot;
-           what is not changed as planned is added to notes. The editor's state does not change. Throws
-           InvalidOperationException when the result cannot be normalized. */
+        /* A system template applied to empty layers with the current options file and the game's default Movement
+           keys, as a snapshot, so that it does not depend on the current bindings; what is not changed as planned is
+           added to notes. The editor's state does not change. Throws InvalidOperationException when the result cannot
+           be normalized. */
         public GHKeyBindingSnapshot SnapshotFromBuiltIn(GHKeyBindingTemplate template,
             GHKeyBindingTemplateOptions options, GHKeyboardLayout layout, List<string> notes)
         {
@@ -869,6 +922,7 @@ namespace GnollHackX
             State baseState = _state.Clone();
             baseState.Engine.Clear();
             baseState.Frontend.Clear();
+            baseState.ViKeys = false;
             GHTemplatePlan plan = GHKeyBindingTemplates.Plan(template, options, layout, BuildResolver(baseState));
             ApplyPlanTo(baseState, plan, notes ?? new List<string>());
             string refusal;

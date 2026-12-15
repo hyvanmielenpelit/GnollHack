@@ -132,14 +132,22 @@ namespace GnollHackX
         public const string NoFreeKeyText = "no free key; still in the # menu and on its button";
         public const string OtherBindingsStayText = "Your other bindings stay as they are.";
 
+        public const string SystemActiveIdPrefix = "system:";
+        public const string GnollHackDefaultActiveId = "system:default";
+        public const string ViKeysActiveId = "system:vikeys";
+        /* WASD with Shift moving far, and without */
+        public const string WasdActiveId = "system:wasd";
+        public const string WasdNearActiveId = "system:wasd-near";
+
         public static readonly GHKeyBindingTemplate GnollHackDefault = new GHKeyBindingTemplate(GHKeyBindingTemplateKind.GnollHackDefault,
-            "default", "GnollHack default", "Restores the game's default key bindings, as Reset does.", false);
+            "default", "GnollHack default", "The game's default key bindings, which Reset also restores.", false);
 
         public static readonly GHKeyBindingTemplate Wasd = new GHKeyBindingTemplate(GHKeyBindingTemplateKind.Wasd,
-            "wasd", "WASD", "Moves with the keys at the W, A, S and D positions, the diagonals on Q, E, Z and C, and waits with X.", true);
+            "wasd", "WASD", "Moves with the keys at the W, A, S and D positions, the diagonals on Q, E, Z and C, and waits with X."
+            + " Commands on those keys move to Alt with the same letter, or to a function key.", true);
 
         public static readonly GHKeyBindingTemplate ViKeys = new GHKeyBindingTemplate(GHKeyBindingTemplateKind.ViKeys,
-            "vikeys", "Vi-keys (classic NetHack)", "Sets the Movement keys to Vi-keys and removes the screen's movement keys.", false);
+            "vikeys", "Vi-keys (classic NetHack)", "The game's default key bindings with Vi-keys movement: h, j, k and l, and y, u, b and n for the diagonals.", false);
 
         private static readonly GHKeyBindingTemplate[] _all = { GnollHackDefault, Wasd, ViKeys };
 
@@ -169,6 +177,59 @@ namespace GnollHackX
                     return t;
             }
             return null;
+        }
+
+        /* The active template id of a system template and its options: custom template ids are GUIDs, so ids with
+           this prefix cannot collide with them */
+        public static string ActiveId(GHKeyBindingTemplate template, GHKeyBindingTemplateOptions options)
+        {
+            if (template == null)
+                throw new ArgumentNullException(nameof(template));
+            switch (template.Kind)
+            {
+            case GHKeyBindingTemplateKind.Wasd:
+                return options == null || options.ShiftMovesFar ? WasdActiveId : WasdNearActiveId;
+            case GHKeyBindingTemplateKind.ViKeys:
+                return ViKeysActiveId;
+            default:
+                return GnollHackDefaultActiveId;
+            }
+        }
+
+        /* Whether an active template id names a system template, known or not */
+        public static bool IsSystemActiveId(string id)
+        {
+            return id != null && id.StartsWith(SystemActiveIdPrefix, StringComparison.Ordinal);
+        }
+
+        /* The system template and options of an active template id; false for a custom or unknown id */
+        public static bool TryParseActiveId(string id, out GHKeyBindingTemplate template, out GHKeyBindingTemplateOptions options)
+        {
+            template = null;
+            options = null;
+            if (!IsSystemActiveId(id))
+                return false;
+            GHKeyBindingTemplateOptions opts = new GHKeyBindingTemplateOptions();
+            switch (id)
+            {
+            case GnollHackDefaultActiveId:
+                template = GnollHackDefault;
+                break;
+            case ViKeysActiveId:
+                template = ViKeys;
+                break;
+            case WasdActiveId:
+                template = Wasd;
+                break;
+            case WasdNearActiveId:
+                template = Wasd;
+                opts.ShiftMovesFar = false;
+                break;
+            default:
+                return false;
+            }
+            options = opts;
+            return true;
         }
 
         /* The physical entries of a template; empty for the templates that bind no keys */

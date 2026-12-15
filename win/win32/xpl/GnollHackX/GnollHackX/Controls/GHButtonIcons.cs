@@ -18,11 +18,14 @@ namespace GnollHackX.Controls
     public enum GHButtonIcon
     {
         None = 0,
-        Load,
+        Import,
         Save,
         Rename,
         Share,
-        Delete
+        Delete,
+        Apply,
+        Check,
+        Add
     }
 
     /* Line icons drawn on a 24-unit grid with round caps and joins, scaled to the requested size */
@@ -72,8 +75,8 @@ namespace GnollHackX.Controls
 
                     switch (icon)
                     {
-                    case GHButtonIcon.Load:
-                        DrawLoad(canvas, stroke);
+                    case GHButtonIcon.Import:
+                        DrawImport(canvas, stroke);
                         break;
                     case GHButtonIcon.Save:
                         DrawSave(canvas, stroke);
@@ -89,6 +92,16 @@ namespace GnollHackX.Controls
                         break;
                     case GHButtonIcon.Delete:
                         DrawDelete(canvas, stroke);
+                        break;
+                    case GHButtonIcon.Apply:
+                        DrawApply(canvas, stroke);
+                        break;
+                    case GHButtonIcon.Check:
+                        DrawPolyline(canvas, stroke, 5, 12.5f, 10, 17.5f, 19, 7);
+                        break;
+                    case GHButtonIcon.Add:
+                        canvas.DrawLine(12, 5, 12, 19, stroke);
+                        canvas.DrawLine(5, 12, 19, 12, stroke);
                         break;
                     default:
                         break;
@@ -170,7 +183,7 @@ namespace GnollHackX.Controls
         }
 
         /* An open tray with an arrow pointing down into it */
-        private static void DrawLoad(SKCanvas canvas, SKPaint stroke)
+        private static void DrawImport(SKCanvas canvas, SKPaint stroke)
         {
             DrawPolyline(canvas, stroke, 4, 15, 4, 20, 20, 20, 20, 15);
             canvas.DrawLine(12, 4, 12, 14, stroke);
@@ -209,6 +222,13 @@ namespace GnollHackX.Controls
             canvas.DrawCircle(18, 5, 2.5f, fill);
             canvas.DrawCircle(6, 12, 2.5f, fill);
             canvas.DrawCircle(18, 19, 2.5f, fill);
+        }
+
+        /* A check mark in a circle */
+        private static void DrawApply(SKCanvas canvas, SKPaint stroke)
+        {
+            canvas.DrawCircle(12, 12, 9, stroke);
+            DrawPolyline(canvas, stroke, 7.5f, 12.5f, 10.5f, 15.5f, 16.5f, 9);
         }
 
         /* A trash can with a lid, a handle and two lines on its tapered body */
