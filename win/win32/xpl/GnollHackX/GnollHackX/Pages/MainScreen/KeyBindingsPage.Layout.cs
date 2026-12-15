@@ -546,7 +546,7 @@ namespace GnollHackX.Pages.MainScreen
                 ActionBodyGrid.Padding = new Thickness(12, sidePanel ? 12 : 4, 12, 4);
                 bool dark = GHApp.DarkMode;
                 KeyBindingsStyle.SetBoxColors(ActionPanel.Content, GHSegmentedControl.OutlineColor(dark),
-                    sidePanel ? KeyBindingsStyle.ListPanelFill(dark) : KeyBindingsStyle.PopupFill(dark));
+                    sidePanel ? KeyBindingsStyle.ListPanelFill(dark) : KeyBindingsStyle.DropdownFill(dark));
                 ColumnSearchHost.IsVisible = !sidePanel;
                 SearchGlyphHost.IsVisible = sidePanel;
                 SearchDropButton.IsVisible = !sidePanel;

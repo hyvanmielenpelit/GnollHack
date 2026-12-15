@@ -723,7 +723,7 @@ namespace GnollHackX.Pages.MainScreen
 
             View inspector = InspectorCard.Content;
             InspectorCard.Content = null;
-            InspectorCard.Content = KeyBindingsStyle.CreateBox(inspector, outline, KeyBindingsStyle.CardFill(dark), 8,
+            InspectorCard.Content = KeyBindingsStyle.CreateBox(inspector, outline, KeyBindingsStyle.PageCardFill(dark), 8,
                 new Thickness(16, InspectorPadding, 16, InspectorPadding));
             _inspectorKeyLabel = new Label();
             InspectorKeyHost.Content = KeyBindingsStyle.CreateKeyCap(_inspectorKeyLabel, dark);
@@ -5445,11 +5445,23 @@ namespace GnollHackX.Pages.MainScreen
                 : Color.FromRgba(0xEE / 255.0, 0xDE / 255.0, 0xC5 / 255.0, 1.0);
         }
 
-        /* The side list's panel: CardFill on parchment; on dark marble the popups' panel color at 85%, which keeps the
-           marble's grain fainter than the rows' bands */
+        /* The selection bar, on the page itself: CardFill on parchment, a half-transparent gray on dark marble */
+        public static Color PageCardFill(bool dark)
+        {
+            return dark ? Color.FromRgba(0x41 / 255.0, 0x41 / 255.0, 0x41 / 255.0, 0.50) : CardFill(false);
+        }
+
+        /* The side list's panel: CardFill on parchment; on dark marble as light as PageCardFill but less transparent,
+           which keeps the marble's grain fainter than the rows' bands */
         public static Color ListPanelFill(bool dark)
         {
-            return dark ? Color.FromRgba(0x24 / 255.0, 0x24 / 255.0, 0x24 / 255.0, 0.85) : CardFill(false);
+            return dark ? Color.FromRgba(0x2F / 255.0, 0x2F / 255.0, 0x2F / 255.0, 0.85) : CardFill(false);
+        }
+
+        /* The list as a dropdown, opaque: ListPanelFill over the average color of the parchment and of the dark marble */
+        public static Color DropdownFill(bool dark)
+        {
+            return dark ? Color.FromRgba(0x2B / 255.0, 0x2B / 255.0, 0x2B / 255.0, 1.0) : PopupFill(false);
         }
 
         public static Color CardHeaderFill(bool dark)
@@ -5460,7 +5472,7 @@ namespace GnollHackX.Pages.MainScreen
         /* Picker boxes */
         public static Color FieldFill(bool dark)
         {
-            return dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.08) : Color.FromRgba(1.0, 1.0, 1.0, 0.55);
+            return dark ? PageCardFill(true) : Color.FromRgba(1.0, 1.0, 1.0, 0.55);
         }
 
         /* The search box is inset: darker than the card in light mode */

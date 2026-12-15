@@ -283,11 +283,14 @@ namespace GnollHackX.Controls
             {
                 stroke = GHSegmentedControl.OutlineColor(dark);
                 if (_pressed)
-                    fill = dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.24) : Color.FromRgba(0.0, 0.0, 0.0, 0.16);
+                    fill = dark ? Color.FromRgba(0x9C / 255.0, 0x9C / 255.0, 0xA4 / 255.0, 0.50)
+                        : Color.FromRgba(0.0, 0.0, 0.0, 0.16);
                 else if (_hover)
-                    fill = dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.14) : Color.FromRgba(0.0, 0.0, 0.0, 0.08);
+                    fill = dark ? Color.FromRgba(0x84 / 255.0, 0x84 / 255.0, 0x8A / 255.0, 0.42)
+                        : Color.FromRgba(0.0, 0.0, 0.0, 0.08);
                 else
-                    fill = dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.06) : Color.FromRgba(1.0, 1.0, 1.0, 0.45);
+                    fill = dark ? Color.FromRgba(0x66 / 255.0, 0x66 / 255.0, 0x6A / 255.0, 0.33)
+                        : Color.FromRgba(1.0, 1.0, 1.0, 0.45);
                 text = GHSegmentedControl.BodyTextColor(dark);
                 _label.FontFamily = "LatoRegular";
             }
