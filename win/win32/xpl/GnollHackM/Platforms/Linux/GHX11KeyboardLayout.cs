@@ -58,7 +58,8 @@ namespace GnollHackM
                 GHKeyboardLayout builtIn = GHKeyboardLayout.FindMatchingBuiltIn(live);
                 GHKeyboardLayout layout = builtIn != null
                     ? live.Clone(builtIn.Id, builtIn.DisplayName, builtIn.FormFactor, builtIn.IsLatin)
-                    : live.Clone("xkb-" + live.TableId(), DetectedName, live.GuessFormFactor(), live.HasLatinLetters());
+                    : live.Clone("xkb-" + live.TableId(), DetectedName, live.GuessFormFactor(),
+                        live.HasLatinLetters());
                 layout.MakeReadOnly();
                 return layout;
             }
@@ -86,7 +87,8 @@ namespace GnollHackM
         }
 
         /* Null when no character key types anything */
-        private static GHKeyboardLayout ReadKeymap(IntPtr display, int group, delegate* unmanaged<uint, uint> keysymToUtf32)
+        private static GHKeyboardLayout ReadKeymap(IntPtr display, int group,
+            delegate* unmanaged<uint, uint> keysymToUtf32)
         {
             HashSet<GHPhysicalKey> remaining = new HashSet<GHPhysicalKey>(GHKeyboardLayout.CharacterKeys);
             GHKeyboardLayout layout = new GHKeyboardLayout("xkb", DetectedName, GHKeyboardFormFactor.Ansi, true);
