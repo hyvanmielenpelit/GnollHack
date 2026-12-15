@@ -56,11 +56,11 @@ namespace GnollHackX
         private static readonly SKColor SelectedTextLight = new SKColor(0xFF, 0xFF, 0xFF);
         private static readonly SKColor SelectedEdgeLight = new SKColor(0x5C, 0x40, 0x00);
 
-        private static readonly SKColor ChassisDark = new SKColor(0x0E, 0x0E, 0x0E);
-        private static readonly SKColor WellDark = new SKColor(0x16, 0x16, 0x16);
-        private static readonly SKColor ChassisOutlineDark = new SKColor(0x05, 0x05, 0x05);
-        private static readonly SKColor WellShadeDark = new SKColor(0x00, 0x00, 0x00);
-        private static readonly SKColor WellRimDark = new SKColor(0x30, 0x30, 0x33);
+        private static readonly SKColor ChassisDark = new SKColor(0x62, 0x62, 0x6B);
+        private static readonly SKColor WellDark = new SKColor(0x1E, 0x1E, 0x22);
+        private static readonly SKColor ChassisOutlineDark = new SKColor(0xA0, 0xA0, 0xAA);
+        private static readonly SKColor WellShadeDark = new SKColor(0x0E, 0x0E, 0x11);
+        private static readonly SKColor WellRimDark = new SKColor(0x7C, 0x7C, 0x86);
         private static readonly SKColor CapDark = new SKColor(0x3A, 0x3A, 0x40);
         private static readonly SKColor CapFreeDark = new SKColor(0x29, 0x29, 0x2E);
         private static readonly SKColor FreeOutlineDark = new SKColor(0x42, 0x42, 0x49);
@@ -383,8 +383,9 @@ namespace GnollHackX
             }
         }
 
-        /* The panel behind the keys: a dark plate with a lighter bevel line inside its outline, and a recessed well
-           around each cluster of keys, darker along its top and left inner edges and lighter along its bottom and right */
+        /* The panel behind the keys: a plate, dark brown on the light theme and silver-gray on the dark one, with a
+           lighter bevel line inside its outline, and a recessed well around each cluster of keys, darker along its top
+           and left inner edges and lighter along its bottom and right */
         private void PaintChassis(SKCanvas canvas, GHKeyboardViewLayout layout, bool darkMode)
         {
             SKRect chassis = new SKRect(layout.ChassisLeft, layout.ChassisTop, layout.ChassisRight, layout.ChassisBottom);

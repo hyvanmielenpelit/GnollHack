@@ -733,7 +733,7 @@ namespace GnollHackX.Pages.MainScreen
             ActionHeaderBar.Content = KeyBindingsStyle.CreateHeaderBox(header, KeyBindingsStyle.CardHeaderFill(dark), 7, new Thickness(12, 8, 12, 8));
             View panel = ActionPanel.Content;
             ActionPanel.Content = null;
-            ActionPanel.Content = KeyBindingsStyle.CreateBox(panel, outline, KeyBindingsStyle.CardFill(dark), 8, new Thickness(0));
+            ActionPanel.Content = KeyBindingsStyle.CreateBox(panel, outline, KeyBindingsStyle.ListPanelFill(dark), 8, new Thickness(0));
 
             View search = SearchBox.Content;
             SearchBox.Content = null;
@@ -5445,6 +5445,13 @@ namespace GnollHackX.Pages.MainScreen
                 : Color.FromRgba(0xEE / 255.0, 0xDE / 255.0, 0xC5 / 255.0, 1.0);
         }
 
+        /* The side list's panel: CardFill on parchment; on dark marble the popups' panel color at 85%, which keeps the
+           marble's grain fainter than the rows' bands */
+        public static Color ListPanelFill(bool dark)
+        {
+            return dark ? Color.FromRgba(0x24 / 255.0, 0x24 / 255.0, 0x24 / 255.0, 0.85) : CardFill(false);
+        }
+
         public static Color CardHeaderFill(bool dark)
         {
             return dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.10) : Color.FromRgba(0x5A / 255.0, 0x46 / 255.0, 0x30 / 255.0, 0.14);
@@ -5472,15 +5479,15 @@ namespace GnollHackX.Pages.MainScreen
             return AccentWithAlpha(dark, 0.40);
         }
 
-        /* The band of every other action row: 5.5% darker on parchment, 5.5% lighter on dark marble */
+        /* The band of every other action row: 5.5% darker on parchment, 8% lighter on dark marble */
         public static Color BandFill(bool dark)
         {
-            return dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.055) : Color.FromRgba(0.0, 0.0, 0.0, 0.055);
+            return dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.08) : Color.FromRgba(0.0, 0.0, 0.0, 0.055);
         }
 
         public static Color SelectedRowFill(bool dark)
         {
-            return AccentWithAlpha(dark, 0.15);
+            return AccentWithAlpha(dark, dark ? 0.20 : 0.15);
         }
 
         private static Color AccentWithAlpha(bool dark, double alpha)
