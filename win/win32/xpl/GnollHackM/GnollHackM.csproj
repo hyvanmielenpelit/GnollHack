@@ -528,6 +528,8 @@
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingResolver.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingEditor.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingTemplates.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingUserTemplateFile.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingUserTemplateStore.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCommandText.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardViewLayout.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPageLayout.cs" />
@@ -951,6 +953,8 @@
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingResolver.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingEditor.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingTemplates.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingUserTemplateFile.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingUserTemplateStore.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCommandText.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardViewLayout.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPageLayout.cs" />

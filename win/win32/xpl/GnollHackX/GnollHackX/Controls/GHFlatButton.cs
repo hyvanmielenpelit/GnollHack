@@ -15,7 +15,7 @@ namespace GnollHackX.Controls
        text. On desktop a hovered button is shaded; a pressed one is shaded more. The accent style is filled with the
        accent color. A disabled button has no fill, its text and outline at half strength, and raises no Clicked. Built in code from a Border (MAUI)
        or Frame (Xamarin), a Label and gestures. An optional glyph of DejaVu Sans Mono goes left of the text, in its
-       color. UI thread only. */
+       color; with no text, the glyph shows alone, centered. UI thread only. */
     public sealed class GHFlatButton : ContentView
     {
         public const double DesktopHeight = 36;
@@ -107,7 +107,11 @@ namespace GnollHackX.Controls
         public string Text
         {
             get { return _label.Text; }
-            set { _label.Text = value; }
+            set
+            {
+                _label.Text = value;
+                UpdateGlyphOnly();
+            }
         }
 
         /* A glyph left of the text; null or empty for none. A button that is given a glyph holds the glyph and the
@@ -136,7 +140,19 @@ namespace GnollHackX.Controls
                 }
                 _glyph.Text = value;
                 _glyph.IsVisible = hasGlyph;
+                UpdateGlyphOnly();
             }
+        }
+
+        /* A glyph with no text shows alone: centered with no spacing after it, the empty label hidden, and the outline
+           as wide as the button, so a WidthRequest makes it square. A button with text, or without a glyph, keeps its
+           form. */
+        private void UpdateGlyphOnly()
+        {
+            bool glyphOnly = _row != null && !string.IsNullOrEmpty(_glyph.Text) && string.IsNullOrEmpty(_label.Text);
+            _label.IsVisible = !glyphOnly;
+            _glyph.Margin = new Thickness(0, 0, glyphOnly ? 0 : GlyphSpacing, 0);
+            _box.HorizontalOptions = glyphOnly ? LayoutOptions.Fill : LayoutOptions.Start;
         }
 
         /* Filled with the accent color, for a primary action */

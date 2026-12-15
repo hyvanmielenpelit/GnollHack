@@ -219,6 +219,40 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void ScrollHeightLimitLeavesRoomForTheEntry()
+        {
+            /* 560 less 114, 10 and 50; the entry of 34 and its gap take 44 more */
+            GHKeyBindingsPopupLayoutInput input = Input(560, 640, false, false, null);
+            Assert.Equal(386.0, PopupLayout.ScrollHeightLimit(input), 6);
+            input.EntryHeight = 34;
+            Assert.Equal(342.0, PopupLayout.ScrollHeightLimit(input), 6);
+
+            /* 480 less 114, 90 and 10 for five message lines, 10 and 102 for the stacked touch footer */
+            GHKeyBindingsPopupLayoutInput message = Input(480, 300, true, true, LongMessage);
+            Assert.Equal(154.0, PopupLayout.ScrollHeightLimit(message), 6);
+            message.EntryHeight = 34;
+            Assert.Equal(110.0, PopupLayout.ScrollHeightLimit(message), 6);
+
+            /* At least the minimum; the maximum with an unknown page height */
+            GHKeyBindingsPopupLayoutInput low = Input(380, 300, true, true, LongMessage);
+            low.EntryHeight = 34;
+            Assert.Equal(PopupLayout.MinimumScrollHeight, PopupLayout.ScrollHeightLimit(low), 6);
+            GHKeyBindingsPopupLayoutInput unknown = Input(0, 640, false, false, null);
+            unknown.EntryHeight = 34;
+            Assert.Equal(PopupLayout.MaximumScrollHeight, PopupLayout.ScrollHeightLimit(unknown), 6);
+        }
+
+        [Fact]
+        public void TemplateCardButtonsGoBelowInANarrowPopup()
+        {
+            Assert.Equal(400.0, PopupLayout.TemplateCardButtonsBelowWidth, 6);
+            Assert.True(PopupLayout.TemplateCardButtonsBelow(399.9));
+            Assert.True(PopupLayout.TemplateCardButtonsBelow(300));
+            Assert.False(PopupLayout.TemplateCardButtonsBelow(400));
+            Assert.False(PopupLayout.TemplateCardButtonsBelow(640));
+        }
+
+        [Fact]
         public void MessageLines()
         {
             /* Body 610 wide; a line break gives a second line */

@@ -89,6 +89,12 @@ namespace GnollHackX
             get { return Path.Combine(GHPath, GHKeyBindingFile.KeymapFileName); }
         }
 
+        /* The folder of the custom key binding templates */
+        public static string KeyBindingTemplatesDirectoryPath
+        {
+            get { return Path.Combine(GHPath, GHConstants.KeyBindingTemplatesDirectory); }
+        }
+
         private static readonly object _keyMapLock = new object();
         private static bool _keyMapLoaded = false; /* under _keyMapLock */
 

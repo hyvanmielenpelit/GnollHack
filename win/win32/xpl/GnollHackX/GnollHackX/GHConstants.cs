@@ -329,6 +329,7 @@ namespace GnollHackX
         public const string OnDemandPackName = "ondemandpack";
         public const string UserDataDirectory = "usrdata";
         public const string UserDataFileName = "userdata.json";
+        public const string KeyBindingTemplatesDirectory = "keytemplates"; /* Custom key binding templates, one file each */
         public const string AppLogDirectory = "log";
         public const string AppLogFileName = "ghlog.txt";
         public const string SaveDirectory = "save";

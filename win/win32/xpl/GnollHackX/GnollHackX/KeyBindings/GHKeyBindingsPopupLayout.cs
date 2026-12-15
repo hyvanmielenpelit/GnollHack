@@ -15,6 +15,8 @@ namespace GnollHackX
         public bool StackedFooter { get; set; }
         /* The message above the popup's other parts; null or empty for none */
         public string Message { get; set; }
+        /* The name entry's height above the scrolled list; 0 for none */
+        public double EntryHeight { get; set; }
 
         /* The width of a text in DIPs at a font size, bold or regular */
         public Func<string, double, bool, double> Measure { get; set; }
@@ -71,6 +73,8 @@ namespace GnollHackX
         /* The Templates popups' scrolled list */
         public const double MaximumScrollHeight = 420;
         public const double MinimumScrollHeight = 40;
+        /* A custom template card's buttons go under its text in a popup narrower than this */
+        public const double TemplateCardButtonsBelowWidth = 400.0;
 
         /* The action picker's forms, tried in order: everything; without the current card's description line;
            without the status line too; without the current card too */
@@ -123,15 +127,23 @@ namespace GnollHackX
 
         /* The height limit of the scrolled list of the popups that have one: what the page's height leaves after the
            margin, the outline, the header with its caption, the body's padding, the message's lines with their gap,
-           and the footer with its gap; MaximumScrollHeight with an unknown page height */
+           the entry with its gap, and the footer with its gap; MaximumScrollHeight with an unknown page height */
         public static double ScrollHeightLimit(GHKeyBindingsPopupLayoutInput input)
         {
             CheckInput(input);
             if (input.PageHeight <= 0)
                 return MaximumScrollHeight;
             double message = MessageHeight(input);
-            double others = FrameHeight() + (message > 0 ? message + BodyGap : 0) + BodyGap + FooterHeight(input);
+            double entry = input.EntryHeight > 0 ? input.EntryHeight + BodyGap : 0;
+            double others = FrameHeight() + (message > 0 ? message + BodyGap : 0) + entry + BodyGap
+                + FooterHeight(input);
             return Math.Max(MinimumScrollHeight, Math.Min(MaximumScrollHeight, input.PageHeight - others));
+        }
+
+        /* Whether a custom template card's buttons go under its text rather than beside it */
+        public static bool TemplateCardButtonsBelow(double popupWidth)
+        {
+            return popupWidth < TemplateCardButtonsBelowWidth;
         }
 
         /* ImageButtonMaxWidth, or half of the body's width less the spacing between the buttons where that is less */

@@ -1069,7 +1069,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-12-02
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.GetLine.cs` (`GamePage.SetGetLineInitialSelection`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.MenuCanvas.cs` (`GamePage.SelectMenuCountEntryText`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.GetLine.cs` (`GamePage.SetGetLineInitialSelection`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.MenuCanvas.cs` (`GamePage.SelectMenuCountEntryText`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.xaml.cs` (`KeyBindingsPage.SelectPopupEntryText`)
 - Remove when: ACM's `EntryHandler` copies the text box's caret and selection into `CursorPosition` and `SelectionLength`, as MAUI's Android, iOS and WinUI handlers do, in a release GnollHack uses, and Verify removal passes.
 
 **Symptom.** Opening the same level annotation twice in a row (`#annotate`, Cancel, `#annotate`)
@@ -1085,13 +1085,15 @@ returns early while `SelectionLength` is above zero.
 **Workaround.** `SetGetLineInitialSelection` sets `SelectionLength` and `CursorPosition` to `0`
 first, then sets the caret or the selection length it wants, so the last assignment is always a
 change and the selection is empty before the caret moves. `SelectMenuCountEntryText` does the same before
-selecting the menu count entry's number.
+selecting the menu count entry's number, and `KeyBindingsPage.SelectPopupEntryText` before selecting the
+suggested or current name in the Key Bindings screen's New Template and Rename Template popups.
 
 **Verify removal.** Drop the two zeroing assignments. On the Avalonia Windows build, run
 `#annotate`, type `abc`, press OK; then `#annotate`, Cancel, `#annotate`: the caret must be after
 `abc` both times. With `#call`, the second prompt for the same type must have the whole name
 selected. With a stack of more than 100 items, open the count dialog twice in a row on the same
-stack: the number must be selected both times.
+stack: the number must be selected both times. On the Key Bindings screen, open Templates, New..., Cancel,
+New... again: the suggested name must be selected both times.
 
 Checks:
 - 2026-12-02 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | still-needed | Read in `Handlers/EntryHandler.cs` and `Extensions/EntryExtensions.cs` at that tag, and on main at 270ad1a: no `SelectionChanged` handler. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui issues and pull requests for CursorPosition and SelectionLength.

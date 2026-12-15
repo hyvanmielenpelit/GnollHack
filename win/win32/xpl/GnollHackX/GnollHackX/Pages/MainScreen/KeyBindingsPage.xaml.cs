@@ -42,6 +42,8 @@ namespace GnollHackX.Pages.MainScreen
         public const string LayoutPreferenceKey = "KeyBindingsKeyboardLayout";
         public const string SizePreferenceKey = "KeyBindingsKeyboardSize";
         public const string LearnedLayoutPreferencePrefix = "KeyBindingsLearnedLayout_";
+        /* The id of the custom template the bindings were last loaded from; empty for none */
+        public const string ActiveTemplatePreferenceKey = "KeyBindingsActiveTemplate";
         public const string AutoLayoutId = "auto";
         private const int ToastMilliseconds = 8000;
         /* Between the actions panel's width and its rows' width: the 1 DIP outline on each side, the list body's 12 DIP
@@ -94,6 +96,11 @@ namespace GnollHackX.Pages.MainScreen
         /* Between the popup's width and the action picker's rows' width: the panel's 1 DIP outline on each side, the
            body's 14 DIP padding on each side, the list card's outline and a 12 DIP allowance for the scroll bar */
         private const double PickerListChrome = 2.0 + 28.0 + 2.0 + 12.0;
+        /* The messages of the Templates popup and of the two name popups while the name is valid */
+        private const string TemplatesText = "Apply a system template, or load one of your custom templates. "
+            + "Both are edits you can undo.";
+        private const string NewTemplateText = "Name the template and choose what it starts from.";
+        private const string RenameTemplateText = "Type a new name for the template.";
         /* GHSpecialKey names only A and Z of the letters */
         private const GHSpecialKey SpecialKeyY = GHSpecialKey.A + ('Y' - 'A');
 
@@ -104,6 +111,9 @@ namespace GnollHackX.Pages.MainScreen
         private static readonly string AddGlyph = "+";
         private static readonly string ClearGlyph = ((char)0x2715).ToString();
         private static readonly string RestoreGlyph = ((char)0x21BA).ToString();
+        /* The custom template cards' Load and Save glyphs: a downwards and an upwards white arrow */
+        private static readonly string LoadTemplateGlyph = ((char)0x21E9).ToString();
+        private static readonly string SaveTemplateGlyph = ((char)0x21E7).ToString();
         /* A middle dot with a space on each side, between the parts of a popup's caption */
         private static readonly string CaptionSeparator = " " + ((char)0x00B7).ToString() + " ";
 
@@ -135,6 +145,8 @@ namespace GnollHackX.Pages.MainScreen
             Capture,
             Templates,
             TemplatePreview,
+            TemplateNew,
+            TemplateRename,
         }
 
         private readonly GamePage _gamePage;
@@ -257,6 +269,19 @@ namespace GnollHackX.Pages.MainScreen
         private GHPhysicalKey _capturePhysicalKey = GHPhysicalKey.None;
         private GHTemplatePlan _templatePlan;
         private bool _templateShiftMovesFar = true;
+        /* The custom templates' folder; null when its path is not known */
+        private readonly GHKeyBindingUserTemplateStore _templateStore;
+        /* The custom templates as the Templates popup last listed them, and whether that listing failed */
+        private List<GHKeyBindingUserTemplate> _userTemplates = new List<GHKeyBindingUserTemplate>();
+        private bool _userTemplatesReadFailed = false;
+        /* The template the Rename Template popup renames */
+        private string _renameTemplateId;
+        /* What the New Template popup starts from: 0 the current bindings, 1 GnollHack default, 2 WASD, 3 Vi-keys; and
+           the cards that choose it */
+        private int _newTemplateBase = 0;
+        private readonly List<View> _newTemplateCards = new List<View>();
+        /* The custom template cards' buttons are under their text, for the popup's width they were built for */
+        private bool _templateButtonsBelow = false;
 
         private int _toastSerial = 0;
         private GHKeyIdentity _toastSwapA;
@@ -276,6 +301,14 @@ namespace GnollHackX.Pages.MainScreen
             _isMac = GHApp.IsMacOS || GHApp.IsiOS;
             _openedWithController = GHGamepadService.IsActive;
             _catalog = GHApp.KeyBindingCatalog;
+            try
+            {
+                _templateStore = new GHKeyBindingUserTemplateStore(GHApp.KeyBindingTemplatesDirectoryPath, _catalog);
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: the custom templates' folder: " + ex.Message);
+            }
 
             BuildChrome();
             ApplyDarkMode();
@@ -308,6 +341,8 @@ namespace GnollHackX.Pages.MainScreen
             public GHKeyBindingsEngineState EngineState;
             public bool RestOnSpace;
             public bool DefaultViKeys;
+            /* Empty for none */
+            public string ActiveTemplateId;
             public GHEngineBindings RunningEngineBindings;
             public GHKeyBindingPlatform Platform;
             public bool GamepadBridgeActive;
@@ -452,6 +487,7 @@ namespace GnollHackX.Pages.MainScreen
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: opened from a game that has published no key input state");
             inputs.RestOnSpace = isRunningGame && string.Equals(GHApp.GetLiveCommandName(' '), "wait", StringComparison.Ordinal);
             inputs.DefaultViKeys = Preferences.Get("DefaultVIKeys", false);
+            inputs.ActiveTemplateId = Preferences.Get(ActiveTemplatePreferenceKey, "");
             inputs.RunningEngineBindings = isRunningGame ? GHApp.RunningEngineBindings : null;
             inputs.Platform = CurrentPlatform();
             inputs.GamepadBridgeActive = GHGamepadKeyMap.BridgeActive;
@@ -677,7 +713,8 @@ namespace GnollHackX.Pages.MainScreen
             {
                 return new GHKeyBindingEditor(catalog, optionsFile, engine, entries, inputs.DefaultViKeys, inputs.RestOnSpace, isRunningGame,
                     isRunningGame ? state.Scheme : null, inputs.RunningEngineBindings, inputs.Platform,
-                    inputs.GamepadBridgeActive, inputs.Steam);
+                    inputs.GamepadBridgeActive, inputs.Steam,
+                    string.IsNullOrEmpty(inputs.ActiveTemplateId) ? null : inputs.ActiveTemplateId);
             }
             catch (Exception ex)
             {
@@ -796,6 +833,8 @@ namespace GnollHackX.Pages.MainScreen
             SetButtonDescription(PickerClearButton, "Clear the key");
             SetButtonDescription(PickerCodeButton, "Send a key code...");
             SetButtonDescription(PopupBackButton, "Back to the templates");
+            TemplateNewButton.Glyph = AddGlyph;
+            SetButtonDescription(TemplateNewButton, "New custom template...");
 
             BuildEmptyView(dark);
             SetSelectorCaptionWidths();
@@ -1213,7 +1252,7 @@ namespace GnollHackX.Pages.MainScreen
                 label.TextColor = secondary;
             foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, UndoButton, RedoButton, MoveHereButton, ChangeButton, AddKeyButton,
                 ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
-                PopupBackButton })
+                PopupBackButton, TemplateNewButton })
                 button.DarkMode = dark;
             foreach (Picker picker in new Picker[] { LayoutPicker, SizePicker, MovementPicker })
             {
@@ -2894,7 +2933,9 @@ namespace GnollHackX.Pages.MainScreen
             if (_editor == null)
                 return;
             StringBuilder sb = new StringBuilder();
-            sb.Append("All key bindings you changed on this screen, including templates, will be restored to the game's defaults.");
+            sb.Append("All key bindings you changed on this screen, including templates you applied, will be restored to the ")
+                .Append("game's defaults.");
+            sb.Append(" Your custom templates are not changed.");
             int optionCount = _editor.OptionsFile.Items.Count;
             if (optionCount > 0)
             {
@@ -2937,7 +2978,7 @@ namespace GnollHackX.Pages.MainScreen
                 + GHKeyBindingFile.OptionsFileName + " will be moved to this screen. Those lines will be commented out with # and a note, and a copy of the file is kept as "
                 + GHKeyBindingFile.OptionsFileName + GHKeyBindingFile.BackupSuffix + ".";
             /* Moving saves at once and clears the undo history */
-            if (_editor.NeedsSave || _editor.CanUndo)
+            if (_editor.LayersNeedSave || _editor.CanUndo)
                 message += " Your other changes are saved too and can no longer be undone.";
             bool move = await AppUtils.DisplayMessageBox(this, "Move Bindings Here?", message, "Move", "Cancel");
             if (_editor == null || _closing)
@@ -3042,8 +3083,12 @@ namespace GnollHackX.Pages.MainScreen
             PickerClearButton.IsVisible = false;
             PickerCodeButton.IsVisible = false;
             PopupBackButton.IsVisible = false;
+            TemplateNewButton.IsVisible = false;
+            if (!entry && PopupEntry.IsFocused)
+                PopupEntry.Unfocus();
             PopupEntryBox.IsVisible = entry;
             PopupEntryGlyphHost.IsVisible = mode == PopupMode.ActionPicker;
+            PopupEntry.MaxLength = int.MaxValue;
             PopupEntry.Text = "";
             PopupEntryClearButton.IsVisible = false;
             PopupListLayout.Children.Clear();
@@ -3076,14 +3121,21 @@ namespace GnollHackX.Pages.MainScreen
         private void ApplyPopupSize()
         {
             bool wide = _popupMode == PopupMode.ActionPicker || _popupMode == PopupMode.Templates
-                || _popupMode == PopupMode.TemplatePreview;
+                || _popupMode == PopupMode.TemplatePreview || _popupMode == PopupMode.TemplateNew;
             double maxWidth = wide ? PopupWideWidth : PopupSmallWidth;
             double width = _pageWidth > 0 ? Math.Min(maxWidth, Math.Max(PopupMinWidth, _pageWidth - 20)) : maxWidth;
             if (Math.Abs(PopupContainer.WidthRequest - width) >= 0.5)
                 PopupContainer.WidthRequest = width;
+            /* A filled Templates list is built anew when its cards' buttons move under or beside their text; the list
+               records the answer it was built for, so the refill does not repeat */
+            if (_popupMode == PopupMode.Templates && PopupListLayout.Children.Count > 0
+                && GHKeyBindingsPopupLayout.TemplateCardButtonsBelow(width) != _templateButtonsBelow)
+                FillTemplatesList();
 
             bool picker = _popupMode == PopupMode.ActionPicker;
-            bool sideButtons = picker || _popupMode == PopupMode.TemplatePreview;
+            bool nameEntry = _popupMode == PopupMode.TemplateNew || _popupMode == PopupMode.TemplateRename;
+            bool sideButtons = picker || _popupMode == PopupMode.TemplatePreview || _popupMode == PopupMode.Templates
+                || _popupMode == PopupMode.TemplateNew;
             bool stacked = sideButtons && width < PopupStackedFooterWidth;
             int row = stacked ? 1 : 0;
             int column = stacked ? 0 : 2;
@@ -3103,6 +3155,7 @@ namespace GnollHackX.Pages.MainScreen
             input.Touch = !GHApp.IsDesktop;
             input.StackedFooter = stacked;
             input.Message = PopupMessageLabel.IsVisible ? PopupMessageLabel.Text : null;
+            input.EntryHeight = nameEntry ? PopupEntryGrid.HeightRequest : 0;
             input.Measure = MeasureLayoutText;
 
             double scrollLimit = GHKeyBindingsPopupLayout.ScrollHeightLimit(input);
@@ -3151,16 +3204,45 @@ namespace GnollHackX.Pages.MainScreen
             _capturedKey = default(GHKeyIdentity);
             _capturePhysicalKey = GHPhysicalKey.None;
             _templatePlan = null;
+            _renameTemplateId = null;
             ClearPickerState();
             PopupListLayout.Children.Clear();
             PopupGrid.IsVisible = false;
+        }
+
+        /* Cancel, Escape, the close cross and a tap on the backdrop: the name popups return to the Templates popup, and
+           every other popup closes */
+        private void CancelPopup(bool playSound)
+        {
+            if (_popupMode == PopupMode.TemplateNew || _popupMode == PopupMode.TemplateRename)
+            {
+                if (playSound)
+                    AppUtils.PlayButtonClickedSound();
+                OpenTemplates();
+                if (_popupMode != PopupMode.Templates)
+                    ClosePopup(false);
+                return;
+            }
+            ClosePopup(playSound);
+        }
+
+        /* The popup's message; the scrolled list's height limit follows the message's height */
+        private void SetPopupMessage(string text)
+        {
+            string value = text ?? "";
+            bool visible = value.Length > 0;
+            if (PopupMessageLabel.Text == value && PopupMessageLabel.IsVisible == visible)
+                return;
+            PopupMessageLabel.Text = value;
+            PopupMessageLabel.IsVisible = visible;
+            ApplyPopupSize();
         }
 
         private void PopupClose_Tapped(object sender, EventArgs e)
         {
             try
             {
-                ClosePopup(true);
+                CancelPopup(true);
             }
             catch (Exception ex)
             {
@@ -3183,12 +3265,12 @@ namespace GnollHackX.Pages.MainScreen
         private void PopupBackdrop_Tapped(object sender, EventArgs e)
         {
             if (_popupMode != PopupMode.Capture)
-                ClosePopup(false);
+                CancelPopup(false);
         }
 
         private void PopupCancelButton_Clicked(object sender, EventArgs e)
         {
-            ClosePopup(true);
+            CancelPopup(true);
         }
 
         private void PopupOkButton_Clicked(object sender, EventArgs e)
@@ -3208,6 +3290,12 @@ namespace GnollHackX.Pages.MainScreen
             case PopupMode.ActionPicker:
                 AssignPickerSelection(false);
                 break;
+            case PopupMode.TemplateNew:
+                CreateTemplate(false);
+                break;
+            case PopupMode.TemplateRename:
+                RenameTemplate(false);
+                break;
             default:
                 ClosePopup(false);
                 break;
@@ -3221,6 +3309,8 @@ namespace GnollHackX.Pages.MainScreen
                 RebuildPickerItems(true);
             else if (_popupMode == PopupMode.KeyCode)
                 RefreshKeyCodePopup();
+            else if (_popupMode == PopupMode.TemplateNew || _popupMode == PopupMode.TemplateRename)
+                RefreshNamePopup();
         }
 
         private void PopupEntry_Completed(object sender, EventArgs e)
@@ -3229,6 +3319,10 @@ namespace GnollHackX.Pages.MainScreen
                 AssignPickerSelection(true);
             else if (_popupMode == PopupMode.KeyCode)
                 ApplyKeyCode();
+            else if (_popupMode == PopupMode.TemplateNew)
+                CreateTemplate(true);
+            else if (_popupMode == PopupMode.TemplateRename)
+                RenameTemplate(true);
         }
 
         private static Color ToColor(SKColor c)
@@ -3825,32 +3919,128 @@ namespace GnollHackX.Pages.MainScreen
 
         private void OpenTemplates()
         {
-            if (_editor == null || _openedWithController)
-                return;
-            ShowPopup(PopupMode.Templates, "Templates", "Applying a template is an ordinary edit: you see a preview first and can undo it.",
-                false, null, "Cancel");
-            PopupScrollView.IsVisible = true;
-            FillTemplatesList();
+            OpenTemplates(null);
         }
 
-        /* A card per template, then, when the screen has learned characters for the selected layout, the learned keys'
-           card under its caption */
+        /* The Templates popup; failure, when not null, is shown instead of its message */
+        private void OpenTemplates(string failure)
+        {
+            if (_editor == null || _openedWithController)
+                return;
+            ShowPopup(PopupMode.Templates, "Templates", TemplatesText, false, null, "Close");
+            PopupScrollView.IsVisible = true;
+            TemplateNewButton.IsVisible = true;
+            RefreshTemplates(failure);
+        }
+
+        /* Lists the custom templates again and fills the Templates popup. A listed folder that no longer has the active
+           template makes it inactive; a failed listing shows its reason, lists no custom template and forgets nothing.
+           failure, when not null, is shown instead of the popup's message. */
+        private void RefreshTemplates(string failure)
+        {
+            string message = failure ?? TemplatesText;
+            List<string> diagnostics = new List<string>();
+            try
+            {
+                _userTemplates = TemplateStore.List(diagnostics);
+                _userTemplatesReadFailed = false;
+                string active = _editor.ActiveTemplateId;
+                if (active != null && FindUserTemplate(active) == null)
+                    _editor.ForgetTemplate(active);
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: listing the custom templates: " + ex.Message);
+                _userTemplates = new List<GHKeyBindingUserTemplate>();
+                _userTemplatesReadFailed = true;
+                message = (failure != null ? failure + "\n" : "") + "Your custom templates could not be read: "
+                    + ex.Message;
+            }
+            foreach (string diagnostic in diagnostics)
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
+            FillTemplatesList();
+            SetPopupMessage(message);
+        }
+
+        /* The custom templates' folder; throws when its path was not known */
+        private GHKeyBindingUserTemplateStore TemplateStore
+        {
+            get
+            {
+                if (_templateStore == null)
+                    throw new InvalidOperationException("The custom templates' folder is not available.");
+                return _templateStore;
+            }
+        }
+
+        /* The listed custom template with the id; null for none */
+        private GHKeyBindingUserTemplate FindUserTemplate(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return null;
+            foreach (GHKeyBindingUserTemplate t in _userTemplates)
+            {
+                if (string.Equals(t.Id, id, StringComparison.Ordinal))
+                    return t;
+            }
+            return null;
+        }
+
+        private static List<string> SystemTemplateNames()
+        {
+            List<string> names = new List<string>();
+            foreach (GHKeyBindingTemplate template in GHKeyBindingTemplates.All)
+                names.Add(template.DisplayName);
+            return names;
+        }
+
+        /* Null when no other custom template and no system template has the name, else what is wrong with it */
+        private string ValidateTemplateName(string name, string exceptId, out string trimmed)
+        {
+            return GHKeyBindingUserTemplateFile.ValidateName(name, _userTemplates, SystemTemplateNames(), exceptId,
+                out trimmed);
+        }
+
+        /* The header's caption with the active custom template, the system templates' cards, the custom templates'
+           cards and, when the screen has learned characters for the selected layout, the learned keys' card, each
+           group under its caption */
         private void FillTemplatesList()
         {
             bool dark = GHApp.DarkMode;
+            _templateButtonsBelow = GHKeyBindingsPopupLayout.TemplateCardButtonsBelow(PopupContainer.WidthRequest);
             PopupListLayout.Children.Clear();
+            PopupListLayout.Children.Add(CreatePopupCaption("SYSTEM TEMPLATES", dark));
             foreach (GHKeyBindingTemplate template in GHKeyBindingTemplates.All)
                 PopupListLayout.Children.Add(CreateTemplateCard(template));
+
+            GHKeyBindingUserTemplate active = FindUserTemplate(_editor != null ? _editor.ActiveTemplateId : null);
+            if (active != null && !active.IsReadable)
+                active = null;
+            bool activeModified = active != null && !_editor.Matches(active.Snapshot);
+            SetPopupHeader(null, active == null ? null
+                : "Active: " + active.Name + (activeModified ? " - unsaved changes" : ""));
+            PopupListLayout.Children.Add(CreatePopupCaption("CUSTOM TEMPLATES", dark));
+            if (_userTemplates.Count > 0)
+            {
+                foreach (GHKeyBindingUserTemplate t in _userTemplates)
+                    PopupListLayout.Children.Add(CreateUserTemplateCard(t, ReferenceEquals(t, active), activeModified,
+                        _templateButtonsBelow));
+            }
+            else if (!_userTemplatesReadFailed)
+            {
+                Label empty = new Label();
+                empty.Text = "You have no custom templates yet. Choose New to save your current key bindings as one.";
+                empty.FontFamily = "LatoRegular";
+                empty.FontSize = 13;
+                empty.TextColor = GHSegmentedControl.BodyTextColor(dark);
+                empty.LineBreakMode = LineBreakMode.WordWrap;
+                PopupListLayout.Children.Add(KeyBindingsStyle.CreateBox(empty, GHSegmentedControl.OutlineColor(dark),
+                    KeyBindingsStyle.CardFill(dark), 8, new Thickness(12, 10, 12, 10)));
+            }
+
             if (_overrides != null && _overrides.Count > 0)
             {
-                Label caption = new Label();
-                caption.Text = "LEARNED KEYS";
-                caption.FontFamily = "LatoBold";
-                caption.FontSize = 11;
-                caption.CharacterSpacing = 1;
-                caption.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
-                caption.Margin = new Thickness(0, 4, 0, 0);
-                PopupListLayout.Children.Add(caption);
+                PopupListLayout.Children.Add(CreatePopupCaption("LEARNED KEYS", dark));
 
                 Label description = new Label();
                 description.Text = "Forgets the characters this screen learned from your keyboard for "
@@ -3890,33 +4080,7 @@ namespace GnollHackX.Pages.MainScreen
             description.LineBreakMode = LineBreakMode.WordWrap;
             text.Children.Add(description);
             if (t.HasShiftMovesFarOption)
-            {
-                StackLayout option = new StackLayout();
-                option.Orientation = StackOrientation.Horizontal;
-                option.Spacing = 10;
-                option.Margin = new Thickness(0, 6, 0, 0);
-                Label optionLabel = new Label();
-                optionLabel.Text = "Shift moves far";
-                optionLabel.FontFamily = "LatoRegular";
-                optionLabel.FontSize = 13;
-                optionLabel.TextColor = GHSegmentedControl.BodyTextColor(dark);
-                optionLabel.VerticalOptions = LayoutOptions.Center;
-                option.Children.Add(optionLabel);
-                GHSegmentedControl onOff = new GHSegmentedControl();
-                onOff.Items = new string[] { "On", "Off" };
-                onOff.SelectedIndex = _templateShiftMovesFar ? 0 : 1;
-                onOff.DarkMode = dark;
-                if (GHApp.IsDesktop)
-                    onOff.SegmentHeight = 30;
-                onOff.VerticalOptions = LayoutOptions.Center;
-                onOff.SelectedIndexChanged += (s, e) =>
-                {
-                    AppUtils.PlayButtonClickedSound();
-                    _templateShiftMovesFar = onOff.SelectedIndex == 0;
-                };
-                option.Children.Add(onOff);
-                text.Children.Add(option);
-            }
+                text.Children.Add(CreateShiftMovesFarOption(dark));
 
             GHFlatButton preview = new GHFlatButton();
             preview.Text = "Preview";
@@ -3931,18 +4095,561 @@ namespace GnollHackX.Pages.MainScreen
             return CreatePopupCard(text, preview, dark);
         }
 
+        /* The WASD template's Shift moves far option, On or Off, kept in _templateShiftMovesFar */
+        private View CreateShiftMovesFarOption(bool dark)
+        {
+            StackLayout option = new StackLayout();
+            option.Orientation = StackOrientation.Horizontal;
+            option.Spacing = 10;
+            option.Margin = new Thickness(0, 6, 0, 0);
+            Label optionLabel = new Label();
+            optionLabel.Text = "Shift moves far";
+            optionLabel.FontFamily = "LatoRegular";
+            optionLabel.FontSize = 13;
+            optionLabel.TextColor = GHSegmentedControl.BodyTextColor(dark);
+            optionLabel.VerticalOptions = LayoutOptions.Center;
+            option.Children.Add(optionLabel);
+            GHSegmentedControl onOff = new GHSegmentedControl();
+            onOff.Items = new string[] { "On", "Off" };
+            onOff.SelectedIndex = _templateShiftMovesFar ? 0 : 1;
+            onOff.DarkMode = dark;
+            if (GHApp.IsDesktop)
+                onOff.SegmentHeight = 30;
+            onOff.VerticalOptions = LayoutOptions.Center;
+            onOff.SelectedIndexChanged += (s, e) =>
+            {
+                AppUtils.PlayButtonClickedSound();
+                _templateShiftMovesFar = onOff.SelectedIndex == 0;
+            };
+            option.Children.Add(onOff);
+            return option;
+        }
+
+        /* A caption over a group of the popup's cards, in small letter-spaced capitals */
+        private static Label CreatePopupCaption(string text, bool dark)
+        {
+            Label caption = new Label();
+            caption.Text = text;
+            caption.FontFamily = "LatoBold";
+            caption.FontSize = 11;
+            caption.CharacterSpacing = 1;
+            caption.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
+            caption.Margin = new Thickness(0, 4, 0, 0);
+            return caption;
+        }
+
         /* A card of the Templates popup: the content at the left and the button at the right */
         private static View CreatePopupCard(View content, View button, bool dark)
         {
-            Grid grid = new Grid();
-            grid.ColumnSpacing = 12;
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.Children.Add(content);
-            Grid.SetColumn(button, 1);
-            grid.Children.Add(button);
-            return KeyBindingsStyle.CreateBox(grid, GHSegmentedControl.OutlineColor(dark), KeyBindingsStyle.CardFill(dark),
-                8, new Thickness(12, 10, 12, 10));
+            return CreatePopupCard(content, button, dark, KeyBindingsStyle.CardFill(dark), false);
+        }
+
+        /* A card of the Templates popup with the given fill: the button at the right of the content, or under it */
+        private static View CreatePopupCard(View content, View button, bool dark, Color fill, bool buttonBelow)
+        {
+            View inner;
+            if (buttonBelow)
+            {
+                StackLayout stack = new StackLayout();
+                stack.Spacing = 8;
+                button.HorizontalOptions = LayoutOptions.Start;
+                stack.Children.Add(content);
+                stack.Children.Add(button);
+                inner = stack;
+            }
+            else
+            {
+                Grid grid = new Grid();
+                grid.ColumnSpacing = 12;
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.Children.Add(content);
+                Grid.SetColumn(button, 1);
+                grid.Children.Add(button);
+                inner = grid;
+            }
+            return KeyBindingsStyle.CreateBox(inner, GHSegmentedControl.OutlineColor(dark), fill, 8,
+                new Thickness(12, 10, 12, 10));
+        }
+
+        /* A custom template's card: its name, with an ACTIVE pill on the active template, and on the second line that
+           the active template has unsaved changes or when the template was saved; the active card is filled as
+           selected. Its glyph buttons are beside the text, or under it in a narrow popup: Load on a template that is
+           not active and Save on the active one share the first slot, then Rename and Delete. An unreadable template
+           has only Delete, in the third slot. A tap on the text of a template that is not active loads it. */
+        private View CreateUserTemplateCard(GHKeyBindingUserTemplate t, bool active, bool activeModified,
+            bool buttonsBelow)
+        {
+            bool dark = GHApp.DarkMode;
+            bool readable = t.IsReadable;
+
+            StackLayout text = new StackLayout();
+            text.Spacing = 2;
+            text.VerticalOptions = LayoutOptions.Center;
+            Grid titleRow = new Grid();
+            titleRow.ColumnSpacing = 8;
+            titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
+            titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Label name = new Label();
+            name.Text = readable ? t.Name : "Unreadable template";
+            name.FontFamily = "LatoBold";
+            name.FontSize = 15;
+            name.TextColor = GHSegmentedControl.BodyTextColor(dark);
+            name.LineBreakMode = LineBreakMode.WordWrap;
+            name.VerticalOptions = LayoutOptions.Center;
+            titleRow.Children.Add(name);
+            if (active)
+            {
+                Label pillText = new Label();
+                pillText.Text = "ACTIVE";
+                pillText.FontFamily = "LatoBold";
+                pillText.FontSize = 10;
+                pillText.CharacterSpacing = 1;
+                pillText.TextColor = GHSegmentedControl.BodyTextColor(dark);
+                View pill = KeyBindingsStyle.CreateBox(pillText, GHSegmentedControl.OutlineColor(dark),
+                    GHColors.Transparent, 4, new Thickness(6, 1, 6, 1));
+                pill.VerticalOptions = LayoutOptions.Center;
+                Grid.SetColumn(pill, 1);
+                titleRow.Children.Add(pill);
+            }
+            text.Children.Add(titleRow);
+            Label detail = new Label();
+            if (!readable)
+                detail.Text = "This template could not be read.";
+            else if (active && activeModified)
+                detail.Text = "Unsaved changes";
+            else
+                detail.Text = "Saved " + t.SavedUtc.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+            detail.FontFamily = "LatoRegular";
+            detail.FontSize = 13;
+            detail.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
+            detail.LineBreakMode = LineBreakMode.WordWrap;
+            text.Children.Add(detail);
+            if (readable && !active)
+            {
+                text.BackgroundColor = GHColors.Transparent;
+                TapGestureRecognizer tap = new TapGestureRecognizer();
+                tap.Tapped += (s, e) =>
+                {
+                    try
+                    {
+                        AppUtils.PlayButtonClickedSound();
+                        LoadUserTemplate(t);
+                    }
+                    catch (Exception ex)
+                    {
+                        GHApp.ReportCaughtException(ex);
+                    }
+                };
+                text.GestureRecognizers.Add(tap);
+                UIUtils.SetViewCursorOnHandler(text, GameCursorType.Info);
+            }
+
+            StackLayout buttons = new StackLayout();
+            buttons.Orientation = StackOrientation.Horizontal;
+            buttons.Spacing = 6;
+            buttons.VerticalOptions = LayoutOptions.Center;
+            GHFlatButton delete = CreateTemplateIconButton(ClearGlyph,
+                readable ? "Delete \"" + t.Name + "\"..." : "Delete the unreadable template...",
+                () => RunTemplateConfirmation(() => ConfirmDeleteTemplateAsync(t)));
+            if (readable)
+            {
+                if (active)
+                {
+                    GHFlatButton save = CreateTemplateIconButton(SaveTemplateGlyph,
+                        "Save your current key bindings to \"" + t.Name + "\"...",
+                        () => RunTemplateConfirmation(ConfirmSaveActiveTemplateAsync));
+                    save.IsEnabled = activeModified;
+                    buttons.Children.Add(save);
+                }
+                else
+                {
+                    buttons.Children.Add(CreateTemplateIconButton(LoadTemplateGlyph, "Load \"" + t.Name + "\"",
+                        () => LoadUserTemplate(t)));
+                }
+                buttons.Children.Add(CreateTemplateIconButton(ChangeGlyph, "Rename \"" + t.Name + "\"...",
+                    () => OpenRenameTemplate(t)));
+            }
+            else
+            {
+                /* Empty first and second slots keep Delete in the third column */
+                int slot;
+                for (slot = 0; slot < 2; slot++)
+                {
+                    ContentView spacer = new ContentView();
+                    spacer.WidthRequest = delete.ButtonHeight;
+                    buttons.Children.Add(spacer);
+                }
+            }
+            buttons.Children.Add(delete);
+
+            Color fill = active ? KeyBindingsStyle.SelectedRowFill(dark) : KeyBindingsStyle.CardFill(dark);
+            return CreatePopupCard(text, buttons, dark, fill, buttonsBelow);
+        }
+
+        /* A square glyph-only button of a custom template's card, named by its description; a click plays the click
+           sound and runs onClick */
+        private static GHFlatButton CreateTemplateIconButton(string glyph, string description, Action onClick)
+        {
+            GHFlatButton button = new GHFlatButton();
+            button.HorizontalTextPadding = 0;
+            button.Text = "";
+            button.Glyph = glyph;
+            button.WidthRequest = button.ButtonHeight;
+            button.DarkMode = GHApp.DarkMode;
+            button.VerticalOptions = LayoutOptions.Center;
+            SetButtonDescription(button, description);
+            button.Clicked += (s, e) =>
+            {
+                AppUtils.PlayButtonClickedSound();
+                onClick();
+            };
+            return button;
+        }
+
+        /* A confirmation started from a card's button; an exception is reported */
+        private async void RunTemplateConfirmation(Func<Task> confirmation)
+        {
+            try
+            {
+                await confirmation();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* Loads a custom template as one edit and closes the popup */
+        private void LoadUserTemplate(GHKeyBindingUserTemplate t)
+        {
+            if (_editor == null || t == null || !t.IsReadable || _popupMode != PopupMode.Templates)
+                return;
+            ClosePopup(false);
+            ApplyResult(_editor.LoadSnapshot(t.Snapshot, t.Id, null), default(GHKeyIdentity), false);
+        }
+
+        /* Saves the current bindings into the active custom template once the player confirms, and fills the popup
+           anew */
+        private async Task ConfirmSaveActiveTemplateAsync()
+        {
+            if (_editor == null)
+                return;
+            GHKeyBindingUserTemplate t = FindUserTemplate(_editor.ActiveTemplateId);
+            if (t == null || !t.IsReadable)
+                return;
+            bool save = await ShowMessagePopupAsync("Save Template?", "The key bindings saved in \"" + t.Name
+                + "\" will be replaced with your current ones. This cannot be undone.", "Save", "Cancel");
+            if (!save || _closing || _popupMode != PopupMode.Templates || _editor == null
+                || !string.Equals(_editor.ActiveTemplateId, t.Id, StringComparison.Ordinal))
+                return;
+            string failure = null;
+            try
+            {
+                TemplateStore.Save(t.Id, _editor.CurrentSnapshot());
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: saving a custom template: " + ex.Message);
+                failure = "The template could not be saved: " + ex.Message;
+            }
+            RefreshTemplates(failure);
+        }
+
+        /* Deletes a custom template once the player confirms; no undo or redo step names it afterwards. The bindings do
+           not change. */
+        private async Task ConfirmDeleteTemplateAsync(GHKeyBindingUserTemplate t)
+        {
+            if (_editor == null || t == null)
+                return;
+            string message = (t.IsReadable ? "\"" + t.Name + "\"" : "The unreadable template")
+                + " will be deleted from this device. Your current key bindings stay as they are. This cannot be undone.";
+            bool delete = await ShowMessagePopupAsync("Delete Template?", message, "Delete", "Cancel",
+                titleColor: GHColors.Red);
+            if (!delete || _closing || _popupMode != PopupMode.Templates || _editor == null)
+                return;
+            string failure = null;
+            try
+            {
+                TemplateStore.Delete(t.Id);
+                _editor.ForgetTemplate(t.Id);
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: deleting a custom template: " + ex.Message);
+                failure = "The template could not be deleted: " + ex.Message;
+            }
+            RefreshTemplates(failure);
+        }
+
+        private void TemplateNewButton_Clicked(object sender, EventArgs e)
+        {
+            AppUtils.PlayButtonClickedSound();
+            OpenNewTemplate();
+        }
+
+        /* The New Template popup: a name, first free among "My template", "My template 2"..., and what the template
+           starts from. With MaxTemplates custom templates, the Templates popup says so instead. */
+        private void OpenNewTemplate()
+        {
+            if (_editor == null || _openedWithController || _popupMode != PopupMode.Templates)
+                return;
+            if (_userTemplates.Count >= GHKeyBindingUserTemplateStore.MaxTemplates)
+            {
+                SetPopupMessage(TooManyTemplatesText());
+                return;
+            }
+            string name = GHKeyBindingUserTemplateFile.FirstFreeName(_userTemplates, SystemTemplateNames());
+            _newTemplateBase = 0;
+            ShowPopup(PopupMode.TemplateNew, "New Template", NewTemplateText, true, "Create", "Cancel");
+            PopupEntry.MaxLength = GHKeyBindingUserTemplateFile.MaxNameLength;
+            PopupEntry.Placeholder = "Template name";
+            PopupBackButton.IsVisible = true;
+            PopupScrollView.IsVisible = true;
+            FillNewTemplateList();
+            /* After ShowPopup, which clears and focuses the entry */
+            PopupEntry.Text = name;
+            RefreshNamePopup();
+            SelectPopupEntryText();
+        }
+
+        /* Selects all of the popup entry's text, so typing replaces it */
+        private void SelectPopupEntryText()
+        {
+            string text = PopupEntry.Text;
+            int length = text == null ? 0 : text.Length;
+            // WORKAROUND(WA-AVALONIA-0028): ACM's entry does not report caret moves back to the Entry
+            PopupEntry.SelectionLength = 0;
+            PopupEntry.CursorPosition = 0;
+            PopupEntry.SelectionLength = length;
+        }
+
+        private static string TooManyTemplatesText()
+        {
+            return "You can have at most " + GHKeyBindingUserTemplateStore.MaxTemplates.ToString(CultureInfo.InvariantCulture)
+                + " custom templates. Delete one first.";
+        }
+
+        /* The START FROM cards: the current bindings, then the system templates in their order, the WASD template with
+           its Shift moves far option */
+        private void FillNewTemplateList()
+        {
+            bool dark = GHApp.DarkMode;
+            PopupListLayout.Children.Clear();
+            _newTemplateCards.Clear();
+            PopupListLayout.Children.Add(CreatePopupCaption("START FROM", dark));
+            AddNewTemplateBaseCard(0, "Your current key bindings", "Saves the bindings you see now.", null);
+            int i;
+            for (i = 0; i < GHKeyBindingTemplates.All.Count; i++)
+            {
+                GHKeyBindingTemplate template = GHKeyBindingTemplates.All[i];
+                AddNewTemplateBaseCard(i + 1, template.DisplayName, template.Description,
+                    template.HasShiftMovesFarOption ? CreateShiftMovesFarOption(dark) : null);
+            }
+            UpdateNewTemplateCards();
+        }
+
+        /* A START FROM card; a tap selects it */
+        private void AddNewTemplateBaseCard(int index, string title, string description, View option)
+        {
+            bool dark = GHApp.DarkMode;
+            StackLayout text = new StackLayout();
+            text.Spacing = 2;
+            Label name = new Label();
+            name.Text = title;
+            name.FontFamily = "LatoBold";
+            name.FontSize = 15;
+            name.TextColor = GHSegmentedControl.BodyTextColor(dark);
+            text.Children.Add(name);
+            Label descriptionLabel = new Label();
+            descriptionLabel.Text = description;
+            descriptionLabel.FontFamily = "LatoRegular";
+            descriptionLabel.FontSize = 13;
+            descriptionLabel.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
+            descriptionLabel.LineBreakMode = LineBreakMode.WordWrap;
+            text.Children.Add(descriptionLabel);
+            if (option != null)
+                text.Children.Add(option);
+            View card = KeyBindingsStyle.CreateBox(text, GHSegmentedControl.OutlineColor(dark),
+                KeyBindingsStyle.CardFill(dark), 8, new Thickness(12, 10, 12, 10));
+            TapGestureRecognizer tap = new TapGestureRecognizer();
+            tap.Tapped += (s, e) =>
+            {
+                try
+                {
+                    if (_popupMode != PopupMode.TemplateNew || _newTemplateBase == index)
+                        return;
+                    AppUtils.PlayButtonClickedSound();
+                    _newTemplateBase = index;
+                    UpdateNewTemplateCards();
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                }
+            };
+            card.GestureRecognizers.Add(tap);
+            UIUtils.SetViewCursorOnHandler(card, GameCursorType.Info);
+            _newTemplateCards.Add(card);
+            PopupListLayout.Children.Add(card);
+        }
+
+        /* The selected START FROM card has the accent outline and the selection fill */
+        private void UpdateNewTemplateCards()
+        {
+            bool dark = GHApp.DarkMode;
+            int i;
+            for (i = 0; i < _newTemplateCards.Count; i++)
+            {
+                bool selected = i == _newTemplateBase;
+                KeyBindingsStyle.SetBoxColors(_newTemplateCards[i],
+                    selected ? GHSegmentedControl.AccentColor(dark) : GHSegmentedControl.OutlineColor(dark),
+                    selected ? KeyBindingsStyle.SelectedRowFill(dark) : KeyBindingsStyle.CardFill(dark));
+            }
+        }
+
+        /* The name popups: Create or Rename is enabled while the name is valid, and the message says what is wrong with
+           it */
+        private void RefreshNamePopup()
+        {
+            bool rename = _popupMode == PopupMode.TemplateRename;
+            string trimmed;
+            string message = ValidateTemplateName(PopupEntry.Text, rename ? _renameTemplateId : null, out trimmed);
+            PopupOkButton.IsEnabled = message == null;
+            SetPopupMessage(message ?? (rename ? RenameTemplateText : NewTemplateText));
+        }
+
+        /* The new template's bindings: the current ones, or a system template applied to empty layers; what the system
+           template does not change as planned is added to notes. Throws InvalidOperationException when the system
+           template's result is refused. */
+        private GHKeyBindingSnapshot BuildNewTemplateSnapshot(List<string> notes)
+        {
+            if (_newTemplateBase <= 0 || _newTemplateBase > GHKeyBindingTemplates.All.Count)
+                return _editor.CurrentSnapshot();
+            GHKeyBindingTemplateOptions options = new GHKeyBindingTemplateOptions();
+            options.ShiftMovesFar = _templateShiftMovesFar;
+            options.Mac = _isMac;
+            return _editor.SnapshotFromBuiltIn(GHKeyBindingTemplates.All[_newTemplateBase - 1], options, _layout, notes);
+        }
+
+        /* Writes the new template and loads it as one edit, which makes it active, and closes the popup. A refused load
+           deletes the file again; a failure is shown in the popup, which stays open. */
+        private void CreateTemplate(bool playSound)
+        {
+            if (_popupMode != PopupMode.TemplateNew || _editor == null)
+                return;
+            string trimmed;
+            string invalid = ValidateTemplateName(PopupEntry.Text, null, out trimmed);
+            if (invalid != null)
+            {
+                PopupOkButton.IsEnabled = false;
+                SetPopupMessage(invalid);
+                return;
+            }
+            if (_userTemplates.Count >= GHKeyBindingUserTemplateStore.MaxTemplates)
+            {
+                SetPopupMessage(TooManyTemplatesText());
+                return;
+            }
+
+            List<string> notes = new List<string>();
+            GHKeyBindingSnapshot snapshot;
+            try
+            {
+                snapshot = BuildNewTemplateSnapshot(notes);
+            }
+            catch (InvalidOperationException ex)
+            {
+                SetPopupMessage(ex.Message);
+                return;
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                SetPopupMessage("The template could not be saved: " + ex.Message);
+                return;
+            }
+
+            GHKeyBindingUserTemplate t;
+            try
+            {
+                t = TemplateStore.Create(trimmed, snapshot);
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: creating a custom template: " + ex.Message);
+                SetPopupMessage("The template could not be saved: " + ex.Message);
+                return;
+            }
+
+            GHKeyBindingEditResult result = _editor.LoadSnapshot(t.Snapshot, t.Id, notes);
+            if (!result.Succeeded)
+            {
+                try
+                {
+                    TemplateStore.Delete(t.Id);
+                }
+                catch (Exception ex)
+                {
+                    GHApp.MaybeWriteGHLog("KeyBindingsPage: deleting a refused custom template: " + ex.Message);
+                }
+                SetPopupMessage(result.RefusalReason ?? "The template could not be loaded.");
+                return;
+            }
+            ClosePopup(playSound);
+            ApplyResult(result, default(GHKeyIdentity), false);
+        }
+
+        /* The Rename Template popup: the name, selected, so typing replaces it */
+        private void OpenRenameTemplate(GHKeyBindingUserTemplate t)
+        {
+            if (_editor == null || _openedWithController || t == null || !t.IsReadable
+                || _popupMode != PopupMode.Templates)
+                return;
+            ShowPopup(PopupMode.TemplateRename, "Rename Template", RenameTemplateText, true, "Rename", "Cancel");
+            _renameTemplateId = t.Id;
+            SetPopupHeader(null, t.Name);
+            PopupEntry.MaxLength = GHKeyBindingUserTemplateFile.MaxNameLength;
+            PopupEntry.Placeholder = "Template name";
+            PopupScrollView.IsVisible = false;
+            /* After ShowPopup, which clears and focuses the entry */
+            PopupEntry.Text = t.Name;
+            RefreshNamePopup();
+            SelectPopupEntryText();
+        }
+
+        /* Renames the template and returns to the Templates popup, which shows a failure; the template's own name in
+           any letter case is valid, and an unchanged name writes nothing */
+        private void RenameTemplate(bool playSound)
+        {
+            if (_popupMode != PopupMode.TemplateRename || _editor == null)
+                return;
+            string id = _renameTemplateId;
+            string trimmed;
+            string invalid = ValidateTemplateName(PopupEntry.Text, id, out trimmed);
+            if (invalid != null)
+            {
+                PopupOkButton.IsEnabled = false;
+                SetPopupMessage(invalid);
+                return;
+            }
+            if (playSound)
+                AppUtils.PlayButtonClickedSound();
+            string failure = null;
+            GHKeyBindingUserTemplate t = FindUserTemplate(id);
+            if (t == null || !string.Equals(t.Name, trimmed, StringComparison.Ordinal))
+            {
+                try
+                {
+                    TemplateStore.Rename(id, trimmed);
+                }
+                catch (Exception ex)
+                {
+                    GHApp.MaybeWriteGHLog("KeyBindingsPage: renaming a custom template: " + ex.Message);
+                    failure = "The template could not be renamed: " + ex.Message;
+                }
+            }
+            OpenTemplates(failure);
         }
 
         private string SelectedLayoutName()
@@ -4112,6 +4819,8 @@ namespace GnollHackX.Pages.MainScreen
                     GHApp.DefaultVIKeys = _editor.DefaultViKeys;
                     Preferences.Set("DefaultVIKeys", _editor.DefaultViKeys);
                 }
+                if (_editor.ActiveTemplateChanged)
+                    Preferences.Set(ActiveTemplatePreferenceKey, _editor.ActiveTemplateId ?? "");
                 _editor.MarkSaved();
                 if (moved.Count > 0)
                 {
@@ -4240,7 +4949,7 @@ namespace GnollHackX.Pages.MainScreen
                     else if (MessagePopup.IsPopupOpen)
                         MessagePopup.ClosePopup();
                     else if (IsInPagePopupOpen)
-                        ClosePopup(true);
+                        CancelPopup(true);
                     else if (_dropdownOpen)
                         CloseDropdown();
                     else
@@ -4258,7 +4967,7 @@ namespace GnollHackX.Pages.MainScreen
             if (MessagePopup.IsPopupOpen)
                 MessagePopup.ClosePopup();
             else if (IsInPagePopupOpen)
-                ClosePopup(false);
+                CancelPopup(false);
             else if (_dropdownOpen)
                 CloseDropdown();
             else

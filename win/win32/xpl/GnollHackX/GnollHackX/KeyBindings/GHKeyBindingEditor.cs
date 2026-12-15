@@ -103,6 +103,8 @@ namespace GnollHackX
             public List<GHKeyMapEntry> Frontend;
             public GHOptionsFileBindings OptionsFile;
             public List<int> MigratedLines;
+            /* The custom template the bindings were loaded from; null for none */
+            public string ActiveTemplateId;
 
             public State Clone()
             {
@@ -112,6 +114,7 @@ namespace GnollHackX
                 s.Frontend = new List<GHKeyMapEntry>(Frontend);
                 s.OptionsFile = OptionsFile;
                 s.MigratedLines = new List<int>(MigratedLines);
+                s.ActiveTemplateId = ActiveTemplateId;
                 return s;
             }
         }
@@ -139,11 +142,13 @@ namespace GnollHackX
 
         /* engineBindings and frontendEntries are the loaded files; runningEngineBindings is keybindings.gnh as the
            running game loaded it (engineBindings when null). Stale internal keys and frontend entries naming commands
-           without a byte get internal keys at once; NeedsSave then says the files should be written. */
+           without a byte get internal keys at once; NeedsSave then says the files should be written. activeTemplateId
+           is the custom template last loaded, null or empty for none. */
         public GHKeyBindingEditor(GHKeyBindingCatalog catalog, GHOptionsFileBindings optionsFile, GHEngineBindings engineBindings,
             IEnumerable<GHKeyMapEntry> frontendEntries, bool defaultViKeys, bool restOnSpace, bool isRunningGame,
             GHMovementScheme runningScheme, GHEngineBindings runningEngineBindings = null,
-            GHKeyBindingPlatform platform = GHKeyBindingPlatform.Windows, bool gripBridgeActive = false, bool steam = false)
+            GHKeyBindingPlatform platform = GHKeyBindingPlatform.Windows, bool gripBridgeActive = false, bool steam = false,
+            string activeTemplateId = null)
         {
             if (catalog == null)
                 throw new ArgumentNullException(nameof(catalog));
@@ -161,6 +166,7 @@ namespace GnollHackX
             s.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(frontendEntries).Entries);
             s.OptionsFile = optionsFile ?? GHOptionsFileBindings.Empty;
             s.MigratedLines = new List<int>();
+            s.ActiveTemplateId = string.IsNullOrEmpty(activeTemplateId) ? null : activeTemplateId;
             _runningEngine = isRunningGame ? (runningEngineBindings ?? s.Engine).Clone() : null;
 
             _saved = s.Clone();
@@ -303,7 +309,25 @@ namespace GnollHackX
         /* Whether anything is to be written when the screen is left */
         public bool NeedsSave
         {
+            get { return LayersNeedSave || ActiveTemplateChanged; }
+        }
+
+        /* Whether a binding file, the Default Vi-Keys setting or the options file is to be written */
+        public bool LayersNeedSave
+        {
             get { return EngineLayerChanged || FrontendLayerChanged || DefaultViKeysChanged || _state.MigratedLines.Count > 0; }
+        }
+
+        /* The custom template the bindings were loaded from; null for none */
+        public string ActiveTemplateId
+        {
+            get { return _state.ActiveTemplateId; }
+        }
+
+        /* Whether the active template differs from the saved one */
+        public bool ActiveTemplateChanged
+        {
+            get { return !string.Equals(_state.ActiveTemplateId, _saved.ActiveTemplateId, StringComparison.Ordinal); }
         }
 
         /* Whether the engine layer differs from what the running game loaded: those changes take effect at the next
@@ -719,6 +743,21 @@ namespace GnollHackX
                 return GHKeyBindingEditResult.Refused("No template was chosen.");
             State next = _state.Clone();
             List<string> notes = new List<string>();
+            ApplyPlanTo(next, plan, notes);
+
+            GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null,
+                plan.Template.DisplayName + " was applied.");
+            if (result.Succeeded && notes.Count > 0)
+            {
+                result.Notes.AddRange(notes);
+                result.NeedsAttention = true;
+            }
+            return result;
+        }
+
+        /* Edits a state as a planned template does; what is not changed as planned is added to notes */
+        private void ApplyPlanTo(State next, GHTemplatePlan plan, List<string> notes)
+        {
             if (plan.ResetAll)
             {
                 next.Engine.Clear();
@@ -743,15 +782,130 @@ namespace GnollHackX
             List<GHKeyMapEntry> list = new List<GHKeyMapEntry>(next.Frontend);
             list.AddRange(plan.Entries);
             next.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(list).Entries);
+        }
 
-            GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null,
-                plan.Template.DisplayName + " was applied.");
-            if (result.Succeeded && notes.Count > 0)
+        /* ---------- Custom templates ---------- */
+
+        /* The current bindings as a custom template holds them */
+        public GHKeyBindingSnapshot CurrentSnapshot()
+        {
+            return new GHKeyBindingSnapshot(_state.ViKeys, _state.Engine, _state.Frontend);
+        }
+
+        /* Whether loading the snapshot would leave the bindings and the Movement keys as they are */
+        public bool Matches(GHKeyBindingSnapshot snapshot)
+        {
+            if (snapshot == null)
+                return false;
+            State next = BuildLoadedState(snapshot, _state.ActiveTemplateId, new List<string>());
+            string refusal;
+            if (!Normalize(next, out refusal))
+                return false;
+            return SameLayers(next, _state);
+        }
+
+        /* Replaces the engine and frontend layers with a snapshot's, takes its Movement keys unless the options file
+           sets them, and makes templateId the active template, as one step. The step's notes and extraNotes go to
+           Notes; NeedsAttention is true when there is one. */
+        public GHKeyBindingEditResult LoadSnapshot(GHKeyBindingSnapshot snapshot, string templateId,
+            IEnumerable<string> extraNotes)
+        {
+            if (snapshot == null)
+                return GHKeyBindingEditResult.Refused("No template was chosen.");
+            List<string> notes = new List<string>();
+            State next = BuildLoadedState(snapshot, string.IsNullOrEmpty(templateId) ? null : templateId, notes);
+            string refusal;
+            if (!Normalize(next, out refusal))
+                return GHKeyBindingEditResult.Refused(refusal);
+            if (SameLayers(next, _state)
+                && string.Equals(next.ActiveTemplateId, _state.ActiveTemplateId, StringComparison.Ordinal))
+                return GHKeyBindingEditResult.NoChange();
+
+            GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play,
+                null, null);
+            if (result.Succeeded)
             {
                 result.Notes.AddRange(notes);
-                result.NeedsAttention = true;
+                if (extraNotes != null)
+                {
+                    foreach (string note in extraNotes)
+                    {
+                        if (!string.IsNullOrEmpty(note))
+                            result.Notes.Add(note);
+                    }
+                }
+                result.NeedsAttention = result.Notes.Count > 0;
             }
             return result;
+        }
+
+        /* Makes a template that no longer exists inactive in the current state and in every undo and redo step that
+           names it. Not an undo step; the saved state keeps it, so NeedsSave is true until the next save. */
+        public void ForgetTemplate(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return;
+            ForgetTemplateIn(_state, id);
+            foreach (State s in _undo)
+                ForgetTemplateIn(s, id);
+            foreach (State s in _redo)
+                ForgetTemplateIn(s, id);
+        }
+
+        private static void ForgetTemplateIn(State s, string id)
+        {
+            if (string.Equals(s.ActiveTemplateId, id, StringComparison.Ordinal))
+                s.ActiveTemplateId = null;
+        }
+
+        /* A system template applied to empty layers with the current options file and Movement keys, as a snapshot;
+           what is not changed as planned is added to notes. The editor's state does not change. Throws
+           InvalidOperationException when the result cannot be normalized. */
+        public GHKeyBindingSnapshot SnapshotFromBuiltIn(GHKeyBindingTemplate template,
+            GHKeyBindingTemplateOptions options, GHKeyboardLayout layout, List<string> notes)
+        {
+            if (template == null)
+                throw new ArgumentNullException(nameof(template));
+            State baseState = _state.Clone();
+            baseState.Engine.Clear();
+            baseState.Frontend.Clear();
+            GHTemplatePlan plan = GHKeyBindingTemplates.Plan(template, options, layout, BuildResolver(baseState));
+            ApplyPlanTo(baseState, plan, notes ?? new List<string>());
+            string refusal;
+            if (!Normalize(baseState, out refusal))
+                throw new InvalidOperationException(refusal);
+            return new GHKeyBindingSnapshot(baseState.ViKeys, baseState.Engine, baseState.Frontend);
+        }
+
+        /* The current state with a snapshot loaded, not yet normalized. Unless the options file sets number_pad, the
+           snapshot's Movement keys are taken and the bindings on keys their scheme owns are removed. */
+        private State BuildLoadedState(GHKeyBindingSnapshot snapshot, string templateId, List<string> notes)
+        {
+            State next = _state.Clone();
+            next.Engine = snapshot.Engine.Clone();
+            next.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(snapshot.Frontend).Entries);
+            if (next.OptionsFile.HasNumberPad)
+            {
+                if (snapshot.ViKeys != next.ViKeys)
+                    notes.Add(SchemeSetByOptionsFileText + ": the Movement keys are not changed.");
+            }
+            else
+            {
+                next.ViKeys = snapshot.ViKeys;
+                List<GHKeyIdentity> removed = DropOwnedBindings(next, GHKeyBindingResolver.GuiScheme(next.ViKeys));
+                string note = RemovedNote(removed, next.ViKeys);
+                if (note != null)
+                    notes.Add(note);
+            }
+            next.ActiveTemplateId = templateId;
+            return next;
+        }
+
+        /* Whether two states have the same Movement keys, engine layer and frontend layer */
+        private static bool SameLayers(State a, State b)
+        {
+            return a.ViKeys == b.ViKeys && a.Engine.ContentEquals(b.Engine)
+                && FrontendText(a.Frontend) == FrontendText(b.Frontend);
         }
 
         /* ---------- Edit primitives ---------- */
