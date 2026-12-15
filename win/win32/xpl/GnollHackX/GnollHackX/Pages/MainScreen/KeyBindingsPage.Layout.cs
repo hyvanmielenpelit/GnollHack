@@ -194,12 +194,6 @@ namespace GnollHackX.Pages.MainScreen
 #if GNH_MAUI
             ToastFrame.MaximumWidthRequest = Math.Max(ToastMinWidth, Math.Min(ToastMaxWidth, width - 2 * Math.Max(10, _contentSide)));
 #endif
-            double popupListLimit = Math.Max(120, Math.Min(420, height - 240));
-#if GNH_MAUI
-            PopupScrollView.MaximumHeightRequest = popupListLimit;
-#else
-            PopupScrollView.HeightRequest = popupListLimit;
-#endif
         }
 
         /* The rows' width is a page-level value, never from the list's own layout: the side panel's fixed width, or the

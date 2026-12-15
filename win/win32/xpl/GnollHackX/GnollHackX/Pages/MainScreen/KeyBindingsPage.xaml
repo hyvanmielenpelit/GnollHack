@@ -352,9 +352,7 @@
                                         <ContentView Grid.Column="2" x:Name="PopupEntryGlyphHost" WidthRequest="24" VerticalOptions="Fill" InputTransparent="True" />
                                     </Grid>
                                 </ContentView>
-                                <!-- The action picker's category chips and list card, built in code -->
-                                <FlexLayout x:Name="PickerFilterLayout" IsVisible="False" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="Center" AlignContent="Start"
-                                            HorizontalOptions="Fill" />
+                                <!-- The action picker's list card, built in code -->
                                 <ContentView x:Name="PickerListHost" IsVisible="False" HorizontalOptions="Fill" />
                                 <ScrollView x:Name="PopupScrollView" HeightRequest  ="300" HorizontalOptions="Fill" VerticalOptions="Start">
                                     <StackLayout x:Name="PopupListLayout" Spacing="8" HorizontalOptions="Fill" />
