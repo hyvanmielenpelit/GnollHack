@@ -438,7 +438,13 @@ garbage collection of the last 10 minutes, and the `ANR Snapshot` text. It parse
 trace's thread dump (`GHAnrTraceSummary`) into the `anr.main_native` tag, the main thread's
 wait signature, and `anr.same_wait`, the bucket of other threads in the same wait, and into
 the `ANR Main Native Frames`, `ANR APK Threads` and `ANR Thread Count` extras, which keep each
-native frame's pc, library, APK offset and BuildId. The manifest key
+native frame's pc, library, APK offset and BuildId. The report also carries the process's age at
+the dump, from the dump's ART metrics block, in the `anr.process_age` tag and the
+`ANR Process Age At Dump` extra, and the time from the dump to the exit in `ANR Dump To Exit`. The
+message is sent under the release of the build that died and carries `anr.build`, `anr.reporter`
+and `anr.report_delay`, as in WA-SENTRY-0012. The `anr.ended_by` tag says whether the player
+closed the app from the ANR dialog (`user-closed`) or Android killed it in the background
+(`background`). The manifest key
 `io.sentry.anr.attach-thread-dumps` in `AndroidManifest.xml` makes Sentry's own ANR event
 carry the raw dump as `thread-dump.txt`.
 
@@ -537,19 +543,30 @@ exits, as a warning message
 the device first ran a build with the marker (the `AndroidExitInfoCloseMarkerSinceTimestamp`
 preference, set on that build's first launch) is skipped, because such an exit cannot be told apart
 from an exit through `CloseApplication`; it was reported as GNOLLHACK-JE. Each report carries
-`exit.lmk_report_supported`, `Exit State Summary`, and `exit.description`, the description up to its
-first colon or white space. A `REASON_OTHER` exit with a description is grouped by that word as
-`other <word>`, so that vendor kills such as Xiaomi's `OptimizationClean` (GNOLLHACK-JG) and Sentry's
-own `MemoryLimiter:` exits get separate issues. `AndroidMemorySampler`, started from
+`exit.lmk_report_supported`, `Exit State Summary`, and `exit.description`, the description's key:
+for a description that starts with AOSP's `[<subreason>]` bracket, the bracket and the first word
+after it, otherwise the text up to its first colon or white space. A `REASON_OTHER` exit with a
+description is grouped by that key as `other <key>`, so that vendor kills such as Xiaomi's
+`OptimizationClean` (GNOLLHACK-JG), OxygenOS's `other [UNKNOWN] o-kill` (GNOLLHACK-KQ) and Sentry's
+own `MemoryLimiter:` exits get separate issues. Each report is sent under the release of the build
+that died, worked out from the installed package's update time and a history of the releases this
+installation has run (the `AndroidExitInfoReleaseHistory` preference, at most 8, kept even when
+Sentry is off); `exit.build` is that build's version, `older` when the exit predates the installed
+build and the history does not cover it (the event then keeps the reporting build's release), or
+`unknown`; `exit.reporter` is the version of the build that sent the report, whose code parsed the
+snapshot; `exit.report_delay` is the time from the exit to the report, in buckets.
+`AndroidMemorySampler`, started from
 `MainApplication.OnCreate` before the app is created, keeps a `gs1` process state summary (game
 state, the game's load age for its first 5 minutes, process age and startup milestone, memory
-warnings, foreground state and background-save state with their ages and the last save's duration,
+warnings, foreground state and background-save state (from the pause's request for the save
+service on) with their ages and the last save's duration,
 memory figures, and the longest .NET and Java garbage collection times of the last 10 minutes)
 current every 15 s
 outside a game, and during one at diagnostics spots (heavy: level change, game-menu close, the
 loading-screen hide at game start, game end, backgrounding; light, at most every 15 s: prompt answers
 and menu or text window closes), on each memory warning, on each startup milestone, and at each
-lifecycle change and background-save step, and the report parses it into `exit.in_game`,
+lifecycle change and background-save step, with a full memory sample held back while a background
+save is pending, and the report parses it into `exit.in_game`,
 `exit.memory_warning`, `exit.snapshot`, `exit.startup`, `exit.gc_longest`, `exit.lifecycle`,
 `exit.save`, `device.memory` and `Exit Snapshot` (on ANRs the same tags with the `anr.` prefix). A `SIGNALED` exit with signal 9 within 10 s of a close recorded in
 the `AndroidExitInfoCloseRequestedTimestamp` preference is skipped too, in case Android refused the

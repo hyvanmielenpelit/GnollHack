@@ -456,17 +456,45 @@ namespace GnollHackX.UnitTests
             s.StartupMilestone = (int)GHStartupMilestone.AppReady;
             s.StartupMilestoneAgeSeconds = 3;
             s.StartupMilestoneMask = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5)
-                | (1 << 11) | (1 << 12) | (1 << 13) | (1 << 14);
+                | (1 << 11) | (1 << 12) | (1 << 13) | (1 << 14) | (1 << 16) | (1 << 17) | (1 << 18);
             s.StartupMilestoneMaxCode = GHStartupTimeline.MaxMilestone;
 
             string text = s.Format();
             GHExitStateSummary parsed;
             Assert.True(GHExitStateSummary.TryParse(text, out parsed));
 
-            Assert.Equal("gs1 u=100 g=0 a=12/5/3/30782/15", text);
+            Assert.Equal("gs1 u=100 g=0 a=12/5/3/489534/18", text);
             Assert.True(s.ContentEquals(parsed));
             Assert.Equal("none; process 12 s; startup at app-ready 3 s before snapshot, "
                 + "not reached: activity, first-draw, focused, main-page, startup-tasks, main-menu", parsed.Describe(0));
+        }
+
+        [Fact]
+        public void StartupField_Code15Snapshot_DoesNotListNewerMilestones()
+        {
+            GHExitStateSummary parsed;
+            Assert.True(GHExitStateSummary.TryParse("gs1 u=100 g=0 a=12/5/3/30782/15", out parsed));
+
+            string description = parsed.Describe(0);
+            Assert.DoesNotContain("maui-builder", description);
+            Assert.DoesNotContain("sentry-init", description);
+            Assert.DoesNotContain("sentry-done", description);
+        }
+
+        [Fact]
+        public void StartupField_BeforeMauiApp_ListsTheSentryMilestones()
+        {
+            GHExitStateSummary s = new GHExitStateSummary();
+            s.ProcessAgeSeconds = 4;
+            s.StartupMilestone = (int)GHStartupMilestone.MauiBuilder;
+            s.StartupMilestoneAgeSeconds = 1;
+            s.StartupMilestoneMask = (1 << 1) | (1 << 11) | (1 << 12) | (1 << 16);
+            s.StartupMilestoneMaxCode = GHStartupTimeline.MaxMilestone;
+
+            Assert.Equal("maui-builder", s.StartupTagValue());
+            Assert.Equal("process 4 s; startup at maui-builder 1 s before snapshot, not reached: sentry-init, sentry-done, "
+                + "maui-app, app-init, base-assets, secure-store, secure-store-done, app-ready, activity, first-draw, "
+                + "focused, main-page, startup-tasks, main-menu", s.Describe(0));
         }
 
         [Fact]
@@ -795,7 +823,9 @@ namespace GnollHackX.UnitTests
         [InlineData(7, "skipped")]
         [InlineData(8, "checkpoint-requested")]
         [InlineData(9, "not-saved")]
-        [InlineData(10, "unknown")]
+        [InlineData(10, "service-requested")]
+        [InlineData(11, "service-started")]
+        [InlineData(12, "unknown")]
         [InlineData(-1, "unknown")]
         public void BackgroundSaveName_NamesStates(int state, string expected)
         {
@@ -1039,6 +1069,142 @@ namespace GnollHackX.UnitTests
 
             Assert.False(tracker.NoteFocused(At(30)));
             Assert.Equal(40, Filled(tracker, 40).ForegroundStateAgeSeconds);
+        }
+
+        [Fact]
+        public void Format_PauseServiceRequested_CutsOnlySound()
+        {
+            GHExitStateSummary s = KqValues();
+            SetLifecycle(s, GHExitStateSummary.ForegroundStopped, 1, GHExitStateSummary.SaveServiceRequested, 0, -1);
+            string text = s.Format();
+
+            Assert.Contains(" w=1/0/1 l=2/1/10/0 r=", text);
+            Assert.EndsWith(" h=20", text);
+            Assert.DoesNotContain(" f=", text);
+            Assert.Equal(124, text.Length);
+            GHExitStateSummary parsed;
+            Assert.True(GHExitStateSummary.TryParse(text, out parsed));
+            Assert.Equal(GHExitStateSummary.SaveServiceRequested, parsed.BackgroundSaveState);
+            Assert.Equal(0, parsed.BackgroundSaveAgeSeconds);
+        }
+
+        [Fact]
+        public void Describe_ServiceRequested_GivesAgeAtExit()
+        {
+            GHExitStateSummary s = new GHExitStateSummary();
+            s.UnixSeconds = 1000;
+            SetLifecycle(s, GHExitStateSummary.ForegroundStopped, 0, GHExitStateSummary.SaveServiceRequested, 0, -1);
+
+            Assert.Contains("lifecycle stopped 0 s before snapshot, save service-requested 0 s before snapshot (2 s at exit)",
+                s.Describe(1002));
+        }
+
+        [Fact]
+        public void Tracker_ServiceRequested_ThenQueuedThenSaved()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteUnfocused(At(0));
+            Assert.True(tracker.NoteSaveServiceRequested(At(0.1)));
+            tracker.NoteStopped(At(0.5));
+
+            GHExitStateSummary s = Filled(tracker, 1);
+            Assert.Equal(GHExitStateSummary.ForegroundStopped, s.ForegroundState);
+            Assert.Equal(GHExitStateSummary.SaveServiceRequested, s.BackgroundSaveState);
+            Assert.Equal(0, s.BackgroundSaveAgeSeconds);
+            Assert.True(tracker.IsBackgroundSavePending);
+
+            Assert.True(tracker.NoteSaveServiceStarted(At(1.1)));
+            Assert.Equal(GHExitStateSummary.SaveServiceStarted, Filled(tracker, 1.1).BackgroundSaveState);
+            Assert.True(tracker.IsBackgroundSavePending);
+            Assert.False(tracker.NoteSaveServiceStarted(At(1.15)));
+
+            tracker.NoteSaveRequested(At(1.2));
+            Assert.Equal(GHExitStateSummary.SaveRequested, Filled(tracker, 1.2).BackgroundSaveState);
+            Assert.True(tracker.IsBackgroundSavePending);
+
+            tracker.NoteSaveResult(GHExitStateSummary.SaveSaved, At(2));
+            Assert.False(tracker.IsBackgroundSavePending);
+            Assert.Equal(8, Filled(tracker, 2).LastBackgroundSaveTenths);
+        }
+
+        [Fact]
+        public void Tracker_ServiceRequested_KeepsSaveUnderWay()
+        {
+            GHLifecycleTracker requested = new GHLifecycleTracker();
+            requested.NoteStopped(At(0));
+            requested.NoteSaveRequested(At(0));
+            Assert.False(requested.NoteSaveServiceRequested(At(1)));
+            Assert.Equal(GHExitStateSummary.SaveRequested, Filled(requested, 2).BackgroundSaveState);
+
+            GHLifecycleTracker writing = new GHLifecycleTracker();
+            writing.NoteStopped(At(0));
+            writing.NoteSaveRequested(At(0));
+            writing.NoteSaveWriting(At(0.5));
+            Assert.False(writing.NoteSaveServiceRequested(At(1)));
+            Assert.Equal(GHExitStateSummary.SaveWriting, Filled(writing, 2).BackgroundSaveState);
+        }
+
+        [Fact]
+        public void Tracker_ServiceRequested_EndedByFocusOrNotStarted()
+        {
+            /* (a) A return to the app before the service ran */
+            GHLifecycleTracker focused = new GHLifecycleTracker();
+            focused.NoteUnfocused(At(0));
+            focused.NoteSaveServiceRequested(At(0.1));
+            focused.NoteFocused(At(1));
+            Assert.False(focused.IsBackgroundSavePending);
+            focused.NoteUnfocused(At(2));
+            Assert.Equal(GHExitStateSummary.SaveNone, Filled(focused, 3).BackgroundSaveState);
+            Assert.False(focused.NoteSaveNotStarted(At(3)));
+
+            /* (b) The service ran with no game to save */
+            GHLifecycleTracker notStarted = new GHLifecycleTracker();
+            notStarted.NoteStopped(At(0));
+            notStarted.NoteSaveServiceRequested(At(0));
+            Assert.True(notStarted.NoteSaveNotStarted(At(1)));
+            Assert.Equal(GHExitStateSummary.SaveNone, Filled(notStarted, 2).BackgroundSaveState);
+            Assert.False(notStarted.IsBackgroundSavePending);
+            Assert.False(notStarted.NoteSaveNotStarted(At(2)));
+
+            /* (c) The same after the service started */
+            GHLifecycleTracker afterStart = new GHLifecycleTracker();
+            afterStart.NoteStopped(At(0));
+            afterStart.NoteSaveServiceRequested(At(0));
+            afterStart.NoteSaveServiceStarted(At(0.5));
+            Assert.True(afterStart.NoteSaveNotStarted(At(1)));
+            Assert.Equal(GHExitStateSummary.SaveNone, Filled(afterStart, 2).BackgroundSaveState);
+
+            /* (d) A return to the app after the service started */
+            GHLifecycleTracker startedThenFocused = new GHLifecycleTracker();
+            startedThenFocused.NoteUnfocused(At(0));
+            startedThenFocused.NoteSaveServiceRequested(At(0));
+            startedThenFocused.NoteSaveServiceStarted(At(0.5));
+            startedThenFocused.NoteFocused(At(1));
+            Assert.False(startedThenFocused.IsBackgroundSavePending);
+
+            /* (e) No start without a request */
+            GHLifecycleTracker noRequest = new GHLifecycleTracker();
+            noRequest.NoteStopped(At(0));
+            Assert.False(noRequest.NoteSaveServiceStarted(At(1)));
+
+            /* (f) A queued save is not undone */
+            GHLifecycleTracker queued = new GHLifecycleTracker();
+            queued.NoteStopped(At(0));
+            queued.NoteSaveRequested(At(0));
+            Assert.False(queued.NoteSaveNotStarted(At(1)));
+            Assert.Equal(GHExitStateSummary.SaveRequested, Filled(queued, 2).BackgroundSaveState);
+        }
+
+        [Fact]
+        public void Tracker_ServiceRequestedWhileActive_IsWritten()
+        {
+            GHLifecycleTracker tracker = new GHLifecycleTracker();
+            tracker.NoteFocused(At(0));
+            tracker.NoteSaveServiceRequested(At(1));
+
+            GHExitStateSummary s = Filled(tracker, 2);
+            Assert.Equal(GHExitStateSummary.ForegroundActive, s.ForegroundState);
+            Assert.Equal(GHExitStateSummary.SaveServiceRequested, s.BackgroundSaveState);
         }
 
         [Fact]

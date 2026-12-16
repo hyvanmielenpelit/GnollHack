@@ -27,6 +27,9 @@ namespace GnollHackX
         MauiAppBuilt = 13,      /* MauiProgram.CreateMauiApp built the app */
         BaseAssets = 14,        /* GHApp.Initialize loaded the base typefaces and bitmaps */
         FirstDraw = 15,         /* The activity window's first draw pass began (Android) */
+        MauiBuilder = 16,       /* MauiApp.CreateBuilder returned */
+        SentryInit = 17,        /* Sentry's initialize service is the next to run (Android, iOS) */
+        SentryDone = 18,        /* Sentry's initialize service finished (Android, iOS) */
     }
 
     /* When each startup milestone was first reached, in milliseconds since process start. The default
@@ -34,7 +37,7 @@ namespace GnollHackX
        younger than it is; startup itself runs awake. */
     public sealed class GHStartupTimeline
     {
-        public const int MaxMilestone = (int)GHStartupMilestone.FirstDraw;
+        public const int MaxMilestone = (int)GHStartupMilestone.SentryDone;
 
         /* The highest code of builds whose exit snapshots do not record the writer's highest code */
         public const int LegacyMaxMilestone = (int)GHStartupMilestone.MainMenu;
@@ -47,7 +50,8 @@ namespace GnollHackX
         {
             "none", "app-create", "app-init", "secure-store", "secure-store-done", "app-ready",
             "activity", "focused", "main-page", "startup-tasks", "main-menu",
-            "runtime", "native-loaded", "maui-app", "base-assets", "first-draw"
+            "runtime", "native-loaded", "maui-app", "base-assets", "first-draw",
+            "maui-builder", "sentry-init", "sentry-done"
         };
 
         private readonly object _lock = new object();

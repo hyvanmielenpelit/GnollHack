@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -21,12 +22,18 @@ namespace GnollHackX
             RegexOptions.CultureInvariant);
         private static readonly Regex _installDirRegex = new Regex("/data/app/~~[^/]+/[^/]+/", RegexOptions.CultureInvariant);
         private static readonly Regex _trailingOffsetRegex = new Regex(@"\+\d+$", RegexOptions.CultureInvariant);
+        private static readonly Regex _dumpLineTimeRegex = new Regex(
+            @"^----- pid \d+ at (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?([+-])(\d{2})(\d{2}) -----",
+            RegexOptions.CultureInvariant);
+
+        private const string ProcessAgeKey = "timestamp_since_start_ms:";
 
         public int ThreadCount { get; private set; }
         public string MainSignature { get; private set; }     /* "no-main" when no thread is named main */
         public string MainNativeFrames { get; private set; }  /* compact frames, one per line; "" when none */
         public string ApkThreads { get; private set; }        /* one line per non-main thread with an APK frame; "" when none */
         public int SameWaitThreadCount { get; private set; }  /* non-main threads whose signature equals the main thread's */
+        public long ProcessAgeAtDumpMilliseconds { get; private set; } /* ART's timestamp_since_start_ms; -1 when the dump has none */
 
         private sealed class Frame
         {
@@ -51,12 +58,14 @@ namespace GnollHackX
             MainSignature = "no-main";
             MainNativeFrames = "";
             ApkThreads = "";
+            ProcessAgeAtDumpMilliseconds = -1;
         }
 
         public static GHAnrTraceSummary Parse(TextReader reader, int maxLines)
         {
             List<ThreadInfo> threads = new List<ThreadInfo>();
             ThreadInfo current = null;
+            long processAge = -1;
             if (reader != null)
             {
                 try
@@ -82,7 +91,11 @@ namespace GnollHackX
                             continue;
                         }
                         if (current == null)
+                        {
+                            if (processAge < 0)
+                                processAge = ParseProcessAge(line);
                             continue;
+                        }
                         Match frame = _nativeFrameRegex.Match(line);
                         if (frame.Success)
                             current.Frames.Add(ParseFrame(line, frame.Groups["rest"].Value));
@@ -93,7 +106,93 @@ namespace GnollHackX
                     /* A truncated trace is summarized as far as it was read */
                 }
             }
-            return Build(threads);
+            GHAnrTraceSummary summary = Build(threads);
+            summary.ProcessAgeAtDumpMilliseconds = processAge;
+            return summary;
+        }
+
+        /* From the "*** ART internal metrics ***" block before the first thread; -1 for any other line */
+        private static long ParseProcessAge(string line)
+        {
+            int index = line.IndexOf(ProcessAgeKey, StringComparison.Ordinal);
+            if (index < 0)
+                return -1;
+            long value;
+            return long.TryParse(line.Substring(index + ProcessAgeKey.Length).Trim(), NumberStyles.None,
+                CultureInfo.InvariantCulture, out value) ? value : -1;
+        }
+
+        public static string ProcessAgeBucket(long milliseconds)
+        {
+            if (milliseconds < 0)
+                return "unknown";
+            if (milliseconds < 10000)
+                return "under 10 s";
+            if (milliseconds < 30000)
+                return "10-29 s";
+            if (milliseconds < 120000)
+                return "30-119 s";
+            if (milliseconds < 600000)
+                return "2-9 min";
+            return "10 min+";
+        }
+
+        /* "----- pid 19471 at 2026-12-13 18:18:59.478929869-0600 -----" as Unix milliseconds; false, with -1,
+           for a line that does not match, has no UTC offset, or holds an impossible date */
+        public static bool TryParseDumpLineTime(string dumpLine, out long unixMilliseconds)
+        {
+            unixMilliseconds = -1;
+            if (dumpLine == null)
+                return false;
+            Match match = _dumpLineTimeRegex.Match(dumpLine);
+            if (!match.Success)
+                return false;
+            try
+            {
+                int year = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+                int month = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+                int day = int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture);
+                int hour = int.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture);
+                int minute = int.Parse(match.Groups[5].Value, CultureInfo.InvariantCulture);
+                int second = int.Parse(match.Groups[6].Value, CultureInfo.InvariantCulture);
+                int millisecond = 0;
+                if (match.Groups[7].Success)
+                {
+                    string fraction = match.Groups[7].Value;
+                    fraction = fraction.Length >= 3 ? fraction.Substring(0, 3) : fraction.PadRight(3, '0');
+                    millisecond = int.Parse(fraction, CultureInfo.InvariantCulture);
+                }
+                int offsetMinutes = int.Parse(match.Groups[9].Value, CultureInfo.InvariantCulture) * 60
+                    + int.Parse(match.Groups[10].Value, CultureInfo.InvariantCulture);
+                if (match.Groups[8].Value == "-")
+                    offsetMinutes = -offsetMinutes;
+                DateTimeOffset time = new DateTimeOffset(year, month, day, hour, minute, second, millisecond,
+                    TimeSpan.FromMinutes(offsetMinutes));
+                unixMilliseconds = time.ToUnixTimeMilliseconds();
+                return true;
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return false;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        /* How the process ended after the ANR, from the start of ApplicationExitInfo's description: the player
+           closed it from the ANR dialog, or Android killed it in the background */
+        public static string EndedBy(string description)
+        {
+            if (string.IsNullOrWhiteSpace(description))
+                return "unknown";
+            string trimmed = description.TrimStart();
+            if (trimmed.StartsWith("user request after error", StringComparison.OrdinalIgnoreCase))
+                return "user-closed";
+            if (trimmed.StartsWith("bg anr", StringComparison.OrdinalIgnoreCase))
+                return "background";
+            return "other";
         }
 
         public static string SameWaitBucket(int count)

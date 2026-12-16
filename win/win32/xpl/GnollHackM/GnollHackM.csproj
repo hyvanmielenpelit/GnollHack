@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- BASE PROPERTIES -->
   <PropertyGroup>
@@ -340,10 +340,12 @@
     <None Remove="..\GnollHackX\GnollHackX\GHConstants.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHEnums.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHExitStateSummary.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHExitReport.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHAnrTraceSummary.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHLowMemoryExitNotice.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHGcPauseTracker.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHStartupTimeline.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHStartupInput.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHMapFps.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHVsyncPeriodEstimator.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHItemTwinkle.cs" />
@@ -762,10 +764,12 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHConstants.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHEnums.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHExitStateSummary.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHExitReport.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHAnrTraceSummary.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHLowMemoryExitNotice.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGcPauseTracker.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHStartupTimeline.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHStartupInput.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFileDialogLogic.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFilePlaces.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFileDialogBehavior.cs" />

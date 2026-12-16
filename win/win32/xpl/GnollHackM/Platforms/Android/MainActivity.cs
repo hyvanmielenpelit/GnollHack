@@ -21,6 +21,7 @@ public class MainActivity : MauiAppCompatActivity
         CurrentMainActivity = this;
         Platform.Init(this, savedInstanceState);
         IsHardKeyboardConnected = Resources?.Configuration?.HardKeyboardHidden == HardKeyboardHidden.No ? true : false;
+        AndroidStartupInput.TagInputDevices(IsHardKeyboardConnected);
         AppUtils.InitializeGC();
 
         bool edge2edge = GHApp.Edge2Edge; // Microsoft.Maui.Storage.Preferences.Get("Edge2Edge", false);
@@ -137,6 +138,7 @@ public class MainActivity : MauiAppCompatActivity
 
     public override bool DispatchKeyEvent(KeyEvent e)
     {
+        AndroidStartupInput.NoteKey(e);
         if (GHAndroidGamepad.DispatchKeyEvent(e))
             return true;
         return base.DispatchKeyEvent(e);
@@ -144,6 +146,7 @@ public class MainActivity : MauiAppCompatActivity
 
     public override bool DispatchGenericMotionEvent(MotionEvent ev)
     {
+        AndroidStartupInput.NoteMotion(ev);
         if (GHAndroidGamepad.DispatchGenericMotionEvent(ev))
             return true;
         return base.DispatchGenericMotionEvent(ev);

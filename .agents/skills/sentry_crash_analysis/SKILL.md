@@ -371,25 +371,40 @@ After retrieval, extract and record the following for each event:
   resumed) or `stopped` (`OnSleep` ran). `save` is `none` (since the app was last
   active), `requested` (queued for the game thread), `writing` (the engine has it),
   `saved`, `checkpoint`, `failed`, `unconfirmed` (the 22.5 s wait ran out),
-  `skipped` (low battery), `checkpoint-requested` (save style 2) or `not-saved`
-  (cancelled by a quick return, or declined by the engine).
-  - `inactive` or `stopped` with `requested` or `writing` and importance 125 is a
-    kill during the save-on-pause (`SaveGameService`). `requested` more than a
-    second after the pause means the game thread had not taken the save, which is
-    GnollHack's to fix; `writing` means the engine was saving.
+  `skipped` (low battery), `checkpoint-requested` (save style 2), `not-saved`
+  (cancelled by a quick return, or declined by the engine), `service-requested`
+  (the pause asked for `SaveGameService`, whose `OnStartCommand` had not yet run
+  on the main thread) or `service-started` (`OnStartCommand` had run, but its
+  thread-pool task had not yet queued the save). Older builds wrote `none` for
+  both.
+  - Importance 125 means the activity had paused and `startForegroundService()`
+    had been called: Android counts a requested foreground service from the
+    moment it starts it, before `OnStartCommand` runs, so 125 alone does not show
+    that the save began. At a kill, `service-requested` means the main thread had
+    not run the service's start (or the start failed); `service-started` means
+    the thread pool had not run the save task; `requested` more than a second
+    after the pause means the game thread had not taken the save, which is
+    GnollHack's to fix; `writing` means the engine was saving. A `none` at
+    importance 125 with `exit.in_game` other than `game` is a pause in which no
+    game had started, which the service gives up on.
   - The time the save had run at the kill is the `(N s at exit)` figure, the save
     age plus the snapshot's age, in whole seconds. Compare it with `last save
     took`, the device's own save time in tenths of a second, which exists only
     after an earlier completed background save **in the same process**. At a first
     pause, compare with other events from the same device or model.
-  - Snapshots are rewritten at each lifecycle and save step, but a full memory
-    sample (`Debug.GetMemoryInfo`) runs at backgrounding when the last one is
-    `AndroidMemorySampleIntervalSeconds` (`GHConstants.cs`) old or more, and a
-    state change during it is written only when it ends. So in a not-active
-    snapshot whose `p=` sample age is 0-1 s the sample had finished and the state
-    is current; with an older `p=` age a sample may have been running at the kill,
-    and the state can lag by its length (`sampled in N ms` on the `Android memory:`
-    breadcrumb, when a later event of the same process carries it).
+  - Snapshots are rewritten at each lifecycle and save step. A full memory sample
+    (`Debug.GetMemoryInfo`) is held back while a background save is pending
+    (`service-requested`, `service-started`, `requested`, `writing`) and runs when
+    the save ends, if the app is still in the background, so the save's steps are
+    written at once. Outside a save, a full sample runs at backgrounding when the
+    last one is `AndroidMemorySampleIntervalSeconds` (`GHConstants.cs`) old or
+    more, and a lifecycle change during it is written only when it ends: in a
+    not-active snapshot whose `p=` sample age is 0-1 s the sample had finished and
+    the state is current; with an older `p=` age a sample may have been running at
+    the kill, and the state can lag by its length (`sampled in N ms` on the
+    `Android memory:` breadcrumb, when a later event of the same process carries
+    it). Builds without the hold could lag in the same way during a save, as in
+    GNOLLHACK-KQ's third kill.
   - While the app is suspended the sampler rewrites the snapshot every 15 s, so a
     not-active snapshot more than about 20 s old at the exit means the process had
     stopped running (frozen or starved), or that Android refused a write, which
@@ -400,6 +415,44 @@ After retrieval, extract and record the following for each event:
     written only in the first 5 minutes after a load, so its absence in a long
     game is normal. Builds before this field have no `l=` at all, which is not
     the same as `active`.
+- **Exit reports: which build (Android)**: an "Android process exit info" or
+  "Android ANR exit info" event is sent by the *next* process, often after an
+  update. `exit.build` (`anr.build`) is the version of the build that died, and
+  when it is a version the event's `release` is that build's too, worked out
+  from the installed package's update time and the releases this installation
+  has run (at most 8, kept even with Sentry off). `older` means an earlier build
+  that the device's history does not name, and `unknown` that nothing could be
+  told; with either, the event keeps the reporter's release. `exit.reporter`
+  (`anr.reporter`) is the build that sent the event and parsed its snapshot;
+  `exit.report_delay` (`anr.report_delay`) is how late it came, in buckets. An
+  exit event with none of these tags comes from a reporter that predates them:
+  its `release` is the reporting build's, so compare `exit.time` with that
+  release's version-bump commit before treating it as evidence about the
+  release (GNOLLHACK-KQ: a kill reported three days late under a newer build
+  was flagged as a regression). REASON_OTHER exits group by AOSP's subreason
+  bracket plus the killer's first word (`other [UNKNOWN] o-kill`).
+- **Startup and input (Android)**: `Startup Timing` lists `maui-builder`,
+  `sentry-init` and `sentry-done` between `app-create` and `maui-app`, which
+  splits `CreateMauiApp` into the builder's creation, the work before Sentry's
+  initialize service, that service itself, and the rest; the two Sentry marks
+  come from initialize services registered directly around `UseSentry`.
+  `anr.startup` and `exit.startup` can read `maui-builder`, `sentry-init` or
+  `sentry-done` for a process that died inside `CreateMauiApp`; earlier builds
+  read `app-create` there. On `Android ANR exit info` events, `anr.process_age`
+  and `ANR Process Age At Dump` give the process's age when the thread dump was
+  taken; unlike `anr.startup` they are not replaced by a later snapshot, so they
+  identify a startup ANR even when the process lived on. `ANR Dump To Exit` says
+  how long it lived on; a large value means the snapshot tags describe a later
+  state. `input.keyboard` and `input.gamepads` describe what was attached when
+  the activity was created. `startup.input`, the `Startup Input` extra and the
+  `Startup input:` breadcrumbs name the first key or joystick events delivered
+  before the main menu and how long each had waited; an age of seconds means the
+  event waited for the window's first focus, which is what starts Android's
+  no-focused-window timer. `anr.ended_by` says how the process ended:
+  `user-closed` (the player closed it from the ANR dialog, so the app had
+  recovered or was still recovering), `background` (Android killed it in the
+  background), `other` or `unknown`; with `ANR Dump To Exit` it marks a
+  recovered stall without the dump.
 
 ### A.6 Subagent Considerations
 
@@ -424,7 +477,10 @@ not to `HEAD`. Resolve the release to a revision before reading any code.
 1. **Read the release.** It ends in `<display version>+<build>` (for example
    `3.20+420`), taken from `ApplicationDisplayVersion` and `ApplicationVersion`
    in `win/win32/xpl/GnollHackM/GnollHackM.csproj`. The game's own version in
-   `include/patchlevel.h` is bumped in the same commit.
+   `include/patchlevel.h` is bumped in the same commit. For an Android exit
+   report, take the build from `exit.build` (`anr.build`) or, when it is absent,
+   establish it as A.5 says ("Exit reports: which build") before resolving a
+   revision.
 2. **Bracket the revision.** A pickaxe search for the build number finds both
    the commit that set it and the one that replaced it:
 

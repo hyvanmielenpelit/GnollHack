@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using Android.App;
 using Android.Content;
+using Android.Content.PM;
 using GnollHackX;
 
 namespace GnollHackM;
@@ -23,6 +24,8 @@ public static class AndroidExitInfoReporter
     /* When CloseApplication last ran; matches its exit when Android refused the marker */
     private const string CloseRequestedTimestampKey = "AndroidExitInfoCloseRequestedTimestamp";
     private const long CloseRequestedMatchMilliseconds = 10L * 1000L;
+    /* The releases this installation has run, with their install times; see GHExitReport */
+    private const string ReleaseHistoryKey = "AndroidExitInfoReleaseHistory";
 
     /* ApplicationExitInfo.REASON_* values; a reason not named here is reported by number */
     private const int ReasonExitSelf = 1;
@@ -65,6 +68,15 @@ public static class AndroidExitInfoReporter
     private static bool _closeMarked = false;
     private static bool _stateSummaryFailed = false;
     private static ActivityManager _stateSummaryActivityManager = null;
+
+    /* What one reporting run needs to tell which build an exit record belongs to */
+    private sealed class BuildSource
+    {
+        public string History;
+        public long InstalledTimestamp;
+        public string CurrentRelease;
+        public long Now;
+    }
 
     public static void StartReporting(Context context)
     {
@@ -172,6 +184,8 @@ public static class AndroidExitInfoReporter
         try
         {
             long closeMarkerSince = GetCloseMarkerSince();
+            /* Before the Sentry check, so that the release history is kept with Sentry off */
+            BuildSource source = ReadBuildSource(context);
             if (!SentrySdk.IsEnabled)
                 return;
 
@@ -185,7 +199,7 @@ public static class AndroidExitInfoReporter
 
             try
             {
-                ReportNewAnrs(exitInfos);
+                ReportNewAnrs(exitInfos, source);
             }
             catch (Exception ex)
             {
@@ -194,7 +208,7 @@ public static class AndroidExitInfoReporter
 
             try
             {
-                ReportNewProcessDeaths(exitInfos, closeMarkerSince);
+                ReportNewProcessDeaths(exitInfos, closeMarkerSince, source);
             }
             catch (Exception ex)
             {
@@ -207,8 +221,91 @@ public static class AndroidExitInfoReporter
         }
     }
 
+    /* Records the running release in the history first; never throws */
     [SupportedOSPlatform("android30.0")]
-    private static void ReportNewAnrs(IList<ApplicationExitInfo> exitInfos)
+    private static BuildSource ReadBuildSource(Context context)
+    {
+        BuildSource source = new BuildSource();
+        try
+        {
+            source.Now = Java.Lang.JavaSystem.CurrentTimeMillis();
+            source.InstalledTimestamp = ReadLastUpdateTime(context);
+            source.CurrentRelease = GHSentryRelease.Get();
+            string stored = Preferences.Get(ReleaseHistoryKey, (string)null);
+            source.History = GHExitReport.RecordRelease(stored,
+                source.InstalledTimestamp > 0 ? source.InstalledTimestamp : source.Now,
+                source.CurrentRelease, AppInfo.Current.BuildString);
+            if (!ReferenceEquals(source.History, stored))
+                Preferences.Set(ReleaseHistoryKey, source.History);
+        }
+        catch (Exception ex)
+        {
+            GHApp.MaybeWriteGHLog("AndroidExitInfoReporter build source: " + ex.Message);
+        }
+        return source;
+    }
+
+    /* When the installed package was installed or last updated, in Unix milliseconds; 0 when unknown */
+    private static long ReadLastUpdateTime(Context context)
+    {
+        try
+        {
+            PackageManager packageManager = context?.PackageManager;
+            string packageName = context?.PackageName;
+            if (packageManager == null || string.IsNullOrEmpty(packageName))
+                return 0L;
+            PackageInfo info;
+            if (OperatingSystem.IsAndroidVersionAtLeast(33))
+            {
+                info = packageManager.GetPackageInfo(packageName, PackageManager.PackageInfoFlags.Of(0L));
+            }
+            else
+            {
+#pragma warning disable CS0618 // Type or member is obsolete
+                info = packageManager.GetPackageInfo(packageName, 0);
+#pragma warning restore CS0618 // Type or member is obsolete
+            }
+            return info != null ? info.LastUpdateTime : 0L;
+        }
+        catch (Exception ex)
+        {
+            GHApp.MaybeWriteGHLog("AndroidExitInfoReporter update time: " + ex.Message);
+            return 0L;
+        }
+    }
+
+    /* The event that reports one exit record, under the release of the build that died when that is known */
+    private static SentryEvent CreateExitEvent(string message, GHExitReportBuild build)
+    {
+        SentryEvent sentryEvent = new SentryEvent();
+        sentryEvent.Message = message;
+        sentryEvent.Level = SentryLevel.Warning;
+        if (build != null && build.Release != null)
+        {
+            sentryEvent.Release = build.Release;
+            if (build.Distribution != null)
+                sentryEvent.Distribution = build.Distribution;
+        }
+        return sentryEvent;
+    }
+
+    private static void AttachBuild(Scope scope, string tagPrefix, GHExitReportBuild build, BuildSource source, long exitTimestamp)
+    {
+        scope.SetTag(tagPrefix + ".build", build != null && build.Tag != null ? build.Tag : GHExitReport.UnknownBuildTag);
+        scope.SetTag(tagPrefix + ".reporter", GHExitReport.VersionOf(source?.CurrentRelease));
+        long delay = source != null && source.Now > 0 ? source.Now - exitTimestamp : -1L;
+        scope.SetTag(tagPrefix + ".report_delay", GHExitReport.ReportDelayBucket(delay));
+    }
+
+    private static GHExitReportBuild ResolveBuild(BuildSource source, long exitTimestamp)
+    {
+        if (source == null)
+            return GHExitReport.ResolveBuild(null, exitTimestamp, 0L, null);
+        return GHExitReport.ResolveBuild(source.History, exitTimestamp, source.InstalledTimestamp, source.CurrentRelease);
+    }
+
+    [SupportedOSPlatform("android30.0")]
+    private static void ReportNewAnrs(IList<ApplicationExitInfo> exitInfos, BuildSource source)
     {
         long lastReported = Preferences.Get(LastReportedTimestampKey, 0L);
         long cutoff = lastReported > 0 ? lastReported : Java.Lang.JavaSystem.CurrentTimeMillis() - FirstRunLookbackMilliseconds;
@@ -241,7 +338,7 @@ public static class AndroidExitInfoReporter
                 calibration = calibrationMode;
                 calibrationMatched = true;
             }
-            ReportAnr(anrs[i], calibration);
+            ReportAnr(anrs[i], calibration, source);
         }
         Preferences.Set(LastReportedTimestampKey, anrs[anrs.Count - 1].Timestamp);
         FinishAnrCalibration(calibrationValue, calibrationTime, calibrationMatched);
@@ -292,7 +389,7 @@ public static class AndroidExitInfoReporter
        actions, clean exits, CloseApplication, and SIGKILLs recorded before CloseApplication exits were
        marked */
     [SupportedOSPlatform("android30.0")]
-    private static void ReportNewProcessDeaths(IList<ApplicationExitInfo> exitInfos, long closeMarkerSince)
+    private static void ReportNewProcessDeaths(IList<ApplicationExitInfo> exitInfos, long closeMarkerSince, BuildSource source)
     {
         long lastReported = Preferences.Get(LastReportedExitTimestampKey, 0L);
         long cutoff = lastReported > 0 ? lastReported : Java.Lang.JavaSystem.CurrentTimeMillis() - FirstRunLookbackMilliseconds;
@@ -310,7 +407,7 @@ public static class AndroidExitInfoReporter
         int i;
         for (i = Math.Max(0, deaths.Count - MaxReportsPerLaunch); i < deaths.Count; i++)
         {
-            ReportProcessDeath(deaths[i]);
+            ReportProcessDeath(deaths[i], source);
         }
         Preferences.Set(LastReportedExitTimestampKey, deaths[deaths.Count - 1].Timestamp);
     }
@@ -386,7 +483,7 @@ public static class AndroidExitInfoReporter
     }
 
     [SupportedOSPlatform("android30.0")]
-    private static void ReportProcessDeath(ApplicationExitInfo exitInfo)
+    private static void ReportProcessDeath(ApplicationExitInfo exitInfo, BuildSource source)
     {
         string reason = ReasonName(exitInfo.Reason);
         string status = exitInfo.Status.ToString(CultureInfo.InvariantCulture);
@@ -394,8 +491,9 @@ public static class AndroidExitInfoReporter
         string exitTime = DateTimeOffset.FromUnixTimeMilliseconds(exitInfo.Timestamp).UtcDateTime
             .ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
         string descriptionKey = DescriptionKey(exitInfo.Description);
-        /* A signal's number separates kills (9) from faults (6, 11), and the description's first word
-           separates the vendor and Sentry reasons behind REASON_OTHER, so each gets its own issue */
+        /* A signal's number separates kills (9) from faults (6, 11), and the description key (AOSP's subreason
+           bracket and the killer's first word, or the first word) separates the vendor and Sentry reasons behind
+           REASON_OTHER, so each gets its own issue */
         string issueKey;
         if (exitInfo.Reason == ReasonSignaled)
             issueKey = reason + " " + status;
@@ -406,8 +504,9 @@ public static class AndroidExitInfoReporter
         string lowMemoryKillReportSupported = ActivityManager.IsLowMemoryKillReportSupported ? "yes" : "no";
         byte[] stateSummaryBytes = exitInfo.GetProcessStateSummary();
         string stateSummary = stateSummaryBytes != null && stateSummaryBytes.Length > 0 ? Encoding.ASCII.GetString(stateSummaryBytes) : null;
+        GHExitReportBuild build = ResolveBuild(source, exitInfo.Timestamp);
 
-        SentrySdk.CaptureMessage("Android process exit info: " + issueKey, scope =>
+        SentrySdk.CaptureEvent(CreateExitEvent("Android process exit info: " + issueKey, build), scope =>
         {
             scope.Fingerprint = new[] { "android-process-exit-info", issueKey };
             scope.SetTag("exit.reason", reason);
@@ -426,25 +525,16 @@ public static class AndroidExitInfoReporter
             scope.SetTag("exit.lmk_report_supported", lowMemoryKillReportSupported);
             scope.SetExtra("Exit State Summary", Shorten(stateSummary));
             AttachStateSummary(scope, exitInfo, "exit", "Exit Snapshot");
-        }, SentryLevel.Warning);
+            AttachBuild(scope, "exit", build, source, exitInfo.Timestamp);
+        });
     }
 
-    /* The description up to its first colon or white space, such as "OptimizationClean" or Sentry's
-       "MemoryLimiter"; null when the description is empty */
+    /* "[UNKNOWN] o-kill" for AOSP's subreason bracket and the killer's first word, otherwise the description up
+       to its first colon or white space, such as "OptimizationClean" or Sentry's "MemoryLimiter"; null when the
+       description is empty */
     private static string DescriptionKey(string description)
     {
-        if (string.IsNullOrWhiteSpace(description))
-            return null;
-        string trimmed = description.Trim();
-        int end = 0;
-        while (end < trimmed.Length && end < MaxDescriptionKeyLength)
-        {
-            char c = trimmed[end];
-            if (c == ':' || char.IsWhiteSpace(c))
-                break;
-            end++;
-        }
-        return end > 0 ? trimmed.Substring(0, end) : null;
+        return GHExitReport.DescriptionKey(description, MaxDescriptionKeyLength);
     }
 
     private static string ReasonName(int reason)
@@ -467,7 +557,7 @@ public static class AndroidExitInfoReporter
 
     [SupportedOSPlatform("android30.0")]
     /* calibration is the AndroidAnrCalibration mode that caused this ANR, or null */
-    private static void ReportAnr(ApplicationExitInfo exitInfo, string calibration)
+    private static void ReportAnr(ApplicationExitInfo exitInfo, string calibration, BuildSource source)
     {
         string description = exitInfo.Description;
         string subject;
@@ -478,8 +568,13 @@ public static class AndroidExitInfoReporter
         bool isForeground = exitInfo.Importance == (int)Importance.Foreground;
         string exitTime = DateTimeOffset.FromUnixTimeMilliseconds(exitInfo.Timestamp).UtcDateTime
             .ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+        long processAgeAtDump = trace != null ? trace.ProcessAgeAtDumpMilliseconds : -1;
+        long dumpUnixMilliseconds;
+        long dumpToExit = GHAnrTraceSummary.TryParseDumpLineTime(dumpLine, out dumpUnixMilliseconds)
+            ? exitInfo.Timestamp - dumpUnixMilliseconds : -1;
+        GHExitReportBuild build = ResolveBuild(source, exitInfo.Timestamp);
 
-        SentrySdk.CaptureMessage("Android ANR exit info: " + anrType, scope =>
+        SentrySdk.CaptureEvent(CreateExitEvent("Android ANR exit info: " + anrType, build), scope =>
         {
             /* Calibration ANRs form their own issues */
             scope.Fingerprint = calibration != null
@@ -490,11 +585,15 @@ public static class AndroidExitInfoReporter
             scope.SetTag("anr.type", anrType);
             scope.SetTag("anr.foreground", isForeground ? "yes" : "no");
             scope.SetTag("anr.exit_time", exitTime);
+            scope.SetTag("anr.process_age", GHAnrTraceSummary.ProcessAgeBucket(processAgeAtDump));
+            scope.SetTag("anr.ended_by", GHAnrTraceSummary.EndedBy(description));
             /* No null extras: see WA-SENTRY-0008 */
             scope.SetExtra("ANR Description", Shorten(description));
             scope.SetExtra("ANR Trace Subject", Shorten(subject));
             scope.SetExtra("ANR Trace Dump Line", Shorten(dumpLine));
             scope.SetExtra("ANR Exit Time", exitTime);
+            scope.SetExtra("ANR Process Age At Dump", FormatSeconds(processAgeAtDump));
+            scope.SetExtra("ANR Dump To Exit", FormatSeconds(dumpToExit));
             scope.SetExtra("ANR Importance", exitInfo.Importance.ToString(CultureInfo.InvariantCulture));
             scope.SetExtra("ANR Pss KB", exitInfo.Pss.ToString(CultureInfo.InvariantCulture));
             scope.SetExtra("ANR Rss KB", exitInfo.Rss.ToString(CultureInfo.InvariantCulture));
@@ -512,7 +611,8 @@ public static class AndroidExitInfoReporter
                 scope.SetTag("anr.main_native", "no-trace");
             }
             AttachStateSummary(scope, exitInfo, "anr", "ANR Snapshot");
-        }, SentryLevel.Warning);
+            AttachBuild(scope, "anr", build, source, exitInfo.Timestamp);
+        });
     }
 
     /* Reads the header's Subject: and dump lines, then summarizes the thread dump after the dump line;
@@ -576,6 +676,14 @@ public static class AndroidExitInfoReporter
         if (text.IndexOf("ContentProvider", StringComparison.OrdinalIgnoreCase) >= 0)
             return "content-provider";
         return "other";
+    }
+
+    /* "17.2 s"; "(unknown)" for a negative value */
+    private static string FormatSeconds(long milliseconds)
+    {
+        if (milliseconds < 0)
+            return "(unknown)";
+        return (milliseconds / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " s";
     }
 
     private static string Shorten(string text)

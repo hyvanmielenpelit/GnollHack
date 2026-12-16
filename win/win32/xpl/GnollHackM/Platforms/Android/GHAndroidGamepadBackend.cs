@@ -296,7 +296,7 @@ internal sealed class GHAndroidGamepadBackend : Java.Lang.Object, IGHGamepadBack
         Add(device, description);
     }
 
-    private static bool IsEligible(InputDevice device)
+    internal static bool IsEligible(InputDevice device)
     {
         if (device == null || device.IsVirtual)
             return false;

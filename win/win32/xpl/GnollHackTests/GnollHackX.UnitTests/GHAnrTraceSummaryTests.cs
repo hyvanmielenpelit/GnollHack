@@ -204,5 +204,110 @@ namespace GnollHackX.UnitTests
         {
             Assert.Equal(expected, GHAnrTraceSummary.SameWaitBucket(count));
         }
+
+        private static string MetricsBlock(string metricLine)
+        {
+            return "*** ART internal metrics ***\n"
+                + "  Metadata:\n"
+                + metricLine + "\n"
+                + "*** Done dumping ART internal metrics ***\n"
+                + "\n";
+        }
+
+        [Fact]
+        public void ProcessAge_IsReadFromTheMetricsBlock()
+        {
+            GHAnrTraceSummary s = Parse(MetricsBlock("    timestamp_since_start_ms: 17222") + JrShape());
+            Assert.Equal(17222L, s.ProcessAgeAtDumpMilliseconds);
+            Assert.Equal(6, s.ThreadCount);
+            Assert.Equal("pthread_cond_wait < apk x1", s.MainSignature);
+        }
+
+        [Fact]
+        public void ProcessAge_WithoutTheMetric_IsMinusOne()
+        {
+            Assert.Equal(-1L, Parse(JrShape()).ProcessAgeAtDumpMilliseconds);
+        }
+
+        [Fact]
+        public void ProcessAge_AfterAThreadHeader_IsIgnored()
+        {
+            string text = "\"main\" prio=5 tid=1 Native\n"
+                + "    timestamp_since_start_ms: 17222\n"
+                + "  native: #00 pc 00000000000c1b4c  " + Libc + " (pthread_cond_wait+76)\n";
+            Assert.Equal(-1L, Parse(text).ProcessAgeAtDumpMilliseconds);
+        }
+
+        [Fact]
+        public void ProcessAge_Malformed_IsMinusOne()
+        {
+            Assert.Equal(-1L, Parse(MetricsBlock("    timestamp_since_start_ms: abc") + JrShape()).ProcessAgeAtDumpMilliseconds);
+        }
+
+        [Theory]
+        [InlineData(-1L, "unknown")]
+        [InlineData(0L, "under 10 s")]
+        [InlineData(9999L, "under 10 s")]
+        [InlineData(10000L, "10-29 s")]
+        [InlineData(29999L, "10-29 s")]
+        [InlineData(30000L, "30-119 s")]
+        [InlineData(119999L, "30-119 s")]
+        [InlineData(120000L, "2-9 min")]
+        [InlineData(599999L, "2-9 min")]
+        [InlineData(600000L, "10 min+")]
+        public void ProcessAgeBucket_Boundaries(long milliseconds, string expected)
+        {
+            Assert.Equal(expected, GHAnrTraceSummary.ProcessAgeBucket(milliseconds));
+        }
+
+        [Fact]
+        public void DumpLineTime_ParsesNanosecondsAndOffset()
+        {
+            long unixMilliseconds;
+            Assert.True(GHAnrTraceSummary.TryParseDumpLineTime("----- pid 19471 at 2026-12-13 18:18:59.478929869-0600 -----", out unixMilliseconds));
+            Assert.Equal(1797207539478L, unixMilliseconds);
+        }
+
+        [Fact]
+        public void DumpLineTime_PositiveOffsetAndNoFraction()
+        {
+            long unixMilliseconds;
+            Assert.True(GHAnrTraceSummary.TryParseDumpLineTime("----- pid 7 at 2026-12-14 02:18:59+0200 -----", out unixMilliseconds));
+            Assert.Equal(1797207539000L, unixMilliseconds);
+        }
+
+        [Fact]
+        public void DumpLineTime_ShortFractionIsPadded()
+        {
+            long unixMilliseconds;
+            Assert.True(GHAnrTraceSummary.TryParseDumpLineTime("----- pid 7 at 2026-12-14 02:18:59.4+0200 -----", out unixMilliseconds));
+            Assert.Equal(1797207539400L, unixMilliseconds);
+        }
+
+        [Theory]
+        [InlineData("----- pid 7 at 2026-12-14 02:18:59 -----")]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("----- pid 7 at 2026-13-40 02:18:59+0200 -----")]
+        public void DumpLineTime_WithoutOffsetOrMalformed_IsFalse(string line)
+        {
+            long unixMilliseconds;
+            Assert.False(GHAnrTraceSummary.TryParseDumpLineTime(line, out unixMilliseconds));
+            Assert.Equal(-1L, unixMilliseconds);
+        }
+
+        [Theory]
+        [InlineData("user request after error: Input dispatching timed out (...)", "user-closed")]
+        [InlineData("bg anr: Input dispatching timed out", "background")]
+        [InlineData("bg anr", "background")]
+        [InlineData("  User Request After Error", "user-closed")]
+        [InlineData("Input dispatching timed out", "other")]
+        [InlineData(null, "unknown")]
+        [InlineData("", "unknown")]
+        [InlineData("   ", "unknown")]
+        public void EndedBy_ReadsTheDescriptionPrefix(string description, string expected)
+        {
+            Assert.Equal(expected, GHAnrTraceSummary.EndedBy(description));
+        }
     }
 }

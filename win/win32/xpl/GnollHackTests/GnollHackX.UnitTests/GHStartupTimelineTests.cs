@@ -93,7 +93,7 @@ namespace GnollHackX.UnitTests
 
         [Theory]
         [InlineData(GHStartupMilestone.None)]
-        [InlineData((GHStartupMilestone)16)]
+        [InlineData((GHStartupMilestone)19)]
         [InlineData((GHStartupMilestone)(-3))]
         public void Mark_OutOfRange_IsIgnored(GHStartupMilestone milestone)
         {
@@ -131,12 +131,13 @@ namespace GnollHackX.UnitTests
             {
                 "none", "app-create", "app-init", "secure-store", "secure-store-done", "app-ready",
                 "activity", "focused", "main-page", "startup-tasks", "main-menu",
-                "runtime", "native-loaded", "maui-app", "base-assets", "first-draw"
+                "runtime", "native-loaded", "maui-app", "base-assets", "first-draw",
+                "maui-builder", "sentry-init", "sentry-done"
             };
             int code;
             for (code = 0; code <= GHStartupTimeline.MaxMilestone; code++)
                 Assert.Equal(expected[code], GHStartupTimeline.Name((GHStartupMilestone)code));
-            Assert.Equal("unknown", GHStartupTimeline.Name((GHStartupMilestone)16));
+            Assert.Equal("unknown", GHStartupTimeline.Name((GHStartupMilestone)19));
             Assert.Equal("unknown", GHStartupTimeline.Name((GHStartupMilestone)(-1)));
         }
 

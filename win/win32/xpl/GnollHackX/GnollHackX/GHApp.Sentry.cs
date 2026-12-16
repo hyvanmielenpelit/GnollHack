@@ -82,6 +82,21 @@ namespace GnollHackX
 #endif
         }
 
+        /* Callers pass a non-null value: see WA-SENTRY-0008 */
+        public static void SetSentryExtra(string key, string value)
+        {
+#if SENTRY
+            try
+            {
+                SentrySdk.ConfigureScope(scope => scope.SetExtra(key, value));
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+#endif
+        }
+
         private static readonly GHCaughtExceptionPolicy _caughtExceptionPolicy = new GHCaughtExceptionPolicy();
 
         /* For the top-level catch of an async void method or lambda. Logs and leaves a breadcrumb; sends the
@@ -207,9 +222,9 @@ namespace GnollHackX
         }
 
         /* The milestones every platform passes through after this handler is subscribed, latest first.
-           AppCreate, Runtime, NativeLoaded, Activity, FirstDraw and Focused are Android-only, MauiAppBuilt
-           comes before the subscription, and MainActivity marks Activity after MainPage, so they do not
-           set the phase. */
+           AppCreate, Runtime, NativeLoaded, Activity, FirstDraw and Focused are Android-only, MauiBuilder,
+           SentryInit, SentryDone and MauiAppBuilt come before the subscription, and MainActivity marks
+           Activity after MainPage, so they do not set the phase. */
         private static readonly GHStartupMilestone[] _startupPhaseOrder =
         {
             GHStartupMilestone.MainMenu, GHStartupMilestone.StartUpTasks, GHStartupMilestone.MainPage,

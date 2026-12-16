@@ -957,6 +957,16 @@ namespace GnollHackX
             RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveResult(saveState, DateTime.UtcNow.Ticks));
         }
 
+        public static void NoteBackgroundSaveServiceRequested()
+        {
+            RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveServiceRequested(DateTime.UtcNow.Ticks));
+        }
+
+        public static void NoteBackgroundSaveServiceStarted()
+        {
+            RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveServiceStarted(DateTime.UtcNow.Ticks));
+        }
+
         private static readonly object _gameSaveResultLock = new object();
         public static int GameSaveResult
         {
@@ -1164,6 +1174,10 @@ namespace GnollHackX
                     {
                         RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveSkipped(DateTime.UtcNow.Ticks));
                     }
+                }
+                else
+                {
+                    RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteSaveNotStarted(DateTime.UtcNow.Ticks));
                 }
             }
         }

@@ -30,9 +30,13 @@ namespace GnollHackX
         public const int SaveSkipped = 7;              /* battery too low to save */
         public const int SaveCheckpointRequested = 8;  /* save style 2, which sends no confirmation */
         public const int SaveNotSaved = 9;             /* confirmed with no engine result: cancelled or declined */
+        public const int SaveServiceRequested = 10;    /* the pause asked for the save service, whose start has not run */
+        public const int SaveServiceStarted = 11;      /* the service's start ran; its task has not queued the save */
         private static readonly string[] _backgroundSaveNames =
         {
-            "none", "requested", "writing", "saved", "checkpoint", "failed", "unconfirmed", "skipped", "checkpoint-requested", "not-saved"
+            "none", "requested", "writing", "saved", "checkpoint", "failed",
+            "unconfirmed", "skipped", "checkpoint-requested", "not-saved",
+            "service-requested", "service-started"
         };
 
         /* d is written only this long after the game loaded */
@@ -305,6 +309,12 @@ namespace GnollHackX
             return state == SaveRequested || state == SaveWriting;
         }
 
+        /* Asked for by the pause and not yet ended */
+        public static bool IsSavePending(int state)
+        {
+            return state == SaveServiceRequested || state == SaveServiceStarted || IsSaveUnderWay(state);
+        }
+
         public string Describe(long exitUnixSeconds)
         {
             StringBuilder sb = new StringBuilder();
@@ -365,7 +375,7 @@ namespace GnollHackX
                     {
                         sb.Append(' ').Append(Age(BackgroundSaveAgeSeconds)).Append(" s before snapshot");
                         /* How long the save had run when the process died */
-                        if (IsSaveUnderWay(BackgroundSaveState) && exitUnixSeconds > 0 && UnixSeconds != -1)
+                        if (IsSavePending(BackgroundSaveState) && exitUnixSeconds > 0 && UnixSeconds != -1)
                             sb.Append(" (").Append(Age(BackgroundSaveAgeSeconds + Math.Max(0L, exitUnixSeconds - UnixSeconds))).Append(" s at exit)");
                     }
                 }
@@ -436,10 +446,12 @@ namespace GnollHackX
         }
 
         /* The milestones a snapshot can lack: codes 2-10 in code order, as older builds listed them, and the
-           newer codes beside their neighbors in time. Runtime, NativeLoaded and AppCreate are left out:
+           newer codes beside their neighbors in time, the CreateMauiApp ones (MauiBuilder, SentryInit,
+           SentryDone) before MauiAppBuilt. Runtime, NativeLoaded and AppCreate are left out:
            AndroidMemorySampler writes no snapshot before they are reached. */
         private static readonly GHStartupMilestone[] _notReachedOrder =
         {
+            GHStartupMilestone.MauiBuilder, GHStartupMilestone.SentryInit, GHStartupMilestone.SentryDone,
             GHStartupMilestone.MauiAppBuilt, GHStartupMilestone.AppInit, GHStartupMilestone.BaseAssets,
             GHStartupMilestone.Credentials, GHStartupMilestone.CredentialsDone, GHStartupMilestone.AppReady,
             GHStartupMilestone.Activity, GHStartupMilestone.FirstDraw, GHStartupMilestone.Focused,
@@ -632,6 +644,53 @@ namespace GnollHackX
             }
         }
 
+        /* A save already under way keeps its state */
+        public bool NoteSaveServiceRequested(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                if (GHExitStateSummary.IsSaveUnderWay(_saveState))
+                    return false;
+                SetSave(GHExitStateSummary.SaveServiceRequested, nowUtcTicks);
+                return true;
+            }
+        }
+
+        public bool NoteSaveServiceStarted(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                if (_saveState != GHExitStateSummary.SaveServiceRequested)
+                    return false;
+                SetSave(GHExitStateSummary.SaveServiceStarted, nowUtcTicks);
+                return true;
+            }
+        }
+
+        /* The save service ran without queuing a save: no game was on */
+        public bool NoteSaveNotStarted(long nowUtcTicks)
+        {
+            lock (_lock)
+            {
+                if (_saveState != GHExitStateSummary.SaveServiceRequested
+                    && _saveState != GHExitStateSummary.SaveServiceStarted)
+                    return false;
+                SetSave(GHExitStateSummary.SaveNone, nowUtcTicks);
+                return true;
+            }
+        }
+
+        public bool IsBackgroundSavePending
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return GHExitStateSummary.IsSavePending(_saveState);
+                }
+            }
+        }
+
         public bool NoteSaveWriting(long nowUtcTicks)
         {
             lock (_lock)
@@ -694,7 +753,7 @@ namespace GnollHackX
             }
         }
 
-        /* The save parts are left out while active with no save under way, and only the state is written for none */
+        /* The save parts are left out while active with no save pending, and only the state is written for none */
         public void Fill(GHExitStateSummary summary, long nowUtcTicks)
         {
             if (summary == null)
@@ -707,8 +766,8 @@ namespace GnollHackX
                 summary.ForegroundStateAgeSeconds = AgeSeconds(_foregroundUtcTicks, nowUtcTicks);
                 if (_saveState == -1)
                     return;
-                bool underWay = GHExitStateSummary.IsSaveUnderWay(_saveState);
-                if (_foregroundState == GHExitStateSummary.ForegroundActive && !underWay)
+                bool pending = GHExitStateSummary.IsSavePending(_saveState);
+                if (_foregroundState == GHExitStateSummary.ForegroundActive && !pending)
                     return;
                 summary.BackgroundSaveState = _saveState;
                 if (_saveState == GHExitStateSummary.SaveNone)

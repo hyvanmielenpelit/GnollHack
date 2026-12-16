@@ -12,7 +12,8 @@ namespace GnollHackM;
    AppReady startup milestone. Outside a game it writes every 15 s. During one its timer marks a
    GHDiagnosticsScheduler job due. The summary is written at the next heavy or light spot, on
    memory warnings, and at once on lifecycle changes and background-save steps. The full sample runs
-   only at heavy spots, or at a light spot once it is three intervals old. */
+   only at heavy spots, or at a light spot once it is three intervals old, and waits while a background
+   save is pending. */
 [SupportedOSPlatform("android30.0")]
 public static class AndroidMemorySampler
 {
@@ -23,6 +24,7 @@ public static class AndroidMemorySampler
     private static int _fullSampleRequested = 0;
     private static int _snapshotRequested = 0;
     private static int _fullPassRequested = 0;
+    private static int _fullSampleDeferred = 0;     /* a full sample was held back by a pending background save */
     private static int _appEventsSubscribed = 0;
     private static System.Threading.Timer _timer = null;
     private static GHDiagnosticsJob _job = null;
@@ -82,10 +84,13 @@ public static class AndroidMemorySampler
         Task.Run(() => RunPass(!GHApp.IsInGameForDiagnostics));
     }
 
-    /* Lifecycle and background-save changes rewrite the summary at once, without a full sample */
+    /* Rewrites the summary at once; a sample held back by a save runs when the save ends in the background */
     private static void OnLifecycleDiagnosticsChanged()
     {
-        Task.Run(() => RunPass(false));
+        bool allowFullSample = false;
+        if (!GHApp.LifecycleTracker.IsBackgroundSavePending && Interlocked.Exchange(ref _fullSampleDeferred, 0) == 1)
+            allowFullSample = GHApp.IsSuspended;
+        Task.Run(() => RunPass(allowFullSample));
     }
 
     /* On the spot's pool task, or inline in Request outside a game with a heavy timer spot */
@@ -100,6 +105,18 @@ public static class AndroidMemorySampler
         long last = Interlocked.Read(ref _lastFullSampleUtcTicks);
         return last != 0L
             && DateTime.UtcNow.Ticks - last > 3L * GHConstants.AndroidMemorySampleIntervalSeconds * TimeSpan.TicksPerSecond;
+    }
+
+    /* True while a background save is pending; Debug.GetMemoryInfo would hold its snapshots back */
+    private static bool HoldFullSampleForSave()
+    {
+        if (!GHApp.LifecycleTracker.IsBackgroundSavePending)
+            return false;
+        Interlocked.Exchange(ref _fullSampleDeferred, 1);
+        if (GHApp.LifecycleTracker.IsBackgroundSavePending)
+            return true;
+        /* The save ended before the flag was set; whoever takes the flag back runs the sample */
+        return Interlocked.Exchange(ref _fullSampleDeferred, 0) == 0;
     }
 
     private static void OnTimerTick(object state)
@@ -141,7 +158,7 @@ public static class AndroidMemorySampler
                 }
                 SampleGarbageCollections();
                 WriteSnapshot();
-                if (allowFull && IsFullSampleDue())
+                if (allowFull && !(appReady && HoldFullSampleForSave()) && IsFullSampleDue())
                 {
                     TakeFullSample();
                     WriteSnapshot();

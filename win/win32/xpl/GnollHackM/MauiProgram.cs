@@ -82,6 +82,7 @@ public static class MauiProgram
         GHApp.Edge2Edge = Microsoft.Maui.Storage.Preferences.Get("Edge2Edge", false);
 
         var builder = MauiApp.CreateBuilder();
+        GHStartupTimeline.Current.Mark(GHStartupMilestone.MauiBuilder);
 #if WINDOWS
         GHWinUIEssentials.Register(builder);
 #endif
@@ -124,6 +125,7 @@ public static class MauiProgram
             })
 
 #if SENTRY && !WINDOWS && !GNH_AVALONIA
+            .MarkStartupMilestoneOnInitialize(GHStartupMilestone.SentryInit)
             .UseSentry(options => {
                 // The DSN is the only required setting.
                 options.Dsn = GHApp.CurrentUserSecrets?.DefaultSentryDNS ?? "";
@@ -206,6 +208,7 @@ public static class MauiProgram
                 });
 #endif
             })
+            .MarkStartupMilestoneOnInitialize(GHStartupMilestone.SentryDone)
 #endif
 #if SENTRY && WINDOWS
             // Add this section anywhere on the builder:
@@ -636,6 +639,8 @@ public static class MauiProgram
                                     /* Captured here because OnPause always precedes the onStop that raises OnSleep, while OnStartCommand may run after it */
                                     intent.PutExtra(SaveGameService.ExtraSleepFmodSuspendBaseline, GHApp.SleepFmodSuspendCount);
                                     AndroidX.Core.Content.ContextCompat.StartForegroundService(Android.App.Application.Context, intent);
+                                    /* After the start, which can throw; OnStartCommand runs later on this thread */
+                                    GHApp.NoteBackgroundSaveServiceRequested();
                                 }
                             }
                         }
@@ -745,6 +750,31 @@ public static class MauiProgram
 #endif
         return app;
 	}
+
+#if SENTRY && !WINDOWS && !GNH_AVALONIA
+    /* Registers an initialize service that marks the milestone. MauiAppBuilder.Build runs the services in
+       registration order, so the mark falls between its neighbors in the chain. */
+    private static MauiAppBuilder MarkStartupMilestoneOnInitialize(this MauiAppBuilder builder, GHStartupMilestone milestone)
+    {
+        builder.Services.AddSingleton<IMauiInitializeService>(new StartupMilestoneService(milestone));
+        return builder;
+    }
+
+    private sealed class StartupMilestoneService : IMauiInitializeService
+    {
+        private readonly GHStartupMilestone _milestone;
+
+        public StartupMilestoneService(GHStartupMilestone milestone)
+        {
+            _milestone = milestone;
+        }
+
+        public void Initialize(IServiceProvider services)
+        {
+            GHStartupTimeline.Current.Mark(_milestone);
+        }
+    }
+#endif
 
 #if SENTRY && WINDOWS
     private static void CaptureHandledActivationException(string message)
@@ -1616,6 +1646,7 @@ public class SaveGameService : Service
             int sleepFmodSuspendBaseline = intent != null
                 ? intent.GetIntExtra(ExtraSleepFmodSuspendBaseline, GHApp.SleepFmodSuspendCount)
                 : GHApp.SleepFmodSuspendCount;
+            GHApp.NoteBackgroundSaveServiceStarted();
 
             // Do your save operation
             Task.Run(async () =>
