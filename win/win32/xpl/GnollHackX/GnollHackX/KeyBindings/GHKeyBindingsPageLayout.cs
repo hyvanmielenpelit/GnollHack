@@ -60,7 +60,9 @@ namespace GnollHackX
         public const double SidePanelGap = 16;
 
         /* The side list shows when, for each keyboard size, the keyboard beside it is at least ComfortableUnit DIP per
-           key or SidePanelUnitShare of its one-column unit; the Keep values hold a side list that is already showing */
+           key or SidePanelUnitShare of its one-column unit; the Keep values hold a side list that is already showing.
+           The column beside the list may scroll only where the one-column form scrolls too and the selectors beside the
+           list are on one row. */
         public const double ComfortableUnit = 40;
         public const double KeepComfortableUnit = 38;
         public const double SidePanelUnitShare = 0.8;
@@ -206,13 +208,10 @@ namespace GnollHackX
                 foreach (GHKeyboardSize size in sizes)
                 {
                     GHKeyBindingsPageLayout beside = Fit(input, true, size);
-                    if (beside.Scroll)
-                    {
-                        side = false;
-                        break;
-                    }
                     GHKeyBindingsPageLayout alone = Fit(input, false, size);
-                    if (beside.Unit < Math.Min(comfortable, share * alone.Unit))
+                    bool scrollAllowed = alone.Scroll && beside.SelectorRows == 1;
+                    if ((beside.Scroll && !scrollAllowed)
+                        || beside.Unit < Math.Min(comfortable, share * alone.Unit))
                     {
                         side = false;
                         break;
@@ -246,7 +245,7 @@ namespace GnollHackX
         /* The keyboard column of one form with one keyboard size. The keyboard's unit is the smaller of what the
            column's width gives and what the height leaves after the other rows; when the height limits it, tight gaps,
            then the compact selectors, then hiding the legend raise it, and below MinimumUnit the column scrolls with
-           its normal rows. */
+           its normal gaps and its legend, and beside the side list with the compact selectors. */
         public static GHKeyBindingsPageLayout Fit(GHKeyBindingsPageLayoutInput input, bool sidePanel,
             GHKeyboardSize size)
         {
@@ -302,7 +301,7 @@ namespace GnollHackX
             if (scroll)
             {
                 rowGap = DefaultRowGap;
-                selectors = ordinary;
+                selectors = sidePanel ? compact : ordinary;
                 showLegend = hasLegend;
                 double top = search > 0 ? search + rowGap : 0;
                 double heightUnit = (input.ContentHeight - top - selectors.Height - rowGap - insets) / geometry.Height;

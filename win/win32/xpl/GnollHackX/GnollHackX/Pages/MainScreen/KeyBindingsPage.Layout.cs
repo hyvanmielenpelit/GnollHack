@@ -548,7 +548,6 @@ namespace GnollHackX.Pages.MainScreen
                     ActionPanel.HeightRequest = -1;
                 }
                 ActionPanel.IsVisible = sidePanel;
-                ActionHeaderBar.IsVisible = sidePanel;
                 /* The dropdown's body has no search box in its first row, which leaves that row's spacing */
                 ActionBodyGrid.Padding = new Thickness(12, sidePanel ? 12 : 4, 12, 4);
                 bool dark = GHApp.DarkMode;
@@ -560,6 +559,8 @@ namespace GnollHackX.Pages.MainScreen
                 SearchTapCatcher.IsVisible = !sidePanel;
                 RefreshDetails();
             }
+            /* The panel's title leaves its height to the list while the column beside it scrolls */
+            SetVisible(ActionHeaderBar, sidePanel && !layout.Scroll);
             if (!sidePanel)
             {
                 SetWidthRequest(ColumnSearchHost, layout.SearchWidth);

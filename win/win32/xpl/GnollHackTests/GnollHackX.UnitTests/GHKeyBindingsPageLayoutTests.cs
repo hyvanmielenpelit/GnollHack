@@ -10,8 +10,9 @@ namespace GnollHackX.UnitTests
        the rows fit the height unless the column scrolls, the unit and the keyboard height agree, the selectors, the
        bar's buttons and the legend lines fit the column; the side list does not depend on the selected keyboard size
        and switches once when the width is dragged; the content width decides CompactOnly; the levers act in order
-       when the height is short; a wide area gets the full selectors and bar. Each test runs with the selection bar
-       of one-line text and with the bar with glyphs. */
+       when the height is short; a short, wide area keeps the side list, and lowering the height shows it at most once;
+       a wide area gets the full selectors and bar. Each test runs with the selection bar of one-line text and with the
+       bar with glyphs. */
     public class GHKeyBindingsPageLayoutTests
     {
         private readonly ITestOutputHelper _output;
@@ -436,6 +437,68 @@ namespace GnollHackX.UnitTests
             Assert.True(layout.InspectorOneRow, "the bar on one row");
             Assert.Equal(glyph > 0, layout.InspectorGlyphs);
             Assert.Equal(secondLine > 0, layout.InspectorTwoLines);
+        }
+
+        [Theory]
+        [MemberData(nameof(BarSets))]
+        public void ShortWideAreaKeepsTheSidePanel(double oneRow, double twoRow, double secondLine, double glyph)
+        {
+            const double width = 1432;
+            const double height = 220;
+            bool?[] showing = { null, false, true };
+            foreach (bool? side in showing)
+            {
+                GHKeyBindingsPageLayoutInput input = Input(width, height, GHKeyboardSize.Full, side, oneRow, twoRow,
+                    secondLine, glyph);
+                PageLayout layout = PageLayout.Compute(input);
+
+                Assert.True(PageLayout.Fit(input, false, GHKeyboardSize.Full).Scroll, "the one-column form scrolls");
+                Assert.True(layout.SidePanel, "the side list");
+                Assert.True(layout.Scroll, "the column beside it scrolls");
+                Assert.Equal(1, layout.SelectorRows);
+                Assert.True(ControlHeight + layout.RowGap + layout.KeyboardHeight <= height + 0.01,
+                    "the selectors and the whole keyboard fit the height");
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(BarSets))]
+        public void ShortAreaWithoutRoomForOneSelectorRowHasOneColumn(double oneRow, double twoRow, double secondLine,
+            double glyph)
+        {
+            GHKeyBindingsPageLayoutInput input = Input(950, 220, GHKeyboardSize.Full, null, oneRow, twoRow, secondLine,
+                glyph);
+
+            Assert.Equal(2, PageLayout.Fit(input, true, GHKeyboardSize.Full).SelectorRows);
+            Assert.False(PageLayout.Compute(input).SidePanel);
+        }
+
+        [Theory]
+        [MemberData(nameof(BarSets))]
+        public void LoweringTheHeightShowsTheSidePanelAtMostOnce(double oneRow, double twoRow, double secondLine,
+            double glyph)
+        {
+            double w;
+            for (w = 700; w <= 1900; w += 20)
+            {
+                bool? current = null;
+                int on = 0;
+                int off = 0;
+                double h;
+                for (h = 1100; h >= 100; h -= 4)
+                {
+                    PageLayout layout = PageLayout.Compute(
+                        Input(w, h, GHKeyboardSize.Full, current, oneRow, twoRow, secondLine, glyph));
+                    if (layout.SidePanel && current != true)
+                        on++;
+                    else if (!layout.SidePanel && current == true)
+                        off++;
+                    current = layout.SidePanel;
+                }
+                Assert.True(on <= 1, "at a width of " + w + ": on " + on + ", off " + off);
+                if (w >= 1200)
+                    Assert.True(on == 1 && off == 0, "at a width of " + w + ": on " + on + ", off " + off);
+            }
         }
 
         /* The page's margins, top area and footer, roughly, for the content sizes behind the page sizes printed */
