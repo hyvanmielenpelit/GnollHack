@@ -49,7 +49,8 @@ namespace GnollHackX
                 if (second < 0)
                     continue;
                 long installed;
-                if (!long.TryParse(item.Substring(0, first), NumberStyles.None, CultureInfo.InvariantCulture, out installed))
+                if (!long.TryParse(item.Substring(0, first), NumberStyles.None, CultureInfo.InvariantCulture,
+                    out installed))
                     continue;
                 string release = item.Substring(second + 1);
                 if (release.Length == 0)
@@ -87,7 +88,8 @@ namespace GnollHackX
             if (string.IsNullOrEmpty(release))
                 return history;
             List<GHInstalledRelease> entries = ParseHistory(history);
-            if (entries.Count > 0 && string.Equals(entries[entries.Count - 1].Release, release, StringComparison.Ordinal))
+            if (entries.Count > 0
+                && string.Equals(entries[entries.Count - 1].Release, release, StringComparison.Ordinal))
                 return history;
             GHInstalledRelease entry = new GHInstalledRelease();
             entry.InstalledUnixMs = installedUnixMs;
@@ -101,7 +103,8 @@ namespace GnollHackX
 
         /* An update kills the old process, so an exit at or after the installed build's update time ran that build;
            an earlier one ran the newest build of the history installed at or before it */
-        public static GHExitReportBuild ResolveBuild(string history, long exitUnixMs, long installedUnixMs, string currentRelease)
+        public static GHExitReportBuild ResolveBuild(string history, long exitUnixMs, long installedUnixMs,
+            string currentRelease)
         {
             GHExitReportBuild build = new GHExitReportBuild();
             if (installedUnixMs > 0 && exitUnixMs >= installedUnixMs)
@@ -115,7 +118,8 @@ namespace GnollHackX
             for (int i = 0; i < entries.Count; i++)
             {
                 GHInstalledRelease entry = entries[i];
-                if (entry.InstalledUnixMs <= exitUnixMs && (match == null || entry.InstalledUnixMs >= match.InstalledUnixMs))
+                if (entry.InstalledUnixMs <= exitUnixMs
+                    && (match == null || entry.InstalledUnixMs >= match.InstalledUnixMs))
                     match = entry;
             }
             if (match != null)

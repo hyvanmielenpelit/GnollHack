@@ -1044,6 +1044,9 @@ namespace GnollHackX
             MaybeWriteGHLog("GHApp.OnSleep: Start", true, GHConstants.SentryGnollHackGeneralCategoryName);
             SetSentryTag(GHConstants.SentryTagAppLifecycle, "sleeping");
             IsSuspended = true;
+#if ANDROID
+            StopUiStallDetector();
+#endif
             RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteStopped(DateTime.UtcNow.Ticks));
             try
             {
@@ -1253,6 +1256,9 @@ namespace GnollHackX
             MaybeWriteGHLog("GHApp.HandleResume: Start (isRestart=" + isRestart + ")" + ForegroundStateSuffix(), true, GHConstants.SentryGnollHackGeneralCategoryName);
             SetSentryTag(GHConstants.SentryTagAppLifecycle, "active");
             IsSuspended = false;
+#if ANDROID
+            RestartUiStallDetector();
+#endif
             RaiseLifecycleDiagnosticsChanged(LifecycleTracker.NoteStarted(DateTime.UtcNow.Ticks));
             try
             {

@@ -577,6 +577,8 @@ namespace GnollHackX
         public const string SentryTagInputGamepads = "input.gamepads";
         public const string SentryTagStartupInput = "startup.input";
         public const string SentryExtraStartupInput = "Startup Input";
+        public const string SentryTagUiStall = "ui.stall";
+        public const string SentryTagResumeStall = "resume.stall";
         public const string SentryContextProcessMemory = "Process Memory";
         /* Handles above the startup baseline that trigger one handle growth warning per process */
         public const int HandleGrowthWarningThreshold = 5000;

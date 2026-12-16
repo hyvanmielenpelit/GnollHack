@@ -170,6 +170,22 @@ public class MainActivity : MauiAppCompatActivity
         GHAndroidGamepad.SetActive(false);
     }
 
+    protected override void OnRestart()
+    {
+#if SENTRY
+        AndroidResumeStallProbe.Begin();
+#endif
+        base.OnRestart();
+    }
+
+    protected override void OnStop()
+    {
+        base.OnStop();
+#if SENTRY
+        AndroidResumeStallProbe.NoteStopped();
+#endif
+    }
+
     private static int _isHardKeyboardConnected = 0;
     public static bool IsHardKeyboardConnected
     {

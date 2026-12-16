@@ -30,7 +30,7 @@ namespace GnollHackX
         public const int SaveSkipped = 7;              /* battery too low to save */
         public const int SaveCheckpointRequested = 8;  /* save style 2, which sends no confirmation */
         public const int SaveNotSaved = 9;             /* confirmed with no engine result: cancelled or declined */
-        public const int SaveServiceRequested = 10;    /* the pause asked for the save service, whose start has not run */
+        public const int SaveServiceRequested = 10;    /* the pause asked for the save service; its start has not run */
         public const int SaveServiceStarted = 11;      /* the service's start ran; its task has not queued the save */
         private static readonly string[] _backgroundSaveNames =
         {

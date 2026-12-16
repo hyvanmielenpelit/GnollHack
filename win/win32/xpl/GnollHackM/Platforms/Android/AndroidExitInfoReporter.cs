@@ -289,9 +289,11 @@ public static class AndroidExitInfoReporter
         return sentryEvent;
     }
 
-    private static void AttachBuild(Scope scope, string tagPrefix, GHExitReportBuild build, BuildSource source, long exitTimestamp)
+    private static void AttachBuild(Scope scope, string tagPrefix, GHExitReportBuild build, BuildSource source,
+        long exitTimestamp)
     {
-        scope.SetTag(tagPrefix + ".build", build != null && build.Tag != null ? build.Tag : GHExitReport.UnknownBuildTag);
+        scope.SetTag(tagPrefix + ".build",
+            build != null && build.Tag != null ? build.Tag : GHExitReport.UnknownBuildTag);
         scope.SetTag(tagPrefix + ".reporter", GHExitReport.VersionOf(source?.CurrentRelease));
         long delay = source != null && source.Now > 0 ? source.Now - exitTimestamp : -1L;
         scope.SetTag(tagPrefix + ".report_delay", GHExitReport.ReportDelayBucket(delay));
@@ -301,7 +303,8 @@ public static class AndroidExitInfoReporter
     {
         if (source == null)
             return GHExitReport.ResolveBuild(null, exitTimestamp, 0L, null);
-        return GHExitReport.ResolveBuild(source.History, exitTimestamp, source.InstalledTimestamp, source.CurrentRelease);
+        return GHExitReport.ResolveBuild(source.History, exitTimestamp, source.InstalledTimestamp,
+            source.CurrentRelease);
     }
 
     [SupportedOSPlatform("android30.0")]
@@ -389,7 +392,8 @@ public static class AndroidExitInfoReporter
        actions, clean exits, CloseApplication, and SIGKILLs recorded before CloseApplication exits were
        marked */
     [SupportedOSPlatform("android30.0")]
-    private static void ReportNewProcessDeaths(IList<ApplicationExitInfo> exitInfos, long closeMarkerSince, BuildSource source)
+    private static void ReportNewProcessDeaths(IList<ApplicationExitInfo> exitInfos, long closeMarkerSince,
+        BuildSource source)
     {
         long lastReported = Preferences.Get(LastReportedExitTimestampKey, 0L);
         long cutoff = lastReported > 0 ? lastReported : Java.Lang.JavaSystem.CurrentTimeMillis() - FirstRunLookbackMilliseconds;

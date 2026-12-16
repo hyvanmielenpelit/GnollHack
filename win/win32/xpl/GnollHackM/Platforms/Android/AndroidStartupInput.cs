@@ -52,9 +52,11 @@ internal static class AndroidStartupInput
         {
             if (e == null || !IsOpen())
                 return;
-            string action = e.Action == KeyEventActions.Down ? "key down" : (e.Action == KeyEventActions.Up ? "key up" : "key multiple");
+            string action = e.Action == KeyEventActions.Down ? "key down"
+                : (e.Action == KeyEventActions.Up ? "key up" : "key multiple");
             bool fromGamepad = e.IsFromSource(InputSourceType.Gamepad) || e.IsFromSource(InputSourceType.Joystick);
-            string inputClass = GHStartupInput.KeyClass((int)e.KeyCode, KeyEvent.IsGamepadButton(e.KeyCode), fromGamepad, e.IsSystem);
+            string inputClass = GHStartupInput.KeyClass((int)e.KeyCode, KeyEvent.IsGamepadButton(e.KeyCode),
+                fromGamepad, e.IsSystem);
             Note(inputClass, action, e.EventTime, e.DeviceId, e.Device);
         }
         catch (Exception ex)
@@ -74,7 +76,8 @@ internal static class AndroidStartupInput
             if (e == null || e.IsFromSource(InputSourceType.ClassPointer) || !IsOpen())
                 return;
             _motionNoted = true;
-            Note(e.IsFromSource(InputSourceType.Joystick) ? "joystick" : "motion", "event", e.EventTime, e.DeviceId, e.Device);
+            string inputClass = e.IsFromSource(InputSourceType.Joystick) ? "joystick" : "motion";
+            Note(inputClass, "event", e.EventTime, e.DeviceId, e.Device);
         }
         catch (Exception ex)
         {

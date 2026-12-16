@@ -346,6 +346,8 @@
     <None Remove="..\GnollHackX\GnollHackX\GHGcPauseTracker.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHStartupTimeline.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHStartupInput.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHUiStallDetector.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHResumeStall.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHMapFps.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHVsyncPeriodEstimator.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHItemTwinkle.cs" />
@@ -770,6 +772,8 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHGcPauseTracker.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHStartupTimeline.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHStartupInput.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHUiStallDetector.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHResumeStall.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFileDialogLogic.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFilePlaces.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFileDialogBehavior.cs" />

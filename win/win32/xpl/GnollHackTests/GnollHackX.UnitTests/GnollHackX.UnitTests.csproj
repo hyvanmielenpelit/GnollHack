@@ -52,6 +52,8 @@
     <Compile Include="..\..\GnollHackX\GnollHackX\GHGcPauseTracker.cs" Link="Shared\GHGcPauseTracker.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHStartupTimeline.cs" Link="Shared\GHStartupTimeline.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHStartupInput.cs" Link="Shared\GHStartupInput.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHUiStallDetector.cs" Link="Shared\GHUiStallDetector.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHResumeStall.cs" Link="Shared\GHResumeStall.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPerformanceSuiteId.cs" Link="Shared\GHPerformanceSuiteId.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHAtomicFile.cs" Link="Shared\GHAtomicFile.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHWindowGate.cs" Link="Shared\GHWindowGate.cs" />

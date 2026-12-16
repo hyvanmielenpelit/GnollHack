@@ -153,6 +153,8 @@ namespace GnollHackX
         private static bool _measuredRefreshRateCompared = false;
         /* Callbacks with a game page since the estimate last changed; UI thread only */
         private static int _stableRefreshCallbacks = 0;
+        private static readonly GHUiStallDetector _uiStallDetector = new GHUiStallDetector();
+        private static bool _uiStallArmed = false;  /* Set once the main menu has been reached; UI thread */
 #elif IOS
         private static DisplayLinkTicker _platformTicker = null;
         private static int _refreshRateSampled = 0;
@@ -208,6 +210,16 @@ namespace GnollHackX
             _stableRefreshCallbacks = 0;
             _platformTicker.Start(frameTimeNanos =>
             {
+                if (IsSuspended)
+                {
+                    _uiStallDetector.Stop();
+                }
+                else
+                {
+                    long stallMs = _uiStallDetector.OnFrame(frameTimeNanos);
+                    if (stallMs >= 0)
+                        ReportUiStall(stallMs);
+                }
                 UpdateChoreographerRefreshRate(frameTimeNanos);
                 if (GHFrameTimeline.IsEnabled)
                 {
@@ -255,6 +267,59 @@ namespace GnollHackX
         }
 
 #if ANDROID
+        /* UI thread, after a stall; writes nothing itself. Startup gaps are neither reported nor counted. */
+        private static void ReportUiStall(long gapMs)
+        {
+            if (!_uiStallArmed)
+            {
+                if (!GHStartupTimeline.Current.HasReached(GHStartupMilestone.MainMenu))
+                    return;
+                _uiStallArmed = true;
+            }
+            if (!_uiStallDetector.TryCount(gapMs))
+                return;
+            string site;
+            long collectionMillisecondsAgo;
+            if (!AppUtils.TryGetLastForcedCollection(out site, out collectionMillisecondsAgo))
+                site = null;
+            string state = GameStarted ? "game" : "no game";
+            long longestMs = _uiStallDetector.LongestMilliseconds;
+            Task.Run(() =>
+            {
+                try
+                {
+                    long globals = -1L, weakGlobals = -1L;
+                    try
+                    {
+                        globals = Java.Interop.JniRuntime.CurrentRuntime.GlobalReferenceCount;
+                        weakGlobals = Java.Interop.JniRuntime.CurrentRuntime.WeakGlobalReferenceCount;
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine("UI stall JNI counts: " + ex.Message);
+                    }
+                    string text = GHUiStallDetector.Format(gapMs, site, collectionMillisecondsAgo, globals, weakGlobals,
+                        state);
+                    MaybeWriteGHLog(text, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    SetSentryTag(GHConstants.SentryTagUiStall, GHUiStallDetector.Bucket(longestMs));
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("UI stall report: " + ex.Message);
+                }
+            });
+        }
+
+        internal static void RestartUiStallDetector()
+        {
+            _uiStallDetector.Restart(Java.Lang.JavaSystem.NanoTime());
+        }
+
+        internal static void StopUiStallDetector()
+        {
+            _uiStallDetector.Stop();
+        }
+
         /* Publishes the Choreographer cadence, snapped to a standard rate, as PlatformRefreshRate once measured.
            UI thread. */
         private static void UpdateChoreographerRefreshRate(long frameTimeNanos)

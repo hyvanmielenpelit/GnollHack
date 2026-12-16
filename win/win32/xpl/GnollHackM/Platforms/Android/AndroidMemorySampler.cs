@@ -450,10 +450,21 @@ public static class AndroidMemorySampler
             + "; sound " + Mb(soundCurrent < 0 ? -1 : soundCurrent / (1024 * 1024)) + " MB";
         long gcNet, gcJava, gcJavaCount, gcBridgeCount;
         _gcTracker.GetWindow(DateTime.UtcNow.Ticks, out gcNet, out gcJava, out gcJavaCount, out gcBridgeCount);
+        long jniGlobals = -1L, jniWeakGlobals = -1L;
+        try
+        {
+            jniGlobals = Java.Interop.JniRuntime.CurrentRuntime.GlobalReferenceCount;
+            jniWeakGlobals = Java.Interop.JniRuntime.CurrentRuntime.WeakGlobalReferenceCount;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("AndroidMemorySampler JNI counts: " + ex.Message);
+        }
         message += "; GC .NET " + Number(_gcNetCount) + " (" + Number(_gcNetPauseMs) + " ms paused), Java " + Number(_gcJavaCount)
             + " (" + Number(_gcJavaTimeMs) + " ms), bridge passes " + Number(_gcBridgeGeneration)
             + ", in " + (GHGcPauseTracker.WindowSeconds / 60).ToString(CultureInfo.InvariantCulture) + " min: longest .NET " + Number(gcNet) + " ms, Java " + Number(gcJava) + " ms, " + Number(gcBridgeCount) + " bridge passes"
             + "; " + game
+            + "; .NET JNI refs " + Number(jniGlobals) + " (weak " + Number(jniWeakGlobals) + ")"
             + "; sampled in " + sampleMs.ToString(CultureInfo.InvariantCulture) + " ms";
         GHApp.AddSentryBreadcrumb(message, GHConstants.SentryGnollHackGeneralCategoryName);
     }

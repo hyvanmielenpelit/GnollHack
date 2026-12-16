@@ -453,6 +453,51 @@ After retrieval, extract and record the following for each event:
   recovered or was still recovering), `background` (Android killed it in the
   background), `other` or `unknown`; with `ANR Dump To Exit` it marks a
   recovered stall without the dump.
+- **UI stall (Android)**: whenever the UI thread delivers no frame for 2 s
+  or more after the main menu, outside the background, a `UI stall:`
+  breadcrumb in `GnollHack Information` gives the gap, the last forced
+  collection (what ran, from which caller) with how long before the stall's
+  end it returned, the counts of JNI global and weak global references the
+  .NET runtime created (`.NET JNI refs`; not the `globals=` of an ART
+  thread dump, which counts every JNI global in the VM), and whether a game
+  was on. Tag `ui.stall` holds the longest gap's bucket (`2-5 s`,
+  `5-10 s`, `10 s+`); at most 20 are reported per process, and gaps over
+  10 minutes are ignored. Read the collection's age against the gap: near 0
+  means the forced collection was the stall; near the gap means it returned
+  as the stall began, so its GC-bridge round is the likely stall
+  (KI-RUNTIME-0002); much larger, or none on record, points at a collection
+  the runtime started. On Android, GnollHack forces collections only at
+  level change (game thread), under memory pressure (pool thread), from the
+  game menu's GC button, at a cold game start, when a replay restarts, and
+  at UI closes during a replay with `ReplayCollectionMode` All. The
+  `Android memory:` breadcrumb also carries `.NET JNI refs`; compare them
+  across the process's life and across restarts.
+- **Resume stall probe (Android)**: after each return from a stop
+  (`Activity.onRestart`), a heartbeat runs on the UI thread every 250 ms for
+  3 s (`GHResumeStall`, `AndroidResumeStallProbe`). Tag `resume.stall`:
+  `pending` (the probe had not finished: the process was dumped or died during
+  a stall, or within 3 s of the restart), `none`, `1-3 s`, `3-10 s`, `10 s+`
+  (the gap between the two heartbeats around the first stall), `interrupted`
+  (stopped again within the window) or `failed` (the probe itself threw);
+  absent when the process never returned from a stop, or returned before
+  startup had finished. A stall leaves three breadcrumbs in
+  `GnollHack Information`. `Resume stall:` has the gap, when it began
+  (`from +N ms`), and the UI thread's time since the restart as ran / waited
+  for a CPU / blocked, with user and system time and the CPU time inside the
+  gap. `Resume stall memory:` has the major faults of the UI thread and of
+  the process, and RSS, file-backed RSS and swap as before>after.
+  `Resume stall context:` has the cgroup before>after with how long each read
+  of the cgroup file took, the seconds in the background, the game state, the
+  system's available memory and free swap at the end, and what the four
+  counter reads at the restart cost. Mostly `waited` is CPU starvation; mostly
+  `system` with many major faults is swap-in; mostly `user` is the app's own
+  work; mostly `blocked` is a lock, a binder call or I/O, which includes
+  faults on file-backed pages. `blocked` also counts the idle time before the
+  gap, so read it against `from +N ms`. A cgroup read of 100 ms or more means
+  the kernel's cgroup lock was held, as it is while Android moves the app
+  between `background` and `top-app`. Only the first stall that begins within
+  3 s of the restart is reported, and a return from a pause without a stop is
+  not probed.
 
 ### A.6 Subagent Considerations
 

@@ -23,7 +23,8 @@ namespace GnollHackX
         private static readonly Regex _installDirRegex = new Regex("/data/app/~~[^/]+/[^/]+/", RegexOptions.CultureInvariant);
         private static readonly Regex _trailingOffsetRegex = new Regex(@"\+\d+$", RegexOptions.CultureInvariant);
         private static readonly Regex _dumpLineTimeRegex = new Regex(
-            @"^----- pid \d+ at (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?([+-])(\d{2})(\d{2}) -----",
+            @"^----- pid \d+ at (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})"
+            + @"(?:\.(\d{1,9}))?([+-])(\d{2})(\d{2}) -----",
             RegexOptions.CultureInvariant);
 
         private const string ProcessAgeKey = "timestamp_since_start_ms:";
@@ -33,7 +34,8 @@ namespace GnollHackX
         public string MainNativeFrames { get; private set; }  /* compact frames, one per line; "" when none */
         public string ApkThreads { get; private set; }        /* one line per non-main thread with an APK frame; "" when none */
         public int SameWaitThreadCount { get; private set; }  /* non-main threads whose signature equals the main thread's */
-        public long ProcessAgeAtDumpMilliseconds { get; private set; } /* ART's timestamp_since_start_ms; -1 when the dump has none */
+        /* ART's timestamp_since_start_ms; -1 when the dump has none */
+        public long ProcessAgeAtDumpMilliseconds { get; private set; }
 
         private sealed class Frame
         {

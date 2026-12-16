@@ -754,7 +754,8 @@ public static class MauiProgram
 #if SENTRY && !WINDOWS && !GNH_AVALONIA
     /* Registers an initialize service that marks the milestone. MauiAppBuilder.Build runs the services in
        registration order, so the mark falls between its neighbors in the chain. */
-    private static MauiAppBuilder MarkStartupMilestoneOnInitialize(this MauiAppBuilder builder, GHStartupMilestone milestone)
+    private static MauiAppBuilder MarkStartupMilestoneOnInitialize(this MauiAppBuilder builder,
+        GHStartupMilestone milestone)
     {
         builder.Services.AddSingleton<IMauiInitializeService>(new StartupMilestoneService(milestone));
         return builder;
