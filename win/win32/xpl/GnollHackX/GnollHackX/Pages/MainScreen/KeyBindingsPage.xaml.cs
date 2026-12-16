@@ -113,8 +113,6 @@ namespace GnollHackX.Pages.MainScreen
         private static readonly string AddGlyph = "+";
         private static readonly string ClearGlyph = ((char)0x2715).ToString();
         private static readonly string RestoreGlyph = ((char)0x21BA).ToString();
-        /* A check mark, before the active template's name under the title */
-        private static readonly string CheckGlyph = ((char)0x2713).ToString();
         /* A middle dot with a space on each side, between the parts of a popup's caption */
         private static readonly string CaptionSeparator = " " + ((char)0x00B7).ToString() + " ";
 
@@ -289,9 +287,8 @@ namespace GnollHackX.Pages.MainScreen
         private string _systemSnapshotId;
         private GHKeyboardLayout _systemSnapshotLayout;
         private GHOptionsFileBindings _systemSnapshotOptionsFile;
-        /* The text the line under the title was last given, with the theme it was drawn for */
+        /* The text the line under the title was last given */
         private string _templateSubtitleText;
-        private bool _templateSubtitleDark;
         /* The custom templates' folder; null when its path is not known */
         private readonly GHKeyBindingUserTemplateStore _templateStore;
         /* The custom templates as the Templates popup last listed them, and whether that listing failed */
@@ -1598,10 +1595,9 @@ namespace GnollHackX.Pages.MainScreen
             RefreshTemplateSubtitle();
         }
 
-        /* The active template's line under the title, a check mark in the active color before its name: hidden when
-           none is active or it cannot be read. A changed system template's bindings read Custom (<template>), with no
-           check mark. A custom template is looked up in the listed templates when they were listed, else read from its
-           file. */
+        /* The active template's name on a line under the title: hidden when none is active or it cannot be read. A
+           changed system template's bindings read Custom (<template>). A custom template is looked up in the listed
+           templates when they were listed, else read from its file. */
         private void RefreshTemplateSubtitle()
         {
             string text = null;
@@ -1644,34 +1640,10 @@ namespace GnollHackX.Pages.MainScreen
                         + (_editor.Matches(_activeTemplate.Snapshot) ? "" : " (unsaved changes)");
             }
             bool visible = text != null;
-            bool dark = GHApp.DarkMode;
-            string key = text != null && exact ? CheckGlyph + text : text;
-            if (TemplateSubtitleLabel.IsVisible == visible
-                && (!visible || (_templateSubtitleText == key && _templateSubtitleDark == dark)))
+            if (TemplateSubtitleLabel.IsVisible == visible && (!visible || _templateSubtitleText == text))
                 return;
-            _templateSubtitleText = key;
-            _templateSubtitleDark = dark;
-            if (visible)
-            {
-                FormattedString formatted = new FormattedString();
-                if (exact)
-                {
-                    Span check = new Span();
-                    check.Text = CheckGlyph + " ";
-                    check.FontFamily = "DejaVuSansMono";
-                    check.TextColor = KeyBindingsStyle.ActiveColor(dark);
-                    formatted.Spans.Add(check);
-                }
-                Span name = new Span();
-                name.Text = text;
-                formatted.Spans.Add(name);
-                TemplateSubtitleLabel.FormattedText = formatted;
-            }
-            else
-            {
-                TemplateSubtitleLabel.FormattedText = null;
-                TemplateSubtitleLabel.Text = "";
-            }
+            _templateSubtitleText = text;
+            TemplateSubtitleLabel.Text = visible ? text : "";
             TemplateSubtitleLabel.IsVisible = visible;
             QueueLayoutPass(false);
         }
