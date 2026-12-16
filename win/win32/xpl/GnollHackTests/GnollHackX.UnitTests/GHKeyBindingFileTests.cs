@@ -397,5 +397,72 @@ namespace GnollHackX.UnitTests
                 Directory.Delete(dir, true);
             }
         }
+
+        /* The reset the screen saves leaves both files with their header alone; DeleteFiles removes them and their
+           backups, and nothing is left to save that would write them again */
+        [Fact]
+        public void DeleteFiles_AfterASavedResetLeavesNothingToSave()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string options = Path.Combine(dir, GHKeyBindingFile.OptionsFileName);
+                string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
+                string km = Path.Combine(dir, GHKeyBindingFile.KeymapFileName);
+                File.WriteAllText(options, "OPTIONS=color\n");
+                GHEngineBindings e = new GHEngineBindings();
+                e.SetCommand('K', "kick", false);
+                GHKeyBindingFile.WriteKeyBindingsFile(kb, e, "\n");
+                GHKeyBindingFile.WriteKeymapFile(km, new List<GHKeyMapEntry> { new GHKeyMapEntry(KeyBindingTestData.F(5), GHKeyTarget.FromName("search")) }, "\n");
+                File.WriteAllText(kb + GHKeyBindingFile.BackupSuffix, "old");
+
+                GHKeyBindingFilesReadResult r = GHKeyBindingFile.ReadAll(options, kb, km, Catalog);
+                GHKeyBindingEditor ed = new GHKeyBindingEditor(Catalog, r.OptionsFile, r.KeyBindings.Bindings, r.Keymap.Entries, true, false, false, null);
+                Assert.True(ed.ResetAll().Succeeded);
+                GHKeyBindingFile.WriteKeyBindingsFile(kb, ed.EngineBindings, "\n");
+                GHKeyBindingFile.WriteKeymapFile(km, ed.FrontendEntries, "\n");
+                ed.MarkSaved();
+                Assert.Equal(Header + "\n", File.ReadAllText(kb));
+                Assert.Equal(Header + "\n", File.ReadAllText(km));
+
+                string[] paths = { kb, kb + GHKeyBindingFile.BackupSuffix, km, km + GHKeyBindingFile.BackupSuffix };
+                Assert.Empty(GHKeyBindingFile.DeleteFiles(paths, null));
+                Assert.Equal(new string[] { options }, Directory.GetFiles(dir));
+                Assert.False(ed.NeedsSave);
+                Assert.True(GHKeyBindingFile.ReadAll(options, kb, km, Catalog).KeyBindings.Bindings.IsEmpty);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void DeleteFiles_ReportsAHeldFileAndDeletesTheRest()
+        {
+            /* Only Windows refuses to delete an open file */
+            if (!OperatingSystem.IsWindows())
+                return;
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
+                string km = Path.Combine(dir, GHKeyBindingFile.KeymapFileName);
+                File.WriteAllText(kb, "");
+                File.WriteAllText(km, "");
+                List<string> diagnostics = new List<string>();
+                using (new FileStream(kb, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    Assert.Equal(new string[] { kb }, GHKeyBindingFile.DeleteFiles(new string[] { kb, km, null }, diagnostics));
+                Assert.StartsWith(GHKeyBindingFile.KeyBindingsFileName + ": ", Assert.Single(diagnostics));
+                Assert.True(File.Exists(kb));
+                Assert.False(File.Exists(km));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
     }
 }

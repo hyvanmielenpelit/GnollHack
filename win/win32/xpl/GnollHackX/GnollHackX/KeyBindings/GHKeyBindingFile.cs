@@ -391,7 +391,7 @@ namespace GnollHackX
             GHKeyBindingFilesReadResult result = new GHKeyBindingFilesReadResult();
             string error;
             GHOptionsFileBindings optionsFile = null;
-            if (!TryRead(() => optionsFile = ReadOptionsFileBindings(optionsPath, catalog), out error))
+            if (!TryWithRetries(() => optionsFile = ReadOptionsFileBindings(optionsPath, catalog), out error))
             {
                 result.FailedFileName = OptionsFileName;
                 result.FailureMessage = error;
@@ -399,7 +399,7 @@ namespace GnollHackX
             }
             result.OptionsFile = optionsFile;
             GHKeyBindingsFileReadResult keyBindings = null;
-            if (!TryRead(() => keyBindings = ReadKeyBindingsFile(keyBindingsPath, catalog), out error))
+            if (!TryWithRetries(() => keyBindings = ReadKeyBindingsFile(keyBindingsPath, catalog), out error))
             {
                 result.FailedFileName = KeyBindingsFileName;
                 result.FailureMessage = error;
@@ -407,7 +407,7 @@ namespace GnollHackX
             }
             result.KeyBindings = keyBindings;
             GHKeymapFileReadResult keymap = null;
-            if (!TryRead(() => keymap = ReadKeymapFile(keymapPath), out error))
+            if (!TryWithRetries(() => keymap = ReadKeymapFile(keymapPath), out error))
             {
                 result.FailedFileName = KeymapFileName;
                 result.FailureMessage = error;
@@ -417,14 +417,14 @@ namespace GnollHackX
             return result;
         }
 
-        private static bool TryRead(Action read, out string error)
+        private static bool TryWithRetries(Action action, out string error)
         {
             int attempt = 0;
             while (true)
             {
                 try
                 {
-                    read();
+                    action();
                     error = null;
                     return true;
                 }
@@ -961,6 +961,25 @@ namespace GnollHackX
                 return false;
             GHAtomicFile.WriteAllText(path, FormatKeymapText(entries, newline), backupPath);
             return true;
+        }
+
+        /* ---------- Deleting the screen's files ---------- */
+
+        /* Deletes the files that exist and returns the paths of those that could not be deleted, with the reasons added
+           to diagnostics. Each is tried as ReadAll tries a read, so a held file blocks the calling thread. */
+        public static List<string> DeleteFiles(IEnumerable<string> paths, List<string> diagnostics)
+        {
+            List<string> failed = new List<string>();
+            foreach (string path in paths)
+            {
+                string error;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path) || TryWithRetries(() => File.Delete(path), out error))
+                    continue;
+                failed.Add(path);
+                if (diagnostics != null)
+                    diagnostics.Add(Path.GetFileName(path) + ": " + error);
+            }
+            return failed;
         }
 
         private static bool IsThreeDigits(string s)

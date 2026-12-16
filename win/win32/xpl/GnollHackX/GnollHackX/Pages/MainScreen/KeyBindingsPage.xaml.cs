@@ -982,7 +982,7 @@ namespace GnollHackX.Pages.MainScreen
             SetButtonDescription(ClearButton, "Clear the key");
             SetButtonDescription(RestoreButton, "Restore the key's default");
             SetButtonDescription(ShowInActionsButton, "Show the action in the list");
-            SetButtonDescription(ResetButton, "Reset all key bindings to the defaults...");
+            SetButtonDescription(ResetButton, "Delete your key bindings and close...");
             SetButtonDescription(DoneButton, "Save and close");
 
             ContextSegments.Items = new List<string>(ContextFullTexts);
@@ -3152,14 +3152,21 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
+        /* Asks before deleting the key bindings; applying GnollHack default in Templates is the undoable reset */
         private async Task ConfirmResetAsync()
         {
             if (_editor == null)
                 return;
             StringBuilder sb = new StringBuilder();
-            sb.Append("All key bindings you changed on this screen will be restored to the game's defaults, and ")
-                .Append(GHKeyBindingTemplates.GnollHackDefault.DisplayName).Append(" becomes the active template.");
-            sb.Append(" Your custom templates are not changed.");
+            sb.Append("Your key bindings are reset to the game's defaults and this screen closes. ")
+                .Append(GHKeyBindingFile.KeyBindingsFileName).Append(", ").Append(GHKeyBindingFile.KeymapFileName)
+                .Append(" and their backups are deleted, and your keyboard layout, keyboard size and learned key characters are forgotten.");
+            if (_editor.DefaultViKeys)
+            {
+                sb.Append(" Default Vi-Keys in Settings turns off");
+                sb.Append(_editor.SchemeSetByOptionsFile ? "; your options file still decides the Movement keys." : ", and the Movement keys go back to the default.");
+            }
+            sb.Append(" Your custom templates are kept.");
             int optionCount = _editor.OptionsFile.Items.Count;
             if (optionCount > 0)
             {
@@ -3167,12 +3174,81 @@ namespace GnollHackX.Pages.MainScreen
                 sb.Append(" in your options file (").Append(GHKeyBindingFile.OptionsFileName).Append(") ");
                 sb.Append(optionCount == 1 ? "is" : "are").Append(" not affected.");
             }
-            if (_editor.DefaultViKeys && !_editor.SchemeSetByOptionsFile)
-                sb.Append(" The Movement keys go back to the default, not Vi-keys.");
-            sb.Append(" You can undo this until you leave this screen.");
-            bool reset = await AppUtils.DisplayMessageBox(this, "Reset Key Bindings?", sb.ToString(), "Reset", "Cancel");
-            if (reset && !_closing)
-                ApplyResult(_editor.ResetAll(), default(GHKeyIdentity), false);
+            if (_editor.IsRunningGame)
+                sb.Append(" In the game you are playing, some keys change back only when you next start or load a game.");
+            sb.Append(" This cannot be undone. To go back to the defaults without deleting anything, apply ")
+                .Append(GHKeyBindingTemplates.GnollHackDefault.DisplayName).Append(" in Templates instead.");
+            bool reset = await AppUtils.DisplayMessageBox(this, "Delete Key Bindings?", sb.ToString(), "Delete", "Cancel");
+            if (reset && _editor != null && !_closing)
+                await ResetEverythingAndCloseAsync();
+        }
+
+        /* Resets the bindings and saves them, then deletes what the screen stored and closes it. After a failed save
+           nothing is deleted and the screen stays open with the reset, which can be undone. A file that cannot be
+           deleted is named before the screen closes; its bindings are already reset. */
+        private async Task ResetEverythingAndCloseAsync()
+        {
+            try
+            {
+                if (_closing || _editor == null)
+                    return;
+                _closing = true;
+                DoneButton.IsEnabled = false;
+                GHKeyBindingEditResult result = _editor.ResetAll();
+                string error = result.Succeeded ? null : result.RefusalReason;
+                if (!result.Succeeded || !TrySave(out error))
+                {
+                    _closing = false;
+                    DoneButton.IsEnabled = true;
+                    RefreshAll();
+                    ShowToast("The key bindings could not be reset: " + error, false, false);
+                    return;
+                }
+                string remaining = DeleteStoredData();
+                if (remaining != null)
+                {
+                    await AppUtils.DisplayMessageBox(this, "Not Everything Was Deleted",
+                        "Your key bindings are reset, but this could not be deleted: " + remaining + ".", "OK");
+                    if (_closingForAppExit)
+                        return;
+                }
+                await PopPageAsync();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                if (!_closingForAppExit && !_popping)
+                {
+                    _closing = false;
+                    DoneButton.IsEnabled = true;
+                }
+            }
+        }
+
+        /* Deletes the binding files and their backups and the screen's settings; called once the reset bindings are
+           saved, so that no later save writes them again. Returns what could not be deleted, null when all was. */
+        private string DeleteStoredData()
+        {
+            List<string> diagnostics = new List<string>();
+            List<string> remaining = new List<string>();
+            foreach (string path in GHKeyBindingFile.DeleteFiles(new string[]
+                {
+                    GHApp.KeyBindingsFilePath, GHApp.KeyBindingsFilePath + GHKeyBindingFile.BackupSuffix,
+                    GHApp.KeymapFilePath, GHApp.KeymapFilePath + GHKeyBindingFile.BackupSuffix,
+                }, diagnostics))
+                remaining.Add(Path.GetFileName(path));
+            foreach (string diagnostic in diagnostics)
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: deleting: " + diagnostic);
+
+            /* ResetAll keeps the Movement keys while the options file sets number_pad */
+            GHApp.DefaultVIKeys = false;
+            Preferences.Set("DefaultVIKeys", false);
+            Preferences.Remove(ActiveTemplatePreferenceKey);
+            Preferences.Remove(LayoutPreferenceKey);
+            Preferences.Remove(SizePreferenceKey);
+            foreach (GHKeyboardLayout layout in _layoutChoices)
+                Preferences.Remove(LearnedLayoutPreferencePrefix + (layout.Id ?? ""));
+            return remaining.Count > 0 ? string.Join(", ", remaining.ToArray()) : null;
         }
 
         /* ---------- Toast ---------- */
