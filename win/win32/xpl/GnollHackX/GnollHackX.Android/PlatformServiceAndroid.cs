@@ -866,6 +866,116 @@ namespace GnollHackX.Droid
             }
         }
 
+        /* The rounded corners of the page's window, measured from the corners of the page view's content rectangle. MAUI
+           lays the page's content out inside padding on that view, which holds the cutout's safe-area inset. */
+        public bool GetDisplayCornerInfo(object page, out GHDisplayCornerInfo info)
+        {
+            info = new GHDisplayCornerInfo();
+#if GNH_MAUI
+            if (!OperatingSystem.IsAndroidVersionAtLeast(31))
+                return false;
+            try
+            {
+                Android.Views.View view = (page as Microsoft.Maui.Controls.Page)?.Handler?.PlatformView as Android.Views.View;
+                if (view == null)
+                    return false;
+                Android.Views.WindowInsets insets = view.RootWindowInsets;
+                if (insets == null)
+                    return false;
+
+                int[] loc = new int[2];
+                view.GetLocationInWindow(loc);
+                float left = loc[0] + view.PaddingLeft;
+                float top = loc[1] + view.PaddingTop;
+                float right = loc[0] + view.Width - view.PaddingRight;
+                float bottom = loc[1] + view.Height - view.PaddingBottom;
+                float density = view.Resources?.DisplayMetrics?.Density ?? 1f;
+                if (density <= 0f)
+                    density = 1f;
+
+#if DEBUG
+                float simulatedRadiusDp = GHScreenCorners.DebugSimulatedRadiusDp;
+                if (simulatedRadiusDp > 0f)
+                {
+                    /* A circle at each window corner, its center the radius away from both of the corner's edges */
+                    Android.Views.View rootView = view.RootView ?? view;
+                    int[] rootLoc = new int[2];
+                    rootView.GetLocationInWindow(rootLoc);
+                    float windowLeft = rootLoc[0];
+                    float windowTop = rootLoc[1];
+                    float windowRight = rootLoc[0] + rootView.Width;
+                    float windowBottom = rootLoc[1] + rootView.Height;
+                    float rpx = simulatedRadiusDp * density;
+                    info.TopLeft = ToContentCornerCircle(ScreenCornerPosition.TopLeft, windowLeft + rpx, windowTop + rpx, rpx, left, top, right, bottom, density);
+                    info.TopRight = ToContentCornerCircle(ScreenCornerPosition.TopRight, windowRight - rpx, windowTop + rpx, rpx, left, top, right, bottom, density);
+                    info.BottomRight = ToContentCornerCircle(ScreenCornerPosition.BottomRight, windowRight - rpx, windowBottom - rpx, rpx, left, top, right, bottom, density);
+                    info.BottomLeft = ToContentCornerCircle(ScreenCornerPosition.BottomLeft, windowLeft + rpx, windowBottom - rpx, rpx, left, top, right, bottom, density);
+                    return info.HasCorners;
+                }
+#endif
+
+                info.TopLeft = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.TopLeft, ScreenCornerPosition.TopLeft, left, top, right, bottom, density);
+                info.TopRight = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.TopRight, ScreenCornerPosition.TopRight, left, top, right, bottom, density);
+                info.BottomRight = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.BottomRight, ScreenCornerPosition.BottomRight, left, top, right, bottom, density);
+                info.BottomLeft = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.BottomLeft, ScreenCornerPosition.BottomLeft, left, top, right, bottom, density);
+                return info.HasCorners;
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("GetDisplayCornerInfo: " + ex.Message);
+                info = new GHDisplayCornerInfo();
+                return false;
+            }
+#else
+            return false;
+#endif
+        }
+
+#if GNH_MAUI
+        /* The window's reported corner at the given position, or a square corner when none is reported */
+        [System.Runtime.Versioning.SupportedOSPlatform("android31.0")]
+        private static GHCornerCircle GetReportedCornerCircle(Android.Views.WindowInsets insets, Android.Views.RoundedCornerPosition rcPosition,
+            ScreenCornerPosition position, float left, float top, float right, float bottom, float density)
+        {
+            Android.Views.RoundedCorner rc = insets.GetRoundedCorner((int)rcPosition);
+            if (rc == null || rc.Radius <= 0)
+                return new GHCornerCircle(0f, 0f, 0f);
+            Android.Graphics.Point center = rc.Center;
+            if (center == null)
+                return new GHCornerCircle(0f, 0f, 0f);
+            return ToContentCornerCircle(position, center.X, center.Y, rc.Radius, left, top, right, bottom, density);
+        }
+
+        /* A corner circle given in window pixels, as distances in dp from the matching corner of the content rectangle */
+        private static GHCornerCircle ToContentCornerCircle(ScreenCornerPosition position, float centerX, float centerY, float radiusPx,
+            float left, float top, float right, float bottom, float density)
+        {
+            if (radiusPx <= 0f)
+                return new GHCornerCircle(0f, 0f, 0f);
+            float a, b;
+            switch (position)
+            {
+                case ScreenCornerPosition.TopLeft:
+                    a = centerX - left;
+                    b = centerY - top;
+                    break;
+                case ScreenCornerPosition.TopRight:
+                    a = right - centerX;
+                    b = centerY - top;
+                    break;
+                case ScreenCornerPosition.BottomRight:
+                    a = right - centerX;
+                    b = bottom - centerY;
+                    break;
+                default:
+                    a = centerX - left;
+                    b = bottom - centerY;
+                    break;
+            }
+            return new GHCornerCircle(a / density, b / density, radiusPx / density);
+        }
+#endif
+
         /* A hardware key press, on the main thread. The physical key comes from the scan code (a Linux key code), else
            from the key code. Modifier keys set the modifier state; named keys go out as special keys and the rest as
            characters, each with its key identity, after a page that listens for physical keys has had the key. Right Alt

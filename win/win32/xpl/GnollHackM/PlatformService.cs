@@ -188,6 +188,11 @@ namespace GnollHackM
             otherGpuPct = float.NaN;
             return false;
         }
+        public bool GetDisplayCornerInfo(object page, out GHDisplayCornerInfo info)
+        {
+            info = new GHDisplayCornerInfo();
+            return false;
+        }
         public void AddEnvironmentFingerprint(Dictionary<string, string> fingerprint, bool refresh)
         {
         }

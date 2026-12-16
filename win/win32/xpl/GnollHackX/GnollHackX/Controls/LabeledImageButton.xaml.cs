@@ -182,9 +182,31 @@ namespace GnollHackX.Controls
         public int LandscapeButtonsInRow { get; set; } = 0;
         public int PortraitButtonsInRow { get; set; } = 0;
 
-        public void SetSideSize(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, bool showShortcuts, int stoneButtonRows, float inverseCanvasScale, float customScale)
+        /* rowWidthReduction narrows the width the button's row is divided into; see UIUtils.CalculateButtonSideWidth */
+        public void SetSideSize(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, bool showShortcuts, int stoneButtonRows, float inverseCanvasScale, float customScale, double rowWidthReduction = 0)
         {
-            double imgsidewidth = UIUtils.CalculateButtonSideWidth(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, stoneButtonRows, inverseCanvasScale, customScale, LandscapeButtonsInRow, PortraitButtonsInRow, false, showShortcuts);
+            double imgsidewidth, imgsideheight, fontsize, gridsidewidth, gridsideheight;
+            CalculateGridSize(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, stoneButtonRows, inverseCanvasScale, customScale,
+                LandscapeButtonsInRow, PortraitButtonsInRow, LargerFont, rowWidthReduction, out imgsidewidth, out imgsideheight, out fontsize, out gridsidewidth, out gridsideheight);
+
+            LblFontSize = fontsize;
+            ShortcutFontSize = fontsize * GHConstants.KeyboardShortcutRelativeFontSize;
+            IsShortcutVisible = showShortcuts;
+            ShortcutText = GHUtils.ConstructShortcutText(this);
+            GridWidth = gridsidewidth;
+            GridHeight = gridsideheight;
+            ImgWidth = imgsidewidth;
+            ImgHeight = imgsideheight;
+            //if(ImgSourcePath != null && ImgSourcePath != "")
+            //    ViewImage.Source = ImageSource.FromResource(ImgSourcePath);
+        }
+
+        /* The sizes SetSideSize gives a button with these row settings; fontSize is the label's font size */
+        public static void CalculateGridSize(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, bool showShortcuts, int stoneButtonRows, float inverseCanvasScale, float customScale,
+            int landscapeButtonsInRow, int portraitButtonsInRow, bool largerFont, double rowWidthReduction,
+            out double imgSideWidth, out double imgSideHeight, out double fontSize, out double gridWidth, out double gridHeight)
+        {
+            double imgsidewidth = UIUtils.CalculateButtonSideWidth(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, stoneButtonRows, inverseCanvasScale, customScale, landscapeButtonsInRow, portraitButtonsInRow, false, showShortcuts, rowWidthReduction);
             double imgsideheight = imgsidewidth;
             double fontsize = 8.5 * imgsidewidth / 50.0;
             double fontsize_larger = 9.0 * imgsidewidth / 50.0;
@@ -192,16 +214,11 @@ namespace GnollHackX.Controls
             double gridsideheight = imgsideheight + fontsize * (double)(showShortcuts ? GHConstants.TextRowMultiplierWithKeyboardShortcuts : 1.0f) + 2;
             double gridsideheight_larger = imgsideheight + fontsize_larger * (double)(showShortcuts ? GHConstants.TextRowMultiplierWithKeyboardShortcuts : 1.0f) + 2;
 
-            LblFontSize = LargerFont ? fontsize_larger : fontsize;
-            ShortcutFontSize = (LargerFont ? fontsize_larger : fontsize) * GHConstants.KeyboardShortcutRelativeFontSize;
-            IsShortcutVisible = showShortcuts;
-            ShortcutText = GHUtils.ConstructShortcutText(this);
-            GridWidth = gridsidewidth;
-            GridHeight = LargerFont ? gridsideheight_larger : gridsideheight;
-            ImgWidth = imgsidewidth;
-            ImgHeight = imgsideheight;
-            //if(ImgSourcePath != null && ImgSourcePath != "")
-            //    ViewImage.Source = ImageSource.FromResource(ImgSourcePath);
+            imgSideWidth = imgsidewidth;
+            imgSideHeight = imgsideheight;
+            fontSize = largerFont ? fontsize_larger : fontsize;
+            gridWidth = gridsidewidth;
+            gridHeight = largerFont ? gridsideheight_larger : gridsideheight;
         }
 
         private double _threadSafeWidth = 0;

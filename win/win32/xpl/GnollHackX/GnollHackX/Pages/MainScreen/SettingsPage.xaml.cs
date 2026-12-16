@@ -60,6 +60,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Screen Scale", ("Scale UI components larger or smaller.", "Custom scale to make UI components larger or smaller than normal.") },
             { "Windowed Mode", ("Run game in windowed or fullscreen mode.", "Determines if the game runs in windowed or fullscreen mode.") },
             { "Edge to Edge", ("Extend game screen over notches and cutouts.", "Determines whether the game screen extends over notches and similar areas.") },
+            { "Avoid Rounded Corners", ("Keep controls clear of rounded screen corners.", "Moves the game's controls inward where the screen's rounded corners would cut them off. Uses the corner size the device reports.") },
             { "Cursor Style", ("(ASCII only) How the player character is indicated.", "*(ASCII graphics only)* Determines the way how the player character is indicated in the game.") },
             { "Hide Navigation", ("Hide OS navigation buttons at the bottom of the screen.", "Determines whether to hide the operating system navigation buttons in the bottom of the screen.") },
             { "Hide Status Bar", ("Hide OS status bar at the top of the screen.", "Determines if the top status bar of the operating system is hidden.") },
@@ -522,6 +523,16 @@ namespace GnollHackX.Pages.MainScreen
 
         private void ShowSettingInfoPopup(string title, string description)
         {
+            if (title == "Avoid Rounded Corners")
+            {
+                /* Read when the popup opens, since the page needs its platform view to read the corners */
+                GHDisplayCornerInfo cornerInfo;
+                GHScreenCorners.TryGetDisplayCornerInfo(this, out cornerInfo);
+                float cornerRadius = cornerInfo.MaxRadius;
+                description += cornerRadius > 0
+                    ? "\n\nThis device reports rounded corners with a radius of " + Math.Round(cornerRadius).ToString(System.Globalization.CultureInfo.InvariantCulture) + "."
+                    : "\n\nThis device reports no rounded corners.";
+            }
             PopupTitleLabel.TextColor = GHColors.TitleGoldColor;
             PopupTitleLabel.Text = title;
             UIUtils.SetMarkdownText(PopupLabel, description, true); /* Popups have always a dark background */
@@ -1443,6 +1454,12 @@ namespace GnollHackX.Pages.MainScreen
                 //UpdateEdge2EdgeOnAllPages(Edge2EdgeSwitch.IsToggled);
             }
 
+            if (AvoidRoundedCornersGrid.IsVisible && AvoidRoundedCornersSwitch.IsEnabled)
+            {
+                GHApp.AvoidRoundedCorners = AvoidRoundedCornersSwitch.IsToggled;
+                Preferences.Set("AvoidRoundedCorners", AvoidRoundedCornersSwitch.IsToggled);
+            }
+
 
             float generalVolume = (float)GeneralVolumeSlider.Value;
             float musicVolume = (float)MusicVolumeSlider.Value;
@@ -2093,6 +2110,15 @@ namespace GnollHackX.Pages.MainScreen
                 Edge2EdgeLabel.IsEnabled = false;
                 Edge2EdgeLabel.TextColor = GHColors.Gray;
                 Edge2EdgeStackLayout.IsVisible = false;
+            }
+
+            AvoidRoundedCornersSwitch.IsToggled = GHApp.AvoidRoundedCorners;
+            if (!GHApp.IsAndroid)
+            {
+                AvoidRoundedCornersSwitch.IsEnabled = false;
+                AvoidRoundedCornersLabel.IsEnabled = false;
+                AvoidRoundedCornersLabel.TextColor = GHColors.Gray;
+                AvoidRoundedCornersGrid.IsVisible = false;
             }
 
             NavBarSwitch.IsToggled = navbar;

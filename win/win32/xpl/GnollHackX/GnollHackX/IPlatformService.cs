@@ -68,5 +68,9 @@ namespace GnollHackX
         /* Adds os.*, driver.*, hardware.*, settings.power* and platform component.* keys.
            May be slow on first call (WMI); results are cached, refresh=true re-reads. */
         void AddEnvironmentFingerprint(Dictionary<string, string> fingerprint, bool refresh);
+
+        /* The display's rounded corners as seen from the given page (a MAUI Page), in page dp. UI thread only.
+           Returns false when the platform reports none; info is then all zero. */
+        bool GetDisplayCornerInfo(object page, out GHDisplayCornerInfo info);
     }
 }

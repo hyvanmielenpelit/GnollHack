@@ -907,6 +907,21 @@ namespace GnollHackX
 
             UpdateMobileVersionLabel();
             UpdateModeDescription();
+            UpdateScreenCornerMargins();
+        }
+
+        /* Keeps the top-right button grid clear of a rounded display corner */
+        private void UpdateScreenCornerMargins()
+        {
+            GHDisplayCornerInfo cornerInfo;
+            GHScreenCorners.TryGetDisplayCornerInfo(this, out cornerInfo);
+            GHScreenCornerModel cornerModel = GHScreenCorners.BuildModel(cornerInfo, GHApp.AvoidRoundedCorners);
+            double cornerMargin = Math.Max(10.0, cornerModel.DiagonalShift(ScreenCornerPosition.TopRight));
+#if GNH_MAUI
+            UpperButtonGrid.Margin = new Microsoft.Maui.Thickness(10, cornerMargin, cornerMargin, 5);
+#else
+            UpperButtonGrid.Margin = new Thickness(10, cornerMargin, cornerMargin, 5);
+#endif
         }
 
         private async Task<bool> BackButtonPressed(object sender, EventArgs e)
@@ -2488,6 +2503,7 @@ namespace GnollHackX
                 _currentPageWidth = width;
                 _currentPageHeight = height;
                 UpdateMainScreenBackgroundElement(true);
+                UpdateScreenCornerMargins();
             }
         }
 

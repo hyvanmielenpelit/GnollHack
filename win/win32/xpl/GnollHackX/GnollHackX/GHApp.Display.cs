@@ -9,6 +9,7 @@ using System.Threading;
 using GnollHackM;
 #else
 using Xamarin.Essentials;
+using GnollHackX.Pages.Game;
 #endif
 #if WINDOWS
 using Windows.Graphics;
@@ -283,6 +284,22 @@ namespace GnollHackX
 #elif GNH_AVALONIA
             /* GHAvaloniaDeviceDisplay and GHAvaloniaFrameLoop already push the measured values */
 #endif
+            /* A 180-degree rotation moves the rounded corners without changing the page's size */
+            GamePage gamePage = CurrentGamePage;
+            if (gamePage != null)
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    try
+                    {
+                        gamePage.RefreshScreenCorners();
+                    }
+                    catch (Exception ex)
+                    {
+                        ReportCaughtException(ex);
+                    }
+                });
+            }
         }
 
         public static void SaveWindowPosition()

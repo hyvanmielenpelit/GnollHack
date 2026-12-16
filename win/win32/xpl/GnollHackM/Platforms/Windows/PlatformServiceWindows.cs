@@ -836,6 +836,12 @@ namespace GnollHackM
             return true;
         }
 
+        public bool GetDisplayCornerInfo(object page, out GHDisplayCornerInfo info)
+        {
+            info = new GHDisplayCornerInfo();
+            return false;
+        }
+
         public bool TryCollectProcessInterval(bool begin, List<GHProcessLoad> rows, out float otherGpuPct)
         {
             otherGpuPct = float.NaN;

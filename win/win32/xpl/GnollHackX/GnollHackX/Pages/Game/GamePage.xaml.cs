@@ -1244,7 +1244,183 @@ namespace GnollHackX.Pages.Game
 
                 UpdateButtonAndUISizes(keepMenuScroll);
                 IsSizeAllocatedProcessed = true;
+                PostScreenCornerRefresh();
             }
+        }
+
+        /* The corners the HUD avoids, and for the Debug outline the corners detected whether or not the HUD avoids them.
+           Immutable; written on the UI thread, read once per frame by the paint thread */
+        private GHScreenCornerModel _screenCornerModel = GHScreenCornerModel.Empty;
+        private GHScreenCornerModel _detectedCornerModel = GHScreenCornerModel.Empty;
+
+        /* Unnarrowed size of StandardReferenceButton in dp, 0 when the bar is not narrowed; the paint thread then reads
+           the button itself */
+        private double _referenceButtonWidth = 0;
+        private double _referenceButtonHeight = 0;
+        public double ReferenceButtonWidth { get { return Interlocked.CompareExchange(ref _referenceButtonWidth, 0.0, 0.0); } private set { Interlocked.Exchange(ref _referenceButtonWidth, value); } }
+        public double ReferenceButtonHeight { get { return Interlocked.CompareExchange(ref _referenceButtonHeight, 0.0, 0.0); } private set { Interlocked.Exchange(ref _referenceButtonHeight, value); } }
+
+        /* Measures the bottom bar's labels; UI thread only */
+        private readonly GHSkiaFontPaint _cornerLabelMeasurePaint = new GHSkiaFontPaint();
+
+        /* Rebuilds the corner models and lays the page out again if the HUD's corners changed; UI thread */
+        public void RefreshScreenCorners()
+        {
+            if (UpdateScreenCornerModels())
+                UpdateButtonAndUISizes(true);
+        }
+
+        /* Rebuilds both corner models from the platform's report; true when the HUD's model changed. UI thread */
+        private bool UpdateScreenCornerModels()
+        {
+            GHDisplayCornerInfo info;
+            GHScreenCorners.TryGetDisplayCornerInfo(this, out info);
+            GHScreenCornerModel model = GHScreenCorners.BuildModel(info, GHApp.AvoidRoundedCorners);
+            GHScreenCornerModel detected = GHScreenCorners.BuildModel(info, true);
+            if (!detected.Equals(Volatile.Read(ref _detectedCornerModel)))
+                Volatile.Write(ref _detectedCornerModel, detected);
+            if (model.Equals(Volatile.Read(ref _screenCornerModel)))
+                return false;
+            Volatile.Write(ref _screenCornerModel, model);
+            return true;
+        }
+
+        /* Android can deliver the window insets after the size, so the corners are read again once the layout pass ends */
+        private void PostScreenCornerRefresh()
+        {
+            Action refresh = () =>
+            {
+                try
+                {
+                    RefreshScreenCorners();
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                }
+            };
+#if GNH_MAUI
+            if (Dispatcher != null)
+                Dispatcher.Dispatch(refresh);
+#else
+            Device.BeginInvokeOnMainThread(refresh);
+#endif
+        }
+
+        /* The modern status bar's first row's shifts in canvas pixels, from the geometry PaintMainGamePage draws it with */
+        private static void GetStatusBarFirstRowCornerShiftPx(GHScreenCornerModel model, float inverseCanvasScale, float customScale, double canvasViewWidth, double canvasViewHeight,
+            out float leftPx, out float rightPx)
+        {
+            leftPx = 0f;
+            rightPx = 0f;
+            if (model == null || model.IsEmpty || inverseCanvasScale <= 0f)
+                return;
+            float statusbarheight = UIUtils.CalculateStatusBarSkiaHeight(inverseCanvasScale, customScale, canvasViewWidth, canvasViewHeight);
+            float rowheight = (statusbarheight - GHConstants.StatusBarVerticalMargin * 2 - GHConstants.StatusBarRowMargin) / 2;
+            GetStatusBarRowCornerShiftPx(model, inverseCanvasScale, GHConstants.StatusBarVerticalMargin, rowheight, (float)canvasViewHeight * inverseCanvasScale,
+                out leftPx, out rightPx);
+        }
+
+        /* Left and right padding in dp that keeps the bottom bar's outermost labels clear of the bottom corners. Each pass
+           sizes the buttons with the previous pass's padding, since narrower buttons move their labels outward and down */
+        private void GetButtonRowCornerPadding(GHScreenCornerModel model, double width, double height, bool usingDesktopButtons, bool usingSimpleCmdLayout,
+            bool showShortcuts, int stoneButtonRows, float inverseCanvasScale, float customScale, out double paddingLeft, out double paddingRight)
+        {
+            paddingLeft = 0;
+            paddingRight = 0;
+            if (model == null || model.IsEmpty)
+                return;
+
+            int pass;
+            for (pass = 0; pass < 2; pass++)
+            {
+                double left, right;
+                GetButtonRowCornerShifts(model, width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, stoneButtonRows,
+                    inverseCanvasScale, customScale, paddingLeft + paddingRight, out left, out right);
+                paddingLeft = Math.Max(paddingLeft, left);
+                paddingRight = Math.Max(paddingRight, right);
+                if (paddingLeft + paddingRight <= 0)
+                    break;
+            }
+        }
+
+        /* Shifts in dp that the bottom bar's outermost labels need when the bar's buttons are sized for a row narrowed by
+           rowWidthReduction and centered in it */
+        private void GetButtonRowCornerShifts(GHScreenCornerModel model, double width, double height, bool usingDesktopButtons, bool usingSimpleCmdLayout,
+            bool showShortcuts, int stoneButtonRows, float inverseCanvasScale, float customScale, double rowWidthReduction, out double left, out double right)
+        {
+            left = 0;
+            right = 0;
+            LabeledImageButton refButton = usingSimpleCmdLayout ? lSimpleInventoryButton : lInventoryButton;
+            double imgWidth, imgHeight, fontSize, gridWidth, gridHeight;
+            LabeledImageButton.CalculateGridSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, stoneButtonRows, inverseCanvasScale, customScale,
+                refButton.LandscapeButtonsInRow, refButton.PortraitButtonsInRow, refButton.LargerFont, rowWidthReduction,
+                out imgWidth, out imgHeight, out fontSize, out gridWidth, out gridHeight);
+            double availableWidth = width - rowWidthReduction;
+
+            if (usingDesktopButtons)
+            {
+                /* At the grid's ends, 2 dp above its bottom */
+                AddButtonRowLabelShift(model, lRowAbilitiesButton, true, 0, 2, gridWidth, fontSize, showShortcuts, ref left);
+                AddButtonRowLabelShift(model, lRowWornItemsButton, false, 0, 2, gridWidth, fontSize, showShortcuts, ref right);
+            }
+            else if (usingSimpleCmdLayout)
+            {
+                int n = SimpleCmdGrid.Children.Count;
+                if (n > 0)
+                {
+                    double gap = Math.Max(0, (availableWidth - (n * gridWidth + (n - 1) * 6)) / 2);
+                    AddButtonRowLabelShift(model, SimpleCmdGrid.Children[0] as LabeledImageButton, true, gap, 0, gridWidth, fontSize, showShortcuts, ref left);
+                    AddButtonRowLabelShift(model, SimpleCmdGrid.Children[n - 1] as LabeledImageButton, false, gap, 0, gridWidth, fontSize, showShortcuts, ref right);
+                }
+            }
+            else
+            {
+                int nUpper = UpperCmdGrid.Children.Count;
+                int nLower = LowerCmdGrid.Children.Count;
+                if (nUpper > 0 && nLower > 0)
+                {
+                    bool useTwoRows = UIUtils.UseTwoButtonRows(width, height, gridWidth, usingDesktopButtons, usingSimpleCmdLayout, rowWidthReduction);
+                    if (useTwoRows)
+                    {
+                        /* The lower row at the bottom, the upper row one button and 6 dp above it */
+                        double lowerGap = Math.Max(0, (availableWidth - (nLower * gridWidth + (nLower - 1) * 6)) / 2);
+                        double upperGap = Math.Max(0, (availableWidth - (nUpper * gridWidth + (nUpper - 1) * 6)) / 2);
+                        AddButtonRowLabelShift(model, LowerCmdGrid.Children[0] as LabeledImageButton, true, lowerGap, 0, gridWidth, fontSize, showShortcuts, ref left);
+                        AddButtonRowLabelShift(model, LowerCmdGrid.Children[nLower - 1] as LabeledImageButton, false, lowerGap, 0, gridWidth, fontSize, showShortcuts, ref right);
+                        AddButtonRowLabelShift(model, UpperCmdGrid.Children[0] as LabeledImageButton, true, upperGap, gridHeight + 6, gridWidth, fontSize, showShortcuts, ref left);
+                        AddButtonRowLabelShift(model, UpperCmdGrid.Children[nUpper - 1] as LabeledImageButton, false, upperGap, gridHeight + 6, gridWidth, fontSize, showShortcuts, ref right);
+                    }
+                    else
+                    {
+                        /* The upper row's buttons on the left, the lower row's on the right */
+                        int n = nUpper + nLower;
+                        double gap = Math.Max(0, (availableWidth - (n * gridWidth + (n - 1) * 6)) / 2);
+                        AddButtonRowLabelShift(model, UpperCmdGrid.Children[0] as LabeledImageButton, true, gap, 0, gridWidth, fontSize, showShortcuts, ref left);
+                        AddButtonRowLabelShift(model, LowerCmdGrid.Children[nLower - 1] as LabeledImageButton, false, gap, 0, gridWidth, fontSize, showShortcuts, ref right);
+                    }
+                }
+            }
+        }
+
+        /* Raises shift to what a bar button's label needs at a bottom corner. sideGap is the button's distance from the
+           bar's side and bottomOffset its distance from the bar's bottom, both in dp */
+        private void AddButtonRowLabelShift(GHScreenCornerModel model, LabeledImageButton button, bool isLeft, double sideGap, double bottomOffset,
+            double buttonWidth, double fontSize, bool showShortcuts, ref double shift)
+        {
+            if (button == null || fontSize <= 0)
+                return;
+            _cornerLabelMeasurePaint.Typeface = GHApp.LatoRegular;
+            _cornerLabelMeasurePaint.TextSize = (float)fontSize;
+            string text = button.LblText;
+            double labelWidth = string.IsNullOrEmpty(text) ? 0 : _cornerLabelMeasurePaint.MeasureText(text);
+            double lineHeight = _cornerLabelMeasurePaint.FontSpacing;
+            /* The label sits at the button's bottom, above the shortcut row when shortcuts are shown */
+            double labelMiddle = bottomOffset + lineHeight * (showShortcuts ? 1.5 : 0.5);
+            double existingInset = sideGap + Math.Max(0, (buttonWidth - labelWidth) / 2);
+            double labelShift = model.ShiftAlongX(isLeft ? ScreenCornerPosition.BottomLeft : ScreenCornerPosition.BottomRight, (float)labelMiddle, (float)existingInset);
+            if (labelShift > shift)
+                shift = labelShift;
         }
 
         public void UpdateButtonAndUISizes()
@@ -1258,6 +1434,9 @@ namespace GnollHackX.Pages.Game
             double height = _currentPageHeight;
             if (width == 0 || height == 0)
                 return;
+
+            UpdateScreenCornerModels();
+            GHScreenCornerModel cornerModel = Volatile.Read(ref _screenCornerModel);
 
             bool usingDesktopButtons = DesktopButtons;
             bool usingSimpleCmdLayout = UseSimpleCmdLayout;
@@ -1337,20 +1516,26 @@ namespace GnollHackX.Pages.Game
             MenuCountCancelButton.WidthRequest = 135 * customScale;
             MenuCountCancelButton.HeightRequest = 60 * customScale;
 
+            /* The bottom bar's own buttons share the row narrowed by its corner padding */
+            double barPaddingLeft, barPaddingRight;
+            GetButtonRowCornerPadding(cornerModel, width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows,
+                inverseCanvasScale, customScale, out barPaddingLeft, out barPaddingRight);
+            double rowWidthReduction = barPaddingLeft + barPaddingRight;
+
             foreach (View v in UpperCmdGrid.Children)
             {
                 LabeledImageButton lib = (LabeledImageButton)v;
-                lib.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale);
+                lib.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale, rowWidthReduction);
             }
             foreach (View v in LowerCmdGrid.Children)
             {
                 LabeledImageButton lib = (LabeledImageButton)v;
-                lib.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale);
+                lib.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale, rowWidthReduction);
             }
             foreach (View v in SimpleCmdGrid.Children)
             {
                 LabeledImageButton lib = (LabeledImageButton)v;
-                lib.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale);
+                lib.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale, rowWidthReduction);
             }
 
             LabeledImageButton firstchild = (LabeledImageButton)UpperCmdGrid.Children[0];
@@ -1362,13 +1547,41 @@ namespace GnollHackX.Pages.Game
 
             lAbilitiesButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, false, buttonStats.Rows, inverseCanvasScale, customScale);
             lWornItemsButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, false, buttonStats.Rows, inverseCanvasScale, customScale);
-            lRowAbilitiesButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale);
-            lRowWornItemsButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale);
+            lRowAbilitiesButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale, rowWidthReduction);
+            lRowWornItemsButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale, rowWidthReduction);
+            ButtonRowGrid.Padding = new Thickness(barPaddingLeft, 0, barPaddingRight, 0);
+
+            /* The HUD drawn on the canvas keeps the reference button's size from before the bar was narrowed */
+            if (rowWidthReduction > 0)
+            {
+                LabeledImageButton refButton = StandardReferenceButton;
+                double refImgWidth, refImgHeight, refFontSize, refGridWidth, refGridHeight;
+                LabeledImageButton.CalculateGridSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, showShortcuts, buttonStats.Rows, inverseCanvasScale, customScale,
+                    refButton.LandscapeButtonsInRow, refButton.PortraitButtonsInRow, refButton.LargerFont, 0,
+                    out refImgWidth, out refImgHeight, out refFontSize, out refGridWidth, out refGridHeight);
+                ReferenceButtonWidth = refGridWidth;
+                ReferenceButtonHeight = refGridHeight;
+            }
+            else
+            {
+                ReferenceButtonWidth = 0;
+                ReferenceButtonHeight = 0;
+            }
+
             //double statusbarheight = GetStatusBarHeight(); /* Requires lInventoryButton size having set to determine scaling */
             double statusbarheight = GetStatusBarHeightEx2(inverseCanvasScale, customScale, width, height); // GetStatusBarHeightEx(width, height, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale);
             lAbilitiesButton.HeightRequest = statusbarheight;
             lWornItemsButton.HeightRequest = statusbarheight;
-            StoneButtonGrid.Margin = new Thickness(0, statusbarheight, 0, 0);
+
+            /* The tap targets over the status bar follow its first row; the stone buttons clear the top-right corner */
+            float statusRowLeftPx, statusRowRightPx;
+            GetStatusBarFirstRowCornerShiftPx(cornerModel, inverseCanvasScale, customScale, width, height, out statusRowLeftPx, out statusRowRightPx);
+            double statusRowLeft = inverseCanvasScale > 0 ? statusRowLeftPx / inverseCanvasScale : 0;
+            double statusRowRight = inverseCanvasScale > 0 ? statusRowRightPx / inverseCanvasScale : 0;
+            lAbilitiesButton.Margin = new Thickness(statusRowLeft, 2, 0, 2);
+            lWornItemsButton.Margin = new Thickness(0, 2, statusRowRight, 2);
+            double stoneButtonsRight = cornerModel.ShiftAlongX(ScreenCornerPosition.TopRight, (float)statusbarheight, 0f);
+            StoneButtonGrid.Margin = new Thickness(0, statusbarheight, stoneButtonsRight, 0);
             //UpperCmdLayout.Margin = new Thickness(0, statusbarheight, 0, 0);
             //SimpleUpperCmdLayout.Margin = new Thickness(0, statusbarheight, 0, 0);
 
@@ -1428,7 +1641,7 @@ namespace GnollHackX.Pages.Game
                 InterlockedTextScrollOffset = _textScrollOffset;
             }
 
-            bool useTwoRows = UIUtils.UseTwoButtonRows(width, height, lInventoryButton.GridWidth, usingDesktopButtons, usingSimpleCmdLayout);
+            bool useTwoRows = UIUtils.UseTwoButtonRows(width, height, lInventoryButton.GridWidth, usingDesktopButtons, usingSimpleCmdLayout, rowWidthReduction);
             if (!useTwoRows)
             {
                 /* One row */

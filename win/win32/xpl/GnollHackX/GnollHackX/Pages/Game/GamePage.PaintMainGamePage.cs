@@ -115,6 +115,67 @@ namespace GnollHackX.Pages.Game
         private bool _localDarkeningFilterCachePruned;
         private bool _localCompositeFilterCachePruned;
 
+        /* Approximate top of the classic status bar's glyphs, as a fraction of a line's height below the line's top */
+        private const float StatusBarInkTopFraction = 0.25f;
+
+        /* Left and right shifts in canvas pixels that keep a horizontal band of visible content clear of the rounded
+           corners. existingInsetPx is how far the content already sits from the canvas's sides; scale is pixels per dp */
+        private static void GetCornerShiftForBandPx(GHScreenCornerModel model, float scale, float contentTopPx, float contentBottomPx, float existingInsetPx,
+            float canvasHeight, out float leftPx, out float rightPx)
+        {
+            leftPx = 0f;
+            rightPx = 0f;
+            if (model == null || model.IsEmpty || scale <= 0f)
+                return;
+            float fromTop = contentTopPx / scale;
+            float fromBottom = (canvasHeight - contentBottomPx) / scale;
+            float inset = existingInsetPx / scale;
+            float left = Math.Max(model.ShiftAlongX(ScreenCornerPosition.TopLeft, fromTop, inset), model.ShiftAlongX(ScreenCornerPosition.BottomLeft, fromBottom, inset));
+            float right = Math.Max(model.ShiftAlongX(ScreenCornerPosition.TopRight, fromTop, inset), model.ShiftAlongX(ScreenCornerPosition.BottomRight, fromBottom, inset));
+            leftPx = left * scale;
+            rightPx = right * scale;
+        }
+
+        /* A modern status bar text row's shifts, measured from the top of its glyphs and the bar's side margin */
+        private static void GetStatusBarRowCornerShiftPx(GHScreenCornerModel model, float scale, float rowTopPx, float rowHeightPx, float canvasHeight,
+            out float leftPx, out float rightPx)
+        {
+            /* The row's icons fill it from its top, so the shift is for the row's full height */
+            GetCornerShiftForBandPx(model, scale, rowTopPx, rowTopPx + rowHeightPx, GHConstants.StatusBarHorizontalMargin,
+                canvasHeight, out leftPx, out rightPx);
+        }
+
+#if DEBUG
+        /* Outlines the detected rounded corners while a simulated radius is set */
+        private void DrawDebugCornerOutline(SKCanvas canvas, GHScreenCornerModel model, float scale, float canvaswidth, float canvasheight)
+        {
+            if (GHScreenCorners.DebugSimulatedRadiusDp <= 0f || model == null || model.IsEmpty || scale <= 0f)
+                return;
+            SKPaint outlinePaint = _mapUiPaint;
+            ResetPaint(outlinePaint);
+            outlinePaint.Style = SKPaintStyle.Stroke;
+            outlinePaint.StrokeWidth = scale;
+            outlinePaint.IsAntialias = true;
+            outlinePaint.Color = SKColors.Magenta;
+            DrawDebugCornerArc(canvas, outlinePaint, model.Get(ScreenCornerPosition.TopLeft), scale, false, false, canvaswidth, canvasheight, 180f);
+            DrawDebugCornerArc(canvas, outlinePaint, model.Get(ScreenCornerPosition.TopRight), scale, true, false, canvaswidth, canvasheight, 270f);
+            DrawDebugCornerArc(canvas, outlinePaint, model.Get(ScreenCornerPosition.BottomRight), scale, true, true, canvaswidth, canvasheight, 0f);
+            DrawDebugCornerArc(canvas, outlinePaint, model.Get(ScreenCornerPosition.BottomLeft), scale, false, true, canvaswidth, canvasheight, 90f);
+        }
+
+        /* The quarter of the corner's circle that faces the corner; startAngle in degrees, clockwise from the right */
+        private static void DrawDebugCornerArc(SKCanvas canvas, SKPaint paint, GHCornerCircle c, float scale, bool fromRight, bool fromBottom,
+            float canvaswidth, float canvasheight, float startAngle)
+        {
+            if (c.IsSquare)
+                return;
+            float cx = fromRight ? canvaswidth - c.A * scale : c.A * scale;
+            float cy = fromBottom ? canvasheight - c.B * scale : c.B * scale;
+            float r = c.R * scale;
+            canvas.DrawArc(new SKRect(cx - r, cy - r, cx + r, cy + r), startAngle, 90f, false, paint);
+        }
+#endif
+
         private void PaintMainGamePage(object sender, SKPaintSurfaceEventArgs e, bool isCanvasOnMainThread)
         {
             if (!IsMainCanvasOn || GHApp.IsReplaySearching)
@@ -237,8 +298,15 @@ namespace GnollHackX.Pages.Game
             Thickness stdCmdLayoutMargin = StandardMeasurementCmdLayout.ThreadSafeMargin;
             double stdCmdLayoutHeight = StandardMeasurementCmdLayout.ThreadSafeHeight;
             double usedButtonRowStackHeight = UsedButtonRowStack.ThreadSafeHeight;
-            double stdRefButtonWidth = StandardReferenceButton.ThreadSafeWidth;
-            double stdRefButtonHeight = StandardReferenceButton.ThreadSafeHeight;
+            /* The reference button's size before the bottom bar was narrowed for the corners */
+            double stdRefButtonWidth = ReferenceButtonWidth;
+            double stdRefButtonHeight = ReferenceButtonHeight;
+            if (stdRefButtonWidth <= 0.0 || stdRefButtonHeight <= 0.0)
+            {
+                stdRefButtonWidth = StandardReferenceButton.ThreadSafeWidth;
+                stdRefButtonHeight = StandardReferenceButton.ThreadSafeHeight;
+            }
+            GHScreenCornerModel cornerModel = Volatile.Read(ref _screenCornerModel);
             bool stoneButtonGridVisible = StoneButtonGrid.ThreadSafeIsVisible;
             double stoneButtonGridX = StoneButtonGrid.ThreadSafeX;
             double stoneButtonGridY = StoneButtonGrid.ThreadSafeY;
@@ -2552,6 +2620,13 @@ namespace GnollHackX.Pages.Game
                                 {
                                     float newleft = 0;
                                     float newtop = canvasheight - height * ActualDisplayedMessages - (float)usedButtonRowStackHeight * inverse_canvas_scale - GHConstants.ContextButtonBottomStartMargin;
+                                    if (!cornerModel.IsEmpty)
+                                    {
+                                        /* The text moves in from the rounded corners; its padding already keeps it off the side */
+                                        float windowRightShift;
+                                        GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, newtop, newtop + height * ActualDisplayedMessages, ghWindow.Padding.Left, canvasheight,
+                                            out newleft, out windowRightShift);
+                                    }
                                     ghWindow.Left = newleft;
                                     ghWindow.Top = newtop;
                                 }
@@ -2560,6 +2635,12 @@ namespace GnollHackX.Pages.Game
                                     float newleft = 0;
                                     float messagetop = messageWindow.Top;
                                     float newtop = messagetop - height * ghWindow.HeightInChars - ghWindow.Padding.Top - ghWindow.Padding.Bottom - 10f * messageTextScale;
+                                    if (!cornerModel.IsEmpty)
+                                    {
+                                        float windowRightShift;
+                                        GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, newtop + ghWindow.Padding.Top, newtop + ghWindow.Padding.Top + height * ghWindow.HeightInChars,
+                                            ghWindow.Padding.Left, canvasheight, out newleft, out windowRightShift);
+                                    }
                                     ghWindow.Left = newleft;
                                     ghWindow.Top = newtop;
                                 }
@@ -2624,6 +2705,15 @@ namespace GnollHackX.Pages.Game
                                             int pos = 0;
                                             float xpos = 0;
                                             float totwidth = 0;
+                                            /* The classic status bar's lines move in from the rounded corners one by one */
+                                            float lineLeftShift = 0f;
+                                            if (ghWindow.WindowType == GHWinType.Status && !cornerModel.IsEmpty)
+                                            {
+                                                float lineTop = winRect.Top + ghWindow.Padding.Top + j * height;
+                                                float lineRightShift;
+                                                GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, lineTop + StatusBarInkTopFraction * height, lineTop + height,
+                                                    winRect.Left + ghWindow.Padding.Left, canvasheight, out lineLeftShift, out lineRightShift);
+                                            }
                                             foreach (GHPutStrInstructions instr in putstritem.InstructionList)
                                             {
                                                 if (putstritem.Text == null)
@@ -2638,7 +2728,7 @@ namespace GnollHackX.Pages.Game
                                                 totwidth = textPaint.MeasureText(substr.Value, ref textBounds);
 
                                                 /* attributes */
-                                                tx = xpos + winRect.Left + ghWindow.Padding.Left;
+                                                tx = xpos + winRect.Left + ghWindow.Padding.Left + lineLeftShift;
                                                 ty = winRect.Top + ghWindow.Padding.Top - textPaint.FontMetrics.Ascent + j * height;
 
                                                 StartProfiling(GHProfilingStyle.Text);
@@ -2925,6 +3015,14 @@ namespace GnollHackX.Pages.Game
                             float stdspacing = rowheight / 3;
                             float innerspacing = rowheight / 20;
                             statusbarheight = rowheight * 2 + vmargin * 2 + rowmargin;
+                            /* Each row's fields move in from the rounded corners; the darkened band stays full width */
+                            float row1LeftShift = 0f, row1RightShift = 0f, row2LeftShift = 0f, row2RightShift = 0f;
+                            if (!cornerModel.IsEmpty)
+                            {
+                                GetStatusBarRowCornerShiftPx(cornerModel, inverse_canvas_scale, vmargin, rowheight, canvasheight, out row1LeftShift, out row1RightShift);
+                                GetStatusBarRowCornerShiftPx(cornerModel, inverse_canvas_scale, vmargin + rowheight + rowmargin, rowheight, canvasheight, out row2LeftShift, out row2RightShift);
+                                curx += row1LeftShift;
+                            }
                             SKRect darkenrect = new SKRect(0, 0, canvaswidth, statusbarheight);
                             statusBarRect = darkenrect;
                             //statusBarRectDrawn = true;
@@ -3784,7 +3882,7 @@ namespace GnollHackX.Pages.Game
                                 /* Right aligned */
                                 bool turnsprinted = false;
                                 float finalleftcurx = curx;
-                                curx = canvaswidth - hmargin;
+                                curx = canvaswidth - hmargin - row1RightShift;
                                 float turnsleft = curx;
 
                                 /* Turns */
@@ -3798,7 +3896,7 @@ namespace GnollHackX.Pages.Game
                                     target_width = target_scale * GHApp._statusTurnsBitmap.Width;
                                     target_height = target_scale * GHApp._statusTurnsBitmap.Height;
                                     float print_width = textPaint.MeasureText(valtext);
-                                    float newcurx = canvaswidth - hmargin - print_width - innerspacing - target_width;
+                                    float newcurx = canvaswidth - hmargin - row1RightShift - print_width - innerspacing - target_width;
                                     if (newcurx >= finalleftcurx) /* Avoid printing status bar elements over each other */
                                     {
                                         turnsprinted = true;
@@ -3924,7 +4022,7 @@ namespace GnollHackX.Pages.Game
 
 
                                 /* Second row */
-                                curx = hmargin;
+                                curx = hmargin + row2LeftShift;
                                 cury += rowheight + rowmargin;
 
                                 /* Title */
@@ -4130,7 +4228,7 @@ namespace GnollHackX.Pages.Game
 
 
                                 /* Right aligned */
-                                float dungeonleft = canvaswidth - hmargin;
+                                float dungeonleft = canvaswidth - hmargin - row2RightShift;
                                 /* Dungeon level */
                                 valtext = "";
                                 if (_localStatusFields[(int)NhStatusFields.BL_LEVELDESC].IsEnabled && _localStatusFields[(int)NhStatusFields.BL_LEVELDESC].Text != null)
@@ -4154,7 +4252,7 @@ namespace GnollHackX.Pages.Game
                                     target_width = target_scale * GHApp._statusDungeonLevelBitmap.Width;
                                     target_height = target_scale * GHApp._statusDungeonLevelBitmap.Height;
                                     float print_width = textPaint.MeasureText(printtext.Value);
-                                    curx = canvaswidth - hmargin - print_width - innerspacing - target_width;
+                                    curx = canvaswidth - hmargin - row2RightShift - print_width - innerspacing - target_width;
                                     dungeonleft = curx;
                                     statusDest = new SKRect(curx, cury, curx + target_width, cury + target_height);
                                     StartProfiling(GHProfilingStyle.Bitmap);
@@ -4515,6 +4613,15 @@ namespace GnollHackX.Pages.Game
                                         //    : UIGrid.ThreadSafeX + UpperCmdLayout.ThreadSafeX + GameMenuLayout.ThreadSafeX + GameMenuButton.ThreadSafeX)
                                         //    * inverse_canvas_scale;
                                         float pet_tx_start = orbleft + orbbordersize * 1.1f;
+                                        if (!cornerModel.IsEmpty)
+                                        {
+                                            /* The pets' rows move in from the rounded corners as the orb column beside them does */
+                                            float petsTop = statusbarheight + 5.0f;
+                                            float petsBottom = petsTop + Math.Max(1, NumDisplayedPetRows) * (pet_target_height + textPaint.FontSpacing / 2);
+                                            float petsLeftShift, petsRightShift;
+                                            GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, petsTop, petsBottom, orbleft, canvasheight, out petsLeftShift, out petsRightShift);
+                                            pet_tx_start += petsLeftShift;
+                                        }
                                         tx = pet_tx_start;
                                         ty = statusbarheight + 5.0f;
                                         int petrownum = 0;
@@ -4851,6 +4958,16 @@ namespace GnollHackX.Pages.Game
                         int leftButtonsCapacity = GHLeftSideButtons.GetCapacity(leftButtonsFirstTop, leftButtonsWindowTop, 15.0f + orbbordersize + fontspaceneeded);
                         int leftButtonsShown = GHLeftSideButtons.Select(leftButtonsAvailable, leftButtonsCapacity);
 
+                        if (!cornerModel.IsEmpty)
+                        {
+                            /* The orbs and the left column move in from the rounded corners over the column's whole span */
+                            float columnLeftShift, columnRightShift;
+                            GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, ty, Math.Max(ty, leftButtonsWindowTop), orbleft, canvasheight,
+                                out columnLeftShift, out columnRightShift);
+                            tx = orbleft + columnLeftShift;
+                            debugDashboardAnchor.Left += columnLeftShift;
+                        }
+
                         /* Top to bottom by permanency: form, wielded polearm, spell effects, weapon swap, skill alert */
                         if ((leftButtonsShown & GHLeftSideButtons.Monster) != 0)
                         {
@@ -5073,6 +5190,14 @@ namespace GnollHackX.Pages.Game
                         float horizontalPadding = 2f * inverse_canvas_scale;
                         float startLeft = canvaswidth - orbbordersize - horizontalPadding;
                         float topLimit = (float)(stdCmdLayoutHeight + stdCmdLayoutMargin.Top) * inverse_canvas_scale;
+                        if (!cornerModel.IsEmpty)
+                        {
+                            /* The columns move in from the rounded corners over the span they can fill */
+                            float contextLeftShift, contextRightShift;
+                            GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, Math.Min(topLimit, startBottom), startBottom, horizontalPadding, canvasheight,
+                                out contextLeftShift, out contextRightShift);
+                            startLeft -= contextRightShift;
+                        }
                         bool isFirstCmb = true;
                         SKRect contextColumnRect = new SKRect();
                         int contextColumnButtons = 0;
@@ -5507,6 +5632,9 @@ namespace GnollHackX.Pages.Game
                     UIUtils.GetMainCanvasAnimationFrequency(mapRefreshRate), GHApp.DisplayDensity);
             if (GHDiagnosticCountdown.IsActive)
                 GHDiagnosticCountdown.Draw(canvas, canvaswidth, canvasheight, GHApp.DisplayDensity);
+#if DEBUG
+            DrawDebugCornerOutline(canvas, Volatile.Read(ref _detectedCornerModel), inverse_canvas_scale, canvaswidth, canvasheight);
+#endif
 
 #if MAP_PROFILING
             if ((_totalFrames % 120) == 0)

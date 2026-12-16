@@ -1497,11 +1497,12 @@ namespace GnollHackX
             }
         }
 
-        public static bool UseTwoButtonRows(double width, double height, double buttonWidth, bool usingDesktopButtons, bool usingSimpleLayout)
+        /* rowWidthReduction narrows only the width the row's buttons are divided into, not the orientation test */
+        public static bool UseTwoButtonRows(double width, double height, double buttonWidth, bool usingDesktopButtons, bool usingSimpleLayout, double rowWidthReduction = 0)
         {
             int buttonsPerRow = LandscapeButtonsInRow(usingDesktopButtons, usingSimpleLayout);
             double sideWidth = buttonWidth;
-            bool useTwoRows = width <= height || sideWidth * buttonsPerRow + (buttonsPerRow - 1) * 6 > width;
+            bool useTwoRows = width <= height || sideWidth * buttonsPerRow + (buttonsPerRow - 1) * 6 > width - rowWidthReduction;
             return useTwoRows;
         }
 
@@ -1613,33 +1614,35 @@ namespace GnollHackX
             return false;
         }
 
-        public static double CalculateButtonSideWidth(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, int stoneButtonRows, float inverseCanvasScale, float customScale, int noOfLandscapeButtonsInRow, int noOfPortraitButtonsInRow, bool isSmaller, bool showKeyboardShortcuts)
+        /* rowWidthReduction narrows only the width the row's buttons are divided into, not the orientation test */
+        public static double CalculateButtonSideWidth(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, int stoneButtonRows, float inverseCanvasScale, float customScale, int noOfLandscapeButtonsInRow, int noOfPortraitButtonsInRow, bool isSmaller, bool showKeyboardShortcuts, double rowWidthReduction = 0)
         {
-            double tmpSideWidth = UIUtils.CalculatePreliminaryButtonSideWidth(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale, noOfLandscapeButtonsInRow, noOfPortraitButtonsInRow, isSmaller);
+            double tmpSideWidth = UIUtils.CalculatePreliminaryButtonSideWidth(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, inverseCanvasScale, customScale, noOfLandscapeButtonsInRow, noOfPortraitButtonsInRow, isSmaller, rowWidthReduction);
             if (noOfLandscapeButtonsInRow > 0 && noOfPortraitButtonsInRow > 0) /* Yes/no buttons are not limited by height */
                 return tmpSideWidth;
-            double tmpSideHeight = UIUtils.CalculatePreliminaryButtonSideHeight(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, stoneButtonRows, inverseCanvasScale, customScale, noOfLandscapeButtonsInRow, noOfPortraitButtonsInRow, isSmaller, showKeyboardShortcuts);
+            double tmpSideHeight = UIUtils.CalculatePreliminaryButtonSideHeight(canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, stoneButtonRows, inverseCanvasScale, customScale, noOfLandscapeButtonsInRow, noOfPortraitButtonsInRow, isSmaller, showKeyboardShortcuts, rowWidthReduction);
             return Math.Min(tmpSideWidth, tmpSideHeight);
         }
 
-        public static double CalculatePreliminaryButtonSideWidth(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, float inverseCanvasScale, float customScale, int noOfLandscapeButtonsInRow, int noOfPortraitButtonsInRow, bool isSmaller)
+        public static double CalculatePreliminaryButtonSideWidth(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, float inverseCanvasScale, float customScale, int noOfLandscapeButtonsInRow, int noOfPortraitButtonsInRow, bool isSmaller, double rowWidthReduction = 0)
         {
             bool isLandscape = canvasViewWidth > canvasViewHeight;
+            double rowWidth = canvasViewWidth - rowWidthReduction;
             int bigRowNoOfButtons = noOfLandscapeButtonsInRow > 0 ? noOfLandscapeButtonsInRow : LandscapeButtonsInRow(usingDesktopButtons, usingSimpleCmdLayout);
-            bool tooWide = customScale * (isSmaller ? 35.0 : 40.0) * bigRowNoOfButtons + (bigRowNoOfButtons - 1) * 6 > canvasViewWidth;
+            bool tooWide = customScale * (isSmaller ? 35.0 : 40.0) * bigRowNoOfButtons + (bigRowNoOfButtons - 1) * 6 > rowWidth;
             int noOfButtons = isLandscape && !tooWide ? bigRowNoOfButtons : noOfPortraitButtonsInRow > 0 ? noOfPortraitButtonsInRow : PortraitButtonsInRow(usingDesktopButtons, usingSimpleCmdLayout);
-            double tmpsidewidth = Math.Min(customScale * (isSmaller ? 75.0 : 80.0), Math.Max(customScale * (isSmaller ? 35.0 : 40.0), (canvasViewWidth - (noOfButtons - 1) * 6) / Math.Max(1, noOfButtons)));
+            double tmpsidewidth = Math.Min(customScale * (isSmaller ? 75.0 : 80.0), Math.Max(customScale * (isSmaller ? 35.0 : 40.0), (rowWidth - (noOfButtons - 1) * 6) / Math.Max(1, noOfButtons)));
             return tmpsidewidth;
         }
 
-        public static double CalculatePreliminaryButtonSideHeight(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, int stoneButtonRows, float inverseCanvasScale, float customScale, int noOfLandscapeButtonsInRow, int noOfPortraitButtonsInRow, bool isSmaller, bool showKeyboardShortcuts)
+        public static double CalculatePreliminaryButtonSideHeight(double canvasViewWidth, double canvasViewHeight, bool usingDesktopButtons, bool usingSimpleCmdLayout, int stoneButtonRows, float inverseCanvasScale, float customScale, int noOfLandscapeButtonsInRow, int noOfPortraitButtonsInRow, bool isSmaller, bool showKeyboardShortcuts, double rowWidthReduction = 0)
         {
             if(inverseCanvasScale == 0.0f)
                 inverseCanvasScale = 1.0f;
             bool isLandscape = canvasViewWidth > canvasViewHeight;
             //bool isWideLandscape = canvasViewWidth > GHConstants.WideLandscapeThreshold * canvasViewHeight;
             int bigRowNoOfButtons = noOfLandscapeButtonsInRow > 0 ? noOfLandscapeButtonsInRow : LandscapeButtonsInRow(usingDesktopButtons, usingSimpleCmdLayout);
-            bool tooWide = customScale * 40.0 * bigRowNoOfButtons + (bigRowNoOfButtons - 1) * 6 > canvasViewWidth;
+            bool tooWide = customScale * 40.0 * bigRowNoOfButtons + (bigRowNoOfButtons - 1) * 6 > canvasViewWidth - rowWidthReduction;
             int minNoOfContextButtonRows = 2;
             int noOfCommandRows = usingSimpleCmdLayout ? 1 : isLandscape && !tooWide ? 1 : 2;
             //float statusBarRowSizeRelativeToButtonWidth = 2 * (GHConstants.StatusBarBaseFontSize / 50.0f * inverseCanvasScale);

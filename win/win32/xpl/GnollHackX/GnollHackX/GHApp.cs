@@ -193,6 +193,7 @@ namespace GnollHackX
             RealPlayTime = Preferences.Get("RealPlayTime", 0L);
             DrawWallEnds = Preferences.Get("DrawWallEnds", GHConstants.DefaultDrawWallEnds);
             CustomScreenScale = Preferences.Get("CustomScreenScale", 0.0f); /* Note that preferences have a default of zero but the property return 1.0f */
+            AvoidRoundedCorners = Preferences.Get("AvoidRoundedCorners", true);
             SaveFileTracking = Preferences.Get("SaveFileTracking", IsSaveFileTrackingNeeded && !string.IsNullOrEmpty(XlogUserName) && !string.IsNullOrEmpty(XlogPassword));
 
             bool usePlatformLoop = IsPlatformRenderLoopAvailable && Preferences.Get("UsePlatformRenderLoop", GHConstants.IsPlatformRenderLoopDefault);
@@ -1537,6 +1538,13 @@ namespace GnollHackX
             set { Interlocked.Exchange(ref _edge2Edge, value ? 1 : 0); }
         }
 
+        private static int _avoidRoundedCorners = 1;
+        public static bool AvoidRoundedCorners
+        {
+            get { return Interlocked.CompareExchange(ref _avoidRoundedCorners, 0, 0) != 0; }
+            set { Interlocked.Exchange(ref _avoidRoundedCorners, value ? 1 : 0); }
+        }
+
         private static int _darkMode = 0;
         public static bool DarkMode
         {
@@ -1601,6 +1609,8 @@ namespace GnollHackX
             _fmodService = DependencyService.Get<IFmodService>();
             _platformService = DependencyService.Get<IPlatformService>();
 #endif
+            if (_platformService != null)
+                GHScreenCorners.CornerInfoProvider = _platformService.GetDisplayCornerInfo;
         }
 
         private static bool _hideNavBar;

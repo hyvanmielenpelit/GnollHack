@@ -671,6 +671,13 @@ namespace GnollHackX.iOS
             return false;
         }
 
+        /* The safe area already keeps content clear of the display's rounded corners */
+        public bool GetDisplayCornerInfo(object page, out GHDisplayCornerInfo info)
+        {
+            info = new GHDisplayCornerInfo();
+            return false;
+        }
+
         private static string ReadSysctlString(string name)
         {
             try
