@@ -117,7 +117,7 @@ namespace GnollHackX.Pages.Game
             MainLayout.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
             FrameTimeProfiler.MarkPauseEvent();
-            AppUtils.CollectNursery();
+            AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             //GHApp.AddSentryBreadcrumb(btnSave.Text + " menu button pressed.", GHConstants.SentryGnollHackButtonClickCategoryName);
             _gamePage.GenericButton_Clicked(btnSave, EventArgs.Empty, GHApp.MapCommand(GHUtils.Meta('s')));
@@ -141,7 +141,7 @@ namespace GnollHackX.Pages.Game
             MainLayout.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
             FrameTimeProfiler.MarkPauseEvent();
-            AppUtils.CollectNursery();
+            AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             //GHApp.AddSentryBreadcrumb(btnQuit.Text + " menu button pressed.", GHConstants.SentryGnollHackButtonClickCategoryName);
             _gamePage.GenericButton_Clicked(btnQuit, EventArgs.Empty, _gamePage.GameEnded ? 'q' : GHApp.MapCommand(GHUtils.Meta('q')));
@@ -189,7 +189,7 @@ namespace GnollHackX.Pages.Game
             _backPressed = true;
             AppUtils.PlayButtonClickedSound();
             FrameTimeProfiler.MarkPauseEvent();
-            AppUtils.CollectNursery();
+            AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             await GHApp.PopModalPageAsync();
         }
@@ -213,7 +213,7 @@ namespace GnollHackX.Pages.Game
             AppUtils.PlayButtonClickedSound();
             GHApp.DebugWriteRestart("ProfilingStopwatch.Restart: Options");
             FrameTimeProfiler.MarkPauseEvent();
-            AppUtils.CollectNursery();
+            AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             _gamePage.GenericButton_Clicked(btnDevOptions, EventArgs.Empty, GHApp.MapCommand('O'));
             await GHApp.PopModalPageAsync();
@@ -236,7 +236,7 @@ namespace GnollHackX.Pages.Game
             MainLayout.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
             FrameTimeProfiler.MarkPauseEvent();
-            AppUtils.CollectNursery();
+            AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             _gamePage.GenericButton_Clicked(btnSnapshot, EventArgs.Empty, GHApp.MapCommand(GHUtils.Meta(29)));
             await GHApp.PopModalPageAsync();
@@ -325,7 +325,7 @@ namespace GnollHackX.Pages.Game
                 _backPressed = true;
                 MainLayout.IsEnabled = false;
                 FrameTimeProfiler.MarkPauseEvent();
-                AppUtils.CollectNursery();
+                AppUtils.CollectGarbagePlatformDependent();
                 GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
                 await GHApp.PopModalPageAsync();
             }
@@ -435,7 +435,7 @@ namespace GnollHackX.Pages.Game
             if (_gamePage.ShownTip == -1)
                 _gamePage.ShowGUITips(false);
             FrameTimeProfiler.MarkPauseEvent();
-            AppUtils.CollectNursery();
+            AppUtils.CollectGarbagePlatformDependent();
             GHDiagnosticsScheduler.RaiseHeavySpot(GHDiagnosticsSpotNames.GameMenu);
             await GHApp.PopModalPageAsync();
         }

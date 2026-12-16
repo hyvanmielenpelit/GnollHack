@@ -176,13 +176,13 @@ Checks:
 - Defective version: .NET 11.0.0 CoreCLR (SDK 11.0.100)
 - Platforms: Android
 - Impact: hang
-- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC, GNOLLHACK-KG, GNOLLHACK-KH, GNOLLHACK-JQ, GNOLLHACK-HX
+- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC, GNOLLHACK-KG, GNOLLHACK-KH, GNOLLHACK-JQ, GNOLLHACK-HX, GNOLLHACK-KZ
 - Upstream issue: none (report drafted, not filed)
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-12-13
+- Last checked: 2026-12-15
 - Resolve when: GnollHack's Android build uses a .NET runtime whose cross-reference processing no longer scans every weak handle once per dead bridge peer, and Verify fix passes.
-- Related: GNOLLHACK-JR, GNOLLHACK-K5, dotnet/runtime#131370, dotnet/runtime#131952, dotnet/runtime#137546
+- Related: GNOLLHACK-JR, GNOLLHACK-K5, dotnet/runtime#131370, dotnet/runtime#131952, dotnet/runtime#137546, GNOLLHACK-KY
 
 **Symptom.** An Android thread that enters .NET from Java while a GC-bridge round is running waits
 in libcoreclr, in an untimed `pthread_cond_wait` directly under the JNI entry (`n_onDraw`,
@@ -199,9 +199,10 @@ weak handles × dead peers. In the field dumps the scan thread was the only runn
 
 **Why no workaround.** The scan and the wait are inside libcoreclr, and every collection with bridge
 objects runs one. GnollHack can avoid starting a collection at a bad moment, and does not start one
-on the first map paint after a resume, or on Android when a game restarts in the same page, but it
-cannot stop the runtime's own collections or shorten the scan without changing how many peers and
-weak handles it holds, which is not yet understood.
+on the first map paint after a resume; on Android it starts none on the UI thread when a game
+restarts from its save, or when a menu, prompt, text window, command canvas or the game menu closes,
+but it cannot stop the runtime's own collections or shorten the scan without changing how many peers
+and weak handles it holds, which is not yet understood.
 
 **Verify fix.** After GnollHack's Android build moves to a runtime with a fixed scan, run the
 reproduction from the GNOLLHACK-K8 analysis (200,000 weak references and 20,000 dead peers on a
@@ -213,3 +214,4 @@ Checks:
 - 2026-12-05 | .NET 11.0.0 (SDK 11.0.100), workload android 37.2.29 | still-present | Proven by disassembly in GNOLLHACK-K8 (3.45+445, Galaxy A40, Android 11); second field event GNOLLHACK-KB/KC (3.47+447, Galaxy A03s, Android 13, SurfaceView map) with identical libcoreclr pcs. No upstream issue for the quadratic scan; a dotnet/runtime report is drafted in the plans repository, not filed. Related upstream: #131370 (open, CoreCLR frame drops), #137546 (closed, bridge blocks weak-reference reads), PR #131952 (merged to main 2026-09-28, reduces weak-reference blocking; main only).
 - 2026-12-09 | .NET 11.0.0 (3.51+451) and .NET 11.0.1 (SDK 11.0.101, workload android 37.2.65) | still-present | Three more field events on a Galaxy A03s (Android 13): GNOLLHACK-KG, GNOLLHACK-KH, and the 2026-12-09 event of GNOLLHACK-JR, each with the UI thread at the bridge wait and the bridge thread in NullBridgeObjectWeakRef. KG's round followed GamePage.RestartGame's forced full collection on the UI thread right after a resume; RestartGame no longer collects on Android. The 11.0.1 libcoreclr has the same loop; dotnet/runtime#131952 is not on release/11.0.
 - 2026-12-13 | .NET 11.0.1 (3.55+455), workload android 37.2.65 | still-present | First field event from an 11.0.1 build: GNOLLHACK-JQ with its GNOLLHACK-HX companion (Galaxy A03s, Android 13). Disassembly of the 11.0.1 libcoreclr puts the UI thread at the untimed bridge wait (vaddr 0x44576c) under `n_onOrientationChanged` and the only running thread in the NullBridgeObjectWeakRef loop (vaddr 0x418908, the 11.0.0 loop shifted by 0x578). The freeze happened in ordinary play with no GnollHack-forced collection on record, lasted at least 10 s and recovered; JNI globals 33,553. Analysis: plans repository, 2026-12-13/sentry_jq_hx_regression.
+- 2026-12-15 | .NET 11.0.1 (3.55+455), workload android 37.2.65 | still-present | GNOLLHACK-KZ (Galaxy A03s, Android 13): input ANR in ordinary play, UI thread in an untimed wait from runtime-generated code (`/memfd:doublemapper`) under `ChoreographerFrameTicker.n_doFrame`, the only running thread at pc 0x394908 in libcoreclr, which is the JQ loop vaddr 0x418908 under a constant 0x84000 offset (inferred from the waiters, not disassembled). Suspected trigger: the nursery collection GnollHack forced on the UI thread 0.125 s after a menu closed. The same morning GNOLLHACK-KY measured GnollHack's own `CollectGarbageAtStart` at 17,670 ms on the UI thread after a style-0 resume. GnollHack no longer forces either on Android. Analyses: plans repository, 2026-12-15/sentry_gnollhack_kz and sentry_gnollhack_ky.

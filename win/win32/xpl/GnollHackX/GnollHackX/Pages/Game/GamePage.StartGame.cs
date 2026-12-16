@@ -45,12 +45,16 @@ namespace GnollHackX.Pages.Game
         /* Completed when StartGame has finished; written and read on the main thread only */
         private TaskCompletionSource<bool> _startGameCompleted = null;
 
+        /* True on Android while this page runs a game restarted from its save; main thread only */
+        private bool _skipsStartCollections = false;
+
         public async Task StartGame(string replayFileName, int fromTurn, bool useRestart = false)
         {
             TaskCompletionSource<bool> startGameCompleted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _startGameCompleted = startGameCompleted;
             try
             {
+                _skipsStartCollections = useRestart && GHApp.IsAndroid;
                 ReplayFileName = replayFileName;
                 LoadingDetailsLabel.Text = "Starting loading...";
                 LoadingProgressBar.Progress = 0.0;
@@ -199,7 +203,9 @@ namespace GnollHackX.Pages.Game
                 tasks.Clear();
 
                 LoadingDetailsLabel.Text = "Cleaning up memory...";
-                AppUtils.CollectGarbage();
+                /* Not on Android after a restart: see RestartGame */
+                if (!_skipsStartCollections)
+                    AppUtils.CollectGarbage();
                 await LoadingProgressBar.ProgressTo(0.98, 40, Easing.Linear);
 
                 if (PlayingReplay)
@@ -443,9 +449,11 @@ namespace GnollHackX.Pages.Game
                 GHApp.CurrentGHGame = null;
                 GHApp.GnhThread = null;
 
-                /* Not on Android: the restarted game's fade from black collects anyway, and a collection here
-                   blocks the UI thread while the window takes focus after a resume (KI-RUNTIME-0002) */
-                if (!GHApp.IsAndroid)
+                /* Not on Android: after a restart, a forced collection on the UI thread runs a GC-bridge round
+                   over the old game's peers (KI-RUNTIME-0002) */
+                if (GHApp.IsAndroid)
+                    _skipsStartCollections = true;
+                else
                     AppUtils.CollectGarbage();
                 await Task.Delay(50);
 
@@ -514,7 +522,11 @@ namespace GnollHackX.Pages.Game
         }
         private void DoFadeFromBlackAtStart()
         {
-            AppUtils.CollectGarbageAtStart();
+            /* Not on Android after a restart: see RestartGame */
+            if (_skipsStartCollections)
+                GHApp.MaybeWriteGHLog("CollectGarbageAtStart skipped after a restart", true, GHConstants.SentryGnollHackGeneralCategoryName, true);
+            else
+                AppUtils.CollectGarbageAtStart();
             try
             {
                 MainThread.BeginInvokeOnMainThread(async () =>

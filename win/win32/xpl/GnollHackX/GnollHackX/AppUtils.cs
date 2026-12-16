@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 #if GNH_MAUI
 using GnollHackM;
@@ -569,61 +571,112 @@ namespace GnollHackX
             FrameTimeProfiler.MarkGcBefore();
             long start = Stopwatch.GetTimestamp();
             GC.Collect();
+            long afterCollect = Stopwatch.GetTimestamp();
             GC.WaitForPendingFinalizers();
+            long afterFinalizers = Stopwatch.GetTimestamp();
             GC.Collect();
             FrameTimeProfiler.MarkGcAfter();
-            MaybeReportLongForcedCollection("CollectGarbageAtStart", start);
+            NoteForcedCollection("CollectGarbageAtStart", null);
+            MaybeReportLongForcedCollection("CollectGarbageAtStart", start, afterCollect, afterFinalizers);
         }
 
-        public static void CollectGarbage()
+        public static void CollectGarbage([CallerMemberName] string caller = null)
         {
             GHApp.AddSentryBreadcrumb("CollectGarbage", GHConstants.SentryGnollHackGeneralCategoryName);
 
             FrameTimeProfiler.MarkGcBefore();
             long start = Stopwatch.GetTimestamp();
             GC.Collect();
+            long afterCollect = Stopwatch.GetTimestamp();
             GC.WaitForPendingFinalizers();
+            long afterFinalizers = Stopwatch.GetTimestamp();
             GC.Collect();
             FrameTimeProfiler.MarkGcAfter();
-            MaybeReportLongForcedCollection("CollectGarbage", start);
+            NoteForcedCollection("CollectGarbage", caller);
+            MaybeReportLongForcedCollection("CollectGarbage", start, afterCollect, afterFinalizers);
         }
 
         /* The bridge round of the first collection is included: the second collection waits for it */
-        private static void MaybeReportLongForcedCollection(string name, long startTimestamp)
+        private static void MaybeReportLongForcedCollection(string name, long startTimestamp, long afterCollectTimestamp, long afterFinalizersTimestamp)
         {
-            long elapsedMs = (Stopwatch.GetTimestamp() - startTimestamp) * 1000L / Stopwatch.Frequency;
+            long endTimestamp = Stopwatch.GetTimestamp();
+            long elapsedMs = (endTimestamp - startTimestamp) * 1000L / Stopwatch.Frequency;
             if (elapsedMs >= GHConstants.LongForcedCollectionMilliseconds)
-                GHApp.AddSentryBreadcrumb(name + " took " + elapsedMs + " ms", GHConstants.SentryGnollHackGeneralCategoryName);
+            {
+                long collectMs = (afterCollectTimestamp - startTimestamp) * 1000L / Stopwatch.Frequency;
+                long finalizersMs = (afterFinalizersTimestamp - afterCollectTimestamp) * 1000L / Stopwatch.Frequency;
+                long secondCollectMs = (endTimestamp - afterFinalizersTimestamp) * 1000L / Stopwatch.Frequency;
+                GHApp.AddSentryBreadcrumb(name + " took " + elapsedMs + " ms (collect " + collectMs + ", finalizers "
+                    + finalizersMs + ", collect " + secondCollectMs + ")", GHConstants.SentryGnollHackGeneralCategoryName);
+            }
         }
 
-        public static void CollectNursery()
+        /* The last forced collection: what ran, its caller, and when it returned */
+        private sealed class ForcedCollectionNote
+        {
+            public readonly string Site;
+            public readonly long Timestamp;
+
+            public ForcedCollectionNote(string site, long timestamp)
+            {
+                Site = site;
+                Timestamp = timestamp;
+            }
+        }
+
+        private static ForcedCollectionNote _lastForcedCollection = null;
+
+        private static void NoteForcedCollection(string kind, string caller)
+        {
+            Volatile.Write(ref _lastForcedCollection, new ForcedCollectionNote(
+                string.IsNullOrEmpty(caller) ? kind : kind + " from " + caller, Stopwatch.GetTimestamp()));
+        }
+
+        /* False when no collection has been forced in this process */
+        public static bool TryGetLastForcedCollection(out string site, out long millisecondsAgo)
+        {
+            ForcedCollectionNote note = Volatile.Read(ref _lastForcedCollection);
+            if (note == null)
+            {
+                site = null;
+                millisecondsAgo = -1L;
+                return false;
+            }
+            site = note.Site;
+            millisecondsAgo = (Stopwatch.GetTimestamp() - note.Timestamp) * 1000L / Stopwatch.Frequency;
+            return true;
+        }
+
+        public static void CollectNursery([CallerMemberName] string caller = null)
         {
             FrameTimeProfiler.MarkGcBefore();
             GC.Collect(0);
             FrameTimeProfiler.MarkGcAfter();
+            NoteForcedCollection("CollectNursery", caller);
         }
 
-        public static void CollectGarbageNonBlocking()
+        public static void CollectGarbageNonBlocking([CallerMemberName] string caller = null)
         {
             FrameTimeProfiler.MarkGcBefore();
             GC.Collect();
             FrameTimeProfiler.MarkGcAfter();
+            NoteForcedCollection("CollectGarbageNonBlocking", caller);
         }
 
-        public static void CollectGarbagePlatformDependent()
+        public static void CollectGarbagePlatformDependent([CallerMemberName] string caller = null)
         {
-            /* During an Android replay the hide is automatic and the map keeps animating, and every
-               collection also runs a Java collection through the GC bridge, so none is forced there
-               unless ReplayCollectionMode is All */
-            if (GHApp.IsAndroid && GHApp.ReplayCollectionMode != GHReplayCollectionMode.All
-                && (GHApp.CurrentGHGame?.PlayingReplay ?? false))
+            /* Not on Android: every collection there runs a GC-bridge round that holds each Java-to-.NET entry,
+               the UI thread's included, until it ends (KI-RUNTIME-0002). A replay keeps them with
+               ReplayCollectionMode All, for performance comparisons. */
+            if (GHApp.IsAndroid && !(GHApp.ReplayCollectionMode == GHReplayCollectionMode.All
+                && (GHApp.CurrentGHGame?.PlayingReplay ?? false)))
                 return;
 
             /* Full collections seem to be necessary on Windows to reduce stuttering after closing grids; Android full collections are too long; and iOS really does not either, so just collecting the nursery is fine there */
             //if (IsWindows)
             //    CollectGarbage();
             //else
-                CollectNursery();
+                CollectNursery(caller);
         }
 
         private const string _tapWord = "tap";
