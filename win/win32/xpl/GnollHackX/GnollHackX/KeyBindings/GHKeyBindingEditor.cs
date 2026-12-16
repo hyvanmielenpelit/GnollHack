@@ -83,8 +83,8 @@ namespace GnollHackX
         }
     }
 
-    /* The Key Bindings screen's model and its operations. It holds the options file's bindings (read-only but for
-       "Move them here"), the engine layer (keybindings.gnh, only entries that differ from the defaults and the options
+    /* The Key Bindings screen's model and its operations. It holds the options file's bindings (read-only), the engine
+       layer (keybindings.gnh, only entries that differ from the defaults and the options
        file, plus internal keys), the frontend layer (keymap.gnh) and the Default Vi-Keys setting. Every operation is
        one undo step. Edits choose their layer: a command or special key on a classic key goes to the engine layer;
        extended keys, movement, interface actions and key codes go to the frontend layer. */
@@ -102,7 +102,6 @@ namespace GnollHackX
             public GHEngineBindings Engine;
             public List<GHKeyMapEntry> Frontend;
             public GHOptionsFileBindings OptionsFile;
-            public List<int> MigratedLines;
             /* The active template: a custom template's id, a system template's (system:...), or null for none */
             public string ActiveTemplateId;
 
@@ -113,7 +112,6 @@ namespace GnollHackX
                 s.Engine = Engine.Clone();
                 s.Frontend = new List<GHKeyMapEntry>(Frontend);
                 s.OptionsFile = OptionsFile;
-                s.MigratedLines = new List<int>(MigratedLines);
                 s.ActiveTemplateId = ActiveTemplateId;
                 return s;
             }
@@ -165,7 +163,6 @@ namespace GnollHackX
             s.Engine = engineBindings != null ? engineBindings.Clone() : new GHEngineBindings();
             s.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(frontendEntries).Entries);
             s.OptionsFile = optionsFile ?? GHOptionsFileBindings.Empty;
-            s.MigratedLines = new List<int>();
             s.ActiveTemplateId = string.IsNullOrEmpty(activeTemplateId) ? null : activeTemplateId;
             _runningEngine = isRunningGame ? (runningEngineBindings ?? s.Engine).Clone() : null;
 
@@ -252,41 +249,6 @@ namespace GnollHackX
             get { return _state.OptionsFile; }
         }
 
-        /* The options-file lines "Move them here" moved; the page comments them out when it saves */
-        public IReadOnlyList<int> OptionsFileLinesToComment
-        {
-            get { return _state.MigratedLines.ToArray(); }
-        }
-
-        /* The options-file lines "Move them here" can move: MigratableLineNumbers without the lines of a statement that
-           puts a special key on a key CanHoldSpecialKey refuses, which stay in the options file */
-        public IReadOnlyList<int> MovableOptionsFileLines
-        {
-            get
-            {
-                GHOptionsFileBindings optionsFile = _state.OptionsFile;
-                HashSet<int> staying = new HashSet<int>();
-                foreach (GHOptionsFileBinding item in optionsFile.Items)
-                {
-                    if (item.Kind != GHBindingTargetKind.SpecialKey)
-                        continue;
-                    GHCatalogSpecialKey sp = _catalog.GetSpecialKey(item.Target);
-                    if (sp == null || CanHoldSpecialKey(sp, item.Key))
-                        continue;
-                    int line;
-                    for (line = item.LineNumber; line <= item.LastLineNumber; line++)
-                        staying.Add(line);
-                }
-                List<int> movable = new List<int>();
-                foreach (int line in optionsFile.MigratableLineNumbers)
-                {
-                    if (!staying.Contains(line))
-                        movable.Add(line);
-                }
-                return movable;
-            }
-        }
-
         /* The display resolver of the current model */
         public GHKeyBindingResolver Resolver
         {
@@ -341,10 +303,10 @@ namespace GnollHackX
             get { return LayersNeedSave || ActiveTemplateChanged; }
         }
 
-        /* Whether a binding file, the Default Vi-Keys setting or the options file is to be written */
+        /* Whether a binding file or the Default Vi-Keys setting is to be written */
         public bool LayersNeedSave
         {
-            get { return EngineLayerChanged || FrontendLayerChanged || DefaultViKeysChanged || _state.MigratedLines.Count > 0; }
+            get { return EngineLayerChanged || FrontendLayerChanged || DefaultViKeysChanged; }
         }
 
         /* The active template: a custom template's id, a system template's (system:...), or null for none */
@@ -396,12 +358,11 @@ namespace GnollHackX
             return GHKeyBindingFile.FormatKeymapText(_state.Frontend, newline);
         }
 
-        /* Called after the page has written the files (and commented out the moved options-file lines) */
+        /* Called after the page has written the files */
         public void MarkSaved()
         {
             MarkEngineSaved();
             MarkFrontendSaved();
-            _state.MigratedLines.Clear();
             _saved = _state.Clone();
         }
 
@@ -418,14 +379,6 @@ namespace GnollHackX
         {
             _saved.Frontend = new List<GHKeyMapEntry>(_state.Frontend);
             _frontendRewrite = false;
-        }
-
-        /* Forgets every undo and redo step; called once moved options-file lines have been commented out, since no
-           step before that can restore them */
-        public void ClearHistory()
-        {
-            _undo.Clear();
-            _redo.Clear();
         }
 
         public bool CanUndo
@@ -707,61 +660,6 @@ namespace GnollHackX
                 return GHKeyBindingEditResult.Refused(ex.Message);
             }
             return LoadSnapshot(snapshot, GHKeyBindingTemplates.ActiveId(template, options), notes, toast);
-        }
-
-        /* Copies the options file's bindings that the screen shows into the engine layer (the screen's own bindings
-           win), and takes them out of the options-file model; OptionsFileLinesToComment then lists the lines */
-        public GHKeyBindingEditResult MigrateFromOptionsFile()
-        {
-            IReadOnlyList<int> lines = MovableOptionsFileLines;
-            if (lines.Count == 0)
-                return GHKeyBindingEditResult.Refused("There are no bindings in your options file that can be moved.");
-
-            State next = _state.Clone();
-            HashSet<int> lineSet = new HashSet<int>(lines);
-            GHOptionsFileBindings remaining = next.OptionsFile.WithoutItemsOnLines(lineSet);
-            GHMovementScheme gui = GHKeyBindingResolver.GuiScheme(next.ViKeys);
-            GHEngineKeyTable withOptions = GHKeyBindingResolver.BuildTable(_catalog, gui, next.OptionsFile, _restOnSpace, null, null);
-            GHEngineKeyTable withoutOptions = GHKeyBindingResolver.BuildTable(_catalog, gui, remaining, _restOnSpace, null, null);
-            GHMovementScheme scheme = withOptions.Scheme;
-
-            int b;
-            for (b = 1; b <= 255; b++)
-            {
-                string cw = withOptions.GetCommand(b);
-                string co = withoutOptions.GetCommand(b);
-                if (string.Equals(cw, co, StringComparison.Ordinal))
-                    continue;
-                if (scheme.IsOwnedInPlay(b) || scheme.IsCountDigit(b))
-                    continue;
-                string existing;
-                if (next.Engine.TryGetCommand(b, out existing))
-                    continue;
-                next.Engine.SetCommand(b, cw ?? GHKeyCode.NothingTargetName, false);
-            }
-            foreach (GHCatalogSpecialKey s in _catalog.SpecialKeys)
-            {
-                if (!s.IsNamed)
-                    continue;
-                int kw = withOptions.GetSpecialKey(s.Nhkf);
-                int ko = withoutOptions.GetSpecialKey(s.Nhkf);
-                int existing;
-                if (kw == ko || next.Engine.TryGetSpecialKey(s.Name, out existing))
-                    continue;
-                next.Engine.SetSpecialKey(s.Name, kw);
-            }
-
-            next.OptionsFile = remaining;
-            foreach (int line in lines)
-            {
-                if (!next.MigratedLines.Contains(line))
-                    next.MigratedLines.Add(line);
-            }
-            next.MigratedLines.Sort();
-            int itemCount = _state.OptionsFile.Items.Count - remaining.Items.Count;
-            string toast = itemCount == 1 ? "1 binding was moved from your options file." :
-                itemCount.ToString(CultureInfo.InvariantCulture) + " bindings were moved from your options file.";
-            return Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null, toast);
         }
 
         /* Changes the Default Vi-Keys setting; the screen's bindings on keys the new scheme owns are removed in the same

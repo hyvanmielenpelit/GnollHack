@@ -101,11 +101,9 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ContentView Grid.Column="0" x:Name="LegacyBannerIcon" VerticalOptions="Center" />
                             <Label Grid.Column="1" x:Name="LegacyBannerLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="Black" VerticalOptions="Center" />
-                            <controls:GHFlatButton Grid.Column="2" x:Name="MoveHereButton" Text="Move" VerticalOptions="Center" Clicked="MoveHereButton_Clicked" />
                         </Grid>
                     </ContentView>
                 </StackLayout>

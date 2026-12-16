@@ -5,7 +5,7 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers the editor: layer choice, toasts, special-key relocation, protected actions, scheme locks, internal keys,
-       migration from the options file, pending changes, templates and undo */
+       pending changes, templates and undo */
     public class GHKeyBindingEditorTests
     {
         private static GHKeyBindingCatalog Catalog
@@ -290,40 +290,18 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
-        public void Migrate_MovesTheOptionsFileBindings()
-        {
-            GHKeyBindingEditor ed = NewEditor(optionsText: "BINDINGS=K:search\nOPTIONS=color\nBINDINGS=x:menu_next_page\n");
-            Assert.Equal(GHKeyBindingSource.OptionsFile, ed.Resolver.Resolve(Key('K'), GHKeyContextKind.Play).Source);
-            GHKeyBindingEditResult r = ed.MigrateFromOptionsFile();
-            Assert.True(r.Succeeded);
-            Assert.Equal("1 binding was moved from your options file.", r.Toast);
-            Assert.False(r.NeedsAttention);
-            Assert.Equal("search", EngineCommand(ed, 'K'));
-            Assert.Equal(new int[] { 1 }, new List<int>(ed.OptionsFileLinesToComment).ToArray());
-            Assert.Empty(ed.OptionsFile.Items);
-            Assert.Single(ed.OptionsFile.Kept);
-            Assert.Equal(GHKeyBindingSource.ThisScreen, ed.Resolver.Resolve(Key('K'), GHKeyContextKind.Play).Source);
-
-            Assert.True(ed.Undo());
-            Assert.Single(ed.OptionsFile.Items);
-            Assert.Empty(ed.OptionsFileLinesToComment);
-            Assert.True(ed.MigrateFromOptionsFile().Succeeded);
-        }
-
-        [Fact]
-        public void Migrate_SavedClearsTheHistory()
+        public void OptionsFileBinding_IsOverriddenButNotChanged()
         {
             GHKeyBindingEditor ed = NewEditor(optionsText: "BINDINGS=K:search\n");
-            Assert.True(ed.MigrateFromOptionsFile().Succeeded);
-            Assert.True(ed.CanUndo);
-            ed.MarkSaved();
-            ed.ClearHistory();
-            Assert.False(ed.CanUndo);
-            Assert.False(ed.CanRedo);
-            Assert.False(ed.Undo());
-            Assert.False(ed.NeedsSave);
-            Assert.Equal("search", EngineCommand(ed, 'K'));
-            Assert.Empty(ed.OptionsFile.Items);
+            Assert.Equal(GHKeyBindingSource.OptionsFile, ed.Resolver.Resolve(Key('K'), GHKeyContextKind.Play).Source);
+            Assert.True(ed.Assign(Key('K'), GHKeyContextKind.Play, Name("kick")).Succeeded);
+            GHKeyBindingDisplay d = ed.Resolver.Resolve(Key('K'), GHKeyContextKind.Play);
+            Assert.Equal(GHKeyBindingSource.ThisScreen, d.Source);
+            Assert.Equal(Name("kick"), d.Action);
+            Assert.Equal('K', Assert.Single(ed.OptionsFile.Items).Key);
+
+            Assert.True(ed.ResetAll().Succeeded);
+            Assert.Equal(GHKeyBindingSource.OptionsFile, ed.Resolver.Resolve(Key('K'), GHKeyContextKind.Play).Source);
         }
 
         [Fact]
@@ -1094,28 +1072,6 @@ namespace GnollHackX.UnitTests
                     }
                 }
             }
-        }
-
-        [Fact]
-        public void MoveThemHere_LeavesAStatementThatPutsASpecialKeyOnAMovementKey()
-        {
-            GHKeyBindingEditor ed = NewEditor(viKeys: false, optionsText: "BINDINGS=h:getdir.self\nBINDINGS=K:search\n");
-            Assert.Equal(new int[] { 2 }, ed.MovableOptionsFileLines);
-            Assert.True(ed.MigrateFromOptionsFile().Succeeded);
-            Assert.Equal(new int[] { 2 }, ed.OptionsFileLinesToComment);
-            Assert.Equal(Name("getdir.self"), ed.Resolver.Resolve(Key('h'), GHKeyContextKind.Direction).Action);
-            Assert.True(ed.Matches(ed.CurrentSnapshot()));
-
-            GHKeyBindingEditor only = NewEditor(viKeys: false, optionsText: "BINDINGS=h:getdir.self\n");
-            Assert.Empty(only.MovableOptionsFileLines);
-            Assert.False(only.MigrateFromOptionsFile().Succeeded);
-        }
-
-        [Fact]
-        public void MoveThemHere_LeavesAContinuedStatementWhole()
-        {
-            GHKeyBindingEditor ed = NewEditor(viKeys: false, optionsText: "BINDINGS=h:getdir.self,\\\nK:search\nBINDINGS=R:run\n");
-            Assert.Equal(new int[] { 3 }, ed.MovableOptionsFileLines);
         }
 
         [Fact]

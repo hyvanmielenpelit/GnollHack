@@ -246,21 +246,6 @@ namespace GnollHackX.UnitTests
             Assert.False(ed.NeedsSave);
         }
 
-        [Fact]
-        public void LayerMarks_KeepTheOptionsFileLinesToComment()
-        {
-            GHKeyBindingEditor ed = NewEditor(optionsText: "BINDINGS=K:search\n");
-            Assert.True(ed.MigrateFromOptionsFile().Succeeded);
-            ed.MarkEngineSaved();
-            ed.MarkFrontendSaved();
-            Assert.False(ed.EngineLayerChanged);
-            Assert.True(ed.NeedsSave);
-            Assert.Equal(new int[] { 1 }, new List<int>(ed.OptionsFileLinesToComment).ToArray());
-            ed.MarkSaved();
-            Assert.False(ed.NeedsSave);
-            Assert.Empty(ed.OptionsFileLinesToComment);
-        }
-
         /* ---------- L16 and the CASUALMODECMD flag ---------- */
 
         [Fact]

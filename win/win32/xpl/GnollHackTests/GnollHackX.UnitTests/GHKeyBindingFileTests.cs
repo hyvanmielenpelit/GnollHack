@@ -6,8 +6,8 @@ using Xunit;
 
 namespace GnollHackX.UnitTests
 {
-    /* Covers the options-file reader (as parse_conf_file() and parsebindings() read BINDINGS and number_pad), the
-       keybindings.gnh and keymap.gnh formats and the commenting out of moved options-file lines */
+    /* Covers the options-file reader (as parse_conf_file() and parsebindings() read BINDINGS and number_pad) and
+       the keybindings.gnh and keymap.gnh formats */
     public class GHKeyBindingFileTests
     {
         private const string Header = "# Written by the Key Bindings screen. Edit with care; the screen rewrites this file.";
@@ -74,7 +74,7 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
-        public void OptionsFile_NumberPadAndMigratableLines()
+        public void OptionsFile_NumberPad()
         {
             GHOptionsFileBindings o = GHKeyBindingFile.ParseOptionsFileBindings(OptionsText, Catalog);
             Assert.Equal(3, o.NumberPadSettings.Count);
@@ -84,12 +84,6 @@ namespace GnollHackX.UnitTests
             Assert.True(o.HasNumberPad);
             Assert.Equal(0, o.NumberPad);
             Assert.Equal(15, o.NumberPadLine);
-            Assert.Equal(new int[] { 3, 4, 6, 7, 8 }, new List<int>(o.MigratableLineNumbers).ToArray());
-
-            GHOptionsFileBindings rest = o.WithoutItemsOnLines(new HashSet<int>(o.MigratableLineNumbers));
-            Assert.Empty(rest.Items);
-            Assert.Equal(3, rest.Kept.Count);
-            Assert.True(rest.HasNumberPad);
         }
 
         [Fact]
@@ -248,39 +242,6 @@ namespace GnollHackX.UnitTests
             Assert.Equal(9, r.Entries.Count);
             string again = GHKeyBindingFile.FormatKeymapText(r.Entries, "\r\n");
             Assert.Equal(GHKeyBindingFile.FormatKeymapText(SampleKeymap(), "\r\n"), again);
-        }
-
-        [Fact]
-        public void CommentOutLines_KeepsEveryOtherByte()
-        {
-            string text = "A=1\r\nBINDINGS=k:search\r\nB=2\nBINDINGS=x:kick";
-            string result = GHKeyBindingFile.CommentOutLines(text, new HashSet<int> { 2, 4 }, "moved on 2026-12-13");
-            Assert.Equal("A=1\r\n#BINDINGS=k:search  # moved on 2026-12-13\r\nB=2\n#BINDINGS=x:kick  # moved on 2026-12-13", result);
-
-            byte[] bytes = { 0x41, 0xFF, (byte)'\n', (byte)'B', (byte)'\r', (byte)'\n', (byte)'C' };
-            byte[] changed = GHKeyBindingFile.CommentOutLines(bytes, new HashSet<int> { 2 }, null);
-            Assert.Equal(new byte[] { 0x41, 0xFF, (byte)'\n', (byte)'#', (byte)'B', (byte)'\r', (byte)'\n', (byte)'C' }, changed);
-        }
-
-        [Fact]
-        public void CommentOutOptionsBindings_WritesABackupFirst()
-        {
-            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(dir);
-            try
-            {
-                string path = Path.Combine(dir, GHKeyBindingFile.OptionsFileName);
-                byte[] original = Encoding.UTF8.GetBytes("OPTIONS=color\r\nBINDINGS=k:search\r\n");
-                File.WriteAllBytes(path, original);
-                GHKeyBindingFile.CommentOutOptionsBindings(path, new int[] { 2 }, "note");
-                Assert.Equal(original, File.ReadAllBytes(path + GHKeyBindingFile.BackupSuffix));
-                Assert.Equal("OPTIONS=color\r\n#BINDINGS=k:search  # note\r\n", File.ReadAllText(path));
-                Assert.Equal(2, Directory.GetFiles(dir).Length);
-            }
-            finally
-            {
-                Directory.Delete(dir, true);
-            }
         }
 
         [Fact]

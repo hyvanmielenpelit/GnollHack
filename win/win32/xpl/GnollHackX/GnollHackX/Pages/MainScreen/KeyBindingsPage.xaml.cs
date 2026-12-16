@@ -982,7 +982,6 @@ namespace GnollHackX.Pages.MainScreen
             SetButtonDescription(ClearButton, "Clear the key");
             SetButtonDescription(RestoreButton, "Restore the key's default");
             SetButtonDescription(ShowInActionsButton, "Show the action in the list");
-            SetButtonDescription(MoveHereButton, "Move the bindings to this screen...");
             SetButtonDescription(ResetButton, "Reset all key bindings to the defaults...");
             SetButtonDescription(DoneButton, "Save and close");
 
@@ -1378,7 +1377,7 @@ namespace GnollHackX.Pages.MainScreen
             foreach (Label label in new Label[] { LayoutLabel, SizeLabel, MovementLabel, MovementNoteLabel,
                 LayerHintLabel, LayerHintLineLabel, PopupCaptionLabel, PickerStatusLabel, PickerCountLabel, TemplateSubtitleLabel })
                 label.TextColor = secondary;
-            foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, UndoButton, RedoButton, MoveHereButton, ChangeButton, AddKeyButton,
+            foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, UndoButton, RedoButton, ChangeButton, AddKeyButton,
                 ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
                 PopupBackButton, TemplateNewButton, TemplateImportButton })
                 button.DarkMode = dark;
@@ -1552,7 +1551,6 @@ namespace GnollHackX.Pages.MainScreen
             AddKeyButton.IsEnabled = available;
             ClearButton.IsEnabled = available;
             RestoreButton.IsEnabled = available;
-            MoveHereButton.IsEnabled = available;
         }
 
         private void ShowNote(string text)
@@ -1706,6 +1704,8 @@ namespace GnollHackX.Pages.MainScreen
             {
                 sb.Append(count == 1 ? "1 binding comes" : count.ToString(CultureInfo.InvariantCulture) + " bindings come");
                 sb.Append(" from your options file (").Append(GHKeyBindingFile.OptionsFileName).Append(").");
+                sb.Append(" A key you change here overrides its binding there; the file itself is edited with Options")
+                    .Append(" on the main menu.");
             }
             if (kept > 0)
             {
@@ -1715,7 +1715,6 @@ namespace GnollHackX.Pages.MainScreen
                 sb.Append(" kept as they are (menu commands and CHOOSE sections).");
             }
             LegacyBannerLabel.Text = sb.ToString();
-            MoveHereButton.IsVisible = _editor.MovableOptionsFileLines.Count > 0;
             LegacyBannerBar.IsVisible = true;
         }
 
@@ -2371,6 +2370,9 @@ namespace GnollHackX.Pages.MainScreen
                 if (d.Source == GHKeyBindingSource.OptionsFile || d.Source == GHKeyBindingSource.ThisScreen
                     || (d.Source == GHKeyBindingSource.Positional && !state.Has(GHKeyCapFlags.Positional)))
                     AddInspectorPart(parts, "Source: " + SourceText(d), true);
+                if (d.Source == GHKeyBindingSource.OptionsFile)
+                    AddInspectorPart(parts, "A change here overrides that line, which is edited with Options"
+                        + " on the main menu.", false);
             }
             if (state.Has(GHKeyCapFlags.DefaultBehavior))
                 AddInspectorPart(parts, action + " is this key's default behavior.", false);
@@ -3171,71 +3173,6 @@ namespace GnollHackX.Pages.MainScreen
             bool reset = await AppUtils.DisplayMessageBox(this, "Reset Key Bindings?", sb.ToString(), "Reset", "Cancel");
             if (reset && !_closing)
                 ApplyResult(_editor.ResetAll(), default(GHKeyIdentity), false);
-        }
-
-        private async void MoveHereButton_Clicked(object sender, EventArgs e)
-        {
-            try
-            {
-                AppUtils.PlayButtonClickedSound();
-                await ConfirmMoveHereAsync();
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
-        }
-
-        private async Task ConfirmMoveHereAsync()
-        {
-            if (_editor == null)
-                return;
-            IReadOnlyList<int> lines = _editor.MovableOptionsFileLines;
-            if (lines.Count == 0)
-                return;
-            List<string> lineTexts = new List<string>();
-            foreach (int line in lines)
-                lineTexts.Add(line.ToString(CultureInfo.InvariantCulture));
-            string message = "The bindings on " + (lines.Count == 1 ? "line " : "lines ") + string.Join(", ", lineTexts.ToArray()) + " of "
-                + GHKeyBindingFile.OptionsFileName + " will be moved to this screen. Those lines will be commented out with # and a note, and a copy of the file is kept as "
-                + GHKeyBindingFile.OptionsFileName + GHKeyBindingFile.BackupSuffix + ".";
-            List<string> stayTexts = new List<string>();
-            foreach (int line in _editor.OptionsFile.MigratableLineNumbers)
-            {
-                if (!ContainsLine(lines, line))
-                    stayTexts.Add(line.ToString(CultureInfo.InvariantCulture));
-            }
-            if (stayTexts.Count == 1)
-                message += " Line " + stayTexts[0] + " stays there, because it puts a special key on a movement key.";
-            else if (stayTexts.Count > 1)
-                message += " Lines " + string.Join(", ", stayTexts.ToArray()) + " stay there, because they put a special key on a movement key.";
-            /* Moving saves at once and clears the undo history */
-            if (_editor.LayersNeedSave || _editor.CanUndo)
-                message += " Your other changes are saved too and can no longer be undone.";
-            bool move = await AppUtils.DisplayMessageBox(this, "Move Bindings Here?", message, "Move", "Cancel");
-            if (_editor == null || _closing)
-                return;
-            if (!move)
-                return;
-            GHKeyBindingEditResult result = _editor.MigrateFromOptionsFile();
-            if (!result.Succeeded || !result.Changed)
-            {
-                ApplyResult(result, default(GHKeyIdentity), false);
-                return;
-            }
-            if (Save())
-                HideToast();
-            RefreshAll();
-        }
-
-        private static bool ContainsLine(IReadOnlyList<int> lines, int line)
-        {
-            foreach (int l in lines)
-            {
-                if (l == line)
-                    return true;
-            }
-            return false;
         }
 
         /* ---------- Toast ---------- */
@@ -5308,10 +5245,10 @@ namespace GnollHackX.Pages.MainScreen
             return false;
         }
 
-        /* Writes the changed files and the Default Vi-Keys setting, comments out moved options-file lines and puts the
-           frontend key map in use; writes nothing when nothing changed. Each layer is marked saved as soon as its file
-           is written, so after a failure only what was not written still needs saving. A failure is logged and its
-           reason returned; nothing is shown. */
+        /* Writes the changed files and the Default Vi-Keys setting and puts the frontend key map in use; writes
+           nothing when nothing changed. Each layer is marked saved as soon as its file is written, so after a failure
+           only what was not written still needs saving. A failure is logged and its reason returned; nothing is
+           shown. */
         private bool TrySave(out string error)
         {
             error = null;
@@ -5320,8 +5257,7 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 string newline = Environment.NewLine;
-                IReadOnlyList<int> moved = _editor.OptionsFileLinesToComment;
-                if (_editor.EngineLayerChanged || moved.Count > 0)
+                if (_editor.EngineLayerChanged)
                 {
                     GHKeyBindingFile.WriteKeyBindingsFile(GHApp.KeyBindingsFilePath, _editor.EngineBindings, newline,
                         _keyBindingsNeedsBackup ? GHApp.KeyBindingsFilePath + GHKeyBindingFile.BackupSuffix : null);
@@ -5336,12 +5272,6 @@ namespace GnollHackX.Pages.MainScreen
                     _editor.MarkFrontendSaved();
                     GHApp.ApplyKeyMap(GHKeyMapResolver.Create(_editor.FrontendEntries));
                 }
-                if (moved.Count > 0 && File.Exists(GHApp.OptionsFilePath))
-                {
-                    string note = "moved to " + GHKeyBindingFile.KeyBindingsFileName + " by the Key Bindings screen on "
-                        + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                    GHKeyBindingFile.CommentOutOptionsBindings(GHApp.OptionsFilePath, new List<int>(moved), note);
-                }
                 if (_editor.DefaultViKeysChanged)
                 {
                     GHApp.DefaultVIKeys = _editor.DefaultViKeys;
@@ -5350,15 +5280,6 @@ namespace GnollHackX.Pages.MainScreen
                 if (_editor.ActiveTemplateChanged)
                     Preferences.Set(ActiveTemplatePreferenceKey, _editor.ActiveTemplateId ?? "");
                 _editor.MarkSaved();
-                if (moved.Count > 0)
-                {
-                    /* The options file no longer holds the moved lines, so no earlier step can be undone */
-                    _editor.ClearHistory();
-                    UndoButton.IsEnabled = false;
-                    RedoButton.IsEnabled = false;
-                    ToastUndoButton.IsVisible = false;
-                    ToastSwapButton.IsVisible = false;
-                }
                 return true;
             }
             catch (Exception ex)

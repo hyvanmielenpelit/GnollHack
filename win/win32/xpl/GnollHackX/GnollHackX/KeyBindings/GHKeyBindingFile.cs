@@ -70,20 +70,18 @@ namespace GnollHackX
     public sealed class GHOptionsFileBindings
     {
         public static readonly GHOptionsFileBindings Empty = new GHOptionsFileBindings(new List<GHOptionsFileBinding>(),
-            new List<GHOptionsFileKeptItem>(), new List<GHOptionsFileNumberPad>(), new List<int>());
+            new List<GHOptionsFileKeptItem>(), new List<GHOptionsFileNumberPad>());
 
         private readonly GHOptionsFileBinding[] _items;
         private readonly GHOptionsFileKeptItem[] _kept;
         private readonly GHOptionsFileNumberPad[] _numberPad;
-        private readonly int[] _migratableLines;
 
         public GHOptionsFileBindings(List<GHOptionsFileBinding> items, List<GHOptionsFileKeptItem> kept,
-            List<GHOptionsFileNumberPad> numberPad, List<int> migratableLines)
+            List<GHOptionsFileNumberPad> numberPad)
         {
             _items = items.ToArray();
             _kept = kept.ToArray();
             _numberPad = numberPad.ToArray();
-            _migratableLines = migratableLines.ToArray();
         }
 
         /* The bindings the screen shows, in engine order (comma lists last-first) */
@@ -104,13 +102,6 @@ namespace GnollHackX
             get { return _numberPad; }
         }
 
-        /* The physical lines whose statements hold only items the screen shows, ascending; "Move them here" comments
-           these out */
-        public IReadOnlyList<int> MigratableLineNumbers
-        {
-            get { return _migratableLines; }
-        }
-
         public bool HasNumberPad
         {
             get { return _numberPad.Length > 0; }
@@ -125,24 +116,6 @@ namespace GnollHackX
         public int NumberPadLine
         {
             get { return _numberPad.Length > 0 ? _numberPad[_numberPad.Length - 1].LineNumber : 0; }
-        }
-
-        /* A copy without the items on the given physical lines; kept items and number_pad stay */
-        public GHOptionsFileBindings WithoutItemsOnLines(ICollection<int> lines)
-        {
-            List<GHOptionsFileBinding> items = new List<GHOptionsFileBinding>();
-            foreach (GHOptionsFileBinding item in _items)
-            {
-                if (lines == null || !lines.Contains(item.LineNumber))
-                    items.Add(item);
-            }
-            List<int> migratable = new List<int>();
-            foreach (int line in _migratableLines)
-            {
-                if (lines == null || !lines.Contains(line))
-                    migratable.Add(line);
-            }
-            return new GHOptionsFileBindings(items, new List<GHOptionsFileKeptItem>(_kept), new List<GHOptionsFileNumberPad>(_numberPad), migratable);
         }
 
         /* Applies the file's bindings and number_pad options to a table, interleaved in engine order */
@@ -483,7 +456,6 @@ namespace GnollHackX
             List<GHOptionsFileBinding> items = new List<GHOptionsFileBinding>();
             List<GHOptionsFileKeptItem> kept = new List<GHOptionsFileKeptItem>();
             List<GHOptionsFileNumberPad> numberPad = new List<GHOptionsFileNumberPad>();
-            List<int> migratable = new List<int>();
             int sequence = 0;
 
             foreach (ConfigStatement st in ReadStatements(text))
@@ -508,8 +480,6 @@ namespace GnollHackX
                         continue;
                     }
 
-                    int shown = 0;
-                    int notShown = 0;
                     string[] parts = mvalue.Split(',');
                     int p;
                     for (p = parts.Length - 1; p >= 0; p--)
@@ -519,7 +489,6 @@ namespace GnollHackX
                         if (colon < 0)
                         {
                             kept.Add(new GHOptionsFileKeptItem(st.FirstLine, item.Trim(), "not a key binding"));
-                            notShown++;
                             continue;
                         }
                         string keyText = item.Substring(0, colon);
@@ -528,7 +497,6 @@ namespace GnollHackX
                         if (!GHKeyCode.TryParseClassic(keyText, out key))
                         {
                             kept.Add(new GHOptionsFileKeptItem(st.FirstLine, item.Trim(), "the key cannot be read"));
-                            notShown++;
                             continue;
                         }
                         GHBindingTargetKind kind = catalog != null ? catalog.ClassifyTarget(target) : GHBindingTargetKind.Unknown;
@@ -536,17 +504,9 @@ namespace GnollHackX
                         {
                             string reason = target.StartsWith("menu_", StringComparison.Ordinal) ? "a menu command" : "not a command or a special key";
                             kept.Add(new GHOptionsFileKeptItem(st.FirstLine, item.Trim(), reason));
-                            notShown++;
                             continue;
                         }
                         items.Add(new GHOptionsFileBinding(st.FirstLine, st.LastLine, sequence++, keyText.Trim(' ', '\t'), key, target, kind));
-                        shown++;
-                    }
-                    if (shown > 0 && notShown == 0)
-                    {
-                        int line;
-                        for (line = st.FirstLine; line <= st.LastLine; line++)
-                            migratable.Add(line);
                     }
                 }
                 else if (MatchVarName(name, "OPTIONS", 4) && !st.InSection)
@@ -561,8 +521,7 @@ namespace GnollHackX
                     }
                 }
             }
-            migratable.Sort();
-            return new GHOptionsFileBindings(items, kept, numberPad, migratable);
+            return new GHOptionsFileBindings(items, kept, numberPad);
         }
 
         /* One option of an OPTIONS statement as parseoptions() reads number_pad: "number_pad" (1), "number_pad:N" for
@@ -1002,66 +961,6 @@ namespace GnollHackX
                 return false;
             GHAtomicFile.WriteAllText(path, FormatKeymapText(entries, newline), backupPath);
             return true;
-        }
-
-        /* ---------- Moving the options file's bindings ---------- */
-
-        /* Writes path + ".bak" with the current content, then rewrites only the given 1-based lines of path as
-           "#<line>  # <note>", keeping every other byte and the line endings */
-        public static void CommentOutOptionsBindings(string path, ICollection<int> lineNumbers, string note)
-        {
-            byte[] original = File.ReadAllBytes(path);
-            byte[] changed = CommentOutLines(original, lineNumbers, note);
-            GHAtomicFile.WriteAllBytes(path + BackupSuffix, original, null);
-            GHAtomicFile.WriteAllBytes(path, changed, null);
-        }
-
-        public static string CommentOutLines(string text, ICollection<int> lineNumbers, string note)
-        {
-            byte[] bytes = Utf8NoBom.GetBytes(text ?? "");
-            return Utf8NoBom.GetString(CommentOutLines(bytes, lineNumbers, note));
-        }
-
-        /* Byte-level: a line is the bytes up to '\n'; a '\r' before it stays at the end of the line */
-        public static byte[] CommentOutLines(byte[] content, ICollection<int> lineNumbers, string note)
-        {
-            if (content == null)
-                return new byte[0];
-            if (lineNumbers == null || lineNumbers.Count == 0)
-                return (byte[])content.Clone();
-
-            byte[] noteBytes = string.IsNullOrEmpty(note) ? new byte[0] : Utf8NoBom.GetBytes("  # " + note);
-            MemoryStream ms = new MemoryStream(content.Length + 64);
-            int lineNo = 1;
-            int start = 0;
-            int i;
-            for (i = 0; i <= content.Length; i++)
-            {
-                if (i < content.Length && content[i] != (byte)'\n')
-                    continue;
-                if (i == content.Length && start == content.Length)
-                    break;
-
-                int end = i;
-                if (end > start && content[end - 1] == (byte)'\r')
-                    end--;
-                if (lineNumbers.Contains(lineNo))
-                {
-                    ms.WriteByte((byte)'#');
-                    ms.Write(content, start, end - start);
-                    ms.Write(noteBytes, 0, noteBytes.Length);
-                    ms.Write(content, end, i - end);
-                }
-                else
-                {
-                    ms.Write(content, start, i - start);
-                }
-                if (i < content.Length)
-                    ms.WriteByte((byte)'\n');
-                start = i + 1;
-                lineNo++;
-            }
-            return ms.ToArray();
         }
 
         private static bool IsThreeDigits(string s)
