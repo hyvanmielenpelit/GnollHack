@@ -370,6 +370,27 @@ namespace GnollHackX
             return (GHKeyboardLevel)((shift ? 1 : 0) | (altGr ? 2 : 0));
         }
 
+        /* Whether text is what Caps Lock makes of the key: an uppercase letter on the Base or AltGr level, or a
+           lowercase one on a Shift level, that is the other case of the layout's letter there. The opposite is a
+           correction of a letter learned with Caps Lock on. */
+        public bool IsCapsLockVariant(GHPhysicalKey key, GHKeyboardLevel level, string text)
+        {
+            string shown = GetText(key, level);
+            if (shown == null || shown.Length != 1 || text == null || text.Length != 1)
+                return false;
+            bool isShiftLevel = level == GHKeyboardLevel.Shift || level == GHKeyboardLevel.AltGrShift;
+            return isShiftLevel ? IsUpperOf(shown[0], text[0]) : IsUpperOf(text[0], shown[0]);
+        }
+
+        /* The Turkish pairs are not in the invariant case mapping */
+        private static bool IsUpperOf(char upper, char lower)
+        {
+            if (upper == lower)
+                return false;
+            return (char.IsUpper(upper) && char.ToLowerInvariant(upper) == lower) || (upper == 'I' && lower == 'ı')
+                || (upper == 'İ' && lower == 'i');
+        }
+
         /* The built-in layouts, read-only, in display order with English (US) first */
         public static IReadOnlyList<GHKeyboardLayout> BuiltInLayouts
         {

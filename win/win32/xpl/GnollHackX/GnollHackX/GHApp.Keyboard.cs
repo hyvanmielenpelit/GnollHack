@@ -44,6 +44,12 @@ namespace GnollHackX
 
         public static bool WindowsKeyDown { get { return Interlocked.CompareExchange(ref _windowsKeyDown, 0, 0) != 0; } set { Interlocked.Exchange(ref _windowsKeyDown, value ? 1 : 0); } }
 
+        private static int _capsLockOn = 0;
+
+        /* Whether Caps Lock was on at the last physical key press, where the platform reports it (Windows); false
+           elsewhere */
+        public static bool CapsLockOn { get { return Interlocked.CompareExchange(ref _capsLockOn, 0, 0) != 0; } set { Interlocked.Exchange(ref _capsLockOn, value ? 1 : 0); } }
+
         /* Raised on the main thread after CtrlDown, AltDown or ShiftDown has changed */
         public static event Action ModifiersChanged;
 

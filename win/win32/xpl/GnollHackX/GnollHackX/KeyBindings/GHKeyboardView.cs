@@ -189,24 +189,30 @@ namespace GnollHackX
                 return;
 
             EnsureCache(layout, darkMode);
-            canvas.Save();
-            canvas.Scale(scale, scale);
-            PaintChassis(canvas, layout, darkMode);
-            float edge = Math.Min(MaxCapEdge, CapEdgeGapFactor * layout.Gap);
-            IReadOnlyList<GHKeyCapLayout> caps = layout.Caps;
-            int i;
-            for (i = 0; i < caps.Count && i < _capPaths.Count && i < _capBevels.Count; i++)
+            int saved = canvas.Save();
+            try
             {
-                GHKeyCapLayout cap = caps[i];
-                GHKeyCapState state = null;
-                if (states != null)
-                    states.TryGetValue(cap.Key, out state);
-                bool isHighlighted = highlighted != null && highlighted.Contains(cap.Key);
-                bool isPressed = pressedModifiers != null && pressedModifiers.Contains(cap.Key);
-                PaintCap(canvas, layout, cap, _capPaths[i], _capBevels[i], state, isHighlighted, isPressed, cap.Key == focus,
-                    cap.Key == hover, edge, darkMode);
+                canvas.Scale(scale, scale);
+                PaintChassis(canvas, layout, darkMode);
+                float edge = Math.Min(MaxCapEdge, CapEdgeGapFactor * layout.Gap);
+                IReadOnlyList<GHKeyCapLayout> caps = layout.Caps;
+                int i;
+                for (i = 0; i < caps.Count && i < _capPaths.Count && i < _capBevels.Count; i++)
+                {
+                    GHKeyCapLayout cap = caps[i];
+                    GHKeyCapState state = null;
+                    if (states != null)
+                        states.TryGetValue(cap.Key, out state);
+                    bool isHighlighted = highlighted != null && highlighted.Contains(cap.Key);
+                    bool isPressed = pressedModifiers != null && pressedModifiers.Contains(cap.Key);
+                    PaintCap(canvas, layout, cap, _capPaths[i], _capBevels[i], state, isHighlighted, isPressed, cap.Key == focus,
+                        cap.Key == hover, edge, darkMode);
+                }
             }
-            canvas.Restore();
+            finally
+            {
+                canvas.RestoreToCount(saved);
+            }
         }
 
         /* The unit rounded to 0.01 DIP, the step below which the paths are kept */

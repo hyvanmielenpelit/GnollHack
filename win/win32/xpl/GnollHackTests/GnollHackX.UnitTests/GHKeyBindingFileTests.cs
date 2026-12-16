@@ -310,5 +310,131 @@ namespace GnollHackX.UnitTests
                 Directory.Delete(dir, true);
             }
         }
+
+        [Fact]
+        public void ReadAll_MissingFilesReadAsEmpty()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                GHKeyBindingFilesReadResult r = GHKeyBindingFile.ReadAll(Path.Combine(dir, GHKeyBindingFile.OptionsFileName),
+                    Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName), Path.Combine(dir, GHKeyBindingFile.KeymapFileName), Catalog);
+                Assert.True(r.Succeeded);
+                Assert.Null(r.FailedFileName);
+                Assert.Empty(r.OptionsFile.Items);
+                Assert.True(r.KeyBindings.Bindings.IsEmpty);
+                Assert.Empty(r.Keymap.Entries);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void ReadAll_NamesTheFileThatCannotBeRead()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
+                File.WriteAllText(kb, "BINDINGS=K:kick\r\n");
+                using (FileStream locked = new FileStream(kb, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    GHKeyBindingFilesReadResult r = GHKeyBindingFile.ReadAll(Path.Combine(dir, GHKeyBindingFile.OptionsFileName), kb,
+                        Path.Combine(dir, GHKeyBindingFile.KeymapFileName), Catalog);
+                    Assert.False(r.Succeeded);
+                    Assert.Equal(GHKeyBindingFile.KeyBindingsFileName, r.FailedFileName);
+                    Assert.False(string.IsNullOrEmpty(r.FailureMessage));
+                    Assert.Null(r.KeyBindings);
+                    Assert.Null(r.Keymap);
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void ReadAll_RetriesAFileThatIsReleasedSoon()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
+                File.WriteAllText(kb, "BINDINGS=K:kick\r\n");
+                FileStream locked = new FileStream(kb, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                System.Threading.Timer release = new System.Threading.Timer(_ => locked.Dispose(), null, 50, System.Threading.Timeout.Infinite);
+                try
+                {
+                    GHKeyBindingFilesReadResult r = GHKeyBindingFile.ReadAll(Path.Combine(dir, GHKeyBindingFile.OptionsFileName), kb,
+                        Path.Combine(dir, GHKeyBindingFile.KeymapFileName), Catalog);
+                    Assert.True(r.Succeeded, r.FailureMessage);
+                    string target;
+                    Assert.True(r.KeyBindings.Bindings.TryGetCommand('K', out target));
+                    Assert.Equal("kick", target);
+                }
+                finally
+                {
+                    release.Dispose();
+                    locked.Dispose();
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void Writers_KeepThePreviousFileAtTheBackupPath()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
+                File.WriteAllText(kb, "BINDINGS=K:nosuchcommand\r\n");
+                GHEngineBindings e = new GHEngineBindings();
+                e.SetCommand('K', "kick", false);
+                Assert.True(GHKeyBindingFile.WriteKeyBindingsFile(kb, e, "\r\n", kb + GHKeyBindingFile.BackupSuffix));
+                Assert.Equal("BINDINGS=K:nosuchcommand\r\n", File.ReadAllText(kb + GHKeyBindingFile.BackupSuffix));
+                Assert.Contains("K:kick", File.ReadAllText(kb));
+
+                string km = Path.Combine(dir, GHKeyBindingFile.KeymapFileName);
+                File.WriteAllText(km, "KEYMAP=old\r\n");
+                List<GHKeyMapEntry> entries = new List<GHKeyMapEntry> { new GHKeyMapEntry(KeyBindingTestData.Key('K'), GHKeyTarget.FromName("kick")) };
+                Assert.True(GHKeyBindingFile.WriteKeymapFile(km, entries, "\r\n", km + GHKeyBindingFile.BackupSuffix));
+                Assert.Equal("KEYMAP=old\r\n", File.ReadAllText(km + GHKeyBindingFile.BackupSuffix));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void ReadAll_ReportsALineTheReaderDropped()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
+                File.WriteAllText(kb, "BINDINGS=K:nosuchcommand\r\n");
+                GHKeyBindingFilesReadResult r = GHKeyBindingFile.ReadAll(Path.Combine(dir, GHKeyBindingFile.OptionsFileName), kb,
+                    Path.Combine(dir, GHKeyBindingFile.KeymapFileName), Catalog);
+                Assert.True(r.Succeeded);
+                Assert.True(r.KeyBindings.NeedsRewrite);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
     }
 }

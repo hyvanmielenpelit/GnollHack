@@ -903,7 +903,21 @@ public class KeyboardHook
         return false;
     }
 
+    /* An exception escaping a low-level hook into user32 ends the process; the key then goes to the next hook */
     private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            return HookCallbackUnguarded(nCode, wParam, lParam);
+        }
+        catch (Exception ex)
+        {
+            GHApp.ReportCaughtException(ex);
+            return CallNextHookEx(_hookID, nCode, wParam, lParam);
+        }
+    }
+
+    private static IntPtr HookCallbackUnguarded(int nCode, IntPtr wParam, IntPtr lParam)
     {
         //if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
         //    return CallNextHookEx(_hookID, nCode, wParam, lParam);
@@ -1255,6 +1269,8 @@ public class KeyboardHook
     {
         if (physical == GHPhysicalKey.None || !GHApp.IsPhysicalKeyListenerOnTop)
             return false;
+        if (isDown)
+            GHApp.CapsLockOn = (GetKeyState(0x14) & 1) != 0;
         string text = isDown ? CharacterOf((uint)vkCode, (uint)scanCode, GHApp.ShiftDown, GHApp.CtrlDown, GHApp.AltDown, true) : null;
         return GHApp.SendPhysicalKey(physical, isDown, text);
     }

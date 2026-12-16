@@ -240,6 +240,14 @@ namespace GnollHackX.Pages.MainScreen
         private bool _windowActive = true;
         private bool _keyboardResyncPending = false;
         private bool _keyboardRepaintPending = false;
+        private bool _modifiersRefreshQueued = false;
+        private bool _keyboardPaintFailureReported = false;
+
+        /* Entries the files' readers could not use: shown first among the notes, and the next write of each such file
+           keeps the file as it was beside it */
+        private string _droppedEntriesNote = null;
+        private bool _keyBindingsNeedsBackup = false;
+        private bool _keymapNeedsBackup = false;
 
         private PopupMode _popupMode = PopupMode.None;
         private GHKeyIdentity _popupKey;
@@ -394,6 +402,11 @@ namespace GnollHackX.Pages.MainScreen
             public GHKeyboardLayer StatesLayer;
             public GHKeyContextKind StatesContext;
             public GHKeyboardLayout StatesLayout;
+            /* The file that could not be read, when the editor was not built for that reason */
+            public string UnreadableFileName;
+            /* The entries of each file the reader could not use; the next save leaves them out */
+            public int KeyBindingsDropped;
+            public int KeymapDropped;
         }
 
         /* Reads the binding files and builds the editor, the action rows with their keys and the keyboard's first states
@@ -533,7 +546,7 @@ namespace GnollHackX.Pages.MainScreen
         private static LoadResult Load(LoadInputs inputs)
         {
             LoadResult result = new LoadResult();
-            result.Editor = CreateEditor(inputs);
+            result.Editor = CreateEditor(inputs, result);
             if (result.Editor == null)
                 return result;
             ReadActiveTemplate(inputs, result);
@@ -607,16 +620,23 @@ namespace GnollHackX.Pages.MainScreen
             if (_editor == null)
             {
                 SetEditingAvailable(false);
-                ShowNote("Key bindings cannot be changed with this version of the game library.");
+                if (result != null && result.UnreadableFileName != null)
+                    ShowNote(result.UnreadableFileName + " could not be read, so key bindings cannot be shown or changed now. Close this screen and open it again.");
+                else
+                    ShowNote("Key bindings cannot be changed with this version of the game library.");
                 _loadApplied = true;
                 TryShowContent();
                 return;
             }
 
+            _droppedEntriesNote = DroppedEntriesNote(result);
+            _keyBindingsNeedsBackup = result.KeyBindingsDropped > 0;
+            _keymapNeedsBackup = result.KeymapDropped > 0;
+
             if (_openedWithController)
             {
                 SetEditingAvailable(false);
-                ShowNote("A keyboard is needed to change key bindings.");
+                ShowNote("A keyboard is needed to change key bindings." + (_droppedEntriesNote != null ? " " + _droppedEntriesNote : ""));
             }
             else
             {
@@ -742,36 +762,29 @@ namespace GnollHackX.Pages.MainScreen
 
         /* ---------- Setup ---------- */
 
-        private static GHKeyBindingEditor CreateEditor(LoadInputs inputs)
+        /* Null when a file cannot be read, with result.UnreadableFileName set: editing a guessed state would write it over
+           the file at the next save */
+        private static GHKeyBindingEditor CreateEditor(LoadInputs inputs, LoadResult result)
         {
             GHKeyBindingCatalog catalog = inputs.Catalog;
-            GHOptionsFileBindings optionsFile = GHOptionsFileBindings.Empty;
-            GHEngineBindings engine = new GHEngineBindings();
-            List<GHKeyMapEntry> entries = new List<GHKeyMapEntry>();
-            try
+            GHKeyBindingFilesReadResult read = GHKeyBindingFile.ReadAll(inputs.OptionsFilePath, inputs.KeyBindingsFilePath,
+                inputs.KeymapFilePath, catalog);
+            if (!read.Succeeded)
             {
-                optionsFile = GHKeyBindingFile.ReadOptionsFileBindings(inputs.OptionsFilePath, catalog);
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: " + read.FailedFileName + ": " + read.FailureMessage);
+                result.UnreadableFileName = read.FailedFileName;
+                return null;
             }
-            catch (Exception ex)
-            {
-                GHApp.MaybeWriteGHLog("KeyBindingsPage: " + GHKeyBindingFile.OptionsFileName + ": " + ex.Message);
-            }
-            try
-            {
-                engine = GHKeyBindingFile.ReadKeyBindingsFile(inputs.KeyBindingsFilePath, catalog).Bindings;
-            }
-            catch (Exception ex)
-            {
-                GHApp.MaybeWriteGHLog("KeyBindingsPage: " + GHKeyBindingFile.KeyBindingsFileName + ": " + ex.Message);
-            }
-            try
-            {
-                entries = GHKeyBindingFile.ReadKeymapFile(inputs.KeymapFilePath).Entries;
-            }
-            catch (Exception ex)
-            {
-                GHApp.MaybeWriteGHLog("KeyBindingsPage: " + GHKeyBindingFile.KeymapFileName + ": " + ex.Message);
-            }
+            LogReadDiagnostics(GHKeyBindingFile.KeyBindingsFileName, read.KeyBindings.Diagnostics);
+            LogReadDiagnostics(GHKeyBindingFile.KeymapFileName, read.Keymap.Diagnostics);
+            /* A moved internal key loses nothing, so it is not a dropped entry */
+            int keyBindingsDiagnostics = read.KeyBindings.Diagnostics != null ? read.KeyBindings.Diagnostics.Count : 0;
+            int movedInternal = read.KeyBindings.MovedInternalCommands != null ? read.KeyBindings.MovedInternalCommands.Count : 0;
+            result.KeyBindingsDropped = Math.Max(0, keyBindingsDiagnostics - movedInternal);
+            result.KeymapDropped = read.Keymap.Diagnostics != null ? read.Keymap.Diagnostics.Count : 0;
+            GHOptionsFileBindings optionsFile = read.OptionsFile;
+            GHEngineBindings engine = read.KeyBindings.Bindings;
+            List<GHKeyMapEntry> entries = read.Keymap.Entries;
 
             GHKeyBindingsEngineState state = inputs.EngineState;
             bool isRunningGame = state != null;
@@ -781,13 +794,39 @@ namespace GnollHackX.Pages.MainScreen
                     isRunningGame ? state.Scheme : null, inputs.RunningEngineBindings, inputs.Platform,
                     inputs.GamepadBridgeActive, inputs.Steam,
                     GHKeyBindingEditor.ResolveStoredActiveTemplateId(inputs.ActiveTemplateId, inputs.DefaultViKeys, engine,
-                        entries));
+                        entries), read.KeyBindings.NeedsRewrite, read.Keymap.NeedsRewrite);
             }
             catch (Exception ex)
             {
                 GHApp.ReportCaughtException(ex);
                 return null;
             }
+        }
+
+        /* One sentence per file with entries the reader could not use; null when none */
+        private static string DroppedEntriesNote(LoadResult result)
+        {
+            List<string> sentences = new List<string>();
+            AddDroppedEntriesSentence(sentences, result.KeyBindingsDropped, GHKeyBindingFile.KeyBindingsFileName);
+            AddDroppedEntriesSentence(sentences, result.KeymapDropped, GHKeyBindingFile.KeymapFileName);
+            return sentences.Count > 0 ? string.Join(" ", sentences.ToArray()) : null;
+        }
+
+        private static void AddDroppedEntriesSentence(List<string> sentences, int count, string fileName)
+        {
+            if (count <= 0)
+                return;
+            string start = count == 1 ? "1 entry in " + fileName + " could not be used and is removed"
+                : count.ToString(CultureInfo.InvariantCulture) + " entries in " + fileName + " could not be used and are removed";
+            sentences.Add(start + " when this screen closes. The file as it was is kept as " + fileName + GHKeyBindingFile.BackupSuffix + ".");
+        }
+
+        private static void LogReadDiagnostics(string fileName, List<string> diagnostics)
+        {
+            if (diagnostics == null)
+                return;
+            foreach (string diagnostic in diagnostics)
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: " + fileName + ": " + diagnostic);
         }
 
         private static GHKeyBindingPlatform CurrentPlatform()
@@ -1529,6 +1568,8 @@ namespace GnollHackX.Pages.MainScreen
         private void ShowLayoutNote()
         {
             List<string> notes = new List<string>();
+            if (_droppedEntriesNote != null)
+                notes.Add(_droppedEntriesNote);
             if (GHApp.IsiOS)
                 notes.Add("iOS does not tell the game your keyboard layout; choose yours under Keyboard.");
             string id = _layout != null ? (_layout.Id ?? "") : "";
@@ -1702,7 +1743,7 @@ namespace GnollHackX.Pages.MainScreen
                 sb.Append(" kept as they are (menu commands and CHOOSE sections).");
             }
             LegacyBannerLabel.Text = sb.ToString();
-            MoveHereButton.IsVisible = options.MigratableLineNumbers.Count > 0;
+            MoveHereButton.IsVisible = _editor.MovableOptionsFileLines.Count > 0;
             LegacyBannerBar.IsVisible = true;
         }
 
@@ -1895,20 +1936,31 @@ namespace GnollHackX.Pages.MainScreen
 
         private void KeyboardCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
         {
-            SKCanvas canvas = e.Surface.Canvas;
-            if (_geometry == null || _keyboardView == null)
+            try
             {
-                canvas.Clear(SKColors.Transparent);
-                return;
+                SKCanvas canvas = e.Surface.Canvas;
+                if (_geometry == null || _keyboardView == null)
+                {
+                    canvas.Clear(SKColors.Transparent);
+                    return;
+                }
+                float scale = CanvasScale(e.Info.Width);
+                GHKeyboardViewLayout layout = EnsureViewLayout(e.Info.Width / scale, e.Info.Height / scale);
+                if (layout == null)
+                {
+                    canvas.Clear(SKColors.Transparent);
+                    return;
+                }
+                _keyboardView.Paint(canvas, scale, layout, _states, HighlightedKeys(), PressedModifierKeys(), _focusKey, _hoverKey, GHApp.DarkMode);
             }
-            float scale = CanvasScale(e.Info.Width);
-            GHKeyboardViewLayout layout = EnsureViewLayout(e.Info.Width / scale, e.Info.Height / scale);
-            if (layout == null)
+            catch (Exception ex)
             {
-                canvas.Clear(SKColors.Transparent);
-                return;
+                if (!_keyboardPaintFailureReported)
+                {
+                    _keyboardPaintFailureReported = true;
+                    GHApp.ReportCaughtException(ex);
+                }
             }
-            _keyboardView.Paint(canvas, scale, layout, _states, HighlightedKeys(), PressedModifierKeys(), _focusKey, _hoverKey, GHApp.DarkMode);
         }
 
         /* The keys of the selected action on the shown layer */
@@ -2109,15 +2161,40 @@ namespace GnollHackX.Pages.MainScreen
             RefreshDetails();
         }
 
-        /* Ignored while the window is inactive or the app suspended, such as for the Alt of Alt+Tab, and until the
-           resync that follows activation */
+        /* Raised inline from the Windows keyboard hook, so the refresh is posted, once per burst of changes */
         private void GHApp_ModifiersChanged()
         {
-            if (_editor == null || !IsKeyboardLive || _keyboardResyncPending)
+            if (_modifiersRefreshQueued)
                 return;
-            if (_keyboardRepaintPending)
-                InvalidateKeyboard();
-            SyncShownLayer();
+            _modifiersRefreshQueued = true;
+            try
+            {
+                PostToUiThread(RefreshForModifiers);
+            }
+            catch (Exception ex)
+            {
+                _modifiersRefreshQueued = false;
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* Ignored while the window is inactive or the app suspended, such as for the Alt of Alt+Tab, and until the
+           resync that follows activation */
+        private void RefreshForModifiers()
+        {
+            _modifiersRefreshQueued = false;
+            try
+            {
+                if (_editor == null || !IsKeyboardLive || _keyboardResyncPending)
+                    return;
+                if (_keyboardRepaintPending)
+                    InvalidateKeyboard();
+                SyncShownLayer();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         /* Shows the layer of the held modifiers, else the latched one, when it is not shown and no popup holds the
@@ -3141,7 +3218,7 @@ namespace GnollHackX.Pages.MainScreen
         {
             if (_editor == null)
                 return;
-            IReadOnlyList<int> lines = _editor.OptionsFile.MigratableLineNumbers;
+            IReadOnlyList<int> lines = _editor.MovableOptionsFileLines;
             if (lines.Count == 0)
                 return;
             List<string> lineTexts = new List<string>();
@@ -3150,6 +3227,16 @@ namespace GnollHackX.Pages.MainScreen
             string message = "The bindings on " + (lines.Count == 1 ? "line " : "lines ") + string.Join(", ", lineTexts.ToArray()) + " of "
                 + GHKeyBindingFile.OptionsFileName + " will be moved to this screen. Those lines will be commented out with # and a note, and a copy of the file is kept as "
                 + GHKeyBindingFile.OptionsFileName + GHKeyBindingFile.BackupSuffix + ".";
+            List<string> stayTexts = new List<string>();
+            foreach (int line in _editor.OptionsFile.MigratableLineNumbers)
+            {
+                if (!ContainsLine(lines, line))
+                    stayTexts.Add(line.ToString(CultureInfo.InvariantCulture));
+            }
+            if (stayTexts.Count == 1)
+                message += " Line " + stayTexts[0] + " stays there, because it puts a special key on a movement key.";
+            else if (stayTexts.Count > 1)
+                message += " Lines " + string.Join(", ", stayTexts.ToArray()) + " stay there, because they put a special key on a movement key.";
             /* Moving saves at once and clears the undo history */
             if (_editor.LayersNeedSave || _editor.CanUndo)
                 message += " Your other changes are saved too and can no longer be undone.";
@@ -3167,6 +3254,16 @@ namespace GnollHackX.Pages.MainScreen
             if (Save())
                 HideToast();
             RefreshAll();
+        }
+
+        private static bool ContainsLine(IReadOnlyList<int> lines, int line)
+        {
+            foreach (int l in lines)
+            {
+                if (l == line)
+                    return true;
+            }
+            return false;
         }
 
         /* ---------- Toast ---------- */
@@ -5254,12 +5351,16 @@ namespace GnollHackX.Pages.MainScreen
                 IReadOnlyList<int> moved = _editor.OptionsFileLinesToComment;
                 if (_editor.EngineLayerChanged || moved.Count > 0)
                 {
-                    GHKeyBindingFile.WriteKeyBindingsFile(GHApp.KeyBindingsFilePath, _editor.EngineBindings, newline);
+                    GHKeyBindingFile.WriteKeyBindingsFile(GHApp.KeyBindingsFilePath, _editor.EngineBindings, newline,
+                        _keyBindingsNeedsBackup ? GHApp.KeyBindingsFilePath + GHKeyBindingFile.BackupSuffix : null);
+                    _keyBindingsNeedsBackup = false;
                     _editor.MarkEngineSaved();
                 }
                 if (_editor.FrontendLayerChanged)
                 {
-                    GHKeyBindingFile.WriteKeymapFile(GHApp.KeymapFilePath, _editor.FrontendEntries, newline);
+                    GHKeyBindingFile.WriteKeymapFile(GHApp.KeymapFilePath, _editor.FrontendEntries, newline,
+                        _keymapNeedsBackup ? GHApp.KeymapFilePath + GHKeyBindingFile.BackupSuffix : null);
+                    _keymapNeedsBackup = false;
                     _editor.MarkFrontendSaved();
                     GHApp.ApplyKeyMap(GHKeyMapResolver.Create(_editor.FrontendEntries));
                 }
@@ -5395,7 +5496,7 @@ namespace GnollHackX.Pages.MainScreen
         public void ClosePage()
         {
             bool forAppExit = GHApp.ClosingModalPagesForExit;
-            MainThread.BeginInvokeOnMainThread(() =>
+            Action close = () =>
             {
                 try
                 {
@@ -5414,7 +5515,13 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     GHApp.ReportCaughtException(ex);
                 }
-            });
+            };
+            /* PopAllModalPagesAboveGamePageAsync relies on the close for the app's exit running at once; any other close
+               runs after the key that asked for it, which on Windows arrives in the keyboard hook */
+            if (forAppExit)
+                MainThread.BeginInvokeOnMainThread(close);
+            else
+                PostToUiThread(close);
         }
 
         private Task<bool> BackButtonPressed(object sender, EventArgs e)
@@ -5539,20 +5646,49 @@ namespace GnollHackX.Pages.MainScreen
                 return false;
             if (key == 26 || (isCtrl && (key == 'z' || key == 'Z')))
             {
-                DoUndo();
+                PostKeyAction(DoUndo);
                 return true;
             }
             if (key == 25 || (isCtrl && (key == 'y' || key == 'Y')))
             {
-                DoRedo();
+                PostKeyAction(DoRedo);
                 return true;
             }
             if ((key == '\r' || key == '\n') && _focusKey != GHPhysicalKey.None && !_dropdownOpen)
             {
-                OpenActionPickerForSelectedKey();
+                PostOpenActionPicker();
                 return true;
             }
             return false;
+        }
+
+        /* Runs a key's action once the key has been handled. On Windows keys arrive in the keyboard hook, which must
+           return quickly; actions run in the order of the keys. */
+        private void PostKeyAction(Action action)
+        {
+            PostToUiThread(() =>
+            {
+                if (_closing)
+                    return;
+                try
+                {
+                    action();
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                }
+            });
+        }
+
+        /* A repeated Enter does not open the picker twice */
+        private void PostOpenActionPicker()
+        {
+            PostKeyAction(() =>
+            {
+                if (!IsInPagePopupOpen)
+                    OpenActionPickerForSelectedKey();
+            });
         }
 
         public bool HandleSpecialKeyPress(GHSpecialKey key, bool isCtrl, bool isMeta, bool isShift)
@@ -5596,12 +5732,13 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     if (key == GHSpecialKey.Enter && !PopupEntry.IsFocused)
                     {
-                        AssignPickerSelection(true);
+                        PostKeyAction(() => AssignPickerSelection(true));
                         return true;
                     }
                     if ((key == GHSpecialKey.Up || key == GHSpecialKey.Down) && !isCtrl && !isMeta)
                     {
-                        MovePickerSelection(key == GHSpecialKey.Up ? -1 : 1);
+                        int delta = key == GHSpecialKey.Up ? -1 : 1;
+                        PostKeyAction(() => MovePickerSelection(delta));
                         return true;
                     }
                 }
@@ -5611,12 +5748,12 @@ namespace GnollHackX.Pages.MainScreen
                 return false;
             if (isCtrl && !isMeta && key == GHSpecialKey.Z)
             {
-                DoUndo();
+                PostKeyAction(DoUndo);
                 return true;
             }
             if (isCtrl && !isMeta && key == SpecialKeyY)
             {
-                DoRedo();
+                PostKeyAction(DoRedo);
                 return true;
             }
             if (!isCtrl && !isMeta && !isShift && _dropdownOpen)
@@ -5639,14 +5776,14 @@ namespace GnollHackX.Pages.MainScreen
             {
                 switch (key)
                 {
-                case GHSpecialKey.Left: MoveFocus(-1, 0); return true;
-                case GHSpecialKey.Right: MoveFocus(1, 0); return true;
-                case GHSpecialKey.Up: MoveFocus(0, -1); return true;
-                case GHSpecialKey.Down: MoveFocus(0, 1); return true;
+                case GHSpecialKey.Left: PostKeyAction(() => MoveFocus(-1, 0)); return true;
+                case GHSpecialKey.Right: PostKeyAction(() => MoveFocus(1, 0)); return true;
+                case GHSpecialKey.Up: PostKeyAction(() => MoveFocus(0, -1)); return true;
+                case GHSpecialKey.Down: PostKeyAction(() => MoveFocus(0, 1)); return true;
                 case GHSpecialKey.Enter:
                     if (_focusKey != GHPhysicalKey.None)
                     {
-                        OpenActionPickerForSelectedKey();
+                        PostOpenActionPicker();
                         return true;
                     }
                     return false;
@@ -5668,8 +5805,15 @@ namespace GnollHackX.Pages.MainScreen
             if (GHPhysicalKeys.IsModifier(key) || GHPhysicalKeys.IsLock(key))
                 return false;
 
-            EnableEditingFromKeyboard(key);
-            LearnKey(key, text);
+            bool shift = GHApp.ShiftDown;
+            bool ctrl = GHApp.CtrlDown;
+            bool alt = GHApp.AltDown;
+            bool capsLock = GHApp.CapsLockOn;
+            PostKeyAction(() =>
+            {
+                EnableEditingFromKeyboard(key);
+                LearnKey(key, text, shift, ctrl, alt, capsLock);
+            });
 
             if (_popupMode != PopupMode.Capture)
                 return false;
@@ -5680,9 +5824,6 @@ namespace GnollHackX.Pages.MainScreen
                 AssignCaptured();
                 return true;
             }
-            bool shift = GHApp.ShiftDown;
-            bool ctrl = GHApp.CtrlDown;
-            bool alt = GHApp.AltDown;
             GHNamedKey named = GHKeyIdentity.NamedKeyOf(key);
             if (named != GHNamedKey.None)
             {
@@ -5744,9 +5885,13 @@ namespace GnollHackX.Pages.MainScreen
                 && string.Equals(selected.Id ?? "", _detectedLayout.Id ?? "", StringComparison.OrdinalIgnoreCase);
         }
 
-        /* Stores what a character key typed on its level when it differs from the selected layout */
-        private void LearnKey(GHPhysicalKey key, string text)
+        /* Stores what a character key typed on its level when it differs from the selected layout; nothing while Caps
+           Lock is on, where the platform reports it, nor a letter that is what Caps Lock makes of the shown one. The
+           modifiers and Caps Lock are those of the key press. */
+        private void LearnKey(GHPhysicalKey key, string text, bool shift, bool ctrl, bool alt, bool capsLock)
         {
+            if (capsLock)
+                return;
             if (_layout == null || _overrides == null || string.IsNullOrEmpty(text) || !GHPhysicalKeys.IsAlphanumericBlock(key)
                 || key == GHPhysicalKey.Space)
                 return;
@@ -5754,13 +5899,13 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             if (char.IsControl(text[0]) || text.Length > 2)
                 return;
-            bool ctrl = GHApp.CtrlDown;
-            bool alt = GHApp.AltDown;
             bool altGr = (ctrl && alt) || (_isMac && alt && !ctrl);
             if ((ctrl || alt) && !altGr)
                 return;
-            GHKeyboardLevel level = GHKeyboardLayout.LevelOf(GHApp.ShiftDown, altGr);
+            GHKeyboardLevel level = GHKeyboardLayout.LevelOf(shift, altGr);
             if (string.Equals(_layout.GetText(key, level), text, StringComparison.Ordinal))
+                return;
+            if (_layout.IsCapsLockVariant(key, level, text))
                 return;
             if (!_overrides.Set(key, level, text))
                 return;

@@ -148,7 +148,7 @@ namespace GnollHackX
             IEnumerable<GHKeyMapEntry> frontendEntries, bool defaultViKeys, bool restOnSpace, bool isRunningGame,
             GHMovementScheme runningScheme, GHEngineBindings runningEngineBindings = null,
             GHKeyBindingPlatform platform = GHKeyBindingPlatform.Windows, bool gripBridgeActive = false, bool steam = false,
-            string activeTemplateId = null)
+            string activeTemplateId = null, bool engineFileNeedsRewrite = false, bool frontendFileNeedsRewrite = false)
         {
             if (catalog == null)
                 throw new ArgumentNullException(nameof(catalog));
@@ -175,8 +175,8 @@ namespace GnollHackX
             if (Normalize(normalized, out refusal))
                 s = normalized;
             _state = s;
-            _engineRewrite = !_state.Engine.ContentEquals(_saved.Engine);
-            _frontendRewrite = FrontendText(_state.Frontend) != FrontendText(_saved.Frontend);
+            _engineRewrite = engineFileNeedsRewrite || !_state.Engine.ContentEquals(_saved.Engine);
+            _frontendRewrite = frontendFileNeedsRewrite || FrontendText(_state.Frontend) != FrontendText(_saved.Frontend);
         }
 
         /* ---------- State ---------- */
@@ -256,6 +256,35 @@ namespace GnollHackX
         public IReadOnlyList<int> OptionsFileLinesToComment
         {
             get { return _state.MigratedLines.ToArray(); }
+        }
+
+        /* The options-file lines "Move them here" can move: MigratableLineNumbers without the lines of a statement that
+           puts a special key on a key CanHoldSpecialKey refuses, which stay in the options file */
+        public IReadOnlyList<int> MovableOptionsFileLines
+        {
+            get
+            {
+                GHOptionsFileBindings optionsFile = _state.OptionsFile;
+                HashSet<int> staying = new HashSet<int>();
+                foreach (GHOptionsFileBinding item in optionsFile.Items)
+                {
+                    if (item.Kind != GHBindingTargetKind.SpecialKey)
+                        continue;
+                    GHCatalogSpecialKey sp = _catalog.GetSpecialKey(item.Target);
+                    if (sp == null || CanHoldSpecialKey(sp, item.Key))
+                        continue;
+                    int line;
+                    for (line = item.LineNumber; line <= item.LastLineNumber; line++)
+                        staying.Add(line);
+                }
+                List<int> movable = new List<int>();
+                foreach (int line in optionsFile.MigratableLineNumbers)
+                {
+                    if (!staying.Contains(line))
+                        movable.Add(line);
+                }
+                return movable;
+            }
         }
 
         /* The display resolver of the current model */
@@ -684,7 +713,7 @@ namespace GnollHackX
            win), and takes them out of the options-file model; OptionsFileLinesToComment then lists the lines */
         public GHKeyBindingEditResult MigrateFromOptionsFile()
         {
-            IReadOnlyList<int> lines = _state.OptionsFile.MigratableLineNumbers;
+            IReadOnlyList<int> lines = MovableOptionsFileLines;
             if (lines.Count == 0)
                 return GHKeyBindingEditResult.Refused("There are no bindings in your options file that can be moved.");
 
@@ -951,6 +980,9 @@ namespace GnollHackX
                 if (note != null)
                     notes.Add(note);
             }
+            string unsafeNote = UnsafeSpecialKeysNote(DropUnsafeSpecialKeys(next));
+            if (unsafeNote != null)
+                notes.Add(unsafeNote);
             next.ActiveTemplateId = templateId;
             return next;
         }
@@ -973,12 +1005,16 @@ namespace GnollHackX
             GHEngineKeyTable start = StartTable(s, true);
             if (target.Kind == GHKeyTargetKind.Name && context == GHKeyContextKind.Play && IsCommandBehindSpecialKey(target.Name, start))
                 return CheckCommandBehindSpecialKey(target.Name, start) ?? ApplyFrontend(s, id, context, target, trace);
+            GHCatalogSpecialKey targetSpecial = target.Kind == GHKeyTargetKind.Name ? _catalog.GetSpecialKey(target.Name) : null;
+            bool targetIsReqMenu = targetSpecial != null && targetSpecial.Nhkf == GHKeyBindingCatalog.NhkfReqMenu;
+            bool isUnsafe = targetSpecial != null && IsUnsafeSpecialKey(targetSpecial, id);
+            if (isUnsafe && context != GHKeyContextKind.Location)
+                return targetIsReqMenu && !start.IsPrefixByte(b) ? ReqMenuNeedsPrefixText : UnsafeSpecialKeyText(targetSpecial, id);
             if (target.Kind != GHKeyTargetKind.Name || b <= 0 || HasBlockingEntry(s, id) || GHKeyBindingResolver.HasDefault(id)
-                || IsLockedIn(b, context, start.Scheme) || (context == GHKeyContextKind.Play && start.IsClickOrTravelByte(b)))
+                || IsLockedIn(b, context, start.Scheme) || (context == GHKeyContextKind.Play && start.IsClickOrTravelByte(b))
+                || isUnsafe)
                 return ApplyFrontend(s, id, context, target, trace);
 
-            GHCatalogSpecialKey targetSpecial = _catalog.GetSpecialKey(target.Name);
-            bool targetIsReqMenu = targetSpecial != null && targetSpecial.Nhkf == GHKeyBindingCatalog.NhkfReqMenu;
             if (targetIsReqMenu && context == GHKeyContextKind.Play && !start.IsPrefixByte(b))
                 return ReqMenuNeedsPrefixText;
 
@@ -1239,6 +1275,84 @@ namespace GnollHackX
             GHKeyBindingFlags flag;
             GHKeyTarget action;
             return GHKeyBindingResolver.IsSchemeLocked(b, context, scheme, out flag, out action);
+        }
+
+        /* Whether the special key may sit on the byte: its own default key always may; any other byte may not when
+           Vi-keys or Number pad uses it, for movement or as a count digit, in the special key's context. The redraw
+           keys may not sit on a direction key either, since direction and location prompts test them before movement. */
+        internal static bool CanHoldSpecialKey(GHCatalogSpecialKey sp, int b)
+        {
+            if (sp == null || b <= 0 || b > 255)
+                return false;
+            if (b == sp.DefaultKey)
+                return true;
+            bool isRedraw = sp.Nhkf == GHKeyBindingCatalog.NhkfRedraw || sp.Nhkf == GHKeyBindingCatalog.NhkfRedraw2;
+            GHMovementScheme[] schemes = { GHKeyBindingResolver.GuiScheme(true), GHKeyBindingResolver.GuiScheme(false) };
+            foreach (GHMovementScheme scheme in schemes)
+            {
+                if (IsLockedIn(b, sp.Context, scheme))
+                    return false;
+                if (isRedraw && IsLockedIn(b, GHKeyContextKind.Direction, scheme))
+                    return false;
+            }
+            return true;
+        }
+
+        /* Whether the key sends the engine a byte CanHoldSpecialKey refuses */
+        private static bool IsUnsafeSpecialKey(GHCatalogSpecialKey sp, GHKeyIdentity id)
+        {
+            return id.IsClassic && id.ClassicByte > 0 && !GHKeyBindingResolver.HasDefault(id)
+                && !CanHoldSpecialKey(sp, id.ClassicByte);
+        }
+
+        private string UnsafeSpecialKeyText(GHCatalogSpecialKey sp, GHKeyIdentity id)
+        {
+            return "Vi-keys or Number pad uses " + KeyText(id) + ", so " + GHKeyBindingCommandText.SpecialKeyDisplayName(sp.Name)
+                + " can't go there.";
+        }
+
+        /* Removes the special keys of the engine layer on bytes CanHoldSpecialKey refuses, and the frontend entries that
+           put a special key (not also a command) on such a key while playing or choosing a direction; returns the keys */
+        private List<GHKeyIdentity> DropUnsafeSpecialKeys(State s)
+        {
+            List<GHKeyIdentity> removed = new List<GHKeyIdentity>();
+            List<string> engineNames = new List<string>();
+            foreach (KeyValuePair<string, int> kv in s.Engine.SpecialKeys)
+            {
+                GHCatalogSpecialKey sp = _catalog.GetSpecialKey(kv.Key);
+                if (sp != null && !CanHoldSpecialKey(sp, kv.Value))
+                {
+                    engineNames.Add(kv.Key);
+                    AddKey(removed, GHKeyIdentity.FromClassicByte(kv.Value));
+                }
+            }
+            foreach (string name in engineNames)
+                s.Engine.RemoveSpecialKey(name);
+
+            List<GHKeyMapEntry> keep = new List<GHKeyMapEntry>();
+            foreach (GHKeyMapEntry e in s.Frontend)
+            {
+                GHCatalogSpecialKey sp = e.Target.Kind == GHKeyTargetKind.Name && !_catalog.IsCommand(e.Target.Name)
+                    ? _catalog.GetSpecialKey(e.Target.Name) : null;
+                if (sp != null && GHKeyCode.ContextOfName(e.Target.Name) != GHKeyContextKind.Location && IsUnsafeSpecialKey(sp, e.Key))
+                    AddKey(removed, e.Key);
+                else
+                    keep.Add(e);
+            }
+            s.Frontend = keep;
+            return removed;
+        }
+
+        private string UnsafeSpecialKeysNote(List<GHKeyIdentity> removed)
+        {
+            if (removed == null || removed.Count == 0)
+                return null;
+            List<string> texts = new List<string>();
+            foreach (GHKeyIdentity id in removed)
+                texts.Add(KeyText(id));
+            if (removed.Count == 1)
+                return "The special key on " + texts[0] + " was removed: Vi-keys or Number pad uses that key.";
+            return "Special keys on " + JoinAnd(texts) + " were removed: Vi-keys or Number pad uses those keys.";
         }
 
         private string RemovedNote(List<GHKeyIdentity> removed, bool viKeys)

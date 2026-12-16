@@ -476,5 +476,38 @@ namespace GnollHackX.UnitTests
                 }
             }
         }
+
+        [Fact]
+        public void IsCapsLockVariant_RecognizesTheOtherCaseOfTheShownLetterByLevel()
+        {
+            GHKeyboardLayout us = GHKeyboardLayout.GetBuiltIn("us");
+            Assert.True(us.IsCapsLockVariant(GHPhysicalKey.KeyA, GHKeyboardLevel.Base, "A"));
+            Assert.True(us.IsCapsLockVariant(GHPhysicalKey.KeyA, GHKeyboardLevel.Shift, "a"));
+            Assert.False(us.IsCapsLockVariant(GHPhysicalKey.KeyA, GHKeyboardLevel.Base, "a"));
+            Assert.False(us.IsCapsLockVariant(GHPhysicalKey.KeyA, GHKeyboardLevel.Base, "q"));
+            Assert.False(us.IsCapsLockVariant(GHPhysicalKey.Digit1, GHKeyboardLevel.Base, "!"));
+        }
+
+        [Fact]
+        public void IsCapsLockVariant_LetsAWronglyLearnedLetterBeCorrected()
+        {
+            GHKeyboardLayout ch = GHKeyboardLayout.GetBuiltIn("ch");
+            Assert.True(ch.IsCapsLockVariant(GHPhysicalKey.BracketLeft, GHKeyboardLevel.Base, "Ü"));
+            Assert.False(ch.IsCapsLockVariant(GHPhysicalKey.BracketLeft, GHKeyboardLevel.Shift, "ü"));
+
+            GHKeyboardLayoutOverrides learned = new GHKeyboardLayoutOverrides("ch");
+            learned.Set(GHPhysicalKey.BracketLeft, GHKeyboardLevel.Base, "È");
+            GHKeyboardLayout wrong = ch.WithOverrides(learned);
+            Assert.False(wrong.IsCapsLockVariant(GHPhysicalKey.BracketLeft, GHKeyboardLevel.Base, "è"));
+        }
+
+        [Fact]
+        public void IsCapsLockVariant_KnowsTheTurkishPairs()
+        {
+            GHKeyboardLayout tr = GHKeyboardLayout.GetBuiltIn("tr");
+            Assert.True(tr.IsCapsLockVariant(GHPhysicalKey.KeyI, GHKeyboardLevel.Base, "I"));
+            Assert.True(tr.IsCapsLockVariant(GHPhysicalKey.KeyI, GHKeyboardLevel.Shift, "ı"));
+            Assert.True(tr.IsCapsLockVariant(GHPhysicalKey.Quote, GHKeyboardLevel.Base, "İ"));
+        }
     }
 }

@@ -370,6 +370,19 @@ namespace GnollHackX
         }
     }
 
+    /* The three files read together: every result is set when Succeeded; otherwise FailedFileName names the file
+       whose read failed, and the files after it were not read */
+    public sealed class GHKeyBindingFilesReadResult
+    {
+        public GHOptionsFileBindings OptionsFile = GHOptionsFileBindings.Empty;
+        public GHKeyBindingsFileReadResult KeyBindings;
+        public GHKeymapFileReadResult Keymap;
+        public string FailedFileName;
+        public string FailureMessage;
+
+        public bool Succeeded { get { return FailedFileName == null; } }
+    }
+
     /* The files of the key bindings: the BINDINGS of defaults.gnh (read as the engine reads them), keybindings.gnh (the
        engine layer) and keymap.gnh (the frontend layer). The text functions need no file system. */
     public static class GHKeyBindingFile
@@ -391,6 +404,68 @@ namespace GnollHackX
             public int FirstLine;
             public int LastLine;
             public bool InSection;
+        }
+
+        public const int ReadRetries = 2;
+        public const int ReadRetryDelayMs = 100;
+
+        /* Reads the options file, keybindings.gnh and keymap.gnh in that order; a missing file reads as empty. A read
+           that fails with an I/O or access error is tried again ReadRetries times, ReadRetryDelayMs apart, so it blocks
+           the calling thread; the first read that still fails stops the reading and is named in the result. */
+        public static GHKeyBindingFilesReadResult ReadAll(string optionsPath, string keyBindingsPath, string keymapPath,
+            GHKeyBindingCatalog catalog)
+        {
+            GHKeyBindingFilesReadResult result = new GHKeyBindingFilesReadResult();
+            string error;
+            GHOptionsFileBindings optionsFile = null;
+            if (!TryRead(() => optionsFile = ReadOptionsFileBindings(optionsPath, catalog), out error))
+            {
+                result.FailedFileName = OptionsFileName;
+                result.FailureMessage = error;
+                return result;
+            }
+            result.OptionsFile = optionsFile;
+            GHKeyBindingsFileReadResult keyBindings = null;
+            if (!TryRead(() => keyBindings = ReadKeyBindingsFile(keyBindingsPath, catalog), out error))
+            {
+                result.FailedFileName = KeyBindingsFileName;
+                result.FailureMessage = error;
+                return result;
+            }
+            result.KeyBindings = keyBindings;
+            GHKeymapFileReadResult keymap = null;
+            if (!TryRead(() => keymap = ReadKeymapFile(keymapPath), out error))
+            {
+                result.FailedFileName = KeymapFileName;
+                result.FailureMessage = error;
+                return result;
+            }
+            result.Keymap = keymap;
+            return result;
+        }
+
+        private static bool TryRead(Action read, out string error)
+        {
+            int attempt = 0;
+            while (true)
+            {
+                try
+                {
+                    read();
+                    error = null;
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    if (attempt >= ReadRetries || !(ex is IOException || ex is UnauthorizedAccessException))
+                    {
+                        error = ex.Message;
+                        return false;
+                    }
+                }
+                attempt++;
+                System.Threading.Thread.Sleep(ReadRetryDelayMs);
+            }
         }
 
         /* ---------- defaults.gnh ---------- */
@@ -801,13 +876,13 @@ namespace GnollHackX
             return sb.ToString();
         }
 
-        /* Writes keybindings.gnh atomically; an empty model creates no file but replaces an existing one. Returns
-           whether a file was written. */
-        public static bool WriteKeyBindingsFile(string path, GHEngineBindings bindings, string newline)
+        /* Writes keybindings.gnh atomically; an empty model creates no file but replaces an existing one. With
+           backupPath, the previous file is copied there first. Returns whether a file was written. */
+        public static bool WriteKeyBindingsFile(string path, GHEngineBindings bindings, string newline, string backupPath = null)
         {
             if ((bindings == null || bindings.IsEmpty) && !File.Exists(path))
                 return false;
-            GHAtomicFile.WriteAllText(path, FormatKeyBindingsText(bindings, newline), null);
+            GHAtomicFile.WriteAllText(path, FormatKeyBindingsText(bindings, newline), backupPath);
             return true;
         }
 
@@ -913,8 +988,9 @@ namespace GnollHackX
             return string.CompareOrdinal(GHKeyCode.TargetToText(a.Target), GHKeyCode.TargetToText(b.Target));
         }
 
-        /* Writes keymap.gnh atomically; an empty model creates no file but replaces an existing one */
-        public static bool WriteKeymapFile(string path, IEnumerable<GHKeyMapEntry> entries, string newline)
+        /* Writes keymap.gnh atomically; an empty model creates no file but replaces an existing one. With backupPath,
+           the previous file is copied there first. */
+        public static bool WriteKeymapFile(string path, IEnumerable<GHKeyMapEntry> entries, string newline, string backupPath = null)
         {
             bool empty = true;
             if (entries != null)
@@ -924,7 +1000,7 @@ namespace GnollHackX
             }
             if (empty && !File.Exists(path))
                 return false;
-            GHAtomicFile.WriteAllText(path, FormatKeymapText(entries, newline), null);
+            GHAtomicFile.WriteAllText(path, FormatKeymapText(entries, newline), backupPath);
             return true;
         }
 

@@ -979,5 +979,198 @@ namespace GnollHackX.UnitTests
             Assert.True(vi.DefaultViKeys);
             Assert.False(np.DefaultViKeys);
         }
+
+        /* ---------- Special keys off the movement keys of either scheme ---------- */
+
+        private static GHCatalogSpecialKey Special(string name)
+        {
+            return Catalog.GetSpecialKey(name);
+        }
+
+        private static bool HasFrontendEntry(GHKeyBindingEditor ed, int b, string name)
+        {
+            foreach (GHKeyMapEntry e in ed.FrontendEntries)
+            {
+                if (e.Key == Key(b) && e.Target == Name(name))
+                    return true;
+            }
+            return false;
+        }
+
+        /* Every special key of the engine layer sits on a byte the engine may hold it on */
+        private static void AssertEngineSpecialKeysSafe(GHKeyBindingEditor ed, string because)
+        {
+            foreach (KeyValuePair<string, int> kv in ed.EngineBindings.SpecialKeys)
+                Assert.True(GHKeyBindingEditor.CanHoldSpecialKey(Special(kv.Key), kv.Value), because + ": " + kv.Key + " on " + kv.Value);
+        }
+
+        private static string RefusalOf(GHKeyBindingEditResult r)
+        {
+            Assert.False(r.Succeeded);
+            return r.RefusalReason;
+        }
+
+        [Fact]
+        public void CanHoldSpecialKey_AllowsEveryDefaultAndRefusesMovementKeysOfEitherScheme()
+        {
+            foreach (GHCatalogSpecialKey sp in Catalog.SpecialKeys)
+            {
+                if (sp.DefaultKey > 0)
+                    Assert.True(GHKeyBindingEditor.CanHoldSpecialKey(sp, sp.DefaultKey), sp.Name + " on its default " + sp.DefaultKey);
+            }
+            Assert.False(GHKeyBindingEditor.CanHoldSpecialKey(Special("getdir.self"), 'h'));
+            Assert.False(GHKeyBindingEditor.CanHoldSpecialKey(Special("getdir.self"), '4'));
+            Assert.False(GHKeyBindingEditor.CanHoldSpecialKey(Special("getdir.self"), '<'));
+            Assert.True(GHKeyBindingEditor.CanHoldSpecialKey(Special("getdir.self"), 'w'));
+            Assert.False(GHKeyBindingEditor.CanHoldSpecialKey(Special("redraw"), '4'));
+            Assert.False(GHKeyBindingEditor.CanHoldSpecialKey(Special("doinv"), 'h'));
+        }
+
+        [Fact]
+        public void UnsafeSpecialKey_IsRefusedWhilePlayingAndChoosingADirection()
+        {
+            GHKeyBindingEditor np = NewEditor(viKeys: false);
+            string text = RefusalOf(np.Assign(Key('h'), GHKeyContextKind.Direction, Name("getdir.self")));
+            Assert.StartsWith("Vi-keys or Number pad uses h, so ", text);
+            Assert.EndsWith(" can't go there.", text);
+
+            Assert.True(np.Assign(Key('h'), GHKeyContextKind.Direction, GHKeyTarget.FromMove(GHMoveDir.W, GHMoveMode.Step)).Succeeded);
+            RefusalOf(np.Assign(Key('h'), GHKeyContextKind.Direction, Name("getdir.self")));
+
+            GHKeyBindingEditor swap = NewEditor(viKeys: false);
+            RefusalOf(swap.Swap(Key('.'), Key('h'), GHKeyContextKind.Direction));
+
+            RefusalOf(np.Assign(Key('K'), GHKeyContextKind.Play, Name("run")));
+            RefusalOf(np.Assign(Key('<'), GHKeyContextKind.Play, Name("redraw.numpad")));
+
+            foreach (bool viKeys in new bool[] { false, true })
+            {
+                GHKeyBindingEditor ed = NewEditor(viKeys: viKeys);
+                RefusalOf(ed.Assign(Key('<'), GHKeyContextKind.Direction, Name("getdir.self")));
+                Assert.True(ed.Assign(Key('w'), GHKeyContextKind.Direction, Name("getdir.self")).Succeeded);
+                int b;
+                Assert.True(ed.EngineBindings.TryGetSpecialKey("getdir.self", out b));
+                Assert.Equal((int)'w', b);
+            }
+        }
+
+        [Fact]
+        public void Run_GoesBackToItsDefaultAfterBeingMoved()
+        {
+            GHKeyBindingEditor ed = NewEditor(viKeys: false);
+            Assert.True(ed.Assign(Key('R'), GHKeyContextKind.Play, Name("run")).Succeeded);
+            Assert.True(ed.Assign(Key('G'), GHKeyContextKind.Play, Name("run")).Succeeded);
+            Assert.Equal(Name("run"), ed.Resolver.Resolve(Key('G'), GHKeyContextKind.Play).Action);
+        }
+
+        [Fact]
+        public void UnsafeSpecialKey_WhileChoosingALocation_BecomesAKeyMapEntry()
+        {
+            GHKeyBindingEditor ed = NewEditor(viKeys: true);
+            GHEngineBindings before = ed.EngineBindings.Clone();
+            int alt4 = KeyBindingTestData.M('4');
+            Assert.True(ed.Assign(Key(alt4), GHKeyContextKind.Location, Name("getpos.pick")).Succeeded);
+            Assert.True(ed.EngineBindings.ContentEquals(before));
+            Assert.True(HasFrontendEntry(ed, alt4, "getpos.pick"));
+        }
+
+        [Fact]
+        public void AssigningSpecialKeysOverDefaults_LeavesEverySpecialKeySafe()
+        {
+            foreach (bool viKeys in new bool[] { false, true })
+            {
+                foreach (GHCatalogSpecialKey sp in Catalog.SpecialKeys)
+                {
+                    if (!sp.IsNamed)
+                        continue;
+                    foreach (GHCatalogSpecialKey other in Catalog.SpecialKeys)
+                    {
+                        if (other == sp || other.Context != sp.Context || other.DefaultKey <= 0 || other.DefaultKey > 255
+                            || other.DefaultKey == sp.DefaultKey)
+                            continue;
+                        GHKeyBindingEditor ed = NewEditor(viKeys: viKeys);
+                        ed.Assign(Key(other.DefaultKey), sp.Context, Name(sp.Name));
+                        AssertEngineSpecialKeysSafe(ed, (viKeys ? "Vi-keys: " : "Number pad: ") + sp.Name + " over " + other.Name);
+                    }
+                }
+            }
+        }
+
+        [Fact]
+        public void MoveThemHere_LeavesAStatementThatPutsASpecialKeyOnAMovementKey()
+        {
+            GHKeyBindingEditor ed = NewEditor(viKeys: false, optionsText: "BINDINGS=h:getdir.self\nBINDINGS=K:search\n");
+            Assert.Equal(new int[] { 2 }, ed.MovableOptionsFileLines);
+            Assert.True(ed.MigrateFromOptionsFile().Succeeded);
+            Assert.Equal(new int[] { 2 }, ed.OptionsFileLinesToComment);
+            Assert.Equal(Name("getdir.self"), ed.Resolver.Resolve(Key('h'), GHKeyContextKind.Direction).Action);
+            Assert.True(ed.Matches(ed.CurrentSnapshot()));
+
+            GHKeyBindingEditor only = NewEditor(viKeys: false, optionsText: "BINDINGS=h:getdir.self\n");
+            Assert.Empty(only.MovableOptionsFileLines);
+            Assert.False(only.MigrateFromOptionsFile().Succeeded);
+        }
+
+        [Fact]
+        public void MoveThemHere_LeavesAContinuedStatementWhole()
+        {
+            GHKeyBindingEditor ed = NewEditor(viKeys: false, optionsText: "BINDINGS=h:getdir.self,\\\nK:search\nBINDINGS=R:run\n");
+            Assert.Equal(new int[] { 3 }, ed.MovableOptionsFileLines);
+        }
+
+        [Fact]
+        public void LoadSnapshot_DropsUnsafeSpecialKeysAndKeepsLocationEntries()
+        {
+            GHKeyBindingEditor ed = NewEditor(viKeys: false);
+            GHEngineBindings engine = new GHEngineBindings();
+            engine.SetSpecialKey("getdir.self", 'h');
+            List<GHKeyMapEntry> frontend = new List<GHKeyMapEntry>
+            {
+                new GHKeyMapEntry(Key('j'), Name("getdir.help")),
+                new GHKeyMapEntry(Key('h'), Name("getpos.self")),
+            };
+            GHKeyBindingEditResult r = ed.LoadSnapshot(new GHKeyBindingSnapshot(false, engine, frontend), null, null);
+            Assert.True(r.Succeeded);
+            int b;
+            Assert.False(ed.EngineBindings.TryGetSpecialKey("getdir.self", out b));
+            Assert.False(HasFrontendEntry(ed, 'j', "getdir.help"));
+            Assert.True(HasFrontendEntry(ed, 'h', "getpos.self"));
+            Assert.Contains(r.Notes, n => n.Contains("Vi-keys or Number pad uses those keys"));
+        }
+
+        [Fact]
+        public void BuiltInTemplates_OnEveryLayout_HaveNoUnsafeSpecialKey()
+        {
+            foreach (GHKeyBindingTemplate t in GHKeyBindingTemplates.All)
+            {
+                foreach (GHKeyboardLayout layout in GHKeyboardLayout.BuiltInLayouts)
+                {
+                    GHKeyBindingEditor ed = NewEditor(viKeys: false);
+                    GHKeyBindingSnapshot snapshot = ed.SnapshotFromBuiltIn(t, new GHKeyBindingTemplateOptions(), layout, new List<string>());
+                    GHKeyBindingEditResult r = ed.LoadSnapshot(snapshot, null, null);
+                    Assert.True(r.Succeeded, t + " on " + layout.Id);
+                    Assert.DoesNotContain(r.Notes, n => n.Contains("Vi-keys or Number pad uses th"));
+                    Assert.True(ed.Matches(snapshot), t + " on " + layout.Id);
+                }
+            }
+        }
+
+        [Fact]
+        public void RewriteFlags_MarkOnlyTheirOwnLayerUntilSaved()
+        {
+            GHKeyBindingEditor engineOnly = new GHKeyBindingEditor(Catalog, null, null, null, false, false, false, null,
+                engineFileNeedsRewrite: true);
+            Assert.True(engineOnly.EngineLayerChanged);
+            Assert.False(engineOnly.FrontendLayerChanged);
+            engineOnly.MarkEngineSaved();
+            Assert.False(engineOnly.EngineLayerChanged);
+
+            GHKeyBindingEditor frontendOnly = new GHKeyBindingEditor(Catalog, null, null, null, false, false, false, null,
+                frontendFileNeedsRewrite: true);
+            Assert.False(frontendOnly.EngineLayerChanged);
+            Assert.True(frontendOnly.FrontendLayerChanged);
+            frontendOnly.MarkFrontendSaved();
+            Assert.False(frontendOnly.FrontendLayerChanged);
+        }
     }
 }
