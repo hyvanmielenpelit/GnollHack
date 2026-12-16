@@ -211,11 +211,11 @@ namespace GnollHackX
             return false;
         }
 
-        /* Whether a command can run from the byte while playing: not owned by the scheme, not a count digit and
-           not the byte of a play special key */
+        /* Whether a command can run from the byte while playing: not owned by the scheme, not a count digit, not
+           the byte of a play special key, and not 13 or 255, for which rhack() runs nothing */
         public bool IsUsableInPlay(int b, ICollection<int> playSpecialKeyBytes)
         {
-            if (b <= 0 || b > 255)
+            if (b <= 0 || b >= 255 || b == 13)
                 return false;
             if (IsOwnedInPlay(b) || IsCountDigit(b))
                 return false;
@@ -322,26 +322,33 @@ namespace GnollHackX
         public static readonly GHMovementScheme NumberPad = GHMovementScheme.FromOptions(true, 1);
 
         /* Of the bytes a command is bound to, the one the engine runs as that command while playing: bytes the
-           scheme owns, count digits and play special key bytes are skipped; the first printable one (32-126) is
-           preferred, else the first; 0 when none is left */
+           scheme owns, count digits and play special key bytes are skipped; the first printable one (33-126) is
+           preferred, else the first. Space comes last, since the engine ignores it while rest_on_space is off. 0 when
+           none is left. */
         public static int ChooseUsableByte(IList<int> boundBytes, GHMovementScheme scheme, ICollection<int> playSpecialKeyBytes)
         {
             if (boundBytes == null || scheme == null)
                 return 0;
 
             int first = 0;
+            bool space = false;
             int i;
             for (i = 0; i < boundBytes.Count; i++)
             {
                 int b = boundBytes[i];
                 if (!scheme.IsUsableInPlay(b, playSpecialKeyBytes))
                     continue;
-                if (b >= 32 && b <= 126)
+                if (b == ' ')
+                {
+                    space = true;
+                    continue;
+                }
+                if (b > 32 && b <= 126)
                     return b;
                 if (first == 0)
                     first = b;
             }
-            return first;
+            return first != 0 ? first : space ? ' ' : 0;
         }
     }
 }

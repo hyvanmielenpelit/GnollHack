@@ -215,7 +215,7 @@ namespace GnollHackX.UnitTests
             for (b = 1; b <= 255; b++)
             {
                 GHKeyIdentity id = GHKeyIdentity.FromClassicByte(b);
-                bool producible = b < 0x80 || ((b & 0x7F) >= 0x21 && (b & 0x7F) <= 0x7E);
+                bool producible = b != 13 && (b < 0x80 || ((b & 0x7F) >= 0x21 && (b & 0x7F) <= 0x7E)); /* 13 is Enter's */
                 if (!producible)
                 {
                     Assert.True(id.IsEmpty, "no key for byte " + b);

@@ -35,6 +35,12 @@ namespace GnollHackX
             get { return _codes.Length; }
         }
 
+        /* NoneContextCode in the context None, 0 in any other */
+        public int NoneContextCodeIn(GHKeyContextKind context)
+        {
+            return context == GHKeyContextKind.None ? NoneContextCode : 0;
+        }
+
         /* Writes the codes the default sends in a context into dest and returns how many: NoneContextCode in the
            context None when it is set, else Codes; 0 for an interface action */
         public int CopyCodes(GHKeyContextKind context, int[] dest)
@@ -58,8 +64,8 @@ namespace GnollHackX
     }
 
     /* The game page's built-in key behavior as data. Arrows send the arrow codes -1..-9 (Ctrl and Alt turn them
-       diagonal), Shift with an arrow or a keypad direction digit sends the run prefix before it, keypad digits
-       are direction keys (5 and 0 send their characters), other keypad keys their characters, F10 opens the
+       diagonal), Shift with an arrow or a keypad direction digit runs, sending the run prefix before it while playing,
+       keypad digits are direction keys (5 and 0 send their characters), other keypad keys their characters, F10 opens the
        game menu, and Ctrl or Alt with keypad 0 or main-row 0,
        keypad '.', '+' and '-' reset the zoom, toggle the minimap and zoom (Alt by the fine step), and
        Ctrl+Shift+letter sends the Ctrl+letter byte. Home, End,
@@ -112,10 +118,14 @@ namespace GnollHackX
             result[GHKeyIdentity.FromCharacter('0', false, true, false, GHPhysicalKey.None)] = zoomReset;
             result[GHKeyIdentity.FromCharacter('0', true, true, false, GHPhysicalKey.None)] = zoomReset;
 
-            /* Ctrl+Shift+letter sends C() of the letter, as Ctrl+letter does */
+            /* Ctrl+Shift+letter sends C() of the letter, as Ctrl+letter does; the engine reads no Ctrl+M */
             int c;
             for (c = 'a'; c <= 'z'; c++)
+            {
+                if (c == 'm')
+                    continue;
                 result[GHKeyIdentity.FromCharacter(c, true, false, true, GHPhysicalKey.None)] = CharacterDefault(GHKeyCode.Ctrl(c), 0);
+            }
             return result;
         }
 

@@ -154,22 +154,62 @@ namespace GnollHackX.UnitTests
 
         /* ---------- Bytes the engine never runs ---------- */
 
-        /* rhack() runs no command for byte 13, whatever it is bound to */
-        [Fact(Skip = "F-12: the editor binds a command to Ctrl+M, which the engine ignores")]
+        /* rhack() runs no command for byte 13, whatever it is bound to, so that Ctrl+M is a key of keymap.gnh */
+        [Fact]
         public void CtrlM_TakesNoEngineBinding()
         {
             GHKeyBindingEditor editor = new GHKeyBindingEditor(Catalog, null, null, null, false, false, false, null);
-            editor.Assign(KeyBindingTestData.Ctrl('m'), GHKeyContextKind.Play, GHKeyTarget.FromName("pray"));
+            GHKeyIdentity ctrlM = KeyBindingTestData.Ctrl('m');
+            Assert.True(editor.Assign(ctrlM, GHKeyContextKind.Play, GHKeyTarget.FromName("pray")).Succeeded);
             string target;
             Assert.False(editor.EngineBindings.TryGetCommand(13, out target));
+            Assert.Contains("KEYMAP=C-m:pray", GHKeyBindingFile.FormatKeymapText(editor.FrontendEntries, "\n"));
+            Assert.Equal(GHKeyTarget.FromName("pray"), editor.Resolver.Resolve(ctrlM, GHKeyContextKind.Play).Action);
         }
 
         /* rhack() ignores byte 13, and Space while rest_on_space is off */
-        [Fact(Skip = "F-14: the byte chosen for a command can be one that the engine ignores")]
+        [Fact]
         public void ChooseUsableByte_SkipsBytesTheEngineIgnores()
         {
             Assert.Equal('.', GHMovementSchemes.ChooseUsableByte(new List<int> { ' ', '.' }, GHMovementSchemes.NumberPad, null));
             Assert.Equal(0, GHMovementSchemes.ChooseUsableByte(new List<int> { 13 }, GHMovementSchemes.NumberPad, null));
+        }
+
+        /* ---------- Writing both files ---------- */
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WriteFiles_RestoresTheFirstFileWhenTheSecondFails(bool hadFile)
+        {
+            string path = NewPath();
+            string keymapPath = NewPath();
+            try
+            {
+                if (hadFile)
+                    File.WriteAllText(path, "BINDINGS=p:pray\n");
+                Directory.CreateDirectory(keymapPath); /* a directory cannot be replaced by the file */
+                GHEngineBindings bindings = new GHEngineBindings();
+                bindings.SetCommand('p', "kick", false);
+                GHKeyMapEntry entry = new GHKeyMapEntry(KeyBindingTestData.F(5), GHKeyTarget.FromName("pray"));
+                Assert.ThrowsAny<Exception>(() => GHKeyBindingFile.WriteFiles(path, bindings, null, keymapPath,
+                    new GHKeyMapEntry[] { entry }, null, "\n"));
+                Assert.Equal(hadFile, File.Exists(path));
+                if (hadFile)
+                    Assert.Equal("BINDINGS=p:pray\n", File.ReadAllText(path));
+
+                Directory.Delete(keymapPath);
+                GHKeyBindingFile.WriteFiles(path, bindings, null, keymapPath, new GHKeyMapEntry[] { entry }, null, "\n");
+                Assert.Contains("BINDINGS=p:kick", File.ReadAllText(path));
+                Assert.Contains("KEYMAP=<f5>:pray", File.ReadAllText(keymapPath));
+            }
+            finally
+            {
+                File.Delete(path);
+                if (Directory.Exists(keymapPath))
+                    Directory.Delete(keymapPath);
+                File.Delete(keymapPath);
+            }
         }
 
         /* ---------- keymap.gnh ---------- */
@@ -275,22 +315,15 @@ namespace GnollHackX.UnitTests
             Assert.False(isDead);
         }
 
-        /* The keysyms that the xkeyboard-config symbol files name, from the legacy sets of keysymdef.h */
-        [Theory(Skip = "F-02: the legacy keysym sets have no table, so without libxkbcommon these keys type nothing")]
-        [InlineData(0x1B1L, "ą")]  /* Latin 2: pl */
-        [InlineData(0x1B9L, "š")]  /* Latin 2: cz */
-        [InlineData(0x2BBL, "ğ")]  /* Latin 3: tr */
-        [InlineData(0x2B9L, "ı")]  /* Latin 3: tr */
-        [InlineData(0x13BDL, "œ")] /* Latin 9: fr */
-        [InlineData(0x6C6L, "ф")]  /* Cyrillic: ru */
-        [InlineData(0x7E1L, "α")]  /* Greek: gr */
-        [InlineData(0xCE0L, "א")]  /* Hebrew: il */
-        [InlineData(0x5C7L, "ا")]  /* Arabic: ara */
-        [InlineData(0xDA1L, "ก")]  /* Thai: th */
-        public void XKeysyms_OfTheLegacySets(long keysym, string expected)
+        /* The legacy sets of keysymdef.h have no table here: only libxkbcommon knows their characters */
+        [Theory]
+        [InlineData(0x1B1L)] /* Latin 2: a with ogonek */
+        [InlineData(0x6C6L)] /* Cyrillic: ef */
+        [InlineData(0x7E1L)] /* Greek: alpha */
+        public void XKeysyms_OfTheLegacySetsNeedLibXkbCommon(long keysym)
         {
             bool isDead;
-            Assert.Equal(expected, GHKeyboardLayout.TextOfXKeysym(keysym, out isDead));
+            Assert.Null(GHKeyboardLayout.TextOfXKeysym(keysym, out isDead));
         }
     }
 }

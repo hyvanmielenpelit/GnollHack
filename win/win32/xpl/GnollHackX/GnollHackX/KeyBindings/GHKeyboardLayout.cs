@@ -242,6 +242,34 @@ namespace GnollHackX
             return inverse;
         }
 
+        /* The letter 'a'-'z' that a key is under Ctrl or Alt: the one it types on the Base level; else the US letter of
+           a KeyA-KeyZ that types a non-ASCII character there or whose layout has no Latin letters. '\0' for a key that
+           stays the character it types, such as the comma key of AZERTY. */
+        public char LetterUnderModifiers(GHPhysicalKey key)
+        {
+            char c = GetCharacter(key, GHKeyboardLevel.Base);
+            if (c >= 'a' && c <= 'z')
+                return c;
+            return !IsLatin || c > 0x7F ? GHPhysicalKeys.UsLetter(key) : '\0';
+        }
+
+        /* The identity of a key of the alphanumeric block pressed with Ctrl, Alt or both. The Key Bindings screen and the
+           platforms both name such a key with this, so that a binding made on the screen is the key a press sends. A key
+           without a letter is the character it types with the current Shift, or its US character when the layout has
+           none; empty for a dead key. AltGr is neither: its character has no modifiers. */
+        public GHKeyIdentity KeyUnderModifiers(GHPhysicalKey key, bool shift, bool ctrl, bool alt)
+        {
+            char letter = LetterUnderModifiers(key);
+            if (letter != '\0')
+                return GHKeyIdentity.FromCharacter(shift ? char.ToUpperInvariant(letter) : letter, ctrl, alt, shift, key);
+            GHKeyboardLevel level = LevelOf(shift, false);
+            if (IsDeadKey(key, level))
+                return default(GHKeyIdentity);
+            string text = GetText(key, level);
+            return GHKeyIdentity.FromCharacter(text != null ? char.ConvertToUtf32(text, 0) : GHPhysicalKeys.UsCharacter(key, shift),
+                ctrl, alt, shift, key);
+        }
+
         /* A writable copy, optionally with another id, name, form factor or script */
         public GHKeyboardLayout Clone(string id = null, string displayName = null, GHKeyboardFormFactor? formFactor = null,
             bool? isLatin = null)

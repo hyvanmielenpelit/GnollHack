@@ -17,6 +17,7 @@ namespace GnollHackM
         private const uint MAPVK_VSC_TO_VK_EX = 3;
         private const uint ToUnicodeNoStateChange = 0x4;
         private const int VK_SHIFT = 0x10;
+        private const uint VK_SPACE = 0x20;
         private const int VK_CONTROL = 0x11;
         private const int VK_MENU = 0x12;
         private const int VK_LSHIFT = 0xA0;
@@ -118,6 +119,9 @@ namespace GnollHackM
 
             byte[] state = new byte[256];
             char[] buffer = new char[8];
+            /* A space takes a dead key that this thread's keyboard still holds; it would be composed into every text */
+            for (int i = 0; i < 4 && ToUnicodeEx(VK_SPACE, 0x39, state, buffer, buffer.Length, 0, hkl) < 0; i++)
+                Array.Clear(buffer, 0, buffer.Length);
             foreach (GHPhysicalKey key in GHKeyboardLayout.CharacterKeys)
             {
                 int scanCode = GHPhysicalKeys.ToWindowsScanCode(key);

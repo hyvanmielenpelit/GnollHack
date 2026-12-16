@@ -161,7 +161,7 @@ namespace GnollHackX.Pages.Game
             int positionalLetter = key > 0x7F ? GHApp.CurrentKeyIdentity.PositionalLetter : 0;
             /* Ctrl with a symbol or digit types nothing in questions, menus and replays */
             bool isCtrlSymbol = isCtrl && key >= 0x20 && !((key >= 'a' && key <= 'z') || (key >= 'A' && key <= 'Z'));
-            if (LoadingGrid.IsVisible || key == 13 || !GHApp.IsPageOnTopOfModalNavigationStack(this))
+            if (LoadingGrid.IsVisible || (key == 13 && !isCtrl) /* Ctrl+M has Enter's code */ || !GHApp.IsPageOnTopOfModalNavigationStack(this))
             {
                 /* Nothing */
             }

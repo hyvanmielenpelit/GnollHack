@@ -804,6 +804,8 @@ public static class MauiProgram
         e.Handled = false;
         if (e.Event.Action == KeyEventActions.Down)
             e.Handled = PlatformService.HandleOnKeyDown(e.KeyCode, e.Event);
+        else if (e.Event.Action == KeyEventActions.Up)
+            e.Handled = PlatformService.HandleOnKeyUp(e.KeyCode, e.Event);
     }
 #endif
 }
@@ -1045,11 +1047,9 @@ public class KeyboardHook
                     }
 
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress: " + vkCode);
-                    if (NotifyPhysicalKey(physical, true, vkCode, scanCode))
-                        return 1;
-                    if (RouteKeyDown(vkCode, scanCode, flags, physical))
-                        return 1;
-                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                    _isDeadKeyDown = null;
+                    bool handled = NotifyPhysicalKey(physical, true, vkCode, scanCode) || RouteKeyDown(vkCode, scanCode, flags, physical);
+                    return FinishKeyDown(handled, nCode, wParam, lParam);
                 }
             }
             else if (wParam == (IntPtr)WM_SYSKEYUP)
@@ -1178,36 +1178,17 @@ public class KeyboardHook
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
 
-                if (NotifyPhysicalKey(physical, true, vkCode, scanCode))
-                    return 1;
-
-                /* F10 alone arrives as a system key */
-                if (!GHApp.AltDown && (flags & LLKHF_ALTDOWN) == 0)
+                _isDeadKeyDown = null;
+                bool handled = NotifyPhysicalKey(physical, true, vkCode, scanCode);
+                if (!handled)
                 {
-                    if (RouteKeyDown(vkCode, scanCode, flags, physical))
-                        return 1;
-                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                    /* F10 alone arrives as a system key, and so may AltGr, which is Ctrl and Alt, such as $ on a Finnish
+                       keyboard */
+                    handled = GHApp.CtrlDown || (!GHApp.AltDown && (flags & LLKHF_ALTDOWN) == 0)
+                        ? RouteKeyDown(vkCode, scanCode, flags, physical)
+                        : RouteAltKeyDown(vkCode, scanCode, flags, physical);
                 }
-
-                bool isShiftDown = GHApp.ShiftDown;
-                bool isCtrlDown = GHApp.CtrlDown;
-                if (isCtrlDown) /* AltGr, also includes $ on Finnish keyboard */
-                {
-                    GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey with Ctrl (AltGr)");
-                    // Translate virtual key to actual character
-                    string character = VkCodeToUnicode(Convert.ToUInt32(vkCode));
-                    if (!string.IsNullOrEmpty(character) && character.Length > 0)
-                    {
-                        int key = character[0];
-                        GHApp.SendKeyPress(key, false, false, GHKeyIdentity.From(physical, character, isShiftDown, true, true));
-                    }
-                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
-                }
-
-                if (RouteAltKeyDown(vkCode, scanCode, flags, physical))
-                    return 1;
-                else
-                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                return FinishKeyDown(handled, nCode, wParam, lParam);
             }
         }
         return CallNextHookEx(_hookID, nCode, wParam, lParam);
@@ -1256,11 +1237,14 @@ public class KeyboardHook
         GHApp.AltDown = (GetAsyncKeyState(0x12) & 0x8000) != 0;
     }
 
-    /* The extended left Shift the keyboard sends around a keypad key typed with Shift while Num Lock is on; it
-       is not a press or release of Shift */
+    /* SCANCODE_SIMULATED of kbd.h */
+    private const int SimulatedScanCode = 0x200;
+
+    /* The Shift that Windows releases and presses around a keypad key typed with Shift while Num Lock is on, which has
+       a simulated scan code, or the extended left Shift of some keyboards; it is not a press or release of Shift */
     private static bool IsKeypadShift(int vkCode, int scanCode, int flags)
     {
-        return (vkCode == VK_SHIFT || vkCode == 0xA0) && scanCode == 0x2A && (flags & LLKHF_EXTENDED) != 0;
+        return IsShiftVk(vkCode) && ((scanCode & SimulatedScanCode) != 0 || (scanCode == 0x2A && (flags & LLKHF_EXTENDED) != 0));
     }
 
     /* Shows a key press or release to a page that listens to physical keys, with the text the press types;
@@ -1271,7 +1255,8 @@ public class KeyboardHook
             return false;
         if (isDown)
             GHApp.CapsLockOn = (GetKeyState(0x14) & 1) != 0;
-        string text = isDown ? CharacterOf((uint)vkCode, (uint)scanCode, GHApp.ShiftDown, GHApp.CtrlDown, GHApp.AltDown, true) : null;
+        /* After a dead key the text is not the key's own */
+        string text = isDown && !_deadKeyPending ? CharacterOf((uint)vkCode, (uint)scanCode, GHApp.ShiftDown, GHApp.CtrlDown, GHApp.AltDown, true) : null;
         return GHApp.SendPhysicalKey(physical, isDown, text);
     }
 
@@ -1384,12 +1369,6 @@ public class KeyboardHook
         }
     }
 
-    /* The OEM keys, whose characters depend on the layout */
-    private static bool IsOemVk(int vkCode)
-    {
-        return (vkCode >= 0xBA && vkCode <= 0xC0) || (vkCode >= 0xDB && vkCode <= 0xDF) || vkCode == 0xE2;
-    }
-
     /* A key press without Alt; also AltGr where it arrives as WM_KEYDOWN. Returns whether a page handled it. */
     private static bool RouteKeyDown(int vkCode, int scanCode, int flags, GHPhysicalKey physical)
     {
@@ -1402,11 +1381,16 @@ public class KeyboardHook
             return GHApp.SendSpecialKeyPress(spkey, ctrl, alt, shift, NamedKeyIdentity(spkey, physical, flags, shift, ctrl, alt));
 
         // Translate virtual key to actual character
-        string character = VkCodeToUnicode(Convert.ToUInt32(vkCode));
+        string character = TextOfKeyDown(vkCode, scanCode);
         if (!string.IsNullOrEmpty(character) && character.Length > 0)
         {
             int key = character[0];
-            GHKeyIdentity charIdentity = GHKeyIdentity.From(physical, character, shift, ctrl, alt);
+            GHKeyIdentity charIdentity = ctrl && !alt ? KeyUnderModifiers(vkCode, scanCode, physical, shift, true, false)
+                : default(GHKeyIdentity);
+            if (charIdentity.IsEmpty)
+                charIdentity = GHKeyIdentity.From(physical, character, shift, ctrl, alt);
+            else if (key >= 0x1B && key < 0x20 && charIdentity.ClassicByte != key)
+                key = charIdentity.CodePoint; /* Windows gives these codes to the keys of [ \ ] on every layout */
             /* An AltGr character goes to the pages without Ctrl and Alt, as its identity does */
             bool altGr = GHKeyIdentity.IsAltGr(charIdentity, ctrl, alt);
             bool handled = GHApp.SendKeyPress(key, ctrl && !altGr, alt && !altGr, charIdentity);
@@ -1418,8 +1402,10 @@ public class KeyboardHook
         {
             /* Ctrl with a key that types nothing, such as a digit or most symbols: the character the key types
                without Ctrl; with Alt too, no text, so that the identity keeps Ctrl and Alt */
-            string baseText = alt ? null : CharacterOf((uint)vkCode, (uint)scanCode, shift, false, false, false);
-            GHKeyIdentity identity = GHKeyIdentity.From(physical, baseText, shift, true, alt);
+            GHKeyIdentity identity = alt ? GHKeyIdentity.From(physical, null, shift, true, true)
+                : KeyUnderModifiers(vkCode, scanCode, physical, shift, true, false);
+            if (identity.IsEmpty)
+                return false;
             GHSpecialKey charKey = CharacterSpecialKeyOf(vkCode, scanCode);
             if (charKey != GHSpecialKey.None)
                 return GHApp.SendSpecialKeyPress(charKey, true, alt, shift, identity);
@@ -1429,13 +1415,14 @@ public class KeyboardHook
         return false;
     }
 
-    /* A key press with Alt and without Ctrl. Character keys carry the character the key types with the current
-       Shift, without Alt and Caps Lock. Returns whether a page handled it. */
+    /* A key press with Alt and without Ctrl. Character keys are named as the Key Bindings screen names them. Returns
+       whether a page handled it. */
     private static bool RouteAltKeyDown(int vkCode, int scanCode, int flags, GHPhysicalKey physical)
     {
         bool isShiftDown = GHApp.ShiftDown;
-        string textUnderShift = CharacterOf((uint)vkCode, (uint)scanCode, isShiftDown, false, false, false);
-        GHKeyIdentity charIdentity = GHKeyIdentity.From(physical, textUnderShift, isShiftDown, false, true);
+        GHKeyIdentity charIdentity = KeyUnderModifiers(vkCode, scanCode, physical, isShiftDown, false, true);
+        if (charIdentity.IsEmpty)
+            _isDeadKeyDown = true;
 
         /* Scan code 0x29 is the key left of 1 on every PC layout; unhandled, it continues as before */
         if (scanCode == 0x29 && GHApp.SendSpecialKeyPress(GHSpecialKey.Backquote, false, true, isShiftDown, charIdentity))
@@ -1449,38 +1436,82 @@ public class KeyboardHook
         if (spkey != GHSpecialKey.None && spkey != GHSpecialKey.Backquote)
             return GHApp.SendSpecialKeyPress(spkey, false, true, isShiftDown, charIdentity);
 
-        string character = VkCodeToUnicode(Convert.ToUInt32(vkCode));
-        if (string.IsNullOrEmpty(character) && IsOemVk(vkCode))
-            character = textUnderShift;
-        if (!string.IsNullOrEmpty(character) && character.Length > 0)
+        if (charIdentity.CodePoint > 0)
         {
-            int key = character[0];
-            bool handled = GHApp.SendKeyPress(key, GHApp.CtrlDown, true, charIdentity);
-            GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress SysKeyDown Fallback: '" + character + "', Handled: " + handled);
+            bool handled = GHApp.SendKeyPress(charIdentity.CodePoint, false, true, charIdentity);
+            GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress SysKeyDown Fallback: " + charIdentity + ", Handled: " + handled);
             return handled;
         }
         return false;
     }
 
-    private static string VkCodeToUnicode(uint vkCode)
+    /* Whether the window has got a dead key that the keyboard keeps for the next character. Hook thread only. */
+    private static bool _deadKeyPending = false;
+
+    /* Whether the key press being routed is a dead key; null while it is not known to type anything */
+    private static bool? _isDeadKeyDown = null;
+
+    /* The text of a key press under the hook's modifiers and Caps Lock, composed with a dead key before it. When the two
+       do not combine, Windows gives the accent and the character, and the text is the character alone. The window may
+       have got the dead key later than the hook, so the accent is also known by not being a letter. */
+    private static string TextOfKeyDown(int vkCode, int scanCode)
     {
+        bool isDead;
+        string text = CharacterOf((uint)vkCode, (uint)scanCode, GHApp.ShiftDown, GHApp.CtrlDown, GHApp.AltDown, true, out isDead);
+        if (text.Length > 1 && !char.IsSurrogate(text[0]) && (_deadKeyPending || !char.IsLetterOrDigit(text[0])))
+            text = text.Substring(text.Length - 1);
+        if (isDead || text.Length > 0)
+            _isDeadKeyDown = isDead;
+        return text;
+    }
+
+    /* The hook's result for a routed key press. A key a page took does not reach the window, so a dead key before it is
+       dropped here; the keyboard would compose it with every later key. A key passed on takes the dead key with it. */
+    private static IntPtr FinishKeyDown(bool handled, int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (handled)
+        {
+            DropDeadKey();
+            return 1;
+        }
+        if (_isDeadKeyDown.HasValue)
+            _deadKeyPending = _isDeadKeyDown.Value;
+        return CallNextHookEx(_hookID, nCode, wParam, lParam);
+    }
+
+    /* Clears the keyboard's dead key, if any: a space takes it. Runs for every key a page took, since the window may hold
+       a dead key the hook did not see as one. */
+    private static void DropDeadKey()
+    {
+        _deadKeyPending = false;
         byte[] keyboardState = new byte[256];
-        if (!GetKeyboardState(keyboardState))
-            return "";
-
-        uint scanCode = MapVirtualKey(vkCode, 0);
         StringBuilder sb = new StringBuilder(10);
-
         IntPtr keyboardLayout = GetKeyboardLayout(0);
+        int i;
+        for (i = 0; i < 4 && ToUnicodeEx(0x20, 0x39, keyboardState, sb, sb.Capacity, 0, keyboardLayout) < 0; i++)
+            sb.Clear();
+    }
 
-        int result = ToUnicodeEx(vkCode, scanCode, keyboardState, sb, sb.Capacity, 0, keyboardLayout);
+    /* The identity of a character key with Ctrl or Alt, by the live layout, as the Key Bindings screen names it; by what
+       the key types when there is no layout or no physical key */
+    private static GHKeyIdentity KeyUnderModifiers(int vkCode, int scanCode, GHPhysicalKey physical, bool shift, bool ctrl, bool alt)
+    {
+        DropDeadKey(); /* the layout reader would compose it too */
+        GHKeyboardLayout layout = GHPhysicalKeys.IsAlphanumericBlock(physical) ? GHKeyboardLayout.Reader?.ReadCurrentLayout() : null;
+        if (layout != null)
+            return layout.KeyUnderModifiers(physical, shift, ctrl, alt);
+        return GHKeyIdentity.From(physical, CharacterOf((uint)vkCode, (uint)scanCode, shift, false, false, false), shift, ctrl, alt);
+    }
 
-        return result > 0 ? sb.ToString() : "";
+    private static string CharacterOf(uint vkCode, uint scanCode, bool shift, bool ctrl, bool alt, bool capsLock)
+    {
+        bool isDead;
+        return CharacterOf(vkCode, scanCode, shift, ctrl, alt, capsLock, out isDead);
     }
 
     /* The text a key types under the given modifiers and layout, with the current Caps Lock when capsLock is set;
        empty for a dead key or a key that types nothing. Leaves the keyboard's dead-key state unchanged. */
-    private static string CharacterOf(uint vkCode, uint scanCode, bool shift, bool ctrl, bool alt, bool capsLock)
+    private static string CharacterOf(uint vkCode, uint scanCode, bool shift, bool ctrl, bool alt, bool capsLock, out bool isDead)
     {
         byte[] keyboardState = new byte[256];
         if (shift)
@@ -1495,7 +1526,8 @@ public class KeyboardHook
         StringBuilder sb = new StringBuilder(10);
         IntPtr keyboardLayout = GetKeyboardLayout(0);
         int result = ToUnicodeEx(vkCode, scanCode, keyboardState, sb, sb.Capacity, 0x4, keyboardLayout);
-        return result > 0 ? sb.ToString() : "";
+        isDead = result < 0;
+        return result > 0 ? sb.ToString(0, Math.Min(result, sb.Length)) : "";
     }
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -1515,12 +1547,6 @@ public class KeyboardHook
 
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int vKey);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool GetKeyboardState(byte[] lpKeyState);
-
-    [DllImport("user32.dll")]
-    private static extern uint MapVirtualKey(uint uCode, uint uMapType);
 
     [DllImport("user32.dll")]
     private static extern int ToUnicodeEx(uint wVirtKey, uint wScanCode,

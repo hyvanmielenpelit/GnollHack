@@ -271,6 +271,8 @@ namespace GnollHackX.UnitTests
             GHKeyIdentity ctrlAltA = GHKeyIdentity.FromCharacter('a', true, true, false, GHPhysicalKey.None);
             Assert.True(GHKeyBindingResolver.IsUnavailable(ctrlAltA, GHKeyBindingPlatform.Windows, out reason));
             Assert.False(GHKeyBindingResolver.IsUnavailable(ctrlAltA, GHKeyBindingPlatform.Linux, out reason));
+            Assert.True(GHKeyBindingResolver.IsUnavailable(ctrlAltA, GHKeyBindingPlatform.Android, out reason));
+            Assert.False(GHKeyBindingResolver.IsUnavailable(KeyBindingTestData.F(5, GHKeyModifiers.Ctrl | GHKeyModifiers.Alt), GHKeyBindingPlatform.Android, out reason));
         }
 
         [Fact]

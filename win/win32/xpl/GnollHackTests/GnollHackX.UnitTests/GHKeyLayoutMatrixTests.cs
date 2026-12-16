@@ -390,7 +390,7 @@ namespace GnollHackX.UnitTests
             Assert.Empty(WasdKeysThatDoNotMove(Layout(layoutId)));
         }
 
-        [Theory(Skip = "F-01: the key map has no entry for the typed letter, and the positional letter skips the key map")]
+        [Theory]
         [MemberData(nameof(NonLatinLayoutIds))]
         public void WasdTemplate_MovesOnNonLatinLayouts(string layoutId)
         {
@@ -398,7 +398,7 @@ namespace GnollHackX.UnitTests
         }
 
         /* The Key Bindings screen shows on a non-Latin letter what the key map gives its US letter */
-        [Fact(Skip = "F-01: the screen shows the frontend entry of the US letter, and the game sends the letter's byte")]
+        [Fact]
         public void PositionalLetter_DoesWhatTheScreenShows()
         {
             List<GHKeyMapEntry> entries = new List<GHKeyMapEntry>();
@@ -456,7 +456,7 @@ namespace GnollHackX.UnitTests
                 Assert.Empty(LettersTheScreenNamesDifferently(Layout(layoutId), layer));
         }
 
-        [Theory(Skip = "F-03: the screen names Ctrl with the typed letter, and every platform sends Ctrl with the US letter")]
+        [Theory]
         [InlineData("tr")]
         [InlineData("ru")]
         [InlineData("ua")]
@@ -471,7 +471,7 @@ namespace GnollHackX.UnitTests
             Assert.Empty(LettersTheScreenNamesDifferently(Layout(layoutId), GHKeyboardLayer.CtrlShift));
         }
 
-        [Theory(Skip = "F-03: the screen names Alt with the typed letter, and the platforms other than WinUI send Alt with the US letter")]
+        [Theory]
         [InlineData("tr")]
         [InlineData("ru")]
         [InlineData("ua")]
@@ -490,7 +490,7 @@ namespace GnollHackX.UnitTests
 
         /* getdir() takes one key. A run entry sends the step there, and the default of Shift with an arrow sends the run
            prefix, which is no direction, and leaves the step queued as the next command. */
-        [Fact(Skip = "F-13: the default of Shift with an arrow sends the run prefix in a direction prompt")]
+        [Fact]
         public void ShiftArrow_AimsInADirectionPromptAsARunEntryDoes()
         {
             byte[] state = PlayState();
@@ -503,6 +503,51 @@ namespace GnollHackX.UnitTests
 
             Assert.Equal(1, GHKeyMapResolver.Empty.Resolve(key, GHKeyReadKind.Direction, state, true, null, codes));
             Assert.Equal(GHMovementScheme.StepCode(GHMoveDir.E), codes[0]);
+        }
+
+        /* AZERTY has its comma on the M position, so that Ctrl with it is not Ctrl+M; a Greek layout types ; on Q */
+        [Theory]
+        [InlineData("fr", GHPhysicalKey.KeyM, "C-U+002C")]
+        [InlineData("fr", GHPhysicalKey.Semicolon, "C-m")]
+        [InlineData("us-dvorak", GHPhysicalKey.KeyQ, "C-'")]
+        [InlineData("gr", GHPhysicalKey.KeyQ, "C-q")]
+        [InlineData("fi", GHPhysicalKey.Semicolon, "C-ö")]
+        [InlineData("ru", GHPhysicalKey.KeyA, "C-a")]
+        [InlineData("fi", GHPhysicalKey.Equal, "")]
+        public void KeyUnderModifiers_NamesTheKeyOfTheLayout(string layoutId, GHPhysicalKey key, string expected)
+        {
+            Assert.Equal(expected, GHKeyCode.KeyToText(Layout(layoutId).KeyUnderModifiers(key, false, true, false)));
+        }
+
+        [Theory]
+        [InlineData("fi", GHPhysicalKey.Semicolon, false, "C-M-ö")]
+        [InlineData("ru", GHPhysicalKey.KeyA, true, "C-M-S-a")]
+        [InlineData("de", GHPhysicalKey.KeyZ, false, "C-M-y")]
+        public void KeyUnderModifiers_KeepsCtrlWithAlt(string layoutId, GHPhysicalKey key, bool shift, string expected)
+        {
+            Assert.Equal(expected, GHKeyCode.KeyToText(Layout(layoutId).KeyUnderModifiers(key, shift, true, true)));
+        }
+
+        /* AltGr+E types the euro sign on many layouts; it is not E */
+        [Theory]
+        [InlineData("€")]
+        [InlineData("©")]
+        [InlineData("«")]
+        [InlineData("→")]
+        [InlineData("¶")]
+        [InlineData("“")]
+        public void AltGrSymbols_HaveNoPositionalLetter(string text)
+        {
+            GHKeyIdentity id = GHKeyIdentity.From(GHPhysicalKey.KeyE, text, false, true, true);
+            Assert.Equal(0, id.PositionalLetter);
+            Assert.Equal(0, DefaultCode(id));
+        }
+
+        [Fact]
+        public void CapsLock_GivesTheUpperCasePositionalLetter()
+        {
+            Assert.Equal('A', GHKeyIdentity.From(GHPhysicalKey.KeyA, "Ф", false, false, false).PositionalLetter);
+            Assert.Equal('a', GHKeyIdentity.From(GHPhysicalKey.KeyA, "ф", false, false, false).PositionalLetter);
         }
 
         /* ---------- Layout detection ---------- */

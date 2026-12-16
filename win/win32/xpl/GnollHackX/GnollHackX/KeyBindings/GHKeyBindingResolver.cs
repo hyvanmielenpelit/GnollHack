@@ -865,7 +865,7 @@ namespace GnollHackX
             return false;
         }
 
-        /* Ctrl+Alt is AltGr on Windows, and Print Screen goes to the system */
+        /* Ctrl+Alt is AltGr on Windows and, with a letter, Alt on Android; Print Screen goes to the system */
         public static bool IsUnavailable(GHKeyIdentity id, GHKeyBindingPlatform platform, out string reason)
         {
             reason = null;
@@ -873,6 +873,11 @@ namespace GnollHackX
             if (platform == GHKeyBindingPlatform.Windows && (id.Modifiers & ca) == ca)
             {
                 reason = "Ctrl+Alt is AltGr on Windows";
+                return true;
+            }
+            if (platform == GHKeyBindingPlatform.Android && (id.Modifiers & ca) == ca && id.CodePoint >= 'a' && id.CodePoint <= 'z')
+            {
+                reason = "Android reads Ctrl+Alt with a letter as Alt";
                 return true;
             }
             if (id.NamedKey == GHNamedKey.PrintScreen)

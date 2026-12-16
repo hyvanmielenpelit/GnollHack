@@ -942,7 +942,7 @@ namespace GnollHackX.Droid
                     int identityLetter = shift ? char.ToUpperInvariant((char)letter) : letter;
                     /* Ctrl+Alt with a letter that has no AltGr character is Alt with the letter */
                     bool identityCtrl = ctrl && !alt;
-                    return GHApp.SendKeyPress(letter, ctrl, alt, GHKeyIdentity.FromCharacter(identityLetter, identityCtrl, alt, shift, physicalKey));
+                    return GHApp.SendKeyPress(ctrl ? letter : identityLetter, ctrl, alt, GHKeyIdentity.FromCharacter(identityLetter, identityCtrl, alt, shift, physicalKey));
                 }
 
                 /* The character of the key under Shift alone, so that Alt+Shift+1 is Alt with ! */
@@ -1101,16 +1101,20 @@ namespace GnollHackX.Droid
             return mods;
         }
 
-        /* The special key of a named physical key that a hardware keyboard delivers: F1-F12, the navigation keys, the
-           arrows and the keypad, keypad digits whatever Num Lock says */
+        /* The special key of a named physical key that a hardware keyboard delivers: F1-F24, Pause, Scroll Lock, the
+           navigation keys, the arrows and the keypad, keypad digits whatever Num Lock says */
         private static GHSpecialKey SpecialKeyOf(GHPhysicalKey key)
         {
             if (key >= GHPhysicalKey.F1 && key <= GHPhysicalKey.F12)
                 return GHSpecialKey.F1 + (key - GHPhysicalKey.F1);
+            if (key >= GHPhysicalKey.F13 && key <= GHPhysicalKey.F24)
+                return GHSpecialKey.F13 + (key - GHPhysicalKey.F13);
             if (key >= GHPhysicalKey.Numpad0 && key <= GHPhysicalKey.Numpad9)
                 return GHSpecialKey.NumberPad0 + (key - GHPhysicalKey.Numpad0);
             switch (key)
             {
+                case GHPhysicalKey.Pause: return GHSpecialKey.Pause;
+                case GHPhysicalKey.ScrollLock: return GHSpecialKey.ScrollLock;
                 case GHPhysicalKey.Insert: return GHSpecialKey.Insert;
                 case GHPhysicalKey.Delete: return GHSpecialKey.Delete;
                 case GHPhysicalKey.Home: return GHSpecialKey.Home;

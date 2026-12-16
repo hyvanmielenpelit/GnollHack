@@ -20,6 +20,10 @@ namespace GnollHackM
         /* The current keystroke was offered to the game on KeyDown, so its TextInput is not */
         private static bool _keyDownRouted = false;
 
+        /* The text of the current keystroke is not for the game: Command or Super, or Ctrl or Alt with a key the layout
+           has no character for, was held, and the text does not tell. A focused text field still gets it. */
+        private static bool _textInputBlocked = false;
+
         /* The physical key and Shift state of the last KeyDown, for the TextInput it produces */
         private static GHPhysicalKey _textInputPhysicalKey = GHPhysicalKey.None;
         private static bool _textInputShift = false;
@@ -109,6 +113,7 @@ namespace GnollHackM
             UpdateModifiers(e.KeyModifiers);
             ApplyModifierKey(e.Key, true);
             _keyDownRouted = false;
+            _textInputBlocked = false;
 
             KeyModifiers modifiers = e.KeyModifiers;
             bool ctrl = (modifiers & KeyModifiers.Control) != 0;
@@ -131,8 +136,12 @@ namespace GnollHackM
             if (!GHApp.IsKeyboardHookEnabled)
                 return;
 
-            bool systemCombination = (modifiers & KeyModifiers.Meta) != 0;
-            if (GHApp.SendPhysicalKey(physical, true, e.KeySymbol) && !systemCombination)
+            if ((modifiers & KeyModifiers.Meta) != 0) /* Windows, Super and Command key combinations stay with the system */
+            {
+                _textInputBlocked = !IsModifierKey(e.Key);
+                return;
+            }
+            if (GHApp.SendPhysicalKey(physical, true, e.KeySymbol))
             {
                 _keyDownRouted = true;
                 e.Handled = true;
@@ -141,22 +150,44 @@ namespace GnollHackM
 
             if (IsModifierKey(e.Key))
                 return;
-            if (systemCombination) /* Windows and Super key combinations stay with the system */
-                return;
-
-            if (ctrl && alt) /* AltGr: the character comes through TextInput */
-                return;
 
             bool handled;
             GHSpecialKey spkey;
+            if (ctrl && alt)
+            {
+#if LINUX || MACOS
+                /* AltGr and Option do not arrive as Ctrl+Alt here */
+                spkey = GetSpecialKey(e.Key);
+                GHKeyIdentity bothIdentity = KeyUnderModifiers(e, physical, shift, true, true);
+                if (spkey != GHSpecialKey.None && !IsPassThroughSpecialKey(spkey) && LetterOf(bothIdentity) == '\0')
+                {
+                    handled = GHApp.SendSpecialKeyPress(spkey, true, true, shift, NamedKeyIdentity(spkey, physical, shift, true, true));
+                }
+                else if (bothIdentity.NamedKey != GHNamedKey.None && (spkey = GetCharacterSpecialKey(e.Key)) != GHSpecialKey.None)
+                {
+                    handled = GHApp.SendSpecialKeyPress(spkey, true, true, shift, bothIdentity); /* the keypad's * and / */
+                }
+                else if (bothIdentity.CodePoint > 0 && !bothIdentity.IsPassThrough)
+                {
+                    handled = GHApp.SendKeyPress(bothIdentity.CodePoint, true, true, bothIdentity);
+                }
+                else
+                {
+                    _textInputBlocked = true;
+                    return;
+                }
+                _keyDownRouted = true;
+                e.Handled = handled;
+#endif
+                return; /* AltGr on Windows: the character comes through TextInput */
+            }
+
             if (alt)
             {
                 if (e.Key == Key.Tab || e.Key == Key.F4) /* Alt+Tab and Alt+F4 stay with the system */
                     return;
 
-                /* A character key with Alt is the character it types with the current Shift */
-                string textUnderShift = TextWithoutAlt(e, shift);
-                GHKeyIdentity charIdentity = GHKeyIdentity.From(physical, textUnderShift, shift, false, true);
+                GHKeyIdentity charIdentity = KeyUnderModifiers(e, physical, shift, false, true);
 
                 /* The key left of 1 by position; unhandled, it continues as before */
                 if (IsKeyLeftOfOne(e.PhysicalKey) && GHApp.SendSpecialKeyPress(GHSpecialKey.Backquote, false, true, shift, charIdentity))
@@ -166,46 +197,36 @@ namespace GnollHackM
                     return;
                 }
 #if MACOS
-                /* Avalonia's key follows the Option character, or the US position when that is not a letter */
-                char baseCharacter = GHMacKeyboardLayout.GetBaseCharacter(e.PhysicalKey);
-                GHMacOptionKeyKind optionKind = GHAvaloniaKeyText.ClassifyMacOption(baseCharacter, e.KeySymbol, GHApp.AllowOptionKeys);
-                if (optionKind == GHMacOptionKeyKind.Text)
+                if (GHAvaloniaKeyText.ClassifyMacOption(GHMacKeyboardLayout.GetBaseCharacter(e.PhysicalKey), e.KeySymbol, GHApp.AllowOptionKeys)
+                    == GHMacOptionKeyKind.Text)
                     return;
-                if (optionKind == GHMacOptionKeyKind.MetaLetter)
-                {
-                    char baseLetter = char.ToLowerInvariant(baseCharacter);
-                    spkey = GHSpecialKey.A + (baseLetter - 'a');
-                    handled = GHApp.SendSpecialKeyPress(spkey, false, true, shift, LetterIdentity(baseLetter, false, true, shift, physical));
-                    _keyDownRouted = true;
-                    e.Handled = handled;
-                    return;
-                }
 #endif
 
-                spkey = GetSpecialKey(e.Key);
-                if (spkey != GHSpecialKey.None && !IsPassThroughSpecialKey(spkey))
+                /* A letter first: on macOS, Avalonia's key follows the Option character */
+                char letter = LetterOf(charIdentity);
+                if (letter != '\0')
                 {
-                    handled = GHApp.SendSpecialKeyPress(spkey, false, true, shift, NamedKeyIdentity(spkey, physical, shift, false, true));
+                    handled = GHApp.SendSpecialKeyPress(GHSpecialKey.A + (letter - 'a'), false, true, shift, charIdentity);
                 }
                 else
                 {
-                    char letter = LetterOf(e.Key, physical);
-                    if (letter != '\0')
+                    spkey = GetSpecialKey(e.Key);
+                    if (spkey != GHSpecialKey.None && !IsPassThroughSpecialKey(spkey))
                     {
-                        handled = GHApp.SendSpecialKeyPress(GHSpecialKey.A + (letter - 'a'), false, true, shift, LetterIdentity(letter, false, true, shift, physical));
+                        handled = GHApp.SendSpecialKeyPress(spkey, false, true, shift, NamedKeyIdentity(spkey, physical, shift, false, true));
                     }
-                    else if ((spkey = GetCharacterSpecialKey(e.Key)) != GHSpecialKey.None)
+                    else if (!charIdentity.IsEmpty && (spkey = GetCharacterSpecialKey(e.Key)) != GHSpecialKey.None)
                     {
                         handled = GHApp.SendSpecialKeyPress(spkey, false, true, shift, charIdentity);
                     }
+                    else if (charIdentity.CodePoint > 0)
+                    {
+                        handled = GHApp.SendKeyPress(charIdentity.CodePoint, false, true, charIdentity);
+                    }
                     else
                     {
-                        string symbol = e.KeySymbol;
-                        if (string.IsNullOrEmpty(symbol) || symbol.Length != 1)
-                            symbol = textUnderShift;
-                        if (string.IsNullOrEmpty(symbol) || symbol.Length != 1)
-                            return;
-                        handled = GHApp.SendKeyPress(symbol[0], false, true, charIdentity);
+                        _textInputBlocked = true;
+                        return;
                     }
                 }
                 _keyDownRouted = true;
@@ -224,18 +245,23 @@ namespace GnollHackM
 
             if (ctrl)
             {
-                char letter = LetterOf(e.Key, physical);
+                GHKeyIdentity identity = KeyUnderModifiers(e, physical, shift, true, false);
+                char letter = LetterOf(identity);
                 if (letter != '\0')
                 {
                     /* The control character, as the hook gets from ToUnicodeEx: menus match accelerators on the raw key */
-                    handled = GHApp.SendKeyPress(1 + (letter - 'a'), true, false, LetterIdentity(letter, true, false, shift, physical));
+                    handled = GHApp.SendKeyPress(1 + (letter - 'a'), true, false, identity);
                     _keyDownRouted = true;
                     e.Handled = handled;
                     return;
                 }
 
                 /* Ctrl with a digit, a symbol or the keypad's * and / */
-                GHKeyIdentity identity = GHKeyIdentity.From(physical, e.KeySymbol, shift, true, false);
+                if (identity.IsEmpty)
+                {
+                    _textInputBlocked = true;
+                    return;
+                }
                 spkey = IsKeyLeftOfOne(e.PhysicalKey) ? GHSpecialKey.Backquote : GetCharacterSpecialKey(e.Key);
                 if (spkey != GHSpecialKey.None)
                     handled = GHApp.SendSpecialKeyPress(spkey, true, false, shift, identity);
@@ -258,9 +284,11 @@ namespace GnollHackM
         {
             GHPhysicalKey physical = _textInputPhysicalKey;
             bool shift = _textInputShift;
+            bool blocked = _textInputBlocked;
             _textInputPhysicalKey = GHPhysicalKey.None;
+            _textInputBlocked = false;
 
-            if (_keyDownRouted || !GHApp.IsKeyboardHookEnabled)
+            if (_keyDownRouted || blocked || !GHApp.IsKeyboardHookEnabled)
                 return;
 
             string text = e.Text;
@@ -321,36 +349,31 @@ namespace GnollHackM
             return table;
         }
 
-        /* The character a key types with the current Shift and without Alt, or null when unknown. On macOS,
-           Avalonia reports the Option character, so the layout's base character is used without Shift and the
-           US character of the position with it. */
-        private static string TextWithoutAlt(KeyEventArgs e, bool shift)
+        // WORKAROUND(WA-AVALONIA-0029): KeySymbol is null for keysyms outside Avalonia's X11 key table
+        /* The identity of a key with Ctrl or Alt. A character key is named by the live layout, as the Key Bindings screen
+           names it: Avalonia gives no symbol for many keys on X11, and the Option character on macOS. The layout is read
+           at each such press, so that a layout switch is followed. */
+        private static GHKeyIdentity KeyUnderModifiers(KeyEventArgs e, GHPhysicalKey physical, bool shift, bool ctrl, bool alt)
         {
-#if MACOS
-            if (shift)
-                return null;
-            char baseCharacter = GHMacKeyboardLayout.GetBaseCharacter(e.PhysicalKey);
-            return baseCharacter != '\0' ? baseCharacter.ToString() : null;
-#else
-            string symbol = e.KeySymbol;
-            if (string.IsNullOrEmpty(symbol) || char.IsControl(symbol[0]))
-                return null;
-            return symbol;
-#endif
+            if (GHPhysicalKeys.IsAlphanumericBlock(physical) && physical != GHPhysicalKey.Space)
+            {
+                GHKeyboardLayout layout = GHKeyboardLayout.Reader?.ReadCurrentLayout();
+                if (layout != null)
+                    return layout.KeyUnderModifiers(physical, shift, ctrl, alt);
+                if (e.Key >= Key.A && e.Key <= Key.Z)
+                {
+                    char letter = (char)((shift ? 'A' : 'a') + (e.Key - Key.A));
+                    return GHKeyIdentity.FromCharacter(letter, ctrl, alt, shift, physical);
+                }
+            }
+            return GHKeyIdentity.From(physical, e.KeySymbol, shift, ctrl, alt);
         }
 
-        /* 'a'-'z' for a letter key: by Avalonia's key, else by position when the key is not A-Z, as on a non-Latin
-           layout; '\0' otherwise */
-        private static char LetterOf(Key key, GHPhysicalKey physical)
+        /* 'a'-'z' for a letter with Ctrl or Alt; '\0' otherwise */
+        private static char LetterOf(GHKeyIdentity identity)
         {
-            if (key >= Key.A && key <= Key.Z)
-                return (char)('a' + (key - Key.A));
-            return GHPhysicalKeys.UsLetter(physical);
-        }
-
-        private static GHKeyIdentity LetterIdentity(char letter, bool ctrl, bool alt, bool shift, GHPhysicalKey physical)
-        {
-            return GHKeyIdentity.FromCharacter(shift ? char.ToUpperInvariant(letter) : letter, ctrl, alt, shift, physical);
+            int c = identity.CodePoint | 0x20;
+            return c >= 'a' && c <= 'z' && identity.CodePoint <= 'z' ? (char)c : '\0';
         }
 
         /* A typed character is not named in the log, which reaches Sentry breadcrumbs */

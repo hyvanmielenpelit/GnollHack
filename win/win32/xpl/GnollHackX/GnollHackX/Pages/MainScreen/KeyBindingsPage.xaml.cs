@@ -1467,6 +1467,8 @@ namespace GnollHackX.Pages.MainScreen
             ApplyLayoutChoice(index);
         }
 
+        private static bool UsesLearnedKeys { get { return !GHApp.IsLinux && !GHApp.IsMacOS; } }
+
         /* The chosen layout with the characters learned for it */
         private void ApplyLayoutChoice(int index)
         {
@@ -1476,7 +1478,7 @@ namespace GnollHackX.Pages.MainScreen
             _overrides = null;
             try
             {
-                string json = Preferences.Get(LearnedLayoutPreferencePrefix + id, "");
+                string json = UsesLearnedKeys ? Preferences.Get(LearnedLayoutPreferencePrefix + id, "") : "";
                 if (!string.IsNullOrEmpty(json))
                     _overrides = GHKeyboardLayoutOverrides.Deserialize(id, json);
             }
@@ -4134,8 +4136,6 @@ namespace GnollHackX.Pages.MainScreen
                             .Append(" now; it will be replaced.");
                     else if (d.HasAction && _captureItem.Matches(d.Action))
                         sb.Append("\n").Append(keyText).Append(" already has this action.");
-                    if (GHApp.IsWindows && _capturedKey.NamedKey >= GHNamedKey.Kp0 && _capturedKey.NamedKey <= GHNamedKey.KpDecimal)
-                        sb.Append("\nShift with the keypad cannot be told apart while Num Lock is on.");
                 }
             }
             PopupMessageLabel.Text = sb.ToString();
@@ -5322,9 +5322,8 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* Writes the changed files and the Default Vi-Keys setting and puts the frontend key map in use; writes
-           nothing when nothing changed. Each layer is marked saved as soon as its file is written, so after a failure
-           only what was not written still needs saving. A failure is logged and its reason returned; nothing is
-           shown. */
+           nothing when nothing changed. The two files are written together, so after a failure both layers still need
+           saving and the files match as before. A failure is logged and its reason returned; nothing is shown. */
         private bool TrySave(out string error)
         {
             error = null;
@@ -5333,17 +5332,19 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 string newline = Environment.NewLine;
-                if (_editor.EngineLayerChanged)
+                bool engineChanged = _editor.EngineLayerChanged;
+                bool frontendChanged = _editor.FrontendLayerChanged;
+                GHKeyBindingFile.WriteFiles(GHApp.KeyBindingsFilePath, engineChanged ? _editor.EngineBindings : null,
+                    _keyBindingsNeedsBackup ? GHApp.KeyBindingsFilePath + GHKeyBindingFile.BackupSuffix : null,
+                    GHApp.KeymapFilePath, frontendChanged ? _editor.FrontendEntries : null,
+                    _keymapNeedsBackup ? GHApp.KeymapFilePath + GHKeyBindingFile.BackupSuffix : null, newline);
+                if (engineChanged)
                 {
-                    GHKeyBindingFile.WriteKeyBindingsFile(GHApp.KeyBindingsFilePath, _editor.EngineBindings, newline,
-                        _keyBindingsNeedsBackup ? GHApp.KeyBindingsFilePath + GHKeyBindingFile.BackupSuffix : null);
                     _keyBindingsNeedsBackup = false;
                     _editor.MarkEngineSaved();
                 }
-                if (_editor.FrontendLayerChanged)
+                if (frontendChanged)
                 {
-                    GHKeyBindingFile.WriteKeymapFile(GHApp.KeymapFilePath, _editor.FrontendEntries, newline,
-                        _keymapNeedsBackup ? GHApp.KeymapFilePath + GHKeyBindingFile.BackupSuffix : null);
                     _keymapNeedsBackup = false;
                     _editor.MarkFrontendSaved();
                     GHApp.ApplyKeyMap(GHKeyMapResolver.Create(_editor.FrontendEntries));
@@ -5589,7 +5590,8 @@ namespace GnollHackX.Pages.MainScreen
                     ClosePopup(true);
                     return true;
                 }
-                if ((key == '\r' || key == '\n') && !_capturedKey.IsEmpty && PopupOkButton.IsEnabled)
+                /* Ctrl+M and Ctrl+J have these codes too */
+                if ((key == '\r' || key == '\n') && !isCtrl && !_capturedKey.IsEmpty && PopupOkButton.IsEnabled)
                 {
                     AssignCaptured();
                     return true;
@@ -5765,8 +5767,8 @@ namespace GnollHackX.Pages.MainScreen
 
         /* Every physical key: modifiers update the shown layer through GHApp.ModifiersChanged; the first key from a
            keyboard enables editing on a screen opened with a controller; a character teaches the layout what the key
-           types; while capturing, the first non-modifier key is taken here when its identity is known, else from the
-           key press that follows */
+           types; while capturing, a named key is taken here and a character key from the key press that follows, whose
+           identity is the one play receives */
         public bool HandlePhysicalKey(GHPhysicalKey key, bool isDown, string text)
         {
             if (_editor == null || !isDown)
@@ -5806,13 +5808,13 @@ namespace GnollHackX.Pages.MainScreen
                 OnCaptured(GHKeyIdentity.FromNamed(named, mods, key));
                 return true;
             }
-            if (!string.IsNullOrEmpty(text) || !GHPhysicalKeys.IsAlphanumericBlock(key))
+            if (GHPhysicalKeys.IsAlphanumericBlock(key))
             {
-                OnCaptured(GHKeyIdentity.From(key, text, shift, ctrl, alt));
-                return true;
+                _capturePhysicalKey = key;
+                return false;
             }
-            _capturePhysicalKey = key;
-            return false;
+            OnCaptured(GHKeyIdentity.From(key, text, shift, ctrl, alt));
+            return true;
         }
 
         /* A screen opened with a controller allows editing from the first key of a real keyboard. Keys typed on the
@@ -5844,9 +5846,12 @@ namespace GnollHackX.Pages.MainScreen
 
         /* Learned characters belong to the keyboard in use, so they are learned only while the selected layout is the
            detected one. iOS does not report the layout, and its detected layout is a guess; there they are learned only
-           for a layout the player chose. */
+           for a layout the player chose. Linux and macOS learn nothing: their readers give every level of the live
+           layout, and a key press there does not tell AltGr or Option from no modifier. */
         private bool CanLearnLayout()
         {
+            if (!UsesLearnedKeys)
+                return false;
             if (GHApp.IsiOS)
                 return _layoutChoiceIndex > 0;
             GHKeyboardLayout selected = _layoutChoiceIndex >= 0 && _layoutChoiceIndex < _layoutChoices.Count ? _layoutChoices[_layoutChoiceIndex] : null;

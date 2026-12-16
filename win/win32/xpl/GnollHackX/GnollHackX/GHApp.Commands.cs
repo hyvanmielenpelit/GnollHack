@@ -964,6 +964,7 @@ namespace GnollHackX
     {
         private readonly string[] _names;
         private readonly ICollection<int> _playSpecialKeyBytes;
+        private readonly ICollection<int> _clickAndTravelBytes;
 
         public GHKeyBindingCatalog Catalog { get; }
         public GHMovementScheme Scheme { get; }
@@ -979,6 +980,7 @@ namespace GnollHackX
             Scheme = scheme;
             SerialNumber = serialNumber;
             _playSpecialKeyBytes = catalog != null && specialKeys != null ? catalog.PlaySpecialKeyBytes(specialKeys, scheme) : new HashSet<int>();
+            _clickAndTravelBytes = catalog != null ? catalog.ClickAndTravelKeyBytes() : new HashSet<int>();
         }
 
         /* The command bound to a byte; null for none */
@@ -1016,6 +1018,11 @@ namespace GnollHackX
         public int GetSpecialKeyNhkf(string specialKeyName)
         {
             return Catalog != null ? Catalog.GetSpecialKeyNhkf(specialKeyName) : -1;
+        }
+
+        public bool IsClickOrTravelByte(int b)
+        {
+            return _clickAndTravelBytes.Contains(b);
         }
     }
 }

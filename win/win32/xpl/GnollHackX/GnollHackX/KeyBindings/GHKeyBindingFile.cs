@@ -963,6 +963,42 @@ namespace GnollHackX
             return true;
         }
 
+        /* ---------- Writing both files ---------- */
+
+        /* Writes keybindings.gnh, unless bindings is null, and keymap.gnh, unless entries is null, as the two writers
+           above do. When keymap.gnh cannot be written, keybindings.gnh gets its earlier content back, so that the files
+           go on matching each other; the failure is then thrown. */
+        public static void WriteFiles(string keyBindingsPath, GHEngineBindings bindings, string keyBindingsBackupPath,
+            string keymapPath, IEnumerable<GHKeyMapEntry> entries, string keymapBackupPath, string newline)
+        {
+            bool existed = false;
+            byte[] earlier = null;
+            if (bindings != null)
+            {
+                existed = File.Exists(keyBindingsPath);
+                if (existed && entries != null)
+                    earlier = File.ReadAllBytes(keyBindingsPath);
+                WriteKeyBindingsFile(keyBindingsPath, bindings, newline, keyBindingsBackupPath);
+            }
+            if (entries == null)
+                return;
+            try
+            {
+                WriteKeymapFile(keymapPath, entries, newline, keymapBackupPath);
+            }
+            catch
+            {
+                if (bindings != null)
+                {
+                    if (existed)
+                        GHAtomicFile.WriteAllBytes(keyBindingsPath, earlier, null);
+                    else if (File.Exists(keyBindingsPath))
+                        File.Delete(keyBindingsPath);
+                }
+                throw;
+            }
+        }
+
         /* ---------- Deleting the screen's files ---------- */
 
         /* Deletes the files that exist and returns the paths of those that could not be deleted, with the reasons added

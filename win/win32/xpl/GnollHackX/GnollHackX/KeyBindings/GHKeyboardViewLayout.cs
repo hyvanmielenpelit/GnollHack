@@ -1139,10 +1139,11 @@ namespace GnollHackX
                 return GHKeyIdentity.From(key, null, shift, (mods & GHKeyModifiers.Ctrl) != 0, (mods & GHKeyModifiers.Alt) != 0);
 
             bool altGr = layer == GHKeyboardLayer.AltGr;
+            bool ctrlOrAlt = (mods & (GHKeyModifiers.Ctrl | GHKeyModifiers.Alt)) != 0;
             GHKeyboardLevel level = GHKeyboardLayout.LevelOf(shift, altGr);
             GHKeyboardLayout l = layout ?? GHKeyboardLayout.EnglishUs;
             string text = l.GetText(key, level);
-            if (l.IsDeadKey(key, level))
+            if (l.IsDeadKey(key, level) && !(ctrlOrAlt && l.LetterUnderModifiers(key) != '\0'))
             {
                 corner = text ?? "";
                 reason = "A dead key: it types an accent with the next key";
@@ -1168,7 +1169,9 @@ namespace GnollHackX
             corner = text;
             if (altGr)
                 return GHKeyIdentity.From(key, text, shift, false, false);
-            return GHKeyIdentity.From(key, text, shift, (mods & GHKeyModifiers.Ctrl) != 0, (mods & GHKeyModifiers.Alt) != 0);
+            if (ctrlOrAlt)
+                return l.KeyUnderModifiers(key, shift, (mods & GHKeyModifiers.Ctrl) != 0, (mods & GHKeyModifiers.Alt) != 0);
+            return GHKeyIdentity.From(key, text, shift, false, false);
         }
 
         /* The state of one key on a layer in a context */

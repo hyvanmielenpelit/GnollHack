@@ -31,6 +31,11 @@ namespace GnollHackX.UnitTests
                 int n;
                 return SpecialKeys.TryGetValue(specialKeyName, out n) ? n : -1;
             }
+
+            public bool IsClickOrTravelByte(int b)
+            {
+                return b == 0xDD;
+            }
         }
 
         private static FakeLookups MakeLookups()
@@ -120,6 +125,21 @@ namespace GnollHackX.UnitTests
             Assert.False(r.IsHandledOnUiThread(id, out action, out drop));
         }
 
+        /* A run by default: the prefix and the step while playing and without engine support, and the step alone in
+           prompts, which read no prefix */
+        private static void AssertRunCodes(GHKeyIdentity id, int step)
+        {
+            GHKeyMapResolver r = GHKeyMapResolver.Empty;
+            int[] run = { Run, step };
+            int[] one = { step };
+            Assert.Equal(run, Resolve(r, id, GHKeyReadKind.GetChar, PlayNumPad, true));
+            Assert.Equal(run, Resolve(r, id, GHKeyReadKind.GetChar, PlayVi, true));
+            Assert.Equal(run, Resolve(r, id, GHKeyReadKind.GetChar, PlayNumPad, false));
+            Assert.Equal(one, Resolve(r, id, GHKeyReadKind.Direction, State(InGetdir, GHMovementSchemes.ViKeys), true));
+            Assert.Equal(one, Resolve(r, id, GHKeyReadKind.YnFunction, State(0, GHMovementSchemes.ViKeys), true));
+            Assert.Equal(run, Resolve(r, id, GHKeyReadKind.GetChar, null, true));
+        }
+
         [Fact]
         public void NhkfRunMatchesTheEngineEnum()
         {
@@ -145,13 +165,13 @@ namespace GnollHackX.UnitTests
             AssertTodayCodes(Named(GHNamedKey.Down, GHKeyModifiers.Ctrl), -1);
             AssertTodayCodes(Named(GHNamedKey.Down, GHKeyModifiers.Alt), -3);
 
-            AssertTodayCodes(Named(GHNamedKey.Up, GHKeyModifiers.Shift), Run, -8);
-            AssertTodayCodes(Named(GHNamedKey.Left, GHKeyModifiers.Shift | GHKeyModifiers.Ctrl), Run, -7);
+            AssertRunCodes(Named(GHNamedKey.Up, GHKeyModifiers.Shift), -8);
+            AssertRunCodes(Named(GHNamedKey.Left, GHKeyModifiers.Shift | GHKeyModifiers.Ctrl), -7);
 
             AssertTodayCodes(Named(GHNamedKey.UpLeft, GHKeyModifiers.None), -7);
             AssertTodayCodes(Named(GHNamedKey.UpRight, GHKeyModifiers.None), -9);
             AssertTodayCodes(Named(GHNamedKey.DownLeft, GHKeyModifiers.None), -1);
-            AssertTodayCodes(Named(GHNamedKey.DownRight, GHKeyModifiers.Shift), Run, -3);
+            AssertRunCodes(Named(GHNamedKey.DownRight, GHKeyModifiers.Shift), -3);
         }
 
         [Fact]
@@ -190,6 +210,46 @@ namespace GnollHackX.UnitTests
             AssertTodayCodes(GHKeyIdentity.From(GHPhysicalKey.KeyW, "W", true, false, true), M('W'));
             AssertTodayCodes(GHKeyIdentity.From(GHPhysicalKey.KeyD, "\u0004", false, true, false), 4);
             AssertTodayCodes(GHKeyIdentity.From(GHPhysicalKey.Digit2, "@", false, true, true), '@');
+        }
+
+        /* Choosing a location, a run moves the cursor eight squares, as a movement entry does */
+        [Fact]
+        public void ShiftArrowMovesTheCursorFarInALocationPrompt()
+        {
+            byte[] state = State(InGetpos, GHMovementSchemes.ViKeys);
+            GHKeyIdentity id = Named(GHNamedKey.Up, GHKeyModifiers.Shift);
+            int[] expected = Resolve(GHKeyMapResolver.Create(new GHKeyMapEntry[] { Entry("S-<up>", "move.n.run") }), id, GHKeyReadKind.PosKey, state, true);
+            Assert.Equal(new int[] { 'K' }, expected);
+            Assert.Equal(expected, Resolve(GHKeyMapResolver.Empty, id, GHKeyReadKind.PosKey, state, true));
+        }
+
+        /* The bytes of map clicks and travel act on the last clicked square; typed while playing they do nothing */
+        [Fact]
+        public void ClickAndTravelBytesAreNotSentWhilePlaying()
+        {
+            Assert.Empty(Resolve(GHKeyMapResolver.Empty, Key("M-]"), GHKeyReadKind.PosKey, PlayNumPad, true));
+            Assert.Equal(new int[] { M(']') }, Resolve(GHKeyMapResolver.Empty, Key("M-]"), GHKeyReadKind.YnFunction, State(0, GHMovementSchemes.ViKeys), true));
+            Assert.Equal(new int[] { 's' }, Resolve(GHKeyMapResolver.Create(new GHKeyMapEntry[] { Entry("M-]", "search") }), Key("M-]"), GHKeyReadKind.PosKey, PlayNumPad, true));
+        }
+
+        /* A non-ASCII letter on a letter key has the entries of the US letter there, after its own */
+        [Fact]
+        public void PositionalLetterHasTheEntriesOfItsUsLetter()
+        {
+            GHKeyIdentity tse = GHKeyIdentity.From(GHPhysicalKey.KeyW, "ц", false, false, false);
+            GHKeyMapResolver r = GHKeyMapResolver.Create(new GHKeyMapEntry[] { Entry("w", "gui.minimap") });
+            GHGuiAction action;
+            bool drop;
+            Assert.True(r.IsHandledOnUiThread(tse, out action, out drop));
+            Assert.Equal(GHGuiAction.Minimap, action);
+
+            r = GHKeyMapResolver.Create(new GHKeyMapEntry[] { Entry("w", "nothing") });
+            Assert.True(r.IsHandledOnUiThread(tse, out action, out drop));
+            Assert.True(drop);
+
+            r = GHKeyMapResolver.Create(new GHKeyMapEntry[] { Entry("w", "move.n"), Entry("ц", "search") });
+            Assert.Equal(new int[] { 's' }, Resolve(r, tse, GHKeyReadKind.GetChar, PlayNumPad, true));
+            Assert.Equal(new int[] { -8 }, Resolve(r, tse, GHKeyReadKind.Direction, State(InGetdir, GHMovementSchemes.ViKeys), true));
         }
 
         [Fact]

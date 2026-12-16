@@ -1099,3 +1099,36 @@ New... again: the suggested name must be selected both times.
 
 Checks:
 - 2026-12-02 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | still-needed | Read in `Handlers/EntryHandler.cs` and `Extensions/EntryExtensions.cs` at that tag, and on main at 270ad1a: no `SelectionChanged` handler. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui issues and pull requests for CursorPosition and SelectionLength.
+
+## WA-AVALONIA-0029: KeySymbol is null for many keys on X11
+
+- Status: active
+- Added: 2026-12-16
+- GnollHack version: 3.57 (457)
+- Component: Avalonia
+- Package: Avalonia.X11
+- Defective version: Avalonia.X11 12.1.4
+- Platforms: Linux
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-16
+- Code: `win/win32/xpl/GnollHackM/Platforms/Avalonia/GHAvaloniaKeyboard.cs` (`GHAvaloniaKeyboard.KeyUnderModifiers`)
+- Remove when: Avalonia's X11 backend gives `KeyEventArgs.KeySymbol` for every keysym that has a character, in a release GnollHack uses, and Verify removal passes.
+
+**Symptom.** With a Finnish keymap as the only layout, `KeyDown` for the Ö key has a null `KeySymbol`, and so do
+Shift+1 (`!`) and the other shifted digits. Alt+Ö reached the game as a plain ö, and Ctrl+Ö as Ctrl+;.
+
+**Cause.** `X11Window.LookUpKeyXkb` returns the symbol only when `X11KeyTransform` has a key for the keysym, in the
+current group or another one. For any other keysym it returns `Key.None` and null, although it has computed the
+symbol.
+
+**Workaround.** With Ctrl or Alt, `KeyUnderModifiers` takes the character from the live keymap through
+`GHX11KeyboardLayout`, which the Key Bindings screen also shows, instead of from `KeySymbol`.
+
+**Verify removal.** Make `KeyUnderModifiers` use `KeySymbol` when it is not null and the layout only otherwise, and log a
+line when it is null for a key of the alphanumeric block. On X11 with a Finnish keymap alone, press Alt+Ö, Ctrl+Ö and
+Ctrl+Shift+1: no line may be logged.
+
+Checks:
+- 2026-12-16 | Avalonia.X11 12.1.4 | still-needed | Read in `src/Avalonia.X11/X11Window.Ime.cs` and `X11KeyTransform.cs` at tag 12.1.4, and on master at c4d24e9dab. Computed for ten XKB layouts with libxkbcommon. No upstream issue found: searched AvaloniaUI/Avalonia for KeySymbol.

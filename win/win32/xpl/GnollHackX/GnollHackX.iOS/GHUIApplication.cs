@@ -546,20 +546,26 @@ namespace GnollHackX.iOS
 
             int c = string.IsNullOrEmpty(chars) ? 0 : chars[0];
             int cim = string.IsNullOrEmpty(charsIm) ? 0 : charsIm[0];
-            if (c == 13)
+            if (c == 13 && (!ctrl || physicalKey == GHPhysicalKey.Enter)) /* Ctrl+M and Ctrl+I have the codes of Enter and Tab */
                 return GHApp.SendSpecialKeyPress(GHSpecialKey.Enter, ctrl, alt, shift, GHKeyIdentity.From(physicalKey, "\r", shift, ctrl, alt));
             if (c == ' ')
                 return GHApp.SendSpecialKeyPress(GHSpecialKey.Space, ctrl, alt, shift, GHKeyIdentity.From(physicalKey, " ", shift, ctrl, alt));
-            if (c == 9 && !alt)
+            if (c == 9 && !alt && (!ctrl || physicalKey == GHPhysicalKey.Tab))
                 return GHApp.SendSpecialKeyPress(GHSpecialKey.Tab, ctrl, alt, shift, GHKeyIdentity.From(physicalKey, "\t", shift, ctrl, alt));
-            if (c == (int)'$' || cim == (int)'$' || c == (int)'¢')
+            /* Typed with Option on many layouts; with Option on a key that is $ by itself, the key is Option+$ */
+            if (!ctrl && (c == (int)'$' || c == (int)'¢') && !(alt && cim == (int)'$'))
                 return GHApp.SendKeyPress((int)'$', false, false, GHKeyIdentity.FromCharacter('$', false, false, shift, physicalKey));
 
             if (ctrl || alt)
             {
                 /* A letter key keeps its letter under Ctrl and Alt: the layout's when it is a Latin letter, else the
-                   letter of the key's US position; Shift gives the upper case */
-                char letter = cim < 0x80 && char.IsLetter((char)cim) ? char.ToLowerInvariant((char)cim) : GHPhysicalKeys.UsLetter(physicalKey);
+                   letter of the key's US position, except for punctuation on a letter key of a Latin layout, such as the
+                   comma of AZERTY; Shift gives the upper case */
+                char letter = '\0';
+                if (cim < 0x80 && char.IsLetter((char)cim))
+                    letter = char.ToLowerInvariant((char)cim);
+                else if (cim == 0 || cim >= 0x80 || !GHKeyboardLayout.DetectCurrent().IsLatin)
+                    letter = GHPhysicalKeys.UsLetter(physicalKey);
                 if (letter != '\0')
                 {
                     int shiftedLetter = shift ? char.ToUpperInvariant(letter) : letter;
@@ -630,16 +636,21 @@ namespace GnollHackX.iOS
             }
         }
 
-        /* The special key of a named physical key that a hardware keyboard delivers: F1-F12, the navigation keys, the
-           arrows and the keypad, with Insert at the Help key */
+        /* The special key of a named physical key that a hardware keyboard delivers: F1-F24, Pause, Scroll Lock, Menu,
+           the navigation keys, the arrows and the keypad, with Insert at the Help key */
         private static GHSpecialKey SpecialKeyOf(GHPhysicalKey key)
         {
             if (key >= GHPhysicalKey.F1 && key <= GHPhysicalKey.F12)
                 return GHSpecialKey.F1 + (key - GHPhysicalKey.F1);
+            if (key >= GHPhysicalKey.F13 && key <= GHPhysicalKey.F24)
+                return GHSpecialKey.F13 + (key - GHPhysicalKey.F13);
             if (key >= GHPhysicalKey.Numpad0 && key <= GHPhysicalKey.Numpad9)
                 return GHSpecialKey.NumberPad0 + (key - GHPhysicalKey.Numpad0);
             switch (key)
             {
+                case GHPhysicalKey.Pause: return GHSpecialKey.Pause;
+                case GHPhysicalKey.ContextMenu: return GHSpecialKey.ContextMenu;
+                case GHPhysicalKey.ScrollLock: return GHSpecialKey.ScrollLock;
                 case GHPhysicalKey.Insert: return GHSpecialKey.Insert;
                 case GHPhysicalKey.Delete: return GHSpecialKey.Delete;
                 case GHPhysicalKey.Home: return GHSpecialKey.Home;

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace GnollHackX
 {
@@ -131,7 +132,8 @@ namespace GnollHackX
         }
 
         /* The engine byte 0-255 the key has: printable ASCII as itself, Ctrl with a letter or \ ] ^ _ as C(),
-           Alt with printable ASCII as M(); for a pass-through character key its own byte; -1 otherwise */
+           Alt with printable ASCII as M(); for a pass-through character key its own byte; -1 otherwise. Ctrl+M has
+           none: its byte 13 is Enter's, for which rhack() runs no command. */
         public int ClassicByte
         {
             get
@@ -153,7 +155,7 @@ namespace GnollHackX
                 case GHKeyModifiers.None:
                     return cp <= 0x7F ? cp : -1;
                 case GHKeyModifiers.Ctrl:
-                    if ((cp >= 'a' && cp <= 'z') || (cp >= '\\' && cp <= '_'))
+                    if ((cp >= 'a' && cp <= 'z' && cp != 'm') || (cp >= '\\' && cp <= '_'))
                         return GHKeyCode.Ctrl(cp);
                     return -1;
                 case GHKeyModifiers.Alt:
@@ -183,8 +185,9 @@ namespace GnollHackX
             }
         }
 
-        /* For a non-ASCII character on a physical KeyA-KeyZ, the US letter of that key, upper case when Shift is
-           held; else 0 */
+        /* For a non-ASCII character on a physical KeyA-KeyZ, the US letter of that key, upper case when Shift is held or
+           the character is a capital, as with Caps Lock on; else 0. Symbols and punctuation, which layouts put on AltGr,
+           have none, except those that the Arabic layout types with Shift. */
         public int PositionalLetter
         {
             get
@@ -192,9 +195,10 @@ namespace GnollHackX
                 if (NamedKey != GHNamedKey.None || CodePoint <= 0x7F)
                     return 0;
                 char letter = GHPhysicalKeys.UsLetter(PhysicalKey);
-                if (letter == '\0')
+                if (letter == '\0' || !ActsAsLetter(CodePoint))
                     return 0;
-                return ShiftHeld ? char.ToUpperInvariant(letter) : letter;
+                bool upper = ShiftHeld || (CodePoint <= 0xFFFF && char.IsUpper((char)CodePoint));
+                return upper ? char.ToUpperInvariant(letter) : letter;
             }
         }
 
@@ -319,10 +323,10 @@ namespace GnollHackX
         }
 
         /* The key that produces an engine byte: a character, Ctrl with a letter or [ \ ] ^ _ (Ctrl+[ as Escape),
-           Alt with printable ASCII, or a pass-through key; empty when no key produces it (0, 0x80-0xA0, 0xFF) */
+           Alt with printable ASCII, or a pass-through key; empty when no key produces it (0, 13, 0x80-0xA0, 0xFF) */
         public static GHKeyIdentity FromClassicByte(int b)
         {
-            if (b <= 0 || b > 255)
+            if (b <= 0 || b > 255 || b == 13)
                 return default(GHKeyIdentity);
 
             if (b < 0x20)
@@ -431,6 +435,22 @@ namespace GnollHackX
             if (alt)
                 mods |= GHKeyModifiers.Alt;
             return mods;
+        }
+
+        /* The punctuation and symbols of Arabic (101) on letter keys with Shift */
+        private const string ArabicShiftSymbols = "\u2018\u2019\u00F7\u00D7\u061B\u060C";
+
+        /* A letter, a combining mark or a digit of some script, or Arabic punctuation */
+        private static bool ActsAsLetter(int cp)
+        {
+            if (cp > 0xFFFF)
+                return true;
+            char c = (char)cp;
+            if (char.IsLetterOrDigit(c) || ArabicShiftSymbols.IndexOf(c) >= 0)
+                return true;
+            UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(c);
+            return category == UnicodeCategory.NonSpacingMark || category == UnicodeCategory.SpacingCombiningMark
+                || category == UnicodeCategory.EnclosingMark;
         }
 
         private static bool IsAsciiLetter(int c)

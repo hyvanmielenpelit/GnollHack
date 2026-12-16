@@ -32,6 +32,9 @@ namespace GnollHackX
 
         /* The NHKF value of a special key; -1 if the name is not a special key */
         int GetSpecialKeyNhkf(string specialKeyName);
+
+        /* Whether the byte is one the game sends itself for a map click or travel */
+        bool IsClickOrTravelByte(int b);
     }
 
     /* One keymap.gnh line: a key and its target */
@@ -85,8 +88,8 @@ namespace GnollHackX
        replaces every other slot of its key, and any other entry removes the key's "always" entry.
 
        Precedence in a context: the name entry of that context, then the movement entry, then the key: entry,
-       then the positional letter of an unbound non-ASCII character, then the default, then the classic byte.
-       In the context None only key: and what follows it apply. */
+       then all that the positional letter of a non-ASCII character does, its entries included, then the default,
+       then the classic byte. In the context None only key: and what follows it apply. */
     public sealed class GHKeyMapResolver
     {
         private sealed class KeySlots
@@ -281,6 +284,10 @@ namespace GnollHackX
                 return false;
             }
 
+            GHKeyIdentity positional = PositionalKey(id);
+            if (!positional.IsEmpty)
+                return IsHandledOnUiThread(positional, engineSupport, out action, out drop);
+
             GHKeyMapDefault d;
             if (GHKeyMapDefaults.TryGetDefault(id, out d))
             {
@@ -292,7 +299,7 @@ namespace GnollHackX
                 return false;
             }
 
-            if (id.IsExtended && id.PositionalClassicByte < 0)
+            if (id.IsExtended)
             {
                 drop = true;
                 return true;
@@ -346,28 +353,44 @@ namespace GnollHackX
                 }
             }
 
-            int positional = id.PositionalClassicByte;
-            if (positional > 0)
-            {
-                codes[0] = positional;
-                return 1;
-            }
+            GHKeyIdentity positional = PositionalKey(id);
+            if (!positional.IsEmpty)
+                return Resolve(positional, kind, state24, engineSupport, lookups, codes);
 
             GHKeyMapDefault d;
             if (GHKeyMapDefaults.TryGetDefault(id, out d))
             {
                 if (d.Gui != GHGuiAction.None)
                     return 0;
+                /* A run is one step where no run prefix is read, as it is for a movement entry */
+                if (engineSupport && state24 != null && context != GHKeyContextKind.Play && d.DisplayTarget.Kind == GHKeyTargetKind.Move
+                    && d.DisplayTarget.Mode == GHMoveMode.Run && d.NoneContextCodeIn(context) == 0)
+                {
+                    if (context != GHKeyContextKind.None)
+                        return ResolveMove(d.DisplayTarget, context, state24, codes);
+                    codes[0] = GHMovementScheme.StepCode(d.DisplayTarget.Dir);
+                    return 1;
+                }
                 return d.CopyCodes(context, codes);
             }
 
             int b = id.ClassicByte;
             if (b > 0)
             {
+                if (context == GHKeyContextKind.Play && lookups != null && lookups.IsClickOrTravelByte(b))
+                    return 0;
                 codes[0] = b;
                 return 1;
             }
             return 0;
+        }
+
+        /* The key whose bindings a non-ASCII character on a letter key has: the US letter there; empty for any other
+           key */
+        private static GHKeyIdentity PositionalKey(GHKeyIdentity id)
+        {
+            int b = id.PositionalClassicByte;
+            return b > 0 ? GHKeyIdentity.FromClassicByte(b) : default(GHKeyIdentity);
         }
 
         /* A special key of the context sends -100 - NHKF; a command while playing sends its usable byte; anything
