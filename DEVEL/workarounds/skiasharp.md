@@ -503,3 +503,54 @@ Checks:
 - 2026-11-15 | SkiaSharp.Views.Maui.Core 4.156.1 | still-needed | No managed change at v4.156.1. ANGLE is still chromium/8118 (d39da9a2ab), with rebuilt DLLs; the probe gave the same result on all three adapters.
 - 2026-12-01 | SkiaSharp.Views.Maui.Core 4.158.0 | still-needed | Auto mode no longer pre-initializes: forcing the discrete adapter by LUID without Windows' High performance setting dropped frames after the present on a hybrid laptop. The developer modes still use the workaround.
 - 2026-12-03 | SkiaSharp.Views.Maui.Core 4.159.0 | still-needed | No adapter option at v4.159.0; the only managed MAUI view change is SKGLView's Window binding, and GlesContext is unchanged. ANGLE is still chromium/8118 (d39da9a2ab). The probe was not re-run.
+
+## WA-SKIASHARP-0013: SKXamlCanvas takes the display scale only in its Loaded event
+
+- Status: active
+- Added: 2026-12-16
+- GnollHack version: 3.58 (458)
+- Component: SkiaSharp
+- Package: SkiaSharp.Views.Maui.Core (SkiaSharp.Views.WinUI)
+- Defective version: SkiaSharp.Views.Maui.Core 4.159.0
+- Platforms: Windows (MAUI)
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-16
+- Code: `win/win32/xpl/GnollHackM/Platforms/Windows/GHSKXamlCanvas.cs` (`GHSKXamlCanvas`); `win/win32/xpl/GnollHackM/Platforms/Windows/WindowsPlainSKCanvasViewHandler.cs` (`WindowsPlainSKCanvasViewHandler`); `win/win32/xpl/GnollHackM/Platforms/Windows/WindowsSKCanvasViewHandler.cs` (`WindowsSKCanvasViewHandler.CreatePlatformView`); `win/win32/xpl/GnollHackX/GnollHackX/CustomLabel.cs` (`AutoSizeSKCanvasViewHandler.CreatePlatformView`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MauiProgram.CreateMauiApp`)
+- Remove when: SkiaSharp's `SKXamlCanvas` takes `XamlRoot.RasterizationScale` before its first paint, GnollHack adopts that release, and Verify removal passes.
+- Related: WA-SKIASHARP-0007
+
+**Symptom.** At a display scale above 100%, a canvas that is created after its page, such as
+a row of the Key Bindings page's Actions list, appears for a moment drawn at `1 / scale` of
+its size (80% at 125%) in the top-left of its area, then at full size. It stays shrunk for as
+long as the UI thread is busy, up to a few hundred milliseconds.
+
+**Cause.** `SKXamlCanvas.Dpi` starts at 1 and is read from `XamlRoot.RasterizationScale`
+only in `OnLoaded`. The canvas sizes its bitmap with `Dpi` and scales its brush by `1 / Dpi`.
+WinUI raises `Loaded` once per frame tick and lays out three more times after that, so a
+canvas first laid out late in a tick paints its queued first frame at `Dpi` 1. At its `Loaded`
+in the next tick, `UpdateBrushScale` shows that bitmap at `1 / scale` until the repaint
+queued by `OnXamlRootChanged` runs. `XamlRoot` itself is already set when the canvas first
+gets a size. The UWP version read the scale in the constructor from `DisplayInformation`,
+which WinUI 3 lacks.
+
+**Workaround.** `GHSKXamlCanvas` subclasses `SKXamlCanvas`. At every `SizeChanged`, which
+runs in the layout pass before the paint the base class queued, it sets the private `Dpi`
+setter from `XamlRoot.RasterizationScale` and calls the private `UpdateBrushScale`, both by
+reflection. If its scale still differs from the window's when it paints, it clears the
+surface instead and repaints when the scale is synced or at `Loaded`, so nothing is drawn at
+a wrong scale even if the reflection targets disappear. That fallback logs one line. All three
+Windows canvas handlers create it: `WindowsPlainSKCanvasViewHandler`, registered for plain
+`SKCanvasView` in `MauiProgram.CreateMauiApp`, plus `WindowsSKCanvasViewHandler` and
+`AutoSizeSKCanvasViewHandler`.
+
+**Verify removal.** Remove `GHSKXamlCanvas`, `WindowsPlainSKCanvasViewHandler` and its
+registration, and the two `CreatePlatformView` overrides. Then:
+- Build for Windows.
+- At 125% display scaling, record the Key Bindings page opening 12 times, the first one right
+  after the app starts, with a screen sampler of at least 40 frames a second. No frame may
+  show the Actions rows drawn at 80% of their size.
+
+Checks:
+- 2026-12-16 | SkiaSharp.Views.Maui.Core 4.159.0 | still-needed | SKXamlCanvas reads XamlRoot.RasterizationScale only in OnLoaded at v4.159.0 and on main ee5392264e; Dpi's private setter and UpdateBrushScale exist in the shipped SkiaSharp.Views.Windows.dll.

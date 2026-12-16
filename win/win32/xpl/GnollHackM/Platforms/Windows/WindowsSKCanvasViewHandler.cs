@@ -25,6 +25,12 @@ namespace GnollHackM
         {
         }
 
+        // WORKAROUND(WA-SKIASHARP-0013): SKXamlCanvas takes the display scale only in its Loaded event
+        protected override SKXamlCanvas CreatePlatformView()
+        {
+            return new GHSKXamlCanvas();
+        }
+
         protected override void DisconnectHandler(SKXamlCanvas platformView)
         {
             _touchHandler?.Detach(platformView);

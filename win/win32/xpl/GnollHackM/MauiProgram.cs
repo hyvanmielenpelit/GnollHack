@@ -121,6 +121,8 @@ public static class MauiProgram
 #if WINDOWS
                 handlers.AddHandler<SKTouchGLView, WindowsSKGLViewHandler>();
                 handlers.AddHandler<SKTouchCanvasView, WindowsSKCanvasViewHandler>();
+                // WORKAROUND(WA-SKIASHARP-0013): SKXamlCanvas takes the display scale only in its Loaded event
+                handlers.AddHandler<SkiaSharp.Views.Maui.Controls.SKCanvasView, WindowsPlainSKCanvasViewHandler>();
 #endif
             })
 

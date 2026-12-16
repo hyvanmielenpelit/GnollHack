@@ -1480,6 +1480,14 @@ namespace GnollHackX
                 return custom;
 #endif
         }
+#if WINDOWS
+
+        // WORKAROUND(WA-SKIASHARP-0013): SKXamlCanvas takes the display scale only in its Loaded event
+        protected override SkiaSharp.Views.Windows.SKXamlCanvas CreatePlatformView()
+        {
+            return new GHSKXamlCanvas();
+        }
+#endif
     }
 #endif
 #endif
