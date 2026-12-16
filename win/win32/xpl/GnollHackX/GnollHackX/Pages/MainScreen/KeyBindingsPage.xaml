@@ -1,0 +1,413 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<gnh:CustomModalPage xmlns="http://xamarin.com/schemas/2014/forms"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:gnh="clr-namespace:GnollHackX"
+             xmlns:controls="clr-namespace:GnollHackX.Controls"
+             BackgroundColor="Black"
+             x:Class="GnollHackX.Pages.MainScreen.KeyBindingsPage"
+             Appearing="ContentPage_Appearing"
+             Disappearing="ContentPage_Disappearing">
+    <gnh:CustomModalPage.Content>
+        <Grid x:Name="RootGrid">
+            <gnh:BackgroundView x:Name="bkgView" BackgroundStyle="Automatic" BackgroundBitmap="AutoMenuBackground" BorderStyle="Small" HorizontalOptions="Fill" VerticalOptions="Fill"/>
+            <!-- Top area, content and footer; the padding inside the frame is set in code. Shown once the background has
+                 painted. -->
+            <Grid x:Name="MainGrid" RowSpacing="12" Opacity="0" HorizontalOptions="Fill" VerticalOptions="Fill">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Top area: command bar, movement note and information bars -->
+                <StackLayout Grid.Row="0" x:Name="TopStack" Spacing="12" HorizontalOptions="Fill">
+                    <Grid x:Name="CommandBarGrid" ColumnSpacing="16" RowSpacing="0" HorizontalOptions="Fill">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <!-- The title and the active template's line: a row of their own here; at the left of the pickers' row when that row has room, placed in code -->
+                        <StackLayout Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" x:Name="TitleStack" Spacing="0" Margin="0,0,0,12" HorizontalOptions="Center" VerticalOptions="Start">
+                            <Label x:Name="HeaderLabel" Text="Key Bindings" FontFamily="Diablo" FontSize="24" FontAttributes="Bold" TextColor="Black"
+                                   LineBreakMode="NoWrap" HorizontalOptions="Center" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                            <Label x:Name="TemplateSubtitleLabel" Text="" IsVisible="False" FontFamily="LatoRegular" FontSize="13" TextColor="Black"
+                                   LineBreakMode="TailTruncation" HorizontalOptions="Center" HorizontalTextAlignment="Center" />
+                        </StackLayout>
+                        <FlexLayout Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" x:Name="PickersLayout" Direction="Row" Wrap="Wrap" JustifyContent="Start" AlignItems="End" AlignContent="Start" HorizontalOptions="Fill">
+                            <StackLayout x:Name="LayoutPickerGroup" Spacing="4" Margin="0,0,12,0">
+                                <Label x:Name="LayoutLabel" Text="Keyboard" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
+                                <ContentView x:Name="LayoutPickerBox" HorizontalOptions="Start">
+                                    <Picker x:Name="LayoutPicker" Title="Select keyboard layout" FontFamily="LatoRegular" FontSize="14" TextColor="Black" TitleColor="Black"
+                                            BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="LayoutPicker_SelectedIndexChanged" />
+                                </ContentView>
+                            </StackLayout>
+                            <StackLayout x:Name="SizePickerGroup" Spacing="4" Margin="0,0,12,0">
+                                <Label x:Name="SizeLabel" Text="Size" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
+                                <ContentView x:Name="SizePickerBox" HorizontalOptions="Start">
+                                    <Picker x:Name="SizePicker" Title="Select keyboard size" FontFamily="LatoRegular" FontSize="14" TextColor="Black" TitleColor="Black"
+                                            BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="SizePicker_SelectedIndexChanged" />
+                                </ContentView>
+                            </StackLayout>
+                            <StackLayout x:Name="MovementPickerGroup" Spacing="4" Margin="0,0,12,0">
+                                <Label x:Name="MovementLabel" Text="Movement keys" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
+                                <ContentView x:Name="MovementPickerBox" HorizontalOptions="Start">
+                                    <Picker x:Name="MovementPicker" Title="Select movement keys" FontFamily="LatoRegular" FontSize="14" TextColor="Black" TitleColor="Black"
+                                            BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Center" SelectedIndexChanged="MovementPicker_SelectedIndexChanged" />
+                                </ContentView>
+                            </StackLayout>
+                        </FlexLayout>
+                        <StackLayout Grid.Row="1" Grid.Column="2" x:Name="CommandButtonsLayout" Orientation="Horizontal" Spacing="8" HorizontalOptions="End" VerticalOptions="End">
+                            <controls:GHFlatButton x:Name="TemplatesButton" Text="Templates" VerticalOptions="Center" Clicked="TemplatesButton_Clicked" />
+                            <controls:GHFlatButton x:Name="UndoButton" Text="Undo" VerticalOptions="Center" Clicked="UndoButton_Clicked" />
+                            <controls:GHFlatButton x:Name="RedoButton" Text="Redo" VerticalOptions="Center" Clicked="RedoButton_Clicked" />
+                        </StackLayout>
+                    </Grid>
+
+                    <Label x:Name="MovementNoteLabel" Text="" IsVisible="False" FontFamily="LatoRegular" FontSize="12" TextColor="Black" />
+
+                    <!-- Information bars; each is framed in code -->
+                    <ContentView x:Name="NoteBar" IsVisible="False" HorizontalOptions="Fill">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ContentView Grid.Column="0" x:Name="NoteBarIcon" VerticalOptions="Center" />
+                            <Label Grid.Column="1" x:Name="KeyboardNoteLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="Black" VerticalOptions="Center" />
+                        </Grid>
+                    </ContentView>
+                    <ContentView x:Name="PendingBar" IsVisible="False" HorizontalOptions="Fill">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ContentView Grid.Column="0" x:Name="PendingBarIcon" VerticalOptions="Center" />
+                            <Label Grid.Column="1" x:Name="PendingLabel" Text="Changes marked with a clock take effect when you next start or load a game."
+                                   FontFamily="LatoRegular" FontSize="14" TextColor="Black" VerticalOptions="Center" />
+                        </Grid>
+                    </ContentView>
+                    <ContentView x:Name="LegacyBannerBar" IsVisible="False" HorizontalOptions="Fill">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ContentView Grid.Column="0" x:Name="LegacyBannerIcon" VerticalOptions="Center" />
+                            <Label Grid.Column="1" x:Name="LegacyBannerLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="Black" VerticalOptions="Center" />
+                        </Grid>
+                    </ContentView>
+                </StackLayout>
+
+                <!-- Content: the keyboard column, with the actions panel at its right; or, in the one-column form, a
+                     search box above the column whose list drops down over it. The form is set in code. -->
+                <Grid Grid.Row="1" x:Name="ContentGrid" ColumnSpacing="16" RowSpacing="0" HorizontalOptions="Fill" VerticalOptions="Fill">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="400" />
+                    </Grid.ColumnDefinitions>
+                    <!-- The keyboard column is moved into it in code when the column does not fit -->
+                    <ScrollView Grid.Row="1" Grid.Column="0" x:Name="LeftScroll" Orientation="Vertical" IsVisible="False" HorizontalOptions="Fill" VerticalOptions="Fill" />
+
+                    <!-- The keyboard column: the gaps between its rows are margins set in code, so that a hidden row takes none -->
+                    <Grid Grid.Row="1" Grid.Column="0" x:Name="LeftColumn" RowSpacing="0" HorizontalOptions="Fill" VerticalOptions="Start">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <!-- Selectors: Context and Layer on one row or on two, placed in code; the hint beside the Layer control or
+                             on a line of its own -->
+                        <Grid Grid.Row="0" x:Name="SelectorsLayout" RowSpacing="0" ColumnSpacing="0" HorizontalOptions="Fill" VerticalOptions="Start">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackLayout Grid.Row="0" Grid.Column="0" x:Name="ContextGroup" Orientation="Horizontal" Spacing="12" HorizontalOptions="Start" VerticalOptions="Center">
+                                <Label x:Name="ContextLabel" Text="CONTEXT" FontFamily="LatoBold" FontSize="12" CharacterSpacing="1" TextColor="Black" VerticalOptions="Center" />
+                                <controls:GHSegmentedControl x:Name="ContextSegments" VerticalOptions="Center" SelectedIndexChanged="ContextSegments_SelectedIndexChanged" />
+                            </StackLayout>
+                            <StackLayout Grid.Row="0" Grid.Column="1" x:Name="LayerRow" Orientation="Horizontal" Spacing="0" Margin="24,0,0,0" HorizontalOptions="Start" VerticalOptions="Center">
+                                <StackLayout x:Name="LayerGroup" Orientation="Horizontal" Spacing="12" VerticalOptions="Center">
+                                    <Label x:Name="LayerLabel" Text="LAYER" FontFamily="LatoBold" FontSize="12" CharacterSpacing="1" TextColor="Black" VerticalOptions="Center" />
+                                    <controls:GHSegmentedControl x:Name="LayerSegments" VerticalOptions="Center" SelectedIndexChanged="LayerSegments_SelectedIndexChanged" />
+                                </StackLayout>
+                                <Label x:Name="LayerHintLabel" Text="" IsVisible="False" FontFamily="LatoRegular" FontSize="12" TextColor="Black" Margin="16,0,0,0"
+                                       VerticalOptions="Center" LineBreakMode="NoWrap" />
+                            </StackLayout>
+                            <Label Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" x:Name="LayerHintLineLabel" Text="" IsVisible="False" FontFamily="LatoRegular" FontSize="12"
+                                   TextColor="Black" HeightRequest="20" Margin="0,8,0,0" HorizontalOptions="Start" VerticalTextAlignment="Center" LineBreakMode="NoWrap" />
+                        </Grid>
+                        <controls:OverlayCanvasView Grid.Row="1" x:Name="KeyboardCanvas" CanvasType="General" EnableTouchEvents="True" HeightRequest="200"
+                                HorizontalOptions="Fill" VerticalOptions="Fill" PaintSurface="KeyboardCanvas_PaintSurface" Touch="KeyboardCanvas_Touch" />
+                        <!-- One line per child, built in code -->
+                        <StackLayout Grid.Row="2" x:Name="LegendLayout" Spacing="4" IsVisible="False" HorizontalOptions="Fill" VerticalOptions="Start" />
+
+                        <!-- Inspector card: framed in code; a key cap and one line of text with the buttons beside it or under
+                             it; the buttons keep their places and are disabled when they do not apply -->
+                        <ContentView Grid.Row="3" x:Name="InspectorCard" HorizontalOptions="Fill" VerticalOptions="Start">
+                            <Grid x:Name="InspectorGrid" ColumnSpacing="16" RowSpacing="0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="36" />
+                                    <RowDefinition Height="0" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Grid.Row="0" Grid.Column="0" x:Name="InspectorLineGrid" ColumnSpacing="0" VerticalOptions="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <!-- The key cap is built in code. A hidden view's margin takes no room. -->
+                                    <ContentView Grid.Column="0" x:Name="InspectorKeyHost" IsVisible="False" Margin="0,0,12,0" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" x:Name="InspectorLineLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="Black"
+                                           LineBreakMode="TailTruncation" MaxLines="1" VerticalOptions="Center" />
+                                </Grid>
+                                <StackLayout Grid.Row="0" Grid.Column="1" x:Name="InspectorButtonsLayout" Orientation="Horizontal" Spacing="8" VerticalOptions="Center" HorizontalOptions="End">
+                                    <controls:GHFlatButton x:Name="ChangeButton" Text="Change" Clicked="ChangeButton_Clicked" />
+                                    <controls:GHFlatButton x:Name="AddKeyButton" Text="Add" Clicked="AddKeyButton_Clicked" />
+                                    <controls:GHFlatButton x:Name="ClearButton" Text="Clear" Clicked="ClearButton_Clicked" />
+                                    <controls:GHFlatButton x:Name="RestoreButton" Text="Restore" Clicked="RestoreButton_Clicked" />
+                                    <controls:GHFlatButton x:Name="ShowInActionsButton" Text="Show" IsVisible="False" Clicked="ShowInActionsButton_Clicked" />
+                                </StackLayout>
+                            </Grid>
+                        </ContentView>
+                    </Grid>
+
+                    <!-- Under the open dropdown of the one-column form; a tap closes it -->
+                    <Grid Grid.Row="1" Grid.Column="0" x:Name="DropdownBackdrop" IsVisible="False" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Fill">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="DropdownBackdrop_Tapped" />
+                        </Grid.GestureRecognizers>
+                    </Grid>
+
+                    <!-- Holds the search box in the one-column form -->
+                    <ContentView Grid.Row="0" Grid.Column="0" x:Name="ColumnSearchHost" IsVisible="False" HorizontalOptions="Start" VerticalOptions="Start" />
+
+                    <!-- Actions panel: framed in code, with its header bar at the top; the dropdown of the one-column form -->
+                    <ContentView Grid.Row="1" Grid.Column="1" x:Name="ActionPanel" HorizontalOptions="Fill" VerticalOptions="Fill">
+                        <Grid x:Name="ActionPanelGrid" RowSpacing="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <ContentView Grid.Row="0" x:Name="ActionHeaderBar" HorizontalOptions="Fill">
+                                <Label x:Name="ActionsHeaderLabel" Text="Actions" FontFamily="Immortal" FontSize="18" TextColor="Black" VerticalOptions="Center" />
+                            </ContentView>
+                            <Grid Grid.Row="1" x:Name="ActionBodyGrid" RowSpacing="8" Padding="12,12,12,4">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <!-- Holds the search box beside the keyboard -->
+                                <ContentView Grid.Row="0" x:Name="PanelSearchHost" HorizontalOptions="Fill">
+                                    <ContentView x:Name="SearchBox" HorizontalOptions="Fill">
+                                        <Grid x:Name="SearchGrid" ColumnSpacing="4" HeightRequest="34">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Entry Grid.Column="0" x:Name="SearchEntry" Placeholder="Search actions" PlaceholderColor="Gray" TextColor="Black" BackgroundColor="Transparent"
+                                                   FontFamily="LatoRegular" FontSize="14" Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                                                   HeightRequest="34" VerticalOptions="Fill" VerticalTextAlignment="Center" TextChanged="SearchEntry_TextChanged"
+                                                   Completed="SearchEntry_Completed" />
+                                            <!-- Over the entry while the dropdown is closed; a tap opens the dropdown -->
+                                            <ContentView Grid.Column="0" x:Name="SearchTapCatcher" IsVisible="False" BackgroundColor="Transparent"
+                                                         HorizontalOptions="Fill" VerticalOptions="Fill">
+                                                <ContentView.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="SearchTapCatcher_Tapped" />
+                                                </ContentView.GestureRecognizers>
+                                            </ContentView>
+                                            <!-- The clear cross, a glyph, and the magnifier, drawn with Skia, are set in code -->
+                                            <ContentView Grid.Column="1" x:Name="SearchClearButton" IsVisible="False" WidthRequest="32" BackgroundColor="Transparent"
+                                                         VerticalOptions="Fill">
+                                                <ContentView.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="SearchClear_Tapped" />
+                                                </ContentView.GestureRecognizers>
+                                            </ContentView>
+                                            <ContentView Grid.Column="2" x:Name="SearchGlyphHost" WidthRequest="24" VerticalOptions="Fill" InputTransparent="True" />
+                                            <!-- The chevron of the one-column form, set in code -->
+                                            <ContentView Grid.Column="3" x:Name="SearchDropButton" IsVisible="False" WidthRequest="32" BackgroundColor="Transparent"
+                                                         VerticalOptions="Fill">
+                                                <ContentView.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="SearchDropButton_Tapped" />
+                                                </ContentView.GestureRecognizers>
+                                            </ContentView>
+                                        </Grid>
+                                    </ContentView>
+                                </ContentView>
+                                <controls:GHSegmentedControl Grid.Row="1" x:Name="FilterSegments" HorizontalOptions="Start" SelectedIndexChanged="FilterSegments_SelectedIndexChanged" />
+                                <CollectionView Grid.Row="2" x:Name="ActionsView" SelectionMode="None" ItemSizingStrategy="MeasureAllItems" BackgroundColor="Transparent"
+                                                VerticalScrollBarVisibility="Always" HorizontalOptions="Fill" VerticalOptions="Fill" />
+                            </Grid>
+                        </Grid>
+                    </ContentView>
+                </Grid>
+
+                <!-- Footer: the destructive action on the left, the primary action on the right -->
+                <Grid Grid.Row="2" x:Name="FooterGrid" ColumnSpacing="8" HorizontalOptions="Fill">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <controls:CustomImageButton Grid.Column="0" x:Name="ResetButton" Text="Reset" FontSize="15" HeightRequest="44" FontFamily="Diablo"
+                            BackgroundColor="Transparent" TextColor="#FFFFAAAA" VerticalOptions="Center" Clicked="ResetButton_Clicked" />
+                    <controls:CustomImageButton Grid.Column="2" x:Name="DoneButton" Text="Close" FontSize="15" HeightRequest="44" FontFamily="Diablo"
+                            BackgroundColor="Transparent" TextColor="White" VerticalOptions="Center" Clicked="DoneButton_Clicked" />
+                </Grid>
+            </Grid>
+
+            <!-- Toast with Undo, Swap and a close cross; the text wraps, and the toast's maximum width is set in code. A hidden button's margin takes no room.
+                 The cross, a glyph, is set in code. -->
+            <Grid x:Name="ToastGrid" IsVisible="False" HorizontalOptions="Center" VerticalOptions="End" Margin="10,0,10,70">
+                <Frame x:Name="ToastFrame" BackgroundColor="{x:Static gnh:GHColors.MsgBoxDarkModeBkgColor}" BorderColor="Black" CornerRadius="10" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Grid x:Name="ToastContentGrid" ColumnSpacing="0" RowSpacing="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Label Grid.Column="0" x:Name="ToastLabel" Text="" FontFamily="LatoRegular" FontSize="14" TextColor="White" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                        <controls:GHFlatButton Grid.Column="1" x:Name="ToastUndoButton" Text="Undo" Margin="8,0,0,0" VerticalOptions="Center" Clicked="ToastUndoButton_Clicked" />
+                        <controls:GHFlatButton Grid.Column="2" x:Name="ToastSwapButton" Text="Swap" Margin="8,0,0,0" VerticalOptions="Center" Clicked="ToastSwapButton_Clicked" />
+                        <ContentView Grid.Column="3" x:Name="ToastCloseButton" WidthRequest="32" BackgroundColor="Transparent" Margin="4,0,0,0" VerticalOptions="Fill">
+                            <ContentView.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="ToastClose_Tapped" />
+                            </ContentView.GestureRecognizers>
+                        </ContentView>
+                    </Grid>
+                </Frame>
+            </Grid>
+
+            <!-- In-page popups: the action picker, key code entry, key capture, templates and template preview. The panel, the
+                 header bar and the entry box are boxed in code; the action picker's cards are built when it first opens. -->
+            <Grid x:Name="PopupGrid" HorizontalOptions="Fill" VerticalOptions="Fill" BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" IsVisible="False">
+                <Grid x:Name="PopupBackdrop" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Fill">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="PopupBackdrop_Tapped" />
+                    </Grid.GestureRecognizers>
+                </Grid>
+                <Grid x:Name="PopupContainer" WidthRequest="640" Margin="10" HorizontalOptions="Center" VerticalOptions="Center">
+                    <ContentView x:Name="PopupPanel" HorizontalOptions="Fill" VerticalOptions="Center">
+                        <StackLayout x:Name="PopupPanelLayout" Spacing="0" HorizontalOptions="Fill">
+                            <!-- Header bar: the title with the key cap, a caption under them, and the close cross -->
+                            <ContentView x:Name="PopupHeaderBar" HorizontalOptions="Fill">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
+                                        <StackLayout Orientation="Horizontal" Spacing="8">
+                                            <Label x:Name="PopupTitleLabel" Text="" FontFamily="Immortal" FontSize="18" TextColor="Black" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                            <ContentView x:Name="PopupKeyCapHost" IsVisible="False" VerticalOptions="Center" />
+                                        </StackLayout>
+                                        <Label x:Name="PopupCaptionLabel" Text="" IsVisible="False" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" />
+                                    </StackLayout>
+                                    <ContentView Grid.Column="1" x:Name="PopupCloseButton" WidthRequest="36" HeightRequest="36" BackgroundColor="Transparent" VerticalOptions="Start">
+                                        <ContentView.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="PopupClose_Tapped" />
+                                        </ContentView.GestureRecognizers>
+                                    </ContentView>
+                                </Grid>
+                            </ContentView>
+                            <StackLayout x:Name="PopupBodyLayout" Spacing="10" Padding="14,12,14,14" HorizontalOptions="Fill">
+                                <Label x:Name="PopupMessageLabel" Text="" FontFamily="LatoRegular" FontSize="14" HorizontalTextAlignment="Start" TextColor="Black" />
+                                <!-- The action picker's current assignment, built in code -->
+                                <ContentView x:Name="PickerCurrentHost" IsVisible="False" HorizontalOptions="Fill" />
+                                <ContentView x:Name="PopupEntryBox" IsVisible="False" HorizontalOptions="Fill">
+                                    <Grid x:Name="PopupEntryGrid" ColumnSpacing="4" HeightRequest="34">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Entry Grid.Column="0" x:Name="PopupEntry" Placeholder="" PlaceholderColor="Gray" TextColor="Black" BackgroundColor="Transparent"
+                                               FontFamily="LatoRegular" FontSize="14" Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                                               HeightRequest="34" VerticalOptions="Fill" VerticalTextAlignment="Center" TextChanged="PopupEntry_TextChanged" Completed="PopupEntry_Completed" />
+                                        <!-- The clear cross is set in code; the magnifier is set when the action picker first opens -->
+                                        <ContentView Grid.Column="1" x:Name="PopupEntryClearButton" IsVisible="False" WidthRequest="32" BackgroundColor="Transparent"
+                                                     VerticalOptions="Fill">
+                                            <ContentView.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="PopupEntryClear_Tapped" />
+                                            </ContentView.GestureRecognizers>
+                                        </ContentView>
+                                        <ContentView Grid.Column="2" x:Name="PopupEntryGlyphHost" WidthRequest="24" VerticalOptions="Fill" InputTransparent="True" />
+                                    </Grid>
+                                </ContentView>
+                                <!-- The action picker's list card, built in code -->
+                                <ContentView x:Name="PickerListHost" IsVisible="False" HorizontalOptions="Fill" />
+                                <ScrollView x:Name="PopupScrollView" HeightRequest  ="300" HorizontalOptions="Fill" VerticalOptions="Start">
+                                    <StackLayout x:Name="PopupListLayout" Spacing="8" HorizontalOptions="Fill" />
+                                </ScrollView>
+                                <Grid x:Name="PickerStatusGrid" IsVisible="False" ColumnSpacing="12" HorizontalOptions="Fill">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Label Grid.Column="0" x:Name="PickerStatusLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" x:Name="PickerCountLabel" Text="" FontFamily="LatoRegular" FontSize="12" TextColor="Black" VerticalOptions="Center" />
+                                </Grid>
+                                <!-- Footer: the flat buttons at the left, the image buttons at the right; the image buttons go to a row of
+                                     their own under the flat buttons in a narrow popup, placed in code -->
+                                <Grid x:Name="PopupFooterGrid" ColumnSpacing="8" RowSpacing="0" HorizontalOptions="Fill">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackLayout Grid.Row="0" Grid.Column="0" x:Name="PopupSideButtons" Orientation="Horizontal" Spacing="8" VerticalOptions="Center">
+                                        <controls:GHFlatButton x:Name="PickerClearButton" Text="Clear" IsVisible="False" VerticalOptions="Center" Clicked="PickerClearButton_Clicked" />
+                                        <controls:GHFlatButton x:Name="PickerCodeButton" Text="Code" IsVisible="False" VerticalOptions="Center" Clicked="PickerCodeButton_Clicked" />
+                                        <controls:GHFlatButton x:Name="PopupBackButton" Text="Back" IsVisible="False" VerticalOptions="Center" Clicked="PopupBackButton_Clicked" />
+                                        <controls:GHFlatButton x:Name="TemplateNewButton" Text="New..." IsVisible="False" VerticalOptions="Center" Clicked="TemplateNewButton_Clicked" />
+                                        <controls:GHFlatButton x:Name="TemplateImportButton" Text="Import..." IsVisible="False" VerticalOptions="Center" Clicked="TemplateImportButton_Clicked" />
+                                    </StackLayout>
+                                    <StackLayout Grid.Row="0" Grid.Column="2" x:Name="PopupMainButtons" Orientation="Horizontal" Spacing="8" HorizontalOptions="End">
+                                        <controls:CustomImageButton x:Name="PopupOkButton" Text="OK" FontSize="16" WidthRequest="150" HeightRequest="50" FontFamily="Diablo"
+                                                BackgroundColor="Transparent" TextColor="White" Clicked="PopupOkButton_Clicked" />
+                                        <controls:CustomImageButton x:Name="PopupCancelButton" Text="Cancel" FontSize="16" WidthRequest="150" HeightRequest="50" FontFamily="Diablo"
+                                                BackgroundColor="Transparent" TextColor="White" Clicked="PopupCancelButton_Clicked" />
+                                    </StackLayout>
+                                </Grid>
+                            </StackLayout>
+                        </StackLayout>
+                    </ContentView>
+                </Grid>
+            </Grid>
+
+            <!-- FileDialogView is inserted here at run time (GHFileDialogHost). Keep MessagePopupView the last child, so that a popup stays above it. -->
+            <controls:MessagePopupView x:Name="MessagePopup" />
+        </Grid>
+    </gnh:CustomModalPage.Content>
+</gnh:CustomModalPage>

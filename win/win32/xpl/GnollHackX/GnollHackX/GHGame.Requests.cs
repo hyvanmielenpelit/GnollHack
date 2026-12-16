@@ -29,6 +29,13 @@ namespace GnollHackX
         private int[] _inputBuffer = new int[GHConstants.InputBufferLength];
         private int _inputBufferLocation = -1;
 
+        /* The code a keyboard key holds in _inputBuffer until the read that takes it resolves it; outside every code
+           convert_gnhch() accepts */
+        private const int KeyboardKeyPlaceholder = int.MinValue + 1;
+
+        /* The key identity of each KeyboardKeyPlaceholder in _inputBuffer, at the same index; moved with _inputBuffer */
+        private readonly GHKeyIdentity[] _inputKeyIdentities = new GHKeyIdentity[GHConstants.InputBufferLength];
+
         /* (serial << 4) | GHKeyWaitKind, written by the game thread and read with one Interlocked operation, so the
            kind and the serial never tear. The serial is incremented on every entry into a wait and kept after it. */
         private int _keyWaitState = 0;
@@ -110,6 +117,36 @@ namespace GnollHackX
             else
                 _droppedSerial = waitSerial;
             return accept;
+        }
+
+        /* Game thread: removes the first entry of the input buffer and returns its code and key identity */
+        private int RemoveFirstInputEntry(out GHKeyIdentity identity)
+        {
+            int code = _inputBuffer[0];
+            identity = _inputKeyIdentities[0];
+            for (int i = 1; i <= _inputBufferLocation; i++)
+            {
+                _inputBuffer[i - 1] = _inputBuffer[i];
+                _inputKeyIdentities[i - 1] = _inputKeyIdentities[i];
+            }
+            _inputBuffer[_inputBufferLocation] = 0;
+            _inputKeyIdentities[_inputBufferLocation] = default(GHKeyIdentity);
+            _inputBufferLocation--;
+            return code;
+        }
+
+        /* Game thread: puts a resolved code at the front of the input buffer; a full buffer loses its last entry */
+        private void InsertFirstInputCode(int code)
+        {
+            int last = Math.Min(_inputBufferLocation + 1, GHConstants.InputBufferLength - 1);
+            for (int i = last; i >= 1; i--)
+            {
+                _inputBuffer[i] = _inputBuffer[i - 1];
+                _inputKeyIdentities[i] = _inputKeyIdentities[i - 1];
+            }
+            _inputBuffer[0] = code;
+            _inputKeyIdentities[0] = default(GHKeyIdentity);
+            _inputBufferLocation = last;
         }
         private string _getLineString = null;
         private bool _screenTextSet = false;
@@ -209,6 +246,7 @@ namespace GnollHackX
                         _characternameSet = true;
                         break;
                     case GHRequestType.GetChar:
+                    case GHRequestType.KeyboardKey:
                         if (response.WaitSerial != 0 && !AcceptTaggedResponse(response.WaitSerial))
                             break;
                         /* A key supersedes a pending hover */
@@ -217,7 +255,17 @@ namespace GnollHackX
                         _inputBufferLocation++;
                         if (_inputBufferLocation >= GHConstants.InputBufferLength)
                             _inputBufferLocation = GHConstants.InputBufferLength - 1;
-                        _inputBuffer[_inputBufferLocation] = response.ResponseIntValue;
+                        /* A keyboard key is stored unresolved and resolved by the read that takes it */
+                        if (response.RequestType == GHRequestType.KeyboardKey)
+                        {
+                            _inputBuffer[_inputBufferLocation] = KeyboardKeyPlaceholder;
+                            _inputKeyIdentities[_inputBufferLocation] = response.KeyIdentity;
+                        }
+                        else
+                        {
+                            _inputBuffer[_inputBufferLocation] = response.ResponseIntValue;
+                            _inputKeyIdentities[_inputBufferLocation] = default(GHKeyIdentity);
+                        }
                         break;
                     case GHRequestType.Location:
                         if (response.WaitSerial != 0 && !AcceptTaggedResponse(response.WaitSerial))

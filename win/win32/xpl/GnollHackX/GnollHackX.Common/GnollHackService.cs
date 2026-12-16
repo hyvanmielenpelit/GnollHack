@@ -682,6 +682,12 @@ namespace GnollHackX.Unknown
         [DllImport(PlatformConstants.dll)]
         public static extern IntPtr LibGetCommandFunctionPointer(int cmd);
         [DllImport(PlatformConstants.dll)]
+        public static extern int LibGetKeyBindingCatalog([MarshalAs(UnmanagedType.LPArray), Out] byte[] buf, int bufsize);
+        [DllImport(PlatformConstants.dll)]
+        public static extern IntPtr LibGetBoundCommandName(int key);
+        [DllImport(PlatformConstants.dll)]
+        public static extern int LibGetKeyInputState([MarshalAs(UnmanagedType.LPArray), Out] byte[] buf, int bufsize);
+        [DllImport(PlatformConstants.dll)]
         public static extern void LibUpdateGameMusic();
 
         private void LoadNativeLibrary(string libName)
@@ -1668,6 +1674,111 @@ namespace GnollHackX.Unknown
         public IntPtr GetCommandFunctionPointer(int cmd)
         {
             return LibGetCommandFunctionPointer(cmd);
+        }
+
+        private const int KeyInputStateSize = 24;
+
+        /* Set when a key binding export is missing from the native library */
+        private volatile bool _keyBindingsEngineMissing = false;
+        private volatile bool _keyBindingsEngineProbed = false;
+
+        public bool KeyBindingsEngineSupport
+        {
+            get
+            {
+                if (!_keyBindingsEngineProbed)
+                {
+                    /* Probed is set once the probe has finished; a concurrent caller probes too */
+                    try
+                    {
+                        LibGetKeyBindingCatalog(null, 0);
+                    }
+                    catch (EntryPointNotFoundException)
+                    {
+                        _keyBindingsEngineMissing = true;
+                    }
+                    catch (DllNotFoundException)
+                    {
+                        _keyBindingsEngineMissing = true;
+                    }
+                    finally
+                    {
+                        _keyBindingsEngineProbed = true;
+                    }
+                }
+                return !_keyBindingsEngineMissing;
+            }
+        }
+
+        public string GetKeyBindingCatalog()
+        {
+            if (_keyBindingsEngineMissing)
+                return null;
+            try
+            {
+                int size = LibGetKeyBindingCatalog(null, 0);
+                if (size <= 1)
+                    return "";
+                byte[] buffer = new byte[size];
+                int needed = LibGetKeyBindingCatalog(buffer, size);
+                int length = Math.Min(needed, size) - 1; /* without the terminator */
+                if (length <= 0)
+                    return "";
+                return Encoding.UTF8.GetString(buffer, 0, length);
+            }
+            catch (EntryPointNotFoundException)
+            {
+                _keyBindingsEngineMissing = true;
+                return null;
+            }
+            catch (DllNotFoundException)
+            {
+                _keyBindingsEngineMissing = true;
+                return null;
+            }
+        }
+
+        public string GetBoundCommandName(int key)
+        {
+            if (_keyBindingsEngineMissing)
+                return null;
+            try
+            {
+                IntPtr namePtr = LibGetBoundCommandName(key);
+                if (namePtr == IntPtr.Zero)
+                    return null;
+                return GHUtils.PtrToEngineString(namePtr);
+            }
+            catch (EntryPointNotFoundException)
+            {
+                _keyBindingsEngineMissing = true;
+                return null;
+            }
+            catch (DllNotFoundException)
+            {
+                _keyBindingsEngineMissing = true;
+                return null;
+            }
+        }
+
+        public bool GetKeyInputState(byte[] buf)
+        {
+            if (_keyBindingsEngineMissing || buf == null || buf.Length < KeyInputStateSize)
+                return false;
+            try
+            {
+                return LibGetKeyInputState(buf, buf.Length) == KeyInputStateSize;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                _keyBindingsEngineMissing = true;
+                return false;
+            }
+            catch (DllNotFoundException)
+            {
+                _keyBindingsEngineMissing = true;
+                return false;
+            }
         }
 
         public void UpdateGameMusic()

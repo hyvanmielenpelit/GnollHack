@@ -159,8 +159,11 @@ namespace GnollHackX.Pages.Game
                         textPaint.DrawTextOnCanvas(canvas, str, tx, ty);
                         break;
                     case 1:
-                        PaintTipButton(canvas, textPaint, GameMenuButton, "This opens the main menu.", "Main Menu" + (GHApp.ShowKeyboardShortcuts ? " (" + GHConstants.GameMenuKeyboardShortcut.ToString() + ")" : ""), 1.5f, centerfontsize, fontsize, false, -0.15f, 0, canvaswidth, canvasheight);
-                        break;
+                        {
+                            string gameMenuKey = GHApp.ShowKeyboardShortcuts ? GHApp.GameMenuKeyDisplayText : "";
+                            PaintTipButton(canvas, textPaint, GameMenuButton, "This opens the main menu.", "Main Menu" + (!string.IsNullOrEmpty(gameMenuKey) ? " (" + gameMenuKey + ")" : ""), 1.5f, centerfontsize, fontsize, false, -0.15f, 0, canvaswidth, canvasheight);
+                            break;
+                        }
                     case 2:
                         PaintTipButton(canvas, textPaint, ESCButton, "This cancels any command.", "Escape Button" + (GHApp.ShowKeyboardShortcuts ? " (ESC)" : ""), 1.5f, centerfontsize, fontsize, false, -1.5f, 0, canvaswidth, canvasheight);
                         break;

@@ -395,6 +395,7 @@ public static class MauiProgram
                                 else
                                 {
                                     GHApp.AddSentryBreadcrumb("AppWindow.Closing: Closing window, Windowed Mode: " + GHApp.WindowedMode, GHConstants.SentryGnollHackGeneralCategoryName);
+                                    SavesOnAppExit.SaveModalPages();
                                     var curMainPage = GHApp.CurrentMainPage;
                                     if (curMainPage != null && winFocus)
                                     {
@@ -535,6 +536,7 @@ public static class MauiProgram
                             // Focused
                             GHApp.WindowFocused = true;
                             GHApp.UnfocusedMuteMode = false;
+                            KeyboardHook.SyncModifierState();
                             GHApp.MaybeWriteLowLevelGHLog("OnActivated: Window is focused. WindowActivationState: " + args.WindowActivationState.ToString() + ", Foreground: " + WindowFocusHelper.DescribeForeground(window) + ", Windowed Mode: " + GHApp.WindowedMode, true, GHConstants.SentryGnollHackGeneralCategoryName);
                         }
                         else
@@ -802,6 +804,8 @@ public static class MauiProgram
         e.Handled = false;
         if (e.Event.Action == KeyEventActions.Down)
             e.Handled = PlatformService.HandleOnKeyDown(e.KeyCode, e.Event);
+        else if (e.Event.Action == KeyEventActions.Up)
+            e.Handled = PlatformService.HandleOnKeyUp(e.KeyCode, e.Event);
     }
 #endif
 }
@@ -901,7 +905,21 @@ public class KeyboardHook
         return false;
     }
 
+    /* An exception escaping a low-level hook into user32 ends the process; the key then goes to the next hook */
     private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            return HookCallbackUnguarded(nCode, wParam, lParam);
+        }
+        catch (Exception ex)
+        {
+            GHApp.ReportCaughtException(ex);
+            return CallNextHookEx(_hookID, nCode, wParam, lParam);
+        }
+    }
+
+    private static IntPtr HookCallbackUnguarded(int nCode, IntPtr wParam, IntPtr lParam)
     {
         //if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
         //    return CallNextHookEx(_hookID, nCode, wParam, lParam);
@@ -924,31 +942,42 @@ public class KeyboardHook
                     GHWinUIGamepad.NoteKeyDown();
             }
 
+            int vkCode = Marshal.ReadInt32(lParam);
+            int scanCode = Marshal.ReadInt32(lParam, 4);
+            int flags = Marshal.ReadInt32(lParam, 8);
+            GHPhysicalKey physical = PhysicalKeyOf(vkCode, scanCode, flags);
+            bool keypadShift = IsKeypadShift(vkCode, scanCode, flags);
+
             if (wParam == (IntPtr)WM_KEYUP)
             {
                 GHApp.MaybeWriteLowLevelGHLog("HookCallback: WM_KEYUP");
-                int vkCode = Marshal.ReadInt32(lParam);
-                if (vkCode == 0x10 || vkCode == 0xA0 || vkCode == 0xA1)
+                if (keypadShift)
+                {
+                    GHApp.MaybeWriteLowLevelGHLog("HookCallback: Keypad Shift Up");
+                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                }
+                else if (IsShiftVk(vkCode))
                 {
                     GHApp.ShiftDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Shift Up");
                 }
-                else if (vkCode == 0x11 || vkCode == 0xA2 || vkCode == 0xA3)
+                else if (IsCtrlVk(vkCode))
                 {
                     GHApp.CtrlDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Control Up");
                 }
-                else if (vkCode == 0x12 || vkCode == 0xA4 || vkCode == 0xA5)
+                else if (IsAltVk(vkCode))
                 {
                     GHApp.AltDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Alt Up");
                 }
-                else if (vkCode == 0x5B || vkCode == 0x5C)
+                else if (IsWindowsVk(vkCode))
                 {
                     GHApp.WindowsKeyDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Windows Key Up");
                     if (!ShouldHandleKeys())
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                    NotifyPhysicalKey(physical, false, vkCode, scanCode);
                     if (GHApp.DisableWindowsKey)
                         return 1;
                     else
@@ -958,36 +987,46 @@ public class KeyboardHook
                 //{
                 //    GHApp.MaybeWriteLowLevelGHLog("HookCallback: F4 Up");
                 //}
+
+                if (ShouldHandleKeys() && NotifyPhysicalKey(physical, false, vkCode, scanCode))
+                    return 1;
             }
             else if (wParam == (IntPtr)WM_KEYDOWN)
             {
                 GHApp.MaybeWriteLowLevelGHLog("HookCallback: WM_KEYDOWN");
-                int vkCode = Marshal.ReadInt32(lParam);
-                if (vkCode == 0x10 || vkCode == 0xA0 || vkCode == 0xA1)
+                if (keypadShift)
+                {
+                    GHApp.MaybeWriteLowLevelGHLog("HookCallback: Keypad Shift Down");
+                }
+                else if (IsShiftVk(vkCode))
                 {
                     GHApp.ShiftDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Shift Down");
+                    NotifyModifierKey(physical, true, vkCode, scanCode);
                 }
-                else if (vkCode == 0x11 || vkCode == 0xA2 || vkCode == 0xA3)
+                else if (IsCtrlVk(vkCode))
                 {
                     GHApp.CtrlDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Control Down");
+                    NotifyModifierKey(physical, true, vkCode, scanCode);
                 }
-                else if (vkCode == 0x12 || vkCode == 0xA4 || vkCode == 0xA5)
+                else if (IsAltVk(vkCode))
                 {
                     GHApp.AltDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Alt Down");
+                    NotifyModifierKey(physical, true, vkCode, scanCode);
                 }
                 //else if (vkCode == 0x73)
                 //{
                 //    GHApp.MaybeWriteLowLevelGHLog("HookCallback: F4 Down");
                 //}
-                else if (vkCode == 0x5B || vkCode == 0x5C)
+                else if (IsWindowsVk(vkCode))
                 {
                     GHApp.WindowsKeyDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Windows Key Down");
                     if (!ShouldHandleKeys())
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                    NotifyPhysicalKey(physical, true, vkCode, scanCode);
                     if (GHApp.DisableWindowsKey)
                         return 1;
                     else
@@ -1008,140 +1047,48 @@ public class KeyboardHook
                     }
 
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress: " + vkCode);
-
-                    // Translate virtual key to actual character
-                    switch (vkCode)
-                    {
-                        case 0x20://VK_SPACE
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Space, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x21:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.PageUp, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x22:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.PageDown, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x23:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.End, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x24:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Home, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x25:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Left, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x26:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Up, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x27:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Right, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x28:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Down, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x1B:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Escape, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x0D:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Enter, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x60:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.NumberPad0, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x6B:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Add, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x6D:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Subtract, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x6E:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Decimal, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x09:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.Tab, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x70:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.F1, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x77:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.F8, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        case 0x79:
-                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.F10, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                                return 1;
-                            break;
-                        //case 0x60:
-                        //case 0x61:
-                        //case 0x62:
-                        //case 0x63:
-                        //case 0x64:
-                        //case 0x65:
-                        //case 0x66:
-                        //case 0x67:
-                        //case 0x68:
-                        //case 0x69:
-                        //    if (GHApp.SendSpecialKeyPress(GHSpecialKey.NumberPad0 + vkCode - 0x60, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
-                        //        return 1;
-                        //    break;
-                        default:
-                            string character = VkCodeToUnicode(Convert.ToUInt32(vkCode));
-                            if (!string.IsNullOrEmpty(character) && character.Length > 0)
-                            {
-                                int key = character[0];
-                                bool handled = GHApp.SendKeyPress(key, GHApp.CtrlDown, GHApp.AltDown);
-                                GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress Default: '" + character + "', Handled: " + handled);
-                                if (handled)
-                                    return 1;
-                                else
-                                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
-                            }
-                            break;
-                    }
+                    _isDeadKeyDown = null;
+                    bool handled = NotifyPhysicalKey(physical, true, vkCode, scanCode) || RouteKeyDown(vkCode, scanCode, flags, physical);
+                    return FinishKeyDown(handled, nCode, wParam, lParam);
                 }
             }
             else if (wParam == (IntPtr)WM_SYSKEYUP)
             {
                 GHApp.MaybeWriteLowLevelGHLog("HookCallback: WM_SYSKEYUP");
-                GHApp.AltDown = false;
-                GHApp.CtrlDown = false;
                 GHApp.WindowsKeyDown = false;
-                int vkCode = Marshal.ReadInt32(lParam);
-                if (vkCode == 0x10 || vkCode == 0xA0 || vkCode == 0xA1)
+                if (keypadShift)
+                {
+                    GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey Keypad Shift Up");
+                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                }
+                else if (IsShiftVk(vkCode))
                 {
                     GHApp.ShiftDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey Shift Up");
+                    NotifyModifierKey(physical, false, vkCode, scanCode);
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
-                else if (vkCode == 0x11 || vkCode == 0xA2 || vkCode == 0xA3)
+                else if (IsCtrlVk(vkCode))
                 {
                     GHApp.CtrlDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey Control Up");
+                    NotifyModifierKey(physical, false, vkCode, scanCode);
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
-                else if (vkCode == 0x5B || vkCode == 0x5C)
+                else if (IsAltVk(vkCode))
+                {
+                    /* Continues as other keys, so that releasing Alt alone does not activate the window menu */
+                    GHApp.AltDown = false;
+                    GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey Alt Up");
+                    NotifyModifierKey(physical, false, vkCode, scanCode);
+                }
+                else if (IsWindowsVk(vkCode))
                 {
                     GHApp.WindowsKeyDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Sys Windows Key Up");
                     if (!ShouldHandleKeys())
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                    NotifyPhysicalKey(physical, false, vkCode, scanCode);
                     if (GHApp.DisableWindowsKey)
                         return 1;
                     else
@@ -1151,8 +1098,11 @@ public class KeyboardHook
                 //{
                 //    GHApp.MaybeWriteLowLevelGHLog("HookCallback: F4 Syskey Up");
                 //}
-                else if (!ShouldHandleKeys())
+
+                if (!ShouldHandleKeys())
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                else if (!IsAltVk(vkCode) && NotifyPhysicalKey(physical, false, vkCode, scanCode))
+                    return 1;
                 else if (vkCode == 0x09)
                 {
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Tab Up");
@@ -1172,32 +1122,40 @@ public class KeyboardHook
             }
             else if (wParam == (IntPtr)WM_SYSKEYDOWN)
             {
-                int vkCode = Marshal.ReadInt32(lParam);
                 GHApp.MaybeWriteLowLevelGHLog("HookCallback: WM_SYSKEYDOWN, vkCode=" + vkCode);
-                if (vkCode == 0x10 || vkCode == 0xA0 || vkCode == 0xA1)
+                if (keypadShift)
+                {
+                    GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey Keypad Shift Down");
+                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                }
+                else if (IsShiftVk(vkCode))
                 {
                     GHApp.ShiftDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey Shift Down");
+                    NotifyModifierKey(physical, true, vkCode, scanCode);
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
-                else if (vkCode == 0x11 || vkCode == 0xA2 || vkCode == 0xA3)
+                else if (IsCtrlVk(vkCode))
                 {
                     GHApp.CtrlDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey Control Down");
+                    NotifyModifierKey(physical, true, vkCode, scanCode);
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
-                else if (vkCode == 0x12 || vkCode == 0xA4 || vkCode == 0xA5)
+                else if (IsAltVk(vkCode))
                 {
                     GHApp.AltDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey Alt Down");
+                    NotifyModifierKey(physical, true, vkCode, scanCode);
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
-                else if (vkCode == 0x5B || vkCode == 0x5C)
+                else if (IsWindowsVk(vkCode))
                 {
                     GHApp.WindowsKeyDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Sys Windows Key Down");
                     if (!ShouldHandleKeys())
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                    NotifyPhysicalKey(physical, true, vkCode, scanCode);
                     if (GHApp.DisableWindowsKey)
                         return 1;
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
@@ -1220,99 +1178,356 @@ public class KeyboardHook
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
 
-                bool handled = false;
-                bool isShiftDown = GHApp.ShiftDown;
-                bool isCtrlDown = GHApp.CtrlDown;
-                if (isCtrlDown) /* AltGr, also includes $ on Finnish keyboard */
+                _isDeadKeyDown = null;
+                bool handled = NotifyPhysicalKey(physical, true, vkCode, scanCode);
+                if (!handled)
                 {
-                    GHApp.MaybeWriteLowLevelGHLog("HookCallback: Syskey with Ctrl (AltGr)");
-                    // Translate virtual key to actual character
-                    string character = VkCodeToUnicode(Convert.ToUInt32(vkCode));
-                    if (!string.IsNullOrEmpty(character) && character.Length > 0)
-                    {
-                        int key = character[0];
-                        GHApp.SendKeyPress(key, false, false);
-                    }
-                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                    /* F10 alone arrives as a system key, and so may AltGr, which is Ctrl and Alt, such as $ on a Finnish
+                       keyboard */
+                    handled = GHApp.CtrlDown || (!GHApp.AltDown && (flags & LLKHF_ALTDOWN) == 0)
+                        ? RouteKeyDown(vkCode, scanCode, flags, physical)
+                        : RouteAltKeyDown(vkCode, scanCode, flags, physical);
                 }
-
-                /* Scan code 0x29 is the key left of 1 on every PC layout; unhandled, it continues as before */
-                int scanCode = Marshal.ReadInt32(lParam, 4);
-                if (scanCode == 0x29 && GHApp.SendSpecialKeyPress(GHSpecialKey.Backquote, false, true, isShiftDown))
-                    return 1;
-
-                GHSpecialKey spkey = GHSpecialKey.None;
-                if (vkCode >= 0x41 && vkCode <= 0x5A)
-                    spkey = GHSpecialKey.A + vkCode - 0x41;
-                else if (vkCode >= 0x30 && vkCode <= 0x39)
-                    spkey = GHSpecialKey.Number0 + vkCode - 0x30;
-                else if (vkCode >= 0x60 && vkCode <= 0x69)
-                    spkey = GHSpecialKey.NumberPad0 + vkCode - 0x60;
-                else
-                {
-                    switch (vkCode)
-                    {
-                        case 0x25:
-                            spkey = GHSpecialKey.Left;
-                            break;
-                        case 0x26:
-                            spkey = GHSpecialKey.Up;
-                            break;
-                        case 0x27:
-                            spkey = GHSpecialKey.Right;
-                            break;
-                        case 0x28:
-                            spkey = GHSpecialKey.Down;
-                            break;
-                        case 0xBB:
-                            spkey = GHSpecialKey.Plus;
-                            break;
-                        case 0xBC:
-                            spkey = GHSpecialKey.Comma;
-                            break;
-                        case 0xBD:
-                            spkey = GHSpecialKey.Minus;
-                            break;
-                        case 0xBE:
-                            spkey = GHSpecialKey.Period;
-                            break;
-                    }
-                }
-                if (spkey != GHSpecialKey.None)
-                    handled = GHApp.SendSpecialKeyPress(spkey, isCtrlDown, true, isShiftDown);
-                else
-                {
-                    string character = VkCodeToUnicode(Convert.ToUInt32(vkCode));
-                    if (!string.IsNullOrEmpty(character) && character.Length > 0)
-                    {
-                        int key = character[0];
-                        handled = GHApp.SendKeyPress(key, GHApp.CtrlDown, true);
-                        GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress SysKeyDown Fallback: '" + character + "', Handled: " + handled);
-                    }
-                }
-                if (handled)
-                    return 1;
-                else
-                    return CallNextHookEx(_hookID, nCode, wParam, lParam);
+                return FinishKeyDown(handled, nCode, wParam, lParam);
             }
         }
         return CallNextHookEx(_hookID, nCode, wParam, lParam);
     }
 
-    private static string VkCodeToUnicode(uint vkCode)
+    private const int LLKHF_EXTENDED = 0x01;
+    private const int LLKHF_INJECTED = 0x10;
+    private const int LLKHF_ALTDOWN = 0x20;
+    private const int VK_PACKET = 0xE7;
+
+    private static bool IsShiftVk(int vkCode)
+    {
+        return vkCode == VK_SHIFT || vkCode == 0xA0 || vkCode == 0xA1;
+    }
+
+    private static bool IsCtrlVk(int vkCode)
+    {
+        return vkCode == VK_CONTROL || vkCode == 0xA2 || vkCode == 0xA3;
+    }
+
+    private static bool IsAltVk(int vkCode)
+    {
+        return vkCode == 0x12 || vkCode == 0xA4 || vkCode == 0xA5;
+    }
+
+    private static bool IsWindowsVk(int vkCode)
+    {
+        return vkCode == 0x5B || vkCode == 0x5C;
+    }
+
+    /* The key's position from its scan code and extended flag; none for a character injected as VK_PACKET, whose
+       scan code is the character */
+    private static GHPhysicalKey PhysicalKeyOf(int vkCode, int scanCode, int flags)
+    {
+        if (vkCode == VK_PACKET)
+            return GHPhysicalKey.None;
+        return GHPhysicalKeys.FromWindowsScanCode(scanCode, (flags & LLKHF_EXTENDED) != 0);
+    }
+
+    /* Sets CtrlDown, AltDown and ShiftDown from the keyboard, as the hook misses the releases of keys the system
+       takes, such as after Ctrl+Alt+Delete or Win+L */
+    public static void SyncModifierState()
+    {
+        GHApp.ShiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+        GHApp.CtrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+        GHApp.AltDown = (GetAsyncKeyState(0x12) & 0x8000) != 0;
+    }
+
+    /* SCANCODE_SIMULATED of kbd.h */
+    private const int SimulatedScanCode = 0x200;
+
+    /* The Shift that Windows releases and presses around a keypad key typed with Shift while Num Lock is on, which has
+       a simulated scan code, or the extended left Shift of some keyboards; it is not a press or release of Shift */
+    private static bool IsKeypadShift(int vkCode, int scanCode, int flags)
+    {
+        return IsShiftVk(vkCode) && ((scanCode & SimulatedScanCode) != 0 || (scanCode == 0x2A && (flags & LLKHF_EXTENDED) != 0));
+    }
+
+    /* Shows a key press or release to a page that listens to physical keys, with the text the press types;
+       returns whether the page consumed it */
+    private static bool NotifyPhysicalKey(GHPhysicalKey physical, bool isDown, int vkCode, int scanCode)
+    {
+        if (physical == GHPhysicalKey.None || !GHApp.IsPhysicalKeyListenerOnTop)
+            return false;
+        if (isDown)
+            GHApp.CapsLockOn = (GetKeyState(0x14) & 1) != 0;
+        /* After a dead key the text is not the key's own */
+        string text = isDown && !_deadKeyPending ? CharacterOf((uint)vkCode, (uint)scanCode, GHApp.ShiftDown, GHApp.CtrlDown, GHApp.AltDown, true) : null;
+        return GHApp.SendPhysicalKey(physical, isDown, text);
+    }
+
+    /* Modifier keys are shown to a listening page but never consumed */
+    private static void NotifyModifierKey(GHPhysicalKey physical, bool isDown, int vkCode, int scanCode)
+    {
+        if (ShouldHandleKeys())
+            NotifyPhysicalKey(physical, isDown, vkCode, scanCode);
+    }
+
+    /* The special key pages get for a key that has a name, by its virtual key: function keys, navigation, the
+       keypad and Escape, Enter, Space and Tab; None for character keys and Print Screen. A keypad key with Num Lock
+       off is the navigation key it types; its identity still names the keypad key. */
+    private static GHSpecialKey NamedSpecialKeyOf(int vkCode, int flags)
+    {
+        if (vkCode >= 0x60 && vkCode <= 0x69)
+            return GHSpecialKey.NumberPad0 + (vkCode - 0x60);
+        if (vkCode == 0x0C) /* VK_CLEAR: keypad 5 with Num Lock off */
+            return GHSpecialKey.NumberPad5;
+        if (vkCode >= 0x70 && vkCode <= 0x7B)
+            return GHSpecialKey.F1 + (vkCode - 0x70);
+        if (vkCode >= 0x7C && vkCode <= 0x87)
+            return GHSpecialKey.F13 + (vkCode - 0x7C);
+
+        switch (vkCode)
+        {
+            case 0x20:
+                return GHSpecialKey.Space;
+            case 0x21:
+                return GHSpecialKey.PageUp;
+            case 0x22:
+                return GHSpecialKey.PageDown;
+            case 0x23:
+                return GHSpecialKey.End;
+            case 0x24:
+                return GHSpecialKey.Home;
+            case 0x25:
+                return GHSpecialKey.Left;
+            case 0x26:
+                return GHSpecialKey.Up;
+            case 0x27:
+                return GHSpecialKey.Right;
+            case 0x28:
+                return GHSpecialKey.Down;
+            case 0x1B:
+                return GHSpecialKey.Escape;
+            case 0x0D:
+                return (flags & LLKHF_EXTENDED) != 0 ? GHSpecialKey.NumberPadEnter : GHSpecialKey.Enter;
+            case 0x09:
+                return GHSpecialKey.Tab;
+            case 0x6B:
+                return GHSpecialKey.Add;
+            case 0x6D:
+                return GHSpecialKey.Subtract;
+            case 0x6E:
+                return GHSpecialKey.Decimal;
+            case 0x2D:
+                return GHSpecialKey.Insert;
+            case 0x2E:
+                return GHSpecialKey.Delete;
+            case 0x13:
+                return GHSpecialKey.Pause;
+            case 0x91:
+                return GHSpecialKey.ScrollLock;
+            case 0x5D:
+                return GHSpecialKey.ContextMenu;
+            default:
+                return GHSpecialKey.None;
+        }
+    }
+
+    /* The identity of a key with a name: the keypad or other named key at its position, whatever Num Lock says,
+       else the key the virtual key names. An injected key is taken by its virtual key. */
+    private static GHKeyIdentity NamedKeyIdentity(GHSpecialKey spkey, GHPhysicalKey physical, int flags, bool shift, bool ctrl, bool alt)
+    {
+        if ((flags & LLKHF_INJECTED) == 0 && GHKeyIdentity.NamedKeyOf(physical) != GHNamedKey.None)
+            return GHKeyIdentity.From(physical, null, shift, ctrl, alt);
+        return GHApp.KeyIdentityOfSpecialKey(spkey, ctrl, alt, shift, (flags & LLKHF_INJECTED) == 0 ? physical : GHPhysicalKey.None);
+    }
+
+    private static bool IsPassThroughSpecialKey(GHSpecialKey spkey)
+    {
+        return spkey == GHSpecialKey.Space || spkey == GHSpecialKey.Escape || spkey == GHSpecialKey.Enter || spkey == GHSpecialKey.Tab;
+    }
+
+    /* The special key of a character key sent with Alt or Ctrl: A-Z, main-row digits, + , - . and the key left of
+       1; the keypad's * and /; None otherwise */
+    private static GHSpecialKey CharacterSpecialKeyOf(int vkCode, int scanCode)
+    {
+        if (vkCode >= 0x41 && vkCode <= 0x5A)
+            return GHSpecialKey.A + (vkCode - 0x41);
+        if (vkCode >= 0x30 && vkCode <= 0x39)
+            return GHSpecialKey.Number0 + (vkCode - 0x30);
+        switch (vkCode)
+        {
+            case 0xBB:
+                return GHSpecialKey.Plus;
+            case 0xBC:
+                return GHSpecialKey.Comma;
+            case 0xBD:
+                return GHSpecialKey.Minus;
+            case 0xBE:
+                return GHSpecialKey.Period;
+            case 0x6A:
+                return GHSpecialKey.Multiply;
+            case 0x6F:
+                return GHSpecialKey.Divide;
+            default:
+                return scanCode == 0x29 ? GHSpecialKey.Backquote : GHSpecialKey.None;
+        }
+    }
+
+    /* A key press without Alt; also AltGr where it arrives as WM_KEYDOWN. Returns whether a page handled it. */
+    private static bool RouteKeyDown(int vkCode, int scanCode, int flags, GHPhysicalKey physical)
+    {
+        bool shift = GHApp.ShiftDown;
+        bool ctrl = GHApp.CtrlDown;
+        bool alt = GHApp.AltDown;
+
+        GHSpecialKey spkey = NamedSpecialKeyOf(vkCode, flags);
+        if (spkey != GHSpecialKey.None)
+            return GHApp.SendSpecialKeyPress(spkey, ctrl, alt, shift, NamedKeyIdentity(spkey, physical, flags, shift, ctrl, alt));
+
+        // Translate virtual key to actual character
+        string character = TextOfKeyDown(vkCode, scanCode);
+        if (!string.IsNullOrEmpty(character) && character.Length > 0)
+        {
+            int key = character[0];
+            GHKeyIdentity charIdentity = ctrl && !alt ? KeyUnderModifiers(vkCode, scanCode, physical, shift, true, false)
+                : default(GHKeyIdentity);
+            if (charIdentity.IsEmpty)
+                charIdentity = GHKeyIdentity.From(physical, character, shift, ctrl, alt);
+            else if (key >= 0x1B && key < 0x20 && charIdentity.ClassicByte != key)
+                key = charIdentity.CodePoint; /* Windows gives these codes to the keys of [ \ ] on every layout */
+            /* An AltGr character goes to the pages without Ctrl and Alt, as its identity does */
+            bool altGr = GHKeyIdentity.IsAltGr(charIdentity, ctrl, alt);
+            bool handled = GHApp.SendKeyPress(key, ctrl && !altGr, alt && !altGr, charIdentity);
+            GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress Default: '" + character + "', Handled: " + handled);
+            return handled;
+        }
+
+        if (ctrl)
+        {
+            /* Ctrl with a key that types nothing, such as a digit or most symbols: the character the key types
+               without Ctrl; with Alt too, no text, so that the identity keeps Ctrl and Alt */
+            GHKeyIdentity identity = alt ? GHKeyIdentity.From(physical, null, shift, true, true)
+                : KeyUnderModifiers(vkCode, scanCode, physical, shift, true, false);
+            if (identity.IsEmpty)
+                return false;
+            GHSpecialKey charKey = CharacterSpecialKeyOf(vkCode, scanCode);
+            if (charKey != GHSpecialKey.None)
+                return GHApp.SendSpecialKeyPress(charKey, true, alt, shift, identity);
+            if (identity.CodePoint > 0)
+                return GHApp.SendKeyPress(identity.CodePoint, true, alt, identity);
+        }
+        return false;
+    }
+
+    /* A key press with Alt and without Ctrl. Character keys are named as the Key Bindings screen names them. Returns
+       whether a page handled it. */
+    private static bool RouteAltKeyDown(int vkCode, int scanCode, int flags, GHPhysicalKey physical)
+    {
+        bool isShiftDown = GHApp.ShiftDown;
+        GHKeyIdentity charIdentity = KeyUnderModifiers(vkCode, scanCode, physical, isShiftDown, false, true);
+        if (charIdentity.IsEmpty)
+            _isDeadKeyDown = true;
+
+        /* Scan code 0x29 is the key left of 1 on every PC layout; unhandled, it continues as before */
+        if (scanCode == 0x29 && GHApp.SendSpecialKeyPress(GHSpecialKey.Backquote, false, true, isShiftDown, charIdentity))
+            return true;
+
+        GHSpecialKey spkey = NamedSpecialKeyOf(vkCode, flags);
+        if (spkey != GHSpecialKey.None && !IsPassThroughSpecialKey(spkey))
+            return GHApp.SendSpecialKeyPress(spkey, false, true, isShiftDown, NamedKeyIdentity(spkey, physical, flags, isShiftDown, false, true));
+
+        spkey = CharacterSpecialKeyOf(vkCode, scanCode);
+        if (spkey != GHSpecialKey.None && spkey != GHSpecialKey.Backquote)
+            return GHApp.SendSpecialKeyPress(spkey, false, true, isShiftDown, charIdentity);
+
+        if (charIdentity.CodePoint > 0)
+        {
+            bool handled = GHApp.SendKeyPress(charIdentity.CodePoint, false, true, charIdentity);
+            GHApp.MaybeWriteLowLevelGHLog("HookCallback: Send Keypress SysKeyDown Fallback: " + charIdentity + ", Handled: " + handled);
+            return handled;
+        }
+        return false;
+    }
+
+    /* Whether the window has got a dead key that the keyboard keeps for the next character. Hook thread only. */
+    private static bool _deadKeyPending = false;
+
+    /* Whether the key press being routed is a dead key; null while it is not known to type anything */
+    private static bool? _isDeadKeyDown = null;
+
+    /* The text of a key press under the hook's modifiers and Caps Lock, composed with a dead key before it. When the two
+       do not combine, Windows gives the accent and the character, and the text is the character alone. The window may
+       have got the dead key later than the hook, so the accent is also known by not being a letter. */
+    private static string TextOfKeyDown(int vkCode, int scanCode)
+    {
+        bool isDead;
+        string text = CharacterOf((uint)vkCode, (uint)scanCode, GHApp.ShiftDown, GHApp.CtrlDown, GHApp.AltDown, true, out isDead);
+        if (text.Length > 1 && !char.IsSurrogate(text[0]) && (_deadKeyPending || !char.IsLetterOrDigit(text[0])))
+            text = text.Substring(text.Length - 1);
+        if (isDead || text.Length > 0)
+            _isDeadKeyDown = isDead;
+        return text;
+    }
+
+    /* The hook's result for a routed key press. A key a page took does not reach the window, so a dead key before it is
+       dropped here; the keyboard would compose it with every later key. A key passed on takes the dead key with it. */
+    private static IntPtr FinishKeyDown(bool handled, int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (handled)
+        {
+            DropDeadKey();
+            return 1;
+        }
+        if (_isDeadKeyDown.HasValue)
+            _deadKeyPending = _isDeadKeyDown.Value;
+        return CallNextHookEx(_hookID, nCode, wParam, lParam);
+    }
+
+    /* Clears the keyboard's dead key, if any: a space takes it. Runs for every key a page took, since the window may hold
+       a dead key the hook did not see as one. */
+    private static void DropDeadKey()
+    {
+        _deadKeyPending = false;
+        byte[] keyboardState = new byte[256];
+        StringBuilder sb = new StringBuilder(10);
+        IntPtr keyboardLayout = GetKeyboardLayout(0);
+        int i;
+        for (i = 0; i < 4 && ToUnicodeEx(0x20, 0x39, keyboardState, sb, sb.Capacity, 0, keyboardLayout) < 0; i++)
+            sb.Clear();
+    }
+
+    /* The identity of a character key with Ctrl or Alt, by the live layout, as the Key Bindings screen names it; by what
+       the key types when there is no layout or no physical key */
+    private static GHKeyIdentity KeyUnderModifiers(int vkCode, int scanCode, GHPhysicalKey physical, bool shift, bool ctrl, bool alt)
+    {
+        DropDeadKey(); /* the layout reader would compose it too */
+        GHKeyboardLayout layout = GHPhysicalKeys.IsAlphanumericBlock(physical) ? GHKeyboardLayout.Reader?.ReadCurrentLayout() : null;
+        if (layout != null)
+            return layout.KeyUnderModifiers(physical, shift, ctrl, alt);
+        return GHKeyIdentity.From(physical, CharacterOf((uint)vkCode, (uint)scanCode, shift, false, false, false), shift, ctrl, alt);
+    }
+
+    private static string CharacterOf(uint vkCode, uint scanCode, bool shift, bool ctrl, bool alt, bool capsLock)
+    {
+        bool isDead;
+        return CharacterOf(vkCode, scanCode, shift, ctrl, alt, capsLock, out isDead);
+    }
+
+    /* The text a key types under the given modifiers and layout, with the current Caps Lock when capsLock is set;
+       empty for a dead key or a key that types nothing. Leaves the keyboard's dead-key state unchanged. */
+    private static string CharacterOf(uint vkCode, uint scanCode, bool shift, bool ctrl, bool alt, bool capsLock, out bool isDead)
     {
         byte[] keyboardState = new byte[256];
-        if (!GetKeyboardState(keyboardState))
-            return "";
+        if (shift)
+            keyboardState[VK_SHIFT] = 0x80;
+        if (ctrl)
+            keyboardState[VK_CONTROL] = 0x80;
+        if (alt)
+            keyboardState[0x12] = 0x80;
+        if (capsLock && (GetKeyState(0x14) & 1) != 0)
+            keyboardState[0x14] = 0x01; /* Caps Lock toggled */
 
-        uint scanCode = MapVirtualKey(vkCode, 0);
         StringBuilder sb = new StringBuilder(10);
-
         IntPtr keyboardLayout = GetKeyboardLayout(0);
-
-        int result = ToUnicodeEx(vkCode, scanCode, keyboardState, sb, sb.Capacity, 0, keyboardLayout);
-
-        return result > 0 ? sb.ToString() : "";
+        int result = ToUnicodeEx(vkCode, scanCode, keyboardState, sb, sb.Capacity, 0x4, keyboardLayout);
+        isDead = result < 0;
+        return result > 0 ? sb.ToString(0, Math.Min(result, sb.Length)) : "";
     }
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -1330,11 +1545,8 @@ public class KeyboardHook
     [DllImport("user32.dll")]
     private static extern short GetKeyState(int nVirtKey);
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool GetKeyboardState(byte[] lpKeyState);
-
     [DllImport("user32.dll")]
-    private static extern uint MapVirtualKey(uint uCode, uint uMapType);
+    private static extern short GetAsyncKeyState(int vKey);
 
     [DllImport("user32.dll")]
     private static extern int ToUnicodeEx(uint wVirtKey, uint wScanCode,

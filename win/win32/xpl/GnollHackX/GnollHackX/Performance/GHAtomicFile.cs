@@ -34,10 +34,17 @@ namespace GnollHackX.Performance
            temp file behind. */
         public static void WriteAllText(string path, string text, string backupPath)
         {
+            WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text ?? ""), backupPath);
+        }
+
+        /* Writes bytes to path as WriteAllText writes text, with the same backup, retries and clean-up */
+        public static void WriteAllBytes(string path, byte[] bytes, string backupPath)
+        {
+            if (bytes == null)
+                bytes = new byte[0];
             string tmp = TempPathFor(path);
             try
             {
-                byte[] bytes = new UTF8Encoding(false).GetBytes(text ?? "");
                 using (FileStream fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096,
                     FileOptions.WriteThrough))
                 {

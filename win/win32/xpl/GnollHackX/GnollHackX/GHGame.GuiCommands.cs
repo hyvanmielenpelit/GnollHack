@@ -795,9 +795,13 @@ namespace GnollHackX
                 case (int)gui_command_types.GUI_CMD_REPORT_COMMANDS:
                     if (!PlayingReplay)
                     {
+                        if (cmd_param == 0)
+                            GHApp.ResetLiveKeyBindings();
                         GHApp.ReadCommands(cmd_param);
                         if (cmd_param == 1)
                         {
+                            /* The live command table comes first: the shortcut labels below read it */
+                            GHApp.ReadLiveKeyBindings(this);
                             GHApp.InitializeMoreCommandButtons(ActiveGamePage?.UseSimpleCmdLayout ?? false);
                             RequestQueue.Enqueue(new GHRequest(this, GHRequestType.UpdateShortcutLabels));
                         }

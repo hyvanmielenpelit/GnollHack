@@ -511,6 +511,9 @@ namespace GnollHackX.Droid
         public void InitializePlatform()
         {
             InitOnDemandPackStatusNotificationEventHandler();
+#if GNH_MAUI
+            GHKeyboardLayout.Reader = new GHAndroidKeyboardLayout();
+#endif
         }
 
         public void EnsureWindowFocus()
@@ -863,74 +866,332 @@ namespace GnollHackX.Droid
             }
         }
 
+        /* A hardware key press, on the main thread. The physical key comes from the scan code (a Linux key code), else
+           from the key code. Modifier keys set the modifier state; named keys go out as special keys and the rest as
+           characters, each with its key identity, after a page that listens for physical keys has had the key. Right Alt
+           is AltGr when the key types a character with it. Reserved keys return false. */
         public static bool HandleOnKeyDown([GeneratedEnum] Keycode keyCode, KeyEvent e)
         {
-            bool wasHandled = false;
-            switch(keyCode)
+            if (e == null || (e.Flags & KeyEventFlags.Fallback) != 0)
+                return false;
+            UpdateModifierKey(keyCode, true, e.MetaState);
+            if (IsReservedKey(keyCode, e))
+                return false;
+#if GNH_MAUI
+            GHAndroidKeyboardLayout.NoteKeyEvent(e);
+#endif
+
+            GHPhysicalKey physicalKey = GetPhysicalKey(keyCode, e);
+            bool shift = e.IsShiftPressed;
+            bool ctrl = e.IsCtrlPressed;
+            bool alt = e.IsAltPressed;
+            if (KeyEvent.IsModifierKey(keyCode) || GHPhysicalKeys.IsModifier(physicalKey))
+                return physicalKey != GHPhysicalKey.None && GHApp.SendPhysicalKey(physicalKey, true, null);
+            GHApp.ShiftDown = shift;
+            GHApp.CtrlDown = ctrl;
+            GHApp.AltDown = alt;
+
+            int character = CharacterOf(e.GetUnicodeChar(e.MetaState));
+            if (physicalKey != GHPhysicalKey.None && GHApp.SendPhysicalKey(physicalKey, true, TextOf(character)))
+                return true;
+            if (GHPhysicalKeys.IsLock(physicalKey))
+                return false;
+
+            GHSpecialKey spkey = SpecialKeyOf(physicalKey);
+            GHNamedKey namedKey = GHKeyIdentity.NamedKeyOf(physicalKey);
+            if (!e.IsNumLockOn && GHPhysicalKeys.IsKeypad(physicalKey))
+            {
+                /* With Num Lock off a keypad key types its navigation key; its identity stays the keypad key */
+                GHSpecialKey navigationKey = GHPhysicalKeys.KeypadAsNavigation(physicalKey);
+                if (navigationKey != GHSpecialKey.None)
+                    spkey = navigationKey;
+            }
+            if (spkey == GHSpecialKey.None)
+            {
+                spkey = SpecialKeyOfKeyCode(keyCode);
+                namedKey = NamedKeyOfSpecialKey(spkey);
+            }
+            if (spkey != GHSpecialKey.None)
+                return GHApp.SendSpecialKeyPress(spkey, ctrl, alt, shift, GHKeyIdentity.FromNamed(namedKey, ModifiersOf(shift, ctrl, alt), physicalKey));
+
+            switch (keyCode)
+            {
+                case Keycode.Escape:
+                    return GHApp.SendSpecialKeyPress(GHSpecialKey.Escape, ctrl, alt, shift, GHKeyIdentity.From(physicalKey, "\u001B", shift, ctrl, alt));
+                case Keycode.Tab:
+                    return GHApp.SendSpecialKeyPress(GHSpecialKey.Tab, ctrl, alt, shift, GHKeyIdentity.From(physicalKey, "\t", shift, ctrl, alt));
+                case Keycode.Enter:
+                    return GHApp.SendSpecialKeyPress(GHSpecialKey.Enter, ctrl, alt, shift, GHKeyIdentity.From(physicalKey, "\r", shift, ctrl, alt));
+                case Keycode.Space:
+                    return GHApp.SendSpecialKeyPress(GHSpecialKey.Space, ctrl, alt, shift, GHKeyIdentity.From(physicalKey, " ", shift, ctrl, alt));
+                default:
+                    break;
+            }
+
+            if (character == (int)'$' || character == (int)'¢')
+                return GHApp.SendKeyPress((int)'$', false, false, GHKeyIdentity.FromCharacter('$', false, false, shift, physicalKey));
+
+            MetaKeyStates metaState = e.MetaState;
+            bool altGr = alt && !ctrl && character > 0
+                && (metaState & MetaKeyStates.AltRightOn) != 0 && (metaState & MetaKeyStates.AltLeftOn) == 0;
+            if ((ctrl || alt) && !altGr)
+            {
+                if (keyCode >= Keycode.A && keyCode <= Keycode.Z)
+                {
+                    int letter = (int)'a' + (keyCode - Keycode.A);
+                    int identityLetter = shift ? char.ToUpperInvariant((char)letter) : letter;
+                    /* Ctrl+Alt with a letter that has no AltGr character is Alt with the letter */
+                    bool identityCtrl = ctrl && !alt;
+                    return GHApp.SendKeyPress(ctrl ? letter : identityLetter, ctrl, alt, GHKeyIdentity.FromCharacter(identityLetter, identityCtrl, alt, shift, physicalKey));
+                }
+
+                /* The character of the key under Shift alone, so that Alt+Shift+1 is Alt with ! */
+                int baseCharacter = CharacterOf(e.GetUnicodeChar(shift ? (MetaKeyStates.ShiftOn | MetaKeyStates.ShiftLeftOn) : MetaKeyStates.None));
+                GHKeyIdentity identity;
+                if (baseCharacter >= 0x20)
+                    identity = GHKeyIdentity.FromCharacter(baseCharacter, ctrl, alt, shift, physicalKey);
+                else if (GHPhysicalKeys.IsAlphanumericBlock(physicalKey))
+                    identity = GHKeyIdentity.From(physicalKey, null, shift, ctrl, alt);
+                else
+                    return false;
+                if (identity.CodePoint <= 0)
+                    return false;
+                return GHApp.SendKeyPress(identity.CodePoint, ctrl, alt, identity);
+            }
+
+            if (character <= 0)
+                return false;
+            return GHApp.SendKeyPress(character, false, false, GHKeyIdentity.From(physicalKey, TextOf(character), shift, false, false));
+        }
+
+        /* A hardware key release, on the main thread: clears a released modifier and sends the release to a page that
+           listens for physical keys */
+        public static bool HandleOnKeyUp([GeneratedEnum] Keycode keyCode, KeyEvent e)
+        {
+            if (e == null || (e.Flags & KeyEventFlags.Fallback) != 0)
+                return false;
+            UpdateModifierKey(keyCode, false, e.MetaState);
+            if (IsReservedKey(keyCode, e))
+                return false;
+            GHPhysicalKey physicalKey = GetPhysicalKey(keyCode, e);
+            return physicalKey != GHPhysicalKey.None && GHApp.SendPhysicalKey(physicalKey, false, null);
+        }
+
+        /* Keys the system keeps: Back, Home, App Switch, assistant, volume, power, brightness and media keys and the
+           other system keys except the system navigation keys, the Meta (Search) key and everything typed with it, and
+           Alt+Tab */
+        private static bool IsReservedKey(Keycode keyCode, KeyEvent e)
+        {
+            if (e.IsMetaPressed)
+                return true;
+            switch (keyCode)
+            {
+                case Keycode.Back:
+                case Keycode.Home:
+                case Keycode.AppSwitch:
+                case Keycode.Search:
+                case Keycode.MetaLeft:
+                case Keycode.MetaRight:
+                case Keycode.Assist:
+                case Keycode.VoiceAssist:
+                case Keycode.AllApps:
+                case Keycode.Notification:
+                case Keycode.Power:
+                case Keycode.Sleep:
+                case Keycode.SoftSleep:
+                case Keycode.Wakeup:
+                case Keycode.BrightnessUp:
+                case Keycode.BrightnessDown:
+                case Keycode.VolumeUp:
+                case Keycode.VolumeDown:
+                case Keycode.VolumeMute:
+                case Keycode.Mute:
+                case Keycode.MediaPlay:
+                case Keycode.MediaPause:
+                case Keycode.MediaPlayPause:
+                case Keycode.MediaStop:
+                case Keycode.MediaNext:
+                case Keycode.MediaPrevious:
+                case Keycode.MediaRewind:
+                case Keycode.MediaFastForward:
+                case Keycode.MediaRecord:
+                case Keycode.MediaClose:
+                case Keycode.MediaEject:
+                case Keycode.MediaAudioTrack:
+                case Keycode.MediaSkipForward:
+                case Keycode.MediaSkipBackward:
+                case Keycode.MediaStepForward:
+                case Keycode.MediaStepBackward:
+                case Keycode.MediaTopMenu:
+                case Keycode.Headsethook:
+                case Keycode.Camera:
+                case Keycode.Focus:
+                    return true;
+                case Keycode.SystemNavigationUp:
+                case Keycode.SystemNavigationDown:
+                case Keycode.SystemNavigationLeft:
+                case Keycode.SystemNavigationRight:
+                    return false;
+                case Keycode.Tab:
+                    return e.IsAltPressed;
+                default:
+                    return e.IsSystem;
+            }
+        }
+
+        /* Shift, Ctrl and Alt follow their own keys; a release leaves the modifier down while the key of the other side
+           is held */
+        private static void UpdateModifierKey(Keycode keyCode, bool isDown, MetaKeyStates metaState)
+        {
+            switch (keyCode)
+            {
+                case Keycode.ShiftLeft:
+                    GHApp.ShiftDown = isDown || (metaState & MetaKeyStates.ShiftRightOn) != 0;
+                    break;
+                case Keycode.ShiftRight:
+                    GHApp.ShiftDown = isDown || (metaState & MetaKeyStates.ShiftLeftOn) != 0;
+                    break;
+                case Keycode.CtrlLeft:
+                    GHApp.CtrlDown = isDown || (metaState & MetaKeyStates.CtrlRightOn) != 0;
+                    break;
+                case Keycode.CtrlRight:
+                    GHApp.CtrlDown = isDown || (metaState & MetaKeyStates.CtrlLeftOn) != 0;
+                    break;
+                case Keycode.AltLeft:
+                    GHApp.AltDown = isDown || (metaState & MetaKeyStates.AltRightOn) != 0;
+                    break;
+                case Keycode.AltRight:
+                    GHApp.AltDown = isDown || (metaState & MetaKeyStates.AltLeftOn) != 0;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        /* From the scan code, which Android reports as a Linux key code; an injected event has none and goes by its key
+           code */
+        private static GHPhysicalKey GetPhysicalKey(Keycode keyCode, KeyEvent e)
+        {
+            GHPhysicalKey key = e.ScanCode != 0 ? GHPhysicalKeys.FromLinuxKeyCode(e.ScanCode) : GHPhysicalKey.None;
+            return key != GHPhysicalKey.None ? key : GHPhysicalKeys.FromAndroidKeyCode((int)keyCode);
+        }
+
+        /* A dead key types no character */
+        private static int CharacterOf(int unicodeChar)
+        {
+            return (unicodeChar & KeyCharacterMap.CombiningAccent) != 0 ? 0 : unicodeChar;
+        }
+
+        private static string TextOf(int character)
+        {
+            if (character <= 0 || character > 0x10FFFF || (character >= 0xD800 && character <= 0xDFFF))
+                return null;
+            return char.ConvertFromUtf32(character);
+        }
+
+        private static GHKeyModifiers ModifiersOf(bool shift, bool ctrl, bool alt)
+        {
+            GHKeyModifiers mods = GHKeyModifiers.None;
+            if (shift)
+                mods |= GHKeyModifiers.Shift;
+            if (ctrl)
+                mods |= GHKeyModifiers.Ctrl;
+            if (alt)
+                mods |= GHKeyModifiers.Alt;
+            return mods;
+        }
+
+        /* The special key of a named physical key that a hardware keyboard delivers: F1-F24, Pause, Scroll Lock, the
+           navigation keys, the arrows and the keypad, keypad digits whatever Num Lock says */
+        private static GHSpecialKey SpecialKeyOf(GHPhysicalKey key)
+        {
+            if (key >= GHPhysicalKey.F1 && key <= GHPhysicalKey.F12)
+                return GHSpecialKey.F1 + (key - GHPhysicalKey.F1);
+            if (key >= GHPhysicalKey.F13 && key <= GHPhysicalKey.F24)
+                return GHSpecialKey.F13 + (key - GHPhysicalKey.F13);
+            if (key >= GHPhysicalKey.Numpad0 && key <= GHPhysicalKey.Numpad9)
+                return GHSpecialKey.NumberPad0 + (key - GHPhysicalKey.Numpad0);
+            switch (key)
+            {
+                case GHPhysicalKey.Pause: return GHSpecialKey.Pause;
+                case GHPhysicalKey.ScrollLock: return GHSpecialKey.ScrollLock;
+                case GHPhysicalKey.Insert: return GHSpecialKey.Insert;
+                case GHPhysicalKey.Delete: return GHSpecialKey.Delete;
+                case GHPhysicalKey.Home: return GHSpecialKey.Home;
+                case GHPhysicalKey.End: return GHSpecialKey.End;
+                case GHPhysicalKey.PageUp: return GHSpecialKey.PageUp;
+                case GHPhysicalKey.PageDown: return GHSpecialKey.PageDown;
+                case GHPhysicalKey.ArrowUp: return GHSpecialKey.Up;
+                case GHPhysicalKey.ArrowDown: return GHSpecialKey.Down;
+                case GHPhysicalKey.ArrowLeft: return GHSpecialKey.Left;
+                case GHPhysicalKey.ArrowRight: return GHSpecialKey.Right;
+                case GHPhysicalKey.NumpadDecimal: return GHSpecialKey.Decimal;
+                case GHPhysicalKey.NumpadDivide: return GHSpecialKey.Divide;
+                case GHPhysicalKey.NumpadMultiply: return GHSpecialKey.Multiply;
+                case GHPhysicalKey.NumpadSubtract: return GHSpecialKey.Subtract;
+                case GHPhysicalKey.NumpadAdd: return GHSpecialKey.Add;
+                case GHPhysicalKey.NumpadEnter: return GHSpecialKey.NumberPadEnter;
+                default: return GHSpecialKey.None;
+            }
+        }
+
+        /* Direction and navigation key codes with no physical key of their own: D-pads, diagonal keys and the system
+           navigation keys */
+        private static GHSpecialKey SpecialKeyOfKeyCode(Keycode keyCode)
+        {
+            switch (keyCode)
             {
                 case Keycode.SystemNavigationUp:
                 case Keycode.DpadUp:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Up, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.Up;
                 case Keycode.SystemNavigationDown:
                 case Keycode.DpadDown:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Down, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.Down;
                 case Keycode.SystemNavigationLeft:
                 case Keycode.DpadLeft:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Left, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.Left;
                 case Keycode.SystemNavigationRight:
                 case Keycode.DpadRight:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Right, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.Right;
                 case Keycode.DpadUpLeft:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.UpLeft, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.UpLeft;
                 case Keycode.DpadUpRight:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.UpRight, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.UpRight;
                 case Keycode.DpadDownLeft:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.DownLeft, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.DownLeft;
                 case Keycode.DpadDownRight:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.DownRight, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.DownRight;
                 case Keycode.PageUp:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.PageUp, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.PageUp;
                 case Keycode.PageDown:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.PageDown, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.PageDown;
                 case Keycode.MoveHome:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Home, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
+                    return GHSpecialKey.Home;
                 case Keycode.MoveEnd:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.End, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
-                case Keycode.Escape:
-                    wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Escape, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    break;
-                case Keycode.Tab:
-                    if(!e.IsAltPressed && !e.IsMetaPressed)
-                    {
-                        wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Tab, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    }
-                    break;
+                    return GHSpecialKey.End;
                 default:
-                    if (keyCode == Keycode.Enter)
-                        wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Enter, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    else if (keyCode == Keycode.Space)
-                        wasHandled = GHApp.SendSpecialKeyPress(GHSpecialKey.Space, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed, e.IsShiftPressed);
-                    else if (e.UnicodeChar == (int)'$' || e.UnicodeChar == (int)'¢' /* || (keyCode == Keycode.Num4 && e.IsAltPressed) */)
-                        wasHandled = GHApp.SendKeyPress((int)'$', false, false);
-                    else if (e.KeyCode >= Keycode.A && e.KeyCode <= Keycode.Z && (e.IsCtrlPressed || e.IsAltPressed || e.IsMetaPressed))
-                        wasHandled = GHApp.SendKeyPress((int)'a' + (int)e.KeyCode - (int)Keycode.A, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed);
-                    else if (e.UnicodeChar != 0)
-                        wasHandled = GHApp.SendKeyPress(e.UnicodeChar, e.IsCtrlPressed, e.IsAltPressed || e.IsMetaPressed);
-                    break;
+                    return GHSpecialKey.None;
             }
-            return wasHandled;
+        }
+
+        private static GHNamedKey NamedKeyOfSpecialKey(GHSpecialKey spkey)
+        {
+            switch (spkey)
+            {
+                case GHSpecialKey.Up: return GHNamedKey.Up;
+                case GHSpecialKey.Down: return GHNamedKey.Down;
+                case GHSpecialKey.Left: return GHNamedKey.Left;
+                case GHSpecialKey.Right: return GHNamedKey.Right;
+                case GHSpecialKey.UpLeft: return GHNamedKey.UpLeft;
+                case GHSpecialKey.UpRight: return GHNamedKey.UpRight;
+                case GHSpecialKey.DownLeft: return GHNamedKey.DownLeft;
+                case GHSpecialKey.DownRight: return GHNamedKey.DownRight;
+                case GHSpecialKey.PageUp: return GHNamedKey.PageUp;
+                case GHSpecialKey.PageDown: return GHNamedKey.PageDown;
+                case GHSpecialKey.Home: return GHNamedKey.Home;
+                case GHSpecialKey.End: return GHNamedKey.End;
+                default: return GHNamedKey.None;
+            }
         }
     }
 

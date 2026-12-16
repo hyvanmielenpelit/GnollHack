@@ -170,13 +170,39 @@ namespace GnollHackX
             }
         }
 
+        /* How many times in a row PopAllModalPagesAboveGamePageAsync asks the same top page to close: a page may close
+           a popup of its own first */
+        private const int MaxClosePageAttemptsForExit = 3;
+
+        /* True while PopAllModalPagesAboveGamePageAsync closes the pages above the game page as the app exits; a page's
+           ClosePage reads it to close without asking anything. Main thread only. */
+        public static bool ClosingModalPagesForExit { get; private set; }
+
+        /* Closes the pages above the game page as the app exits. A page still on top after MaxClosePageAttemptsForExit
+           tries is left there, and the caller goes on with the game save. A pop is never forced on such a page, since
+           a pop of its own may still be in flight and a second one would remove the game page. */
         public static async Task PopAllModalPagesAboveGamePageAsync()
         {
+            bool wasClosingForExit = ClosingModalPagesForExit;
+            ClosingModalPagesForExit = true;
             try
             {
                 Page topPage;
+                Page lastPage = null;
+                int attempts = 0;
                 while ((topPage = PageFromTopOfModalNavigationStack()) != null && !(topPage is GamePage))
                 {
+                    if (!ReferenceEquals(topPage, lastPage))
+                    {
+                        lastPage = topPage;
+                        attempts = 0;
+                    }
+                    if (attempts >= MaxClosePageAttemptsForExit)
+                    {
+                        MaybeWriteGHLog("PopAllModalPagesAboveGamePageAsync: " + topPage.GetType().Name + " did not close");
+                        break;
+                    }
+                    attempts++;
                     if (topPage is ICloseablePage)
                     {
                         (topPage as ICloseablePage)?.ClosePage();
@@ -185,11 +211,16 @@ namespace GnollHackX
                     {
                         await PopModalPageAsync();
                     }
+                    await Task.Yield();
                 }
             }
             catch (Exception ex)
             {
                 MaybeWriteGHLog(ex.Message);
+            }
+            finally
+            {
+                ClosingModalPagesForExit = wasClosingForExit;
             }
         }
 

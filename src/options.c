@@ -1139,6 +1139,11 @@ finish_options(void)
         update_bindings_list();
     }
 
+#ifdef GNH_MOBILE
+    /* the Key Bindings screen's bindings override those of the options file */
+    read_key_bindings_file();
+#endif
+
 #ifdef STATUS_HILITES
     /*
      * A multi-interface binary might only support status highlighting
