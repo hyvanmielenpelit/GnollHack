@@ -1,0 +1,253 @@
+V	1
+C	#	9	35	perform an extended command
+C	?	9	191	list all extended commands
+C	ability	3	65	view and use skills and abilities
+C	adjust	8a3	225	adjust inventory letters
+C	annotate	3	193	name current level
+C	apply	100	97	apply (use) a tool (pick-axe, key, lamp...)
+C	attributes	3	130	show your attributes
+C	autopickup	1	64	toggle the pickup option on/off
+C	autostash	2	143	auto-stash specific item types
+C	break	a2	2	break something
+C	call	3	3	call (name) something
+C	cast	43	90	cast a spell
+C	castquick	43	154	cast the quick spell
+C	chat	3	67	talk to or interact with someone
+C	chatsteed	1	138	talk to steed
+C	chatnearby	1	139	talk to someone nearby
+C	chronicle	b	141	show journal of major events
+C	close	0	99	close a door
+C	commands	b	227	list of additional actions
+C	conduct	3	131	list voluntary challenges you have maintained
+C	crashtest	7	0	crash the game to test crash reporting
+C	decorations	3	0	toggle display of decorations on and off
+C	deletesavedgame	403	134	delete saved game if it exists
+C	dig	20	7	dig the ground
+C	dip	a2	228	dip an object into something
+C	down	0	62	go down a staircase
+C	drop	80	100	drop an item
+C	dropmany	0	37	drop many items
+C	droptype	0	68	drop specific item types
+C	eat	100	101	eat something
+C	effects	43	218	pause, resume, or end spell effects
+C	engrave	100	69	engrave writing on the floor
+C	engravequick	0	197	engrave the preset writing on the floor
+C	enhance	3	0	advance or check weapon and spell skills
+C	examine	3a03	248	describe an item
+C	exploremode	1	0	enter explore (discovery) mode
+C	fire	100	102	fire ammunition from quiver
+C	force	22	230	force a lock
+C	genocided	1	231	list genocided monsters
+C	glance	9	39	show what type of thing a map symbol corresponds to
+C	handedness	23	232	toggle swap weapon handedness
+C	help	9	63	give a help message
+C	herecmdmenu	1	0	show menu of commands you can do here
+C	inventory	1	105	show your inventory
+C	inventtype	1	73	inventory specific item types
+C	invoke	123	233	invoke an object's special powers
+C	itemsin	100	66	put items into a container
+C	itemsout	100	98	take items out of a container
+C	jump	22	234	jump to another location
+C	kick	22	4	kick something
+C	killed	1	235	list killed monsters
+C	known	9	92	show what object types have been discovered
+C	knownclass	9	96	show discovered types for one class of objects
+C	lastpickeditem	1	188	use the last picked item
+C	levelchange	7	128	change experience level
+C	light	22	12	light or snuff out something around you
+C	look	1	58	look at what is here
+C	lookat	9	76	show what type of thing a symbol corresponds to
+C	loot	2	236	loot a box on the floor
+C	lootin	0	89	put items into a container on the floor
+C	lootout	0	121	take items out of a container on the floor
+C	managespell	43	0	manage spells
+C	favorite	880	136	mark an item as favorite
+C	unfavorite	880	137	unmark an item as favorite
+C	mix	42	88	prepare a spell from material components
+C	monster	3	205	use monster ability or skill
+C	name	3	78	name a monster or an object
+C	namespecificitem	83	0	name a specific object
+C	nameitemtype	83	0	name a type of object
+C	offer	122	239	offer a sacrifice to the gods
+C	open	0	111	open a door
+C	options	9	79	show option settings, possibly change them
+C	overview	3	15	show a summary of the explored dungeon
+C	panic	1	0	test panic routine (fatal to game)
+C	pay	0	112	pay your shopping bill
+C	pickaxequick	2	216	apply a pick-axe or another cutting tool
+C	pickstash	0	59	pick up things at the current location and stash them into a container
+C	pickup	0	44	pick up things at the current location
+C	pole	2	208	strike with a polearm or lance
+C	polyself	7	129	polymorph self
+C	pray	23	240	pray to the gods for help
+C	prevmsg	9	16	view recent game messages
+C	prevwep	0	215	wield a previously wielded weapon
+C	puton	100	80	put on an accessory (ring, amulet, etc)
+C	quaff	100	113	quaff (drink) something
+C	quit	b	241	exit without saving current game
+C	quiver	100	81	select ammunition for quiver
+C	read	100	114	read a scroll or spellbook
+C	redraw	9	18	redraw screen
+C	remove	100	82	remove an accessory (ring, amulet, etc)
+C	reorderspells	43	0	reorder known spells
+C	ride	2	210	mount or dismount a saddled steed
+C	ridenearby	0	140	mount or dismount a saddled steed nearby
+C	rub	122	242	rub a lamp or a stone
+C	save	b	243	save the game and exit
+C	search	1	115	search for traps and secret doors
+C	seeall	1	42	show all equipment in use
+C	seeamulet	1	34	show the amulet currently worn
+C	seearmor	1	91	show the armor currently worn
+C	seegold	1	36	count your gold
+C	seenv	7	0	show seen vectors
+C	seerings	1	61	show the ring(s) currently worn
+C	spellmenu	23	43	spell main menu
+C	seetools	1	40	show the tools currently in use
+C	seetrap	1	94	show the type of adjacent trap
+C	seeweapon	1	41	show the weapon currently wielded
+C	seeworn	1	93	show the currently worn items
+C	setquickbag	101	0	set as quick bag
+C	setquickengrave	4101	0	set as quick engrave item
+C	setquickpickaxe	4101	0	set as quick pick-axe
+C	setquickspell	43	132	set quick spell
+C	setquickwand	101	0	set quick wand
+C	shell	19	33	do a shell escape
+C	sit	22	19	sit down
+C	skill	3	83	view and advance skills
+C	snapshot	3	157	save a snapshot log
+C	sortspells	43	0	sort known spells
+C	stash	80	135	stash an item into a container
+C	stashfloor	80	142	stash an item into a container on the floor
+C	stats	7	0	show memory statistics
+C	suspend	19	26	suspend the game
+C	swap	20	120	swap wielded and secondary weapons
+C	takeoff	100	84	take off one piece of armor
+C	takeoffall	0	244	remove all armor
+C	teleport	1	20	teleport around the level
+C	terrain	3	0	show map without obstructions
+C	therecmdmenu	0	0	menu of commands you can do from here to adjacent spot
+C	throw	80	116	throw something
+C	timeout	7	0	look at timeout queue and hero's timed intrinsics
+C	tip	122	212	empty a container
+C	travel	0	95	travel to a specific location on the map
+C	twoweapon	22	24	toggle two-weapon combat
+C	unsetquickbag	101	0	unset as quick bag
+C	unsetquickengrave	101	0	unset as quick engrave item
+C	unsetquickpickaxe	101	0	unset as quick pick-axe
+C	unsetquickwand	101	0	unset quick wand
+C	untrap	2	245	untrap something
+C	up	0	60	go up a staircase
+C	vanquished	7	0	list vanquished monsters
+C	version	b	246	list compile time options for this version of GnollHack
+C	versionshort	9	118	show version
+C	history	9	86	show long version and game history
+C	viewspell	43	250	view spells
+C	vision	7	0	show vision array
+C	wait	1	46	rest one move while doing nothing
+C	wear	100	87	wear a piece of armor
+C	wearall	2	247	wear many pieces of armor
+C	whatdoes	1	38	tell what a command does
+C	whatis	9	47	show what type of thing a symbol corresponds to
+C	wield	100	119	wield (put in use) a weapon
+C	wipe	22	229	wipe off your face
+C	unwield	100	133	unwield a weapon
+C	yell	23	25	yell for your companions
+C	you	3	125	describe your character
+C	zap	100	122	zap a wand
+C	zapquick	0	155	zap the quick wand
+C	zoomnormal	3	174	revert to normal zoom level
+C	zoomin	3	171	zoom map out
+C	zoomout	3	173	zoom map in
+C	zoommini	3	172	zoom map to fit to screen
+C	zoomhalf	3	175	zoom map out to 50% of normal
+C	viewpet	1	123	view currently active pet
+C	wizbury	7	0	bury objs under and around you
+C	wizdebug	7	0	choose and execute a debug command
+C	wizdeleteitem	7	0	delete an item from inventory
+C	wizdetect	7	5	reveal hidden things within a small radius
+C	wizgenesis	7	237	create a monster
+C	wizidentify	7	9	identify all items in inventory
+C	wizintrinsic	7	0	set an intrinsic
+C	wizlevelport	7	22	teleport to another level
+C	wizlightsources	7	0	show mobile light sources
+C	wizdumplog	7	0	write the dumplog
+C	wizmakemap	5	0	recreate the current level
+C	wizmap	7	6	map the level
+C	wizcrown	7	0	make the god crown you
+C	wizfiles	7	0	browse through files in current directory
+C	wizrumorcheck	7	0	verify rumor boundaries
+C	wizsmell	7	0	smell monster
+C	wizwhere	7	0	show locations of special levels
+C	wizwish	7	23	wish for something
+C	wmode	7	0	show wall modes
+E	104	help
+E	106	jump
+E	107	kick
+E	108	loot
+E	14	annotate
+E	206	name
+E	117	untrap
+E	249	yell
+E	207	overview
+E	177	handedness
+E	178	twoweapon
+E	179	bars
+E	180	targeting
+E	170	targeting
+E	194	break
+E	195	lootin
+E	196	lootout
+E	198	itemsin
+E	199	itemsout
+E	201	light
+S		0	27
+S	repeat	1	1
+S	repeat.alternate	2	167
+S	reqmenu	3	109
+S	run	4	71
+S	run.numpad	5	53
+S	rush	6	103
+S	fight	7	70
+S	fight.numpad	8	45
+S	nopickup	9	109
+S	run.nopickup	10	77
+S	doinv	11	48
+S	doseeworn	12	93
+S		13	252
+S		14	254
+S		15	251
+S		16	224
+S		17	253
+S		18	222
+S		19	221
+S		20	220
+S	redraw	21	18
+S	redraw.numpad	22	12
+S	getdir.self	23	46
+S	getdir.self2	24	115
+S	getdir.help	25	63
+S	count	26	110
+S	count2	27	238
+S	getpos.self	28	64
+S	getpos.pick	29	46
+S	getpos.pick.quick	30	44
+S	getpos.pick.once	31	59
+S	getpos.pick.verbose	32	58
+S	getpos.valid	33	36
+S	getpos.autodescribe	34	35
+S	getpos.mon.next	35	109
+S	getpos.mon.prev	36	77
+S	getpos.obj.next	37	111
+S	getpos.obj.prev	38	79
+S	getpos.door.next	39	100
+S	getpos.door.prev	40	68
+S	getpos.unexplored.next	41	120
+S	getpos.unexplored.prev	42	88
+S	getpos.valid.next	45	122
+S	getpos.valid.prev	46	90
+S	getpos.all.next	43	97
+S	getpos.all.prev	44	65
+S	getpos.help	47	63
+S	getpos.filter	49	34
+S	getpos.moveskip	50	42
+S	getpos.menu	48	33

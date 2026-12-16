@@ -227,6 +227,9 @@ static int get_nhsyms(char*, nhsym*, boolean, int, const char*);
 boolean proc_wizkit_line(char *);
 boolean parse_config_line(char *);
 static boolean parse_conf_file(FILE *, boolean (*proc)(char *));
+#ifdef GNH_MOBILE
+static boolean proc_keybindings_line(char *);
+#endif
 static FILE *fopen_sym_file(void);
 boolean proc_symset_line(char *);
 static void set_symhandling(char *, int);
@@ -3979,6 +3982,11 @@ const char *default_configfile =
 #endif
 #endif
 
+#ifdef GNH_MOBILE
+/* BINDINGS lines written by the Key Bindings screen, read after the options file */
+const char *default_keybindingsfile = "keybindings.gnh";
+#endif
+
 /* used for messaging */
 char configfile[BUFSZ];
 
@@ -5251,6 +5259,58 @@ read_config_file(const char *filename, int src)
     return rv;
 }
 
+#ifdef GNH_MOBILE
+/* line processor of keybindings.gnh: ignores empty and comment lines, applies BINDINGS lines, and reports
+   any other line as an error */
+static boolean
+proc_keybindings_line(char *origbuf)
+{
+    char *bufp, buf[INBUF_SIZ];
+
+    while (*origbuf == ' ' || *origbuf == '\t')
+        ++origbuf;
+    if (!*origbuf || *origbuf == '#')
+        return TRUE;
+
+    Strncpy(buf, origbuf, sizeof buf - 1);
+    buf[sizeof buf - 1] = '\0';
+    mungspaces(buf);
+
+    bufp = find_optparam(buf);
+    if (!bufp || !match_varname(buf, "BINDINGS", 4))
+    {
+        config_error_add("Only BINDINGS lines are allowed in keybindings.gnh");
+        return FALSE;
+    }
+
+    /* skip past '=', then space between it and value, if any */
+    ++bufp;
+    if (*bufp == ' ')
+        ++bufp;
+
+    return parsebindings(bufp);
+}
+
+/* applies the BINDINGS lines of keybindings.gnh in the data directory, if the file exists */
+void
+read_key_bindings_file(void)
+{
+    FILE *fp;
+
+    fp = fopenp(fqname(default_keybindingsfile, CONFIGPREFIX, 0), "r");
+    if (!fp)
+        return;
+
+    config_error_init(TRUE, default_keybindingsfile, FALSE);
+    free_config_sections();
+    (void) parse_conf_file(fp, proc_keybindings_line);
+    (void) fclose(fp);
+    free_config_sections();
+    (void) config_error_done();
+    update_bindings_list();
+}
+#endif
+
 static FILE *
 fopen_wizkit_file(void)
 {
@@ -5493,19 +5553,14 @@ parse_conf_file(FILE *fp, boolean (*proc)(char*))
                         buf[sizeof inbuf - 1] = '\0';
 */
 
-                    //len = strlen(ep) + 1; /* +1: final '\0' */
-                    //if (buf)
-                    //    len += strlen(buf) + 1; /* +1: space */
-                    char tmpbuf[INBUF_SIZ]; // = (char*)alloc(sizeof inbuf);
-                    *tmpbuf = '\0';
-                    if (strcmp(buf, ""))
+                    /* A joined line that does not fit is cut */
+                    size_t used = strlen(buf);
+                    if (used > 0 && used < sizeof buf - 1)
                     {
-                        Strcat(strcpy(tmpbuf, buf), " ");
+                        buf[used++] = ' ';
+                        buf[used] = '\0';
                     }
-                    Strcpy(buf, strcat(tmpbuf, ep));
-                    //free(tmpbuf);
-                    if (strlen(buf) >= sizeof inbuf)
-                        buf[sizeof inbuf - 1] = '\0';
+                    (void) strncat(buf, ep, sizeof buf - 1 - used);
                 }
 
                 if (morelines || (ignoreline && !oldline))

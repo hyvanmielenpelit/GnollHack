@@ -185,6 +185,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Disable Windows Key", ("Prevent Windows key from opening Start menu in-game.", "Prevents the Windows key from opening the Start menu, to avoid accidental focus loss during gameplay.") },
             { "Allow Option Keys", ("Type the characters your keyboard layout puts on Option keys.", "**Off:** Option works as Alt: Option and a key is that key's Alt command, such as Option+P for #pray.\n**On:** Option and a key types the character your keyboard layout puts there when it is a regular character, such as @ on Option+2 in Finnish or Option+L in German. Other Option combinations remain Alt commands.\nText fields always accept the characters Option types.") },
             { "Application Menu Entry", ("Show GnollHack in your desktop's application menu.", "**On:** GnollHack has an entry with its icon in your desktop's application menu, which starts this AppImage file. If you move the AppImage, the entry follows it the next time you start the game from the new place.\n**Off:** The entry and its icon are removed. Other menu entries are not affected.\nShown only when GnollHack runs from an AppImage. The switch is disabled when an AppImage manager, such as Gear Lever or AppImageLauncher, already has an entry for this file; the entry is then left to that tool.") },
+            { "Key Bindings", ("Change the game's keys on a drawn keyboard.", "Opens the Key Bindings screen, where you can give game commands, movement and interface actions keys of your own, apply templates such as WASD, and undo or reset your changes. Key bindings in your options file are shown there, and a key you change there overrides them; the options file itself is edited with Options on the main menu. Changes that a running game cannot take at once take effect when you next start or load a game.") },
             { "Default Vi-Keys", ("Use vi-keys (hjklyubn) as default for movement.", "**Off**: The default setting for the `number_pad` option is `2` (numbers for movement).\n**On**: The default setting is `0` (vi-keys for movement).") },
             { "On Switching Apps", ("Save game or create checkpoint when switching apps.", "**Save Game**: The game is automatically saved and restored when the player returns. Menus close.\n**Checkpoint**: The game creates a checkpoint and doesn't close menus, but recovers to checkpoint if terminated.") },
             { "Map GPU Cache", ("Cache size for Skia GPU map rendering.", "Determines the cache size for Skia GPU rendering for the map. Large numbers can lead to out of memory.") },
@@ -2414,6 +2415,7 @@ namespace GnollHackX.Pages.MainScreen
             AllowOptionKeysSwitch.IsToggled = allowoptionkeys;
             AllowOptionKeysGrid.IsVisible = GHApp.IsMacOS;
             DefaultVIKeysSwitch.IsToggled = defaultvikeys;
+            UpdateKeyBindingsRowVisibility();
             ShowKeyboardShortcutsSwitch.IsToggled = showkeyboardshortcuts;
             UseSingleMoreCommandsPageSwitch.IsToggled = singlecmdpage;
             ShowSkillContextButtonSwitch.IsToggled = skillbutton;
@@ -3234,6 +3236,40 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         private bool _backPressed = false;
+
+        /* True while the Key Bindings screen opened from here is on top; its Default Vi-Keys changes are read back on return */
+        private bool _keyBindingsPageOpen = false;
+
+        /* Desktop, or Android and iOS while a hardware keyboard is connected; only with the engine's key binding exports */
+        private void UpdateKeyBindingsRowVisibility()
+        {
+            KeyBindingsGrid.IsVisible = GHApp.KeyBindingsEngineSupport && (GHApp.IsDesktop || GHApp.IsKeyboardConnected);
+        }
+
+        private async void KeyBindingsButton_Clicked(object sender, EventArgs e)
+        {
+            try
+            {
+                KeyBindingsButton.IsEnabled = false;
+                AppUtils.PlayButtonClickedSound();
+                /* The screen reads and writes the Default Vi-Keys setting, so the switch's value is stored first */
+                GHApp.DefaultVIKeys = DefaultVIKeysSwitch.IsToggled;
+                Preferences.Set("DefaultVIKeys", DefaultVIKeysSwitch.IsToggled);
+                KeyBindingsPage page = new KeyBindingsPage(_gamePage);
+                _keyBindingsPageOpen = true;
+                if (!await GHApp.TryPushModalPageAsync(page))
+                {
+                    _keyBindingsPageOpen = false;
+                    KeyBindingsButton.IsEnabled = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                _keyBindingsPageOpen = false;
+                KeyBindingsButton.IsEnabled = true;
+            }
+        }
         private async Task<bool> BackButtonPressed(object sender, EventArgs e)
         {
             if (MessagePopup.IsPopupOpen)
@@ -3253,6 +3289,13 @@ namespace GnollHackX.Pages.MainScreen
         private void ContentPage_Appearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed += BackButtonPressed;
+            if (_keyBindingsPageOpen)
+            {
+                _keyBindingsPageOpen = false;
+                KeyBindingsButton.IsEnabled = true;
+                DefaultVIKeysSwitch.IsToggled = Preferences.Get("DefaultVIKeys", false);
+            }
+            UpdateKeyBindingsRowVisibility();
 #if GNH_MAUI && IOS
             // WORKAROUND(WA-IOS-0001): Liquid Glass flex pan recognizers lose taps on switches
             GnollHackM.Platforms.iOS.FlexGestureSuppressor.SetActive(true);

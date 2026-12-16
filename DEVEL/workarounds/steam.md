@@ -35,9 +35,12 @@ real keyboard has, cannot be bound in Steam Input, so a layout can only send key
 exist on keyboards. A missing feature, not a defect.
 
 **Workaround.** GnollHack's Steam Input layout binds the grips to F2, F3, F4 and F5, which
-GnollHack otherwise ignores. `GHGamepadKeyMap.Primary` maps the four keys back to the grips,
-and `GHAvaloniaGamepad.TryHandleKey` passes them to the back-grip key bridge, an auxiliary
-controller that delivers them as grip buttons of the active pad and marks the keys handled.
+GnollHack ignores unless the player binds them on the Key Bindings screen; on the Deck the
+grip bridge takes them before key bindings do while the bridge is active, and the screen
+shows them as reserved then (`GHGamepadKeyMap.BridgeActive`). `GHGamepadKeyMap.Primary`
+maps the four keys back to the grips, and `GHAvaloniaGamepad.TryHandleKey` passes them to
+the back-grip key bridge, an auxiliary controller that delivers them as grip buttons of the
+active pad and marks the keys handled.
 See `DEVEL/gamepad_controls.md`.
 
 **Verify removal.** If Steam Input gains paddle outputs on the virtual pad, or GnollHack

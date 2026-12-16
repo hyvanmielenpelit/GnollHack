@@ -840,8 +840,8 @@ Checks:
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/AppUtils.cs` (`AppUtils.OpenPickedFileAsync`)
 - Remove when: `FileResult.OpenReadAsync`, called through a `FileResult` reference, works on the Avalonia flavor in a release GnollHack uses, and Verify removal passes.
 
-**Symptom.** Import Saved Games and Import Replays fail with an error as soon as a file is
-chosen.
+**Symptom.** Import Saved Games, Import Replays and the Key Bindings screen's template Import
+fail with an error as soon as a file is chosen.
 
 **Cause.** `AvaloniaFileResult` only shadows `OpenReadAsync`, as
 `FileBase.PlatformOpenReadAsync` is internal. A call through a `FileResult` reference, which
@@ -854,7 +854,9 @@ Avalonia flavor, where picked files have local paths.
 
 **Verify removal.** Make `AppUtils.OpenPickedFileAsync` call `file.OpenReadAsync()` everywhere.
 Build the Avalonia flavor, and import a saved game with the system's dialog. The import must
-succeed.
+succeed. Then, on the Key Bindings screen, choose **Templates**, **Import...** and pick two
+shared `.gnhkeys` files at once: this is the only caller of `FilePicker.PickMultipleAsync`,
+whose results go through the same method, and both templates must import.
 
 Checks:
 - 2026-10-30 | Avalonia.Controls.Maui.Essentials 11.0.0-rc.2.26287.618 | still-needed | Read in the decompiled package and MAUI's source; no upstream issue found.
@@ -1069,7 +1071,7 @@ Checks:
 - Upstream status when added: unreported
 - Upstream status: unreported
 - Last checked: 2026-12-02
-- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.GetLine.cs` (`GamePage.SetGetLineInitialSelection`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.MenuCanvas.cs` (`GamePage.SelectMenuCountEntryText`)
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.GetLine.cs` (`GamePage.SetGetLineInitialSelection`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/Game/GamePage.MenuCanvas.cs` (`GamePage.SelectMenuCountEntryText`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.xaml.cs` (`KeyBindingsPage.SelectPopupEntryText`)
 - Remove when: ACM's `EntryHandler` copies the text box's caret and selection into `CursorPosition` and `SelectionLength`, as MAUI's Android, iOS and WinUI handlers do, in a release GnollHack uses, and Verify removal passes.
 
 **Symptom.** Opening the same level annotation twice in a row (`#annotate`, Cancel, `#annotate`)
@@ -1085,13 +1087,48 @@ returns early while `SelectionLength` is above zero.
 **Workaround.** `SetGetLineInitialSelection` sets `SelectionLength` and `CursorPosition` to `0`
 first, then sets the caret or the selection length it wants, so the last assignment is always a
 change and the selection is empty before the caret moves. `SelectMenuCountEntryText` does the same before
-selecting the menu count entry's number.
+selecting the menu count entry's number, and `KeyBindingsPage.SelectPopupEntryText` before selecting the
+suggested or current name in the Key Bindings screen's New Template and Rename Template popups.
 
 **Verify removal.** Drop the two zeroing assignments. On the Avalonia Windows build, run
 `#annotate`, type `abc`, press OK; then `#annotate`, Cancel, `#annotate`: the caret must be after
 `abc` both times. With `#call`, the second prompt for the same type must have the whole name
 selected. With a stack of more than 100 items, open the count dialog twice in a row on the same
-stack: the number must be selected both times.
+stack: the number must be selected both times. On the Key Bindings screen, open Templates, New..., Cancel,
+New... again: the suggested name must be selected both times.
 
 Checks:
 - 2026-12-02 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | still-needed | Read in `Handlers/EntryHandler.cs` and `Extensions/EntryExtensions.cs` at that tag, and on main at 270ad1a: no `SelectionChanged` handler. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui issues and pull requests for CursorPosition and SelectionLength.
+
+## WA-AVALONIA-0029: KeySymbol is null for many keys on X11
+
+- Status: active
+- Added: 2026-12-16
+- GnollHack version: 3.57 (457)
+- Component: Avalonia
+- Package: Avalonia.X11
+- Defective version: Avalonia.X11 12.1.4
+- Platforms: Linux
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-16
+- Code: `win/win32/xpl/GnollHackM/Platforms/Avalonia/GHAvaloniaKeyboard.cs` (`GHAvaloniaKeyboard.KeyUnderModifiers`)
+- Remove when: Avalonia's X11 backend gives `KeyEventArgs.KeySymbol` for every keysym that has a character, in a release GnollHack uses, and Verify removal passes.
+
+**Symptom.** With a Finnish keymap as the only layout, `KeyDown` for the Ö key has a null `KeySymbol`, and so do
+Shift+1 (`!`) and the other shifted digits. Alt+Ö reached the game as a plain ö, and Ctrl+Ö as Ctrl+;.
+
+**Cause.** `X11Window.LookUpKeyXkb` returns the symbol only when `X11KeyTransform` has a key for the keysym, in the
+current group or another one. For any other keysym it returns `Key.None` and null, although it has computed the
+symbol.
+
+**Workaround.** With Ctrl or Alt, `KeyUnderModifiers` takes the character from the live keymap through
+`GHX11KeyboardLayout`, which the Key Bindings screen also shows, instead of from `KeySymbol`.
+
+**Verify removal.** Make `KeyUnderModifiers` use `KeySymbol` when it is not null and the layout only otherwise, and log a
+line when it is null for a key of the alphanumeric block. On X11 with a Finnish keymap alone, press Alt+Ö, Ctrl+Ö and
+Ctrl+Shift+1: no line may be logged.
+
+Checks:
+- 2026-12-16 | Avalonia.X11 12.1.4 | still-needed | Read in `src/Avalonia.X11/X11Window.Ime.cs` and `X11KeyTransform.cs` at tag 12.1.4, and on master at c4d24e9dab. Computed for ten XKB layouts with libxkbcommon. No upstream issue found: searched AvaloniaUI/Avalonia for KeySymbol.

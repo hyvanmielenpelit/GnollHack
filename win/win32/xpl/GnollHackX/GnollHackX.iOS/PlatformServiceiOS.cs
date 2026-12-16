@@ -370,7 +370,9 @@ namespace GnollHackX.iOS
 
         public void InitializePlatform()
         {
-
+#if GNH_MAUI
+            GHKeyboardLayout.Reader = new GHiOSKeyboardLayout();
+#endif
         }
 
         // WORKAROUND(WA-IOS-0003): Mac iPad app window loses key status after modal navigation

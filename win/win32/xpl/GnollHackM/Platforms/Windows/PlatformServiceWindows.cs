@@ -366,7 +366,7 @@ namespace GnollHackM
 
         public void InitializePlatform()
         {
-
+            GHKeyboardLayout.Reader = new GHWindowsKeyboardLayout();
         }
 
         public void EnsureWindowFocus()

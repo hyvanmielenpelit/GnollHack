@@ -372,6 +372,9 @@ E void pushch(char);
 E void savech(char);
 E const char *key2extcmddesc(uchar);
 E boolean bind_specialkey(char, const char *);
+E size_t get_key_binding_catalog(char *, size_t);
+E const char *get_bound_command_name(int);
+E int get_key_input_state(unsigned char *, int);
 E char txt2key(char *);
 E void parseautocomplete(char *, boolean);
 E void reset_commands(boolean);
@@ -1338,6 +1341,9 @@ E void config_error_init(boolean, const char *, boolean);
 E void config_erradd(const char *);
 E int config_error_done(void);
 E boolean read_config_file(const char *, int);
+#ifdef GNH_MOBILE
+E void read_key_bindings_file(void);
+#endif
 E void check_recordfile(const char *);
 E void read_wizkit(void);
 E int read_sym_file(int);

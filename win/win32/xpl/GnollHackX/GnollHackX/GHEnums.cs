@@ -419,6 +419,28 @@ namespace GnollHackX
         GLYPH_TILE_FLAG_HEIGHT_IS_CLIPPING = 0x80,
     }
 
+    /* Byte 0 of the key input state (LibGetKeyInputState): the engine read that is waiting for a key */
+    [Flags]
+    public enum key_input_context_flags : byte
+    {
+        None = 0x00,
+        KEY_INPUT_IN_PARSE = 0x01,
+        KEY_INPUT_IN_GETPOS = 0x02,
+        KEY_INPUT_IN_GETDIR = 0x04,
+    }
+
+    /* Byte 1 of the key input state (LibGetKeyInputState): the movement scheme */
+    [Flags]
+    public enum key_input_scheme_flags : byte
+    {
+        None = 0x00,
+        KEY_SCHEME_NUM_PAD = 0x01,
+        KEY_SCHEME_GNH_LAYOUT = 0x02,
+        KEY_SCHEME_PCHACK = 0x04,
+        KEY_SCHEME_PHONE_LAYOUT = 0x08,
+        KEY_SCHEME_SWAP_YZ = 0x10,
+    }
+
     public enum layer_types
     {
         LAYER_FLOOR = 0,
@@ -2055,6 +2077,23 @@ namespace GnollHackX
         A,
         Z = A + 25,
         Backquote, /* the key left of 1, by position; what it types depends on the layout */
+        F13,
+        F14,
+        F15,
+        F16,
+        F17,
+        F18,
+        F19,
+        F20,
+        F21,
+        F22,
+        F23,
+        F24,
+        Pause,
+        ScrollLock,
+        PrintScreen,
+        ContextMenu,
+        NumberPadEnter,
     }
 
     public enum ForceBrowserOptions
