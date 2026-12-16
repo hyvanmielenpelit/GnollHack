@@ -3160,15 +3160,15 @@ namespace GnollHackX.Pages.MainScreen
             if (_editor == null)
                 return;
             StringBuilder sb = new StringBuilder();
-            sb.Append("Your key bindings are reset to the game's defaults and this screen closes. ")
+            sb.Append("Your key bindings are going to be reset to the game's defaults.\n\n")
+                .Append("The key binding files (")
                 .Append(GHKeyBindingFile.KeyBindingsFileName).Append(", ").Append(GHKeyBindingFile.KeymapFileName)
-                .Append(" and their backups are deleted, and your keyboard layout, keyboard size and learned key characters are forgotten.");
+                .Append(") will be deleted. Your keyboard layout, keyboard size and learned key characters will be forgotten.");
             if (_editor.DefaultViKeys)
             {
                 sb.Append(" Default Vi-Keys in Settings turns off");
                 sb.Append(_editor.SchemeSetByOptionsFile ? "; your options file still decides the Movement keys." : ", and the Movement keys go back to the default.");
             }
-            sb.Append(" Your custom templates are kept.");
             int optionCount = _editor.OptionsFile.Items.Count;
             if (optionCount > 0)
             {
@@ -3178,7 +3178,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             if (_editor.IsRunningGame)
                 sb.Append(" In the game you are playing, some keys change back only when you next start or load a game.");
-            sb.Append(" This cannot be undone. To go back to the defaults without deleting anything, apply ")
+            sb.Append("\n\nTo revert to the defaults without deleting files, apply ")
                 .Append(GHKeyBindingTemplates.GnollHackDefault.DisplayName).Append(" in Templates instead.");
             bool reset = await AppUtils.DisplayMessageBox(this, "Delete Key Bindings?", sb.ToString(), "Delete", "Cancel");
             if (reset && _editor != null && !_closing)
