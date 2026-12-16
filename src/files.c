@@ -5553,19 +5553,14 @@ parse_conf_file(FILE *fp, boolean (*proc)(char*))
                         buf[sizeof inbuf - 1] = '\0';
 */
 
-                    //len = strlen(ep) + 1; /* +1: final '\0' */
-                    //if (buf)
-                    //    len += strlen(buf) + 1; /* +1: space */
-                    char tmpbuf[INBUF_SIZ]; // = (char*)alloc(sizeof inbuf);
-                    *tmpbuf = '\0';
-                    if (strcmp(buf, ""))
+                    /* A joined line that does not fit is cut */
+                    size_t used = strlen(buf);
+                    if (used > 0 && used < sizeof buf - 1)
                     {
-                        Strcat(strcpy(tmpbuf, buf), " ");
+                        buf[used++] = ' ';
+                        buf[used] = '\0';
                     }
-                    Strcpy(buf, strcat(tmpbuf, ep));
-                    //free(tmpbuf);
-                    if (strlen(buf) >= sizeof inbuf)
-                        buf[sizeof inbuf - 1] = '\0';
+                    (void) strncat(buf, ep, sizeof buf - 1 - used);
                 }
 
                 if (morelines || (ignoreline && !oldline))
