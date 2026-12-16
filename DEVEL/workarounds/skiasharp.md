@@ -513,9 +513,9 @@ Checks:
 - Package: SkiaSharp.Views.Maui.Core (SkiaSharp.Views.WinUI)
 - Defective version: SkiaSharp.Views.Maui.Core 4.159.0
 - Platforms: Windows (MAUI)
-- Upstream issue: none
+- Upstream issue: https://github.com/dotnet/SkiaSharp/issues/6043
 - Upstream status when added: unreported
-- Upstream status: unreported
+- Upstream status: reported
 - Last checked: 2026-12-16
 - Code: `win/win32/xpl/GnollHackM/Platforms/Windows/GHSKXamlCanvas.cs` (`GHSKXamlCanvas`); `win/win32/xpl/GnollHackM/Platforms/Windows/WindowsPlainSKCanvasViewHandler.cs` (`WindowsPlainSKCanvasViewHandler`); `win/win32/xpl/GnollHackM/Platforms/Windows/WindowsSKCanvasViewHandler.cs` (`WindowsSKCanvasViewHandler.CreatePlatformView`); `win/win32/xpl/GnollHackX/GnollHackX/CustomLabel.cs` (`AutoSizeSKCanvasViewHandler.CreatePlatformView`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MauiProgram.CreateMauiApp`)
 - Remove when: SkiaSharp's `SKXamlCanvas` takes `XamlRoot.RasterizationScale` before its first paint, GnollHack adopts that release, and Verify removal passes.
@@ -554,3 +554,4 @@ registration, and the two `CreatePlatformView` overrides. Then:
 
 Checks:
 - 2026-12-16 | SkiaSharp.Views.Maui.Core 4.159.0 | still-needed | SKXamlCanvas reads XamlRoot.RasterizationScale only in OnLoaded at v4.159.0 and on main ee5392264e; Dpi's private setter and UpdateBrushScale exist in the shipped SkiaSharp.Views.Windows.dll.
+- 2026-12-16 | SkiaSharp.Views.Maui.Core 4.159.0 | still-needed | Reported as dotnet/SkiaSharp#6043, with a standalone WinUI 3 repro (40 of 40 late canvases first painted at Dpi 1, 0 of 40 control canvases).
