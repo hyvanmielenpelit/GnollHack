@@ -388,10 +388,18 @@ namespace GnollHackX
         public static GHKeyBindingFilesReadResult ReadAll(string optionsPath, string keyBindingsPath, string keymapPath,
             GHKeyBindingCatalog catalog)
         {
+            return ReadAll(optionsPath, keyBindingsPath, keymapPath, catalog, null);
+        }
+
+        /* waitBeforeRetry runs before each retry with the 1-based retry number; null sleeps ReadRetryDelayMs */
+        internal static GHKeyBindingFilesReadResult ReadAll(string optionsPath, string keyBindingsPath,
+            string keymapPath, GHKeyBindingCatalog catalog, Action<int> waitBeforeRetry)
+        {
             GHKeyBindingFilesReadResult result = new GHKeyBindingFilesReadResult();
             string error;
             GHOptionsFileBindings optionsFile = null;
-            if (!TryWithRetries(() => optionsFile = ReadOptionsFileBindings(optionsPath, catalog), out error))
+            if (!TryWithRetries(() => optionsFile = ReadOptionsFileBindings(optionsPath, catalog), waitBeforeRetry,
+                out error))
             {
                 result.FailedFileName = OptionsFileName;
                 result.FailureMessage = error;
@@ -399,7 +407,8 @@ namespace GnollHackX
             }
             result.OptionsFile = optionsFile;
             GHKeyBindingsFileReadResult keyBindings = null;
-            if (!TryWithRetries(() => keyBindings = ReadKeyBindingsFile(keyBindingsPath, catalog), out error))
+            if (!TryWithRetries(() => keyBindings = ReadKeyBindingsFile(keyBindingsPath, catalog), waitBeforeRetry,
+                out error))
             {
                 result.FailedFileName = KeyBindingsFileName;
                 result.FailureMessage = error;
@@ -407,7 +416,7 @@ namespace GnollHackX
             }
             result.KeyBindings = keyBindings;
             GHKeymapFileReadResult keymap = null;
-            if (!TryWithRetries(() => keymap = ReadKeymapFile(keymapPath), out error))
+            if (!TryWithRetries(() => keymap = ReadKeymapFile(keymapPath), waitBeforeRetry, out error))
             {
                 result.FailedFileName = KeymapFileName;
                 result.FailureMessage = error;
@@ -417,7 +426,7 @@ namespace GnollHackX
             return result;
         }
 
-        private static bool TryWithRetries(Action action, out string error)
+        private static bool TryWithRetries(Action action, Action<int> waitBeforeRetry, out string error)
         {
             int attempt = 0;
             while (true)
@@ -437,7 +446,10 @@ namespace GnollHackX
                     }
                 }
                 attempt++;
-                System.Threading.Thread.Sleep(ReadRetryDelayMs);
+                if (waitBeforeRetry != null)
+                    waitBeforeRetry(attempt);
+                else
+                    System.Threading.Thread.Sleep(ReadRetryDelayMs);
             }
         }
 
@@ -1009,7 +1021,8 @@ namespace GnollHackX
             foreach (string path in paths)
             {
                 string error;
-                if (string.IsNullOrEmpty(path) || !File.Exists(path) || TryWithRetries(() => File.Delete(path), out error))
+                if (string.IsNullOrEmpty(path) || !File.Exists(path)
+                    || TryWithRetries(() => File.Delete(path), null, out error))
                     continue;
                 failed.Add(path);
                 if (diagnostics != null)

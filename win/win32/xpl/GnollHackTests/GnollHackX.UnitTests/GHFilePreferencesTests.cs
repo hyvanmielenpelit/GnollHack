@@ -162,7 +162,7 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
-        public async Task Load_TransientLock_Loads()
+        public void Load_TransientLock_Loads()
         {
             if (!OperatingSystem.IsWindows())
                 return;
@@ -170,22 +170,23 @@ namespace GnollHackX.UnitTests
 
             GHFilePreferences preferences;
             FileStream hold = new FileStream(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            Task release = Task.Run(async () =>
-            {
-                await Task.Delay(100);
-                hold.Dispose();
-            });
+            int waits = 0;
             try
             {
-                preferences = new GHFilePreferences(_path, true);
+                preferences = new GHFilePreferences(_path, true, retry =>
+                {
+                    waits++;
+                    hold.Dispose();
+                });
             }
             finally
             {
-                await release;
+                hold.Dispose();
             }
 
             Assert.Equal(1, preferences.Get("A", 0));
             Assert.Null(preferences.LoadFailure);
+            Assert.Equal(1, waits);
         }
 
         [Fact]

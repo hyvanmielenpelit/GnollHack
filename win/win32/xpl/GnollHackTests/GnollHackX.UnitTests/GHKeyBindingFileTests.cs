@@ -329,19 +329,23 @@ namespace GnollHackX.UnitTests
                 string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
                 File.WriteAllText(kb, "BINDINGS=K:kick\r\n");
                 FileStream locked = new FileStream(kb, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-                System.Threading.Timer release = new System.Threading.Timer(_ => locked.Dispose(), null, 50, System.Threading.Timeout.Infinite);
+                int waits = 0;
                 try
                 {
                     GHKeyBindingFilesReadResult r = GHKeyBindingFile.ReadAll(Path.Combine(dir, GHKeyBindingFile.OptionsFileName), kb,
-                        Path.Combine(dir, GHKeyBindingFile.KeymapFileName), Catalog);
+                        Path.Combine(dir, GHKeyBindingFile.KeymapFileName), Catalog, retry =>
+                        {
+                            waits++;
+                            locked.Dispose();
+                        });
                     Assert.True(r.Succeeded, r.FailureMessage);
+                    Assert.Equal(1, waits);
                     string target;
                     Assert.True(r.KeyBindings.Bindings.TryGetCommand('K', out target));
                     Assert.Equal("kick", target);
                 }
                 finally
                 {
-                    release.Dispose();
                     locked.Dispose();
                 }
             }

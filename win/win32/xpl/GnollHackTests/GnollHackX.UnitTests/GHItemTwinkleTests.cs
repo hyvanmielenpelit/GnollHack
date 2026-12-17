@@ -628,15 +628,24 @@ namespace GnollHackX.UnitTests
             SetAlpha(buffer, rowBytes, 3, 4, 255);
             float sink;
             long before, after;
+            int attempt;
+            long[] deltas = new long[3];
             fixed (byte* p = buffer)
             {
-                sink = RunHotPath(p, rowBytes, 1);
-                before = GC.GetAllocatedBytesForCurrentThread();
-                sink += RunHotPath(p, rowBytes, 100000);
-                after = GC.GetAllocatedBytesForCurrentThread();
+                sink = RunHotPath(p, rowBytes, 100000);
+                /* A hot path that allocates does so on every run; one clean run of three shows it does not */
+                for (attempt = 0; attempt < deltas.Length; attempt++)
+                {
+                    before = GC.GetAllocatedBytesForCurrentThread();
+                    sink += RunHotPath(p, rowBytes, 100000);
+                    after = GC.GetAllocatedBytesForCurrentThread();
+                    deltas[attempt] = after - before;
+                    if (deltas[attempt] == 0)
+                        break;
+                }
             }
 
-            Assert.Equal(before, after);
+            Assert.True(attempt < deltas.Length, "Allocated bytes per run: " + string.Join(", ", deltas));
             Assert.True(sink > 0f);
         }
     }

@@ -47,6 +47,7 @@ namespace GnollHackM
         private readonly PreferencesDictionary _preferences = new PreferencesDictionary(StringComparer.Ordinal);
         private readonly string _filePath;
         private readonly bool _writeThrough;
+        private readonly Action<int> _waitBeforeReadRetry;
         private readonly System.Threading.Timer _flushTimer;
         private bool _dirty = false;
         /* Set by Load, cleared by Flush under _flushLock */
@@ -60,9 +61,17 @@ namespace GnollHackM
         public string LoadFailure { get; private set; } = null;
 
         public GHFilePreferences(string filePath, bool writeThrough)
+            : this(filePath, writeThrough, null)
+        {
+        }
+
+        /* waitBeforeReadRetry runs before each read retry with the 1-based retry number; null sleeps
+           ReadRetryDelayMilliseconds */
+        internal GHFilePreferences(string filePath, bool writeThrough, Action<int> waitBeforeReadRetry)
         {
             _filePath = filePath;
             _writeThrough = writeThrough;
+            _waitBeforeReadRetry = waitBeforeReadRetry;
             _flushTimer = new System.Threading.Timer(OnFlushTimer, null, Timeout.Infinite, Timeout.Infinite);
             Load();
             AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
@@ -366,7 +375,10 @@ namespace GnollHackM
                         throw;
                 }
                 attempt++;
-                Thread.Sleep(ReadRetryDelayMilliseconds);
+                if (_waitBeforeReadRetry != null)
+                    _waitBeforeReadRetry(attempt);
+                else
+                    Thread.Sleep(ReadRetryDelayMilliseconds);
             }
         }
 
