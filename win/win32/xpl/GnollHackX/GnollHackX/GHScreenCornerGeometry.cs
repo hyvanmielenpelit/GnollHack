@@ -78,6 +78,54 @@ namespace GnollHackX
             return Math.Max(0f, clearance + CornerSafetyMarginDp - existingInset);
         }
 
+        /* A corner circle given in window pixels, as distances in dp from the matching corner of the content rectangle
+           (left, top, right, bottom, also in window pixels) */
+        public static GHCornerCircle ToContentCornerCircle(ScreenCornerPosition position, float centerX, float centerY, float radiusPx,
+            float left, float top, float right, float bottom, float density)
+        {
+            if (radiusPx <= 0f || density <= 0f)
+                return new GHCornerCircle(0f, 0f, 0f);
+            float a, b;
+            switch (position)
+            {
+            case ScreenCornerPosition.TopLeft:
+                a = centerX - left;
+                b = centerY - top;
+                break;
+            case ScreenCornerPosition.TopRight:
+                a = right - centerX;
+                b = centerY - top;
+                break;
+            case ScreenCornerPosition.BottomRight:
+                a = right - centerX;
+                b = bottom - centerY;
+                break;
+            default:
+                a = centerX - left;
+                b = bottom - centerY;
+                break;
+            }
+            return new GHCornerCircle(a / density, b / density, radiusPx / density);
+        }
+
+        /* A circle of radiusPx at each corner of the display rectangle, its center radiusPx in from both of the corner's
+           edges, as seen from the content rectangle. All rectangles are in window pixels, so the display rectangle lies
+           partly outside the window when the window is letterboxed or in split screen. */
+        public static GHDisplayCornerInfo CornersAtDisplayRect(float displayLeft, float displayTop, float displayRight, float displayBottom,
+            float radiusPx, float left, float top, float right, float bottom, float density)
+        {
+            GHDisplayCornerInfo info = new GHDisplayCornerInfo();
+            info.TopLeft = ToContentCornerCircle(ScreenCornerPosition.TopLeft, displayLeft + radiusPx, displayTop + radiusPx, radiusPx,
+                left, top, right, bottom, density);
+            info.TopRight = ToContentCornerCircle(ScreenCornerPosition.TopRight, displayRight - radiusPx, displayTop + radiusPx, radiusPx,
+                left, top, right, bottom, density);
+            info.BottomRight = ToContentCornerCircle(ScreenCornerPosition.BottomRight, displayRight - radiusPx, displayBottom - radiusPx, radiusPx,
+                left, top, right, bottom, density);
+            info.BottomLeft = ToContentCornerCircle(ScreenCornerPosition.BottomLeft, displayLeft + radiusPx, displayBottom - radiusPx, radiusPx,
+                left, top, right, bottom, density);
+            return info;
+        }
+
         /* True when the point at the given inward distances from the corner's two edges is outside the arc. */
         public static bool IsHidden(GHCornerCircle c, float x, float y)
         {

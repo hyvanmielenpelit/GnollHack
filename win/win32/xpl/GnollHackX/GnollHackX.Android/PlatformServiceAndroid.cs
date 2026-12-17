@@ -872,7 +872,7 @@ namespace GnollHackX.Droid
         {
             info = new GHDisplayCornerInfo();
 #if GNH_MAUI
-            if (!OperatingSystem.IsAndroidVersionAtLeast(31))
+            if (!OperatingSystem.IsAndroidVersionAtLeast(30))
                 return false;
             try
             {
@@ -897,27 +897,25 @@ namespace GnollHackX.Droid
                 float simulatedRadiusDp = GHScreenCorners.DebugSimulatedRadiusDp;
                 if (simulatedRadiusDp > 0f)
                 {
-                    /* A circle at each window corner, its center the radius away from both of the corner's edges */
-                    Android.Views.View rootView = view.RootView ?? view;
-                    int[] rootLoc = new int[2];
-                    rootView.GetLocationInWindow(rootLoc);
-                    float windowLeft = rootLoc[0];
-                    float windowTop = rootLoc[1];
-                    float windowRight = rootLoc[0] + rootView.Width;
-                    float windowBottom = rootLoc[1] + rootView.Height;
-                    float rpx = simulatedRadiusDp * density;
-                    info.TopLeft = ToContentCornerCircle(ScreenCornerPosition.TopLeft, windowLeft + rpx, windowTop + rpx, rpx, left, top, right, bottom, density);
-                    info.TopRight = ToContentCornerCircle(ScreenCornerPosition.TopRight, windowRight - rpx, windowTop + rpx, rpx, left, top, right, bottom, density);
-                    info.BottomRight = ToContentCornerCircle(ScreenCornerPosition.BottomRight, windowRight - rpx, windowBottom - rpx, rpx, left, top, right, bottom, density);
-                    info.BottomLeft = ToContentCornerCircle(ScreenCornerPosition.BottomLeft, windowLeft + rpx, windowBottom - rpx, rpx, left, top, right, bottom, density);
+                    /* A circle at each display corner, its center the radius away from both of the corner's edges */
+                    info = GetEstimatedCornerInfo(view, simulatedRadiusDp * density, left, top, right, bottom, density);
+                    info.IsEstimated = false;
                     return info.HasCorners;
                 }
 #endif
 
-                info.TopLeft = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.TopLeft, ScreenCornerPosition.TopLeft, left, top, right, bottom, density);
-                info.TopRight = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.TopRight, ScreenCornerPosition.TopRight, left, top, right, bottom, density);
-                info.BottomRight = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.BottomRight, ScreenCornerPosition.BottomRight, left, top, right, bottom, density);
-                info.BottomLeft = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.BottomLeft, ScreenCornerPosition.BottomLeft, left, top, right, bottom, density);
+                if (OperatingSystem.IsAndroidVersionAtLeast(31))
+                {
+                    info.TopLeft = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.TopLeft, ScreenCornerPosition.TopLeft, left, top, right, bottom, density);
+                    info.TopRight = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.TopRight, ScreenCornerPosition.TopRight, left, top, right, bottom, density);
+                    info.BottomRight = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.BottomRight, ScreenCornerPosition.BottomRight, left, top, right, bottom, density);
+                    info.BottomLeft = GetReportedCornerCircle(insets, Android.Views.RoundedCornerPosition.BottomLeft, ScreenCornerPosition.BottomLeft, left, top, right, bottom, density);
+                }
+                if (!info.HasCorners)
+                {
+                    // WORKAROUND(WA-ANDROID-0002): Samsung devices report no rounded corners
+                    info = GetEstimatedCornerInfo(view, GHScreenCorners.EstimatedCornerRadiusDp * density, left, top, right, bottom, density);
+                }
                 return info.HasCorners;
             }
             catch (Exception ex)
@@ -943,36 +941,59 @@ namespace GnollHackX.Droid
             Android.Graphics.Point center = rc.Center;
             if (center == null)
                 return new GHCornerCircle(0f, 0f, 0f);
-            return ToContentCornerCircle(position, center.X, center.Y, rc.Radius, left, top, right, bottom, density);
+            return GHScreenCornerGeometry.ToContentCornerCircle(position, center.X, center.Y, rc.Radius, left, top, right, bottom, density);
         }
 
-        /* A corner circle given in window pixels, as distances in dp from the matching corner of the content rectangle */
-        private static GHCornerCircle ToContentCornerCircle(ScreenCornerPosition position, float centerX, float centerY, float radiusPx,
-            float left, float top, float right, float bottom, float density)
+        /* The last estimate logged, so an unchanged estimate is not logged on every layout pass; UI thread only */
+        private static string _lastEstimatedCornerLog = null;
+
+        // WORKAROUND(WA-ANDROID-0002): Samsung devices report no rounded corners
+        /* A circle of radiusPx at each corner of the display, as seen from the content rectangle (window pixels). The
+           window metrics and the views can be in different coordinate spaces when the system scales the app, as Samsung
+           does for games; the display rectangle is then scaled into the views' space. */
+        [System.Runtime.Versioning.SupportedOSPlatform("android30.0")]
+        private static GHDisplayCornerInfo GetEstimatedCornerInfo(Android.Views.View view, float radiusPx, float left, float top, float right,
+            float bottom, float density)
         {
-            if (radiusPx <= 0f)
-                return new GHCornerCircle(0f, 0f, 0f);
-            float a, b;
-            switch (position)
+            GHDisplayCornerInfo info = new GHDisplayCornerInfo();
+            Java.Lang.Object service = view.Context?.GetSystemService(Android.Content.Context.WindowService);
+            Android.Views.IWindowManager wm = service == null ? null : Android.Runtime.Extensions.JavaCast<Android.Views.IWindowManager>(service);
+            Android.Graphics.Rect display = wm?.MaximumWindowMetrics?.Bounds;
+            Android.Graphics.Rect task = wm?.CurrentWindowMetrics?.Bounds;
+            Android.Views.View root = view.RootView ?? view;
+            if (display == null || task == null || display.Width() <= 0 || display.Height() <= 0 || task.Width() <= 0 || task.Height() <= 0
+                || root.Width <= 0 || root.Height <= 0)
+                return info;
+
+            int[] rootOnScreen = new int[2];
+            root.GetLocationOnScreen(rootOnScreen);
+
+            /* A window letterboxed below a cutout is shorter than its task along one axis only, so the larger ratio is 1
+               when both spaces agree and the scaling factor when they do not */
+            double scale = Math.Max((double)root.Width / task.Width(), (double)root.Height / task.Height());
+            scale = Math.Max(0.25, Math.Min(4.0, scale));
+            if (Math.Abs(scale - 1.0) <= 0.01)
+                scale = 1.0;
+
+            float displayLeft = (float)(display.Left * scale) - rootOnScreen[0];
+            float displayTop = (float)(display.Top * scale) - rootOnScreen[1];
+            float displayRight = (float)(display.Right * scale) - rootOnScreen[0];
+            float displayBottom = (float)(display.Bottom * scale) - rootOnScreen[1];
+            info = GHScreenCornerGeometry.CornersAtDisplayRect(displayLeft, displayTop, displayRight, displayBottom, radiusPx,
+                left, top, right, bottom, density);
+            info.IsEstimated = true;
+
+            string logLine = "Estimated corners: display=" + display.ToShortString() + ", task=" + task.ToShortString()
+                + ", root=" + root.Width + "x" + root.Height + ", rootOnScreen=" + rootOnScreen[0] + "," + rootOnScreen[1]
+                + ", content=" + left + "," + top + "," + right + "," + bottom
+                + ", scale=" + scale.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
+                + ", radiusPx=" + radiusPx.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            if (logLine != _lastEstimatedCornerLog)
             {
-                case ScreenCornerPosition.TopLeft:
-                    a = centerX - left;
-                    b = centerY - top;
-                    break;
-                case ScreenCornerPosition.TopRight:
-                    a = right - centerX;
-                    b = centerY - top;
-                    break;
-                case ScreenCornerPosition.BottomRight:
-                    a = right - centerX;
-                    b = bottom - centerY;
-                    break;
-                default:
-                    a = centerX - left;
-                    b = bottom - centerY;
-                    break;
+                _lastEstimatedCornerLog = logLine;
+                GHApp.MaybeWriteGHLog(logLine);
             }
-            return new GHCornerCircle(a / density, b / density, radiusPx / density);
+            return info;
         }
 #endif
 

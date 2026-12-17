@@ -312,5 +312,82 @@ namespace GnollHackX.UnitTests
                 GHScreenCorners.CornerInfoProvider = saved;
             }
         }
+
+        private static void AssertCircle(GHCornerCircle c, double a, double b, double r)
+        {
+            AssertNear(a, c.A, 0.0001);
+            AssertNear(b, c.B, 0.0001);
+            AssertNear(r, c.R, 0.0001);
+        }
+
+        [Fact]
+        public void ToContentCornerCircle_EachPosition()
+        {
+            /* Content 10..410 x 20..820 px at density 2; each circle of 64 px sits 32 dp in from its content corner */
+            AssertCircle(GHScreenCornerGeometry.ToContentCornerCircle(ScreenCornerPosition.TopLeft, 74f, 84f, 64f, 10f, 20f, 410f, 820f, 2f), 32, 32, 32);
+            AssertCircle(GHScreenCornerGeometry.ToContentCornerCircle(ScreenCornerPosition.TopRight, 346f, 84f, 64f, 10f, 20f, 410f, 820f, 2f), 32, 32, 32);
+            AssertCircle(GHScreenCornerGeometry.ToContentCornerCircle(ScreenCornerPosition.BottomRight, 346f, 756f, 64f, 10f, 20f, 410f, 820f, 2f), 32, 32, 32);
+            AssertCircle(GHScreenCornerGeometry.ToContentCornerCircle(ScreenCornerPosition.BottomLeft, 74f, 756f, 64f, 10f, 20f, 410f, 820f, 2f), 32, 32, 32);
+        }
+
+        [Fact]
+        public void ToContentCornerCircle_NoRadiusIsSquare()
+        {
+            Assert.True(GHScreenCornerGeometry.ToContentCornerCircle(ScreenCornerPosition.TopLeft, 74f, 84f, 0f, 10f, 20f, 410f, 820f, 2f).IsSquare);
+            Assert.True(GHScreenCornerGeometry.ToContentCornerCircle(ScreenCornerPosition.TopLeft, 74f, 84f, 64f, 10f, 20f, 410f, 820f, 0f).IsSquare);
+        }
+
+        [Fact]
+        public void CornersAtDisplayRect_FullScreenContent()
+        {
+            GHDisplayCornerInfo info = GHScreenCornerGeometry.CornersAtDisplayRect(0f, 0f, 400f, 800f, 64f, 0f, 0f, 400f, 800f, 2f);
+            AssertCircle(info.TopLeft, 32, 32, 32);
+            AssertCircle(info.TopRight, 32, 32, 32);
+            AssertCircle(info.BottomRight, 32, 32, 32);
+            AssertCircle(info.BottomLeft, 32, 32, 32);
+            Assert.False(info.IsEstimated);
+            AssertNear(32, info.MaxRadius, 0.0001);
+        }
+
+        [Fact]
+        public void CornersAtDisplayRect_LetterboxedBelowCutout()
+        {
+            /* Content starts 40 dp (80 px) below the display's top: the top circles' centers lie above it */
+            GHDisplayCornerInfo info = GHScreenCornerGeometry.CornersAtDisplayRect(0f, 0f, 400f, 800f, 64f, 0f, 80f, 400f, 800f, 2f);
+            Assert.True(info.TopLeft.B < 0f);
+            Assert.True(info.TopRight.B < 0f);
+            Assert.Equal(0f, GHScreenCornerGeometry.ClearanceAlongX(info.TopLeft, 0f));
+            Assert.Equal(0f, GHScreenCornerGeometry.ClearanceAlongX(info.TopRight, 0f));
+            AssertCircle(info.BottomRight, 32, 32, 32);
+            AssertCircle(info.BottomLeft, 32, 32, 32);
+        }
+
+        [Fact]
+        public void CornersAtDisplayRect_LetterboxedLikeGalaxyA52s()
+        {
+            /* A letterbox of 31.3 dp, just under the 32 dp radius, leaves only a sliver at the top edge itself */
+            GHDisplayCornerInfo info = GHScreenCornerGeometry.CornersAtDisplayRect(0f, 0f, 400f, 800f, 64f, 0f, 62.6f, 400f, 800f, 2f);
+            Assert.True(GHScreenCornerGeometry.ClearanceAlongX(info.TopLeft, 0f) < 0.01f);
+            Assert.Equal(0f, GHScreenCornerGeometry.ClearanceAlongX(info.TopLeft, 1.9f));
+            AssertCircle(info.BottomLeft, 32, 32, 32);
+        }
+
+        [Fact]
+        public void CornersAtDisplayRect_SplitScreenTopHalf()
+        {
+            /* Content in the display's top half: the bottom circles lie far below it */
+            GHDisplayCornerInfo info = GHScreenCornerGeometry.CornersAtDisplayRect(0f, 0f, 400f, 800f, 64f, 0f, 0f, 400f, 400f, 2f);
+            AssertCircle(info.TopLeft, 32, 32, 32);
+            AssertCircle(info.TopRight, 32, 32, 32);
+            Assert.True(info.BottomLeft.B < 0f);
+            Assert.True(info.BottomRight.B < 0f);
+            float d;
+            for (d = 0f; d <= 40f; d += 5f)
+            {
+                Assert.Equal(0f, GHScreenCornerGeometry.ClearanceAlongX(info.BottomLeft, d));
+                Assert.Equal(0f, GHScreenCornerGeometry.ClearanceAlongX(info.BottomRight, d));
+            }
+            Assert.Equal(0f, GHScreenCornerGeometry.DiagonalClearance(info.BottomLeft));
+        }
     }
 }

@@ -10,6 +10,9 @@ namespace GnollHackX
         public GHCornerCircle BottomRight;
         public GHCornerCircle BottomLeft;
 
+        /* True when the radius is GHScreenCorners.EstimatedCornerRadiusDp because the device reports no corners */
+        public bool IsEstimated;
+
         public float MaxRadius
         {
             get { return Math.Max(Math.Max(TopLeft.R, TopRight.R), Math.Max(BottomRight.R, BottomLeft.R)); }
@@ -105,6 +108,9 @@ namespace GnollHackX
     /* Rounded display corner detection. References no MAUI type and no GHApp, so the unit tests can link it. */
     public static class GHScreenCorners
     {
+        /* Assumed corner radius on Android devices that report no rounded corners; calibrated on a Galaxy A52s */
+        public const float EstimatedCornerRadiusDp = 32f;
+
         /* Set once at startup to the platform service's GetDisplayCornerInfo */
         public static DisplayCornerInfoProvider CornerInfoProvider;
 

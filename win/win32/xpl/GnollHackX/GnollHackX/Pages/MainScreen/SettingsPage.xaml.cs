@@ -529,9 +529,13 @@ namespace GnollHackX.Pages.MainScreen
                 GHDisplayCornerInfo cornerInfo;
                 GHScreenCorners.TryGetDisplayCornerInfo(this, out cornerInfo);
                 float cornerRadius = cornerInfo.MaxRadius;
-                description += cornerRadius > 0
-                    ? "\n\nThis device reports rounded corners with a radius of " + Math.Round(cornerRadius).ToString(System.Globalization.CultureInfo.InvariantCulture) + "."
-                    : "\n\nThis device reports no rounded corners.";
+                string cornerRadiusText = Math.Round(cornerRadius).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (cornerRadius <= 0)
+                    description += "\n\nThis device reports no rounded corners.";
+                else if (cornerInfo.IsEstimated)
+                    description += "\n\nThis device reports no rounded corners, so a radius of " + cornerRadiusText + " is assumed.";
+                else
+                    description += "\n\nThis device reports rounded corners with a radius of " + cornerRadiusText + ".";
             }
             PopupTitleLabel.TextColor = GHColors.TitleGoldColor;
             PopupTitleLabel.Text = title;
