@@ -27,6 +27,7 @@ public class MainActivity : MauiAppCompatActivity
         bool edge2edge = GHApp.Edge2Edge; // Microsoft.Maui.Storage.Preferences.Get("Edge2Edge", false);
         if (edge2edge && Window != null)
         {
+            ApplyEdgeToEdgeCutoutMode(Window);
             // WORKAROUND(WA-MAUI-0012): WindowInsets padding is applied despite SafeAreaEdges None on Android 15
             // ANDROID 15 / .NET MAUI BUG WORKAROUND:
             // MAUI forcefully applies WindowInsets padding to the root view on Android 15+, ignoring SafeAreaEdges="None".
@@ -206,6 +207,18 @@ public class MainActivity : MauiAppCompatActivity
             IsHardKeyboardConnected = false;
         }
         base.OnConfigurationChanged(newConfig);
+    }
+
+    /* Lets an edge-to-edge window extend into the display cutout */
+    public static void ApplyEdgeToEdgeCutoutMode(Android.Views.Window window)
+    {
+        if (window == null || !GHApp.Edge2Edge || !OperatingSystem.IsAndroidVersionAtLeast(30))
+            return;
+        WindowManagerLayoutParams attributes = window.Attributes;
+        if (attributes == null || attributes.LayoutInDisplayCutoutMode == LayoutInDisplayCutoutMode.Always)
+            return;
+        attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.Always;
+        window.Attributes = attributes;
     }
 
     public static void HideOsNavigationBar()

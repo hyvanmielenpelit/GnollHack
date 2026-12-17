@@ -825,6 +825,7 @@ public static class MauiProgram
 
         if (GHApp.Edge2Edge)
         {
+            MainActivity.ApplyEdgeToEdgeCutoutMode(window!);
             // WORKAROUND(WA-MAUI-0012): Insets padded despite SafeAreaEdges None
             AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(window!.DecorView, new BypassInsetsListener());
             window!.DecorView.RequestApplyInsets();

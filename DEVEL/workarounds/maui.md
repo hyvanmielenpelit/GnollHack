@@ -445,13 +445,15 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-10-23
+- Last checked: 2026-12-17
 - Code: `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.OnCreate`); `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.BypassInsetsListener`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`ApplyDialogWindowSystemBars`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`BypassInsetsListener`)
 - Remove when: With `SafeAreaEdges="None"` alone, main and modal pages extend under the cutout and system bars on Android 15 and later in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
 - Related: WA-MAUI-0008, WA-MAUI-0013
 
 **Symptom.** With edge-to-edge on, pages on Android 15 and later stay padded away from the
-display cutout and system bars.
+display cutout and system bars. On Android 11 to 14, where `MainActivity.ApplyEdgeToEdgeCutoutMode`
+sets each edge-to-edge window's cutout mode to `ALWAYS`, the windows receive the cutout inset
+too, and pages stay padded away from it in the same way.
 
 **Cause.** MAUI applies the WindowInsets as padding on the root view even when the page's
 `SafeAreaEdges` is `None`.
@@ -469,6 +471,7 @@ class exists twice, as a private class in `MainActivity` and as a public class i
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | unverified | No upstream issue found.
+- 2026-12-17 | Android 14 emulator (pixel_7 API 34), Microsoft.Maui.Controls 11.0.20 | unverified | Scope extended to Android 11-14 with Edge to Edge on; see follow-up B of rounded_screen_corners.
 
 ## WA-MAUI-0013: Modal pages on Android lose the activity's immersive mode and key handling
 
@@ -505,7 +508,9 @@ It also hides the bars when the fragment's view is created, before `DialogFragme
 shows the dialog, so that on Android 12 and later, and with the legacy flags on Android 8 to
 10, the window is added already requesting hidden bars. Hiding them only after the show let
 the bars appear for a moment and resized the activity's window and the dialog's window twice,
-which made the page's slide-in stutter on a Galaxy A52s. The started callback also calls
+which made the page's slide-in stutter on a Galaxy A52s. With edge-to-edge on, the same
+point also sets the dialog window's cutout mode (`MainActivity.ApplyEdgeToEdgeCutoutMode`),
+which is not part of this workaround. The started callback also calls
 `GHAndroidWindowCallback.Install`, which wraps the dialog window's callback
 once, so the window's key, generic motion and touch events go to `GHAndroidGamepad` as the
 activity's do; the events the gamepad does not consume continue to the dialog, and its key
@@ -518,6 +523,8 @@ events to `AndroidDialogKeyPress`.
   keyboard keys (Esc, letters) work on the modal page.
 - With a controller connected, open Settings and move through it with the D-pad and the
   left stick.
+- Keep the `ApplyEdgeToEdgeCutoutMode` call for the dialog windows, or move it to another
+  point before the dialog is shown.
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | unverified | No upstream issue found.
