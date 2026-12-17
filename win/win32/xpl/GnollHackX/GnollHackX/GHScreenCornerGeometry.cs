@@ -33,7 +33,7 @@ namespace GnollHackX
     public static class GHScreenCornerGeometry
     {
         /* Added to every non-zero shift, for the difference between the circle and the real curve */
-        public const float CornerSafetyMarginDp = 2.0f;
+        public const float CornerSafetyMarginDp = 3.0f;
 
         /* Inset from the content's vertical edge that a point needs to be visible when it lies distanceFromHorizontalEdge
            from the content's horizontal edge next to the corner. */

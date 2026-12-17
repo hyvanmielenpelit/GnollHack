@@ -157,14 +157,14 @@ namespace GnollHackX.UnitTests
         public void ShiftAlongX_Pixel10aStatusBarRow()
         {
             GHCornerCircle c = new GHCornerCircle(43.8f, 43.8f, 43.8f);
-            AssertNear(21.5, GHScreenCornerGeometry.ShiftAlongX(c, 1.9f + 0.25f * 17f, 1.9f), 0.1);
+            AssertNear(22.5, GHScreenCornerGeometry.ShiftAlongX(c, 1.9f + 0.25f * 17f, 1.9f), 0.1);
         }
 
         [Fact]
         public void ShiftAlongX_Pixel6aStatusBarRow()
         {
             GHCornerCircle c = new GHCornerCircle(17.9f, 17.9f, 17.9f);
-            AssertNear(4.5, GHScreenCornerGeometry.ShiftAlongX(c, 1.9f + 0.25f * 17f, 1.9f), 0.1);
+            AssertNear(5.5, GHScreenCornerGeometry.ShiftAlongX(c, 1.9f + 0.25f * 17f, 1.9f), 0.1);
         }
 
         [Fact]
