@@ -1464,3 +1464,48 @@ is cut, restore the statements.
 Checks:
 - 2026-12-09 | Microsoft.Maui.Controls 11.0.20 | still-needed | Reproduced in a scratch app on an Android 14 emulator: without the mappings the app closes with the exception, with them a 10,944-character text is kept. dotnet/maui#38666 is open.
 - 2026-12-09 | Microsoft.Maui.Controls 11.0.20 | still-needed | Filed dotnet/maui#41599 for the 11.0.20 crash, with the reproduction hyvanmielenpelit/MauiAndroidEditorLongTextCrashRepro: on an Android 14 emulator 11.0.10 keeps a 6,000-character text and 11.0.20 crashes. With the workaround the Options editor opens whole in GnollHack on a device.
+
+## WA-MAUI-0037: Border is five native elements and a composition clip on Windows
+
+- Status: active
+- Added: 2026-12-17
+- GnollHack version: 3.59 (459)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Controls
+- Defective version: Microsoft.Maui.Controls 11.0.20
+- Platforms: Windows (MAUI)
+- Upstream issue: https://github.com/dotnet/maui/issues/41481, https://github.com/microsoft/microsoft-ui-xaml/issues/13339
+- Upstream status when added: reported
+- Upstream status: reported
+- Last checked: 2026-12-17
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Controls/CustomBorder.cs` (`CustomBorderHandler`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MauiProgram.CreateMauiApp`)
+- Remove when: MAUI's `BorderHandler` on Windows draws a rectangle or rounded rectangle with solid brushes as one native element, without a `Path`, a clip host or a `WrapperView`, in a release GnollHack uses, and Verify removal shows no measurable difference.
+- Related: KI-WINUI-0001, WA-WINUI-0002
+
+**Symptom.** On Windows, pages built from many bordered boxes open slowly and cause garbage collections: in a benchmark of
+GnollHack's Key Bindings row, `Border` was about half of the row's cost, and a trace of ten Key Bindings opens and closes
+showed CsWinRT memory-pressure gen2 collections triggered inside `BorderHandler`.
+
+**Cause.** On Windows, `BorderHandler` (MAUI 11.0.20) makes a `ContentPanel` whose constructor creates a `Path` for the
+fill and stroke, always enables a content clip host whose clip update calls
+`ElementCompositionPreview.GetElementVisual` (slower with every hand-off visual in the window, microsoft/microsoft-ui-xaml#13339),
+rebuilds a XAML path geometry on every size change, and maps the background four times with a new brush each time.
+`ViewExtensions.NeedsContainer` also wraps every `Border` with a shape or stroke in a `WrapperView` that draws nothing for
+it. Every WinRT object reference adds 1000 bytes of GC memory pressure through CsWinRT. dotnet/maui#41481 covers the eager
+`Path` and the clip rebuild; no issue asks for a one-element path for the common rectangle.
+
+**Workaround.** `CustomBorder` derives from `Border`; on Windows `CustomBorderHandler` makes one WinUI `Grid` subclass,
+`CustomBorderPanel`, which draws the background, stroke and corner radii itself, clips its content to rounded corners, and
+forwards layout to `Border.CrossPlatformMeasure` and `CrossPlatformArrange`. Solid colors share cached brushes. There is
+a `WrapperView` only for `Clip` or `Shadow`. Code that makes a `Border` (`GHFlatButton`, `GHSegmentedControl` and
+`KeyBindingsStyle`) makes a `CustomBorder`.
+
+**Verify removal.** Remove the registration and its tag from `MauiProgram.CreateMauiApp`, so that `CustomBorder` uses
+MAUI's `BorderHandler`. Then:
+- Build GnollHackM for Windows in Release and open the Key Bindings page: it looks the same as with the workaround.
+- Run the benchmark case `ph:key-cborder:40:0` against `ph:key:40:0` in `C:\hmp\MauiListBench` on the new MAUI release
+  (isolated processes, `DOTNET_TieredCompilation=0`, `DOTNET_ReadyToRun=0`), and trace ten Key Bindings opens and closes
+  for gen2 collections: neither is measurably worse without the workaround.
+
+Checks:
+- 2026-12-17 | Microsoft.Maui.Controls 11.0.20 | still-needed | Benchmark: key 158.3 ms, key-cborder 112.5 ms per 40 rows without GC; gen2 per build about 2.9 and 1.0

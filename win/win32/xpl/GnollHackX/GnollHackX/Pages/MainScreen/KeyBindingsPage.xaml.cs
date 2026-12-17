@@ -7285,7 +7285,7 @@ namespace GnollHackX.Pages.MainScreen
             double strokeThickness)
         {
 #if GNH_MAUI
-            Border box = new Border();
+            CustomBorder box = new CustomBorder();
             box.StrokeThickness = strokeThickness;
             box.Stroke = new SolidColorBrush(stroke);
             box.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(radius) };
@@ -7306,7 +7306,7 @@ namespace GnollHackX.Pages.MainScreen
         public static View CreateHeaderBox(View content, Color fill, double radius, Thickness padding)
         {
 #if GNH_MAUI
-            Border box = new Border();
+            CustomBorder box = new CustomBorder();
             box.StrokeThickness = 0;
             box.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(radius, radius, 0, 0) };
 #else
@@ -7356,7 +7356,7 @@ namespace GnollHackX.Pages.MainScreen
             if (radius > 0)
             {
 #if GNH_MAUI
-                Border box = new Border();
+                CustomBorder box = new CustomBorder();
                 box.StrokeThickness = 0;
                 box.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(radius) };
 #else

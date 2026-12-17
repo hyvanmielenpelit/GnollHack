@@ -42,7 +42,7 @@ namespace GnollHackX.Controls
         private readonly List<Segment> _segments = new List<Segment>();
         private readonly List<string> _items = new List<string>();
 #if GNH_MAUI
-        private readonly Border _outline = new Border();
+        private readonly CustomBorder _outline = new CustomBorder();
 #else
         private readonly Frame _outline = new Frame();
 #endif
@@ -297,7 +297,7 @@ namespace GnollHackX.Controls
                 segment.Label = label;
 
 #if GNH_MAUI
-                Border container = new Border();
+                CustomBorder container = new CustomBorder();
                 container.StrokeThickness = 0;
                 container.Padding = new Thickness(0);
                 container.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(0) };
@@ -332,7 +332,7 @@ namespace GnollHackX.Controls
                 UIUtils.SetViewCursorOnHandler(container, GameCursorType.Info);
 
 #if GNH_MAUI
-                Border marker = new Border();
+                CustomBorder marker = new CustomBorder();
                 marker.StrokeThickness = 0;
                 marker.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(MarkerSize / 2) };
 #else

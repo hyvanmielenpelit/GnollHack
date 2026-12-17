@@ -119,6 +119,8 @@ public static class MauiProgram
                 handlers.AddHandler<ScrollView, FocusKeepingScrollViewHandler>();
 #endif
 #if WINDOWS
+                // WORKAROUND(WA-MAUI-0037): Border is five native elements and a composition clip on Windows
+                handlers.AddHandler<CustomBorder, CustomBorderHandler>();
                 handlers.AddHandler<SKTouchGLView, WindowsSKGLViewHandler>();
                 handlers.AddHandler<SKTouchCanvasView, WindowsSKCanvasViewHandler>();
                 // WORKAROUND(WA-SKIASHARP-0013): SKXamlCanvas takes the display scale only in its Loaded event
