@@ -494,7 +494,6 @@
     <None Remove="..\GnollHackX\GnollHackX\Controls\GHButtonIcons.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Controls\GHFlatButton.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Controls\GHSegmentedControl.cs" />
-    <None Remove="..\GnollHackX\GnollHackX\Controls\CustomBorder.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Controls\LabeledImageButton.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Controls\OverlayCanvasView.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Controls\RowImageButton.xaml.cs" />
@@ -927,7 +926,6 @@
     <Compile Include="..\GnollHackX\GnollHackX\Controls\GHButtonIcons.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Controls\GHFlatButton.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Controls\GHSegmentedControl.cs" />
-    <Compile Include="..\GnollHackX\GnollHackX\Controls\CustomBorder.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Controls\LabeledImageButton.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Controls\OverlayCanvasView.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Controls\RowImageButton.xaml.cs" />

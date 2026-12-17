@@ -1467,7 +1467,7 @@ Checks:
 
 ## WA-MAUI-0037: Border is five native elements and a composition clip on Windows
 
-- Status: active
+- Status: removed
 - Added: 2026-12-17
 - GnollHack version: 3.59 (459)
 - Component: .NET MAUI
@@ -1481,6 +1481,7 @@ Checks:
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/Controls/CustomBorder.cs` (`CustomBorderHandler`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`MauiProgram.CreateMauiApp`)
 - Remove when: MAUI's `BorderHandler` on Windows draws a rectangle or rounded rectangle with solid brushes as one native element, without a `Path`, a clip host or a `WrapperView`, in a release GnollHack uses, and Verify removal shows no measurable difference.
 - Related: KI-WINUI-0001, WA-WINUI-0002
+- Removed: 2026-12-17, 3.59 (459)
 
 **Symptom.** On Windows, pages built from many bordered boxes open slowly and cause garbage collections: in a benchmark of
 GnollHack's Key Bindings row, `Border` was about half of the row's cost, and a trace of ten Key Bindings opens and closes
@@ -1509,3 +1510,4 @@ MAUI's `BorderHandler`. Then:
 
 Checks:
 - 2026-12-17 | Microsoft.Maui.Controls 11.0.20 | still-needed | Benchmark: key 158.3 ms, key-cborder 112.5 ms per 40 rows without GC; gen2 per build about 2.9 and 1.0
+- 2026-12-17 | Microsoft.Maui.Controls 11.0.20 | removed | Removed by choice, not fixed upstream: Key Bindings opened 164 ms faster (median 976 against 1140 ms) with a third fewer gen2 collections, but its strokes sat on the pixel grid and looked harsher than MAUI's off-grid stroke, and the gain did not justify the code

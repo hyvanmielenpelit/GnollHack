@@ -34,7 +34,7 @@ namespace GnollHackX.Controls
         private GHButtonIcon _shownIcon = GHButtonIcon.None;
         private Color _shownIconColor;
 #if GNH_MAUI
-        private readonly CustomBorder _box = new CustomBorder();
+        private readonly Border _box = new Border();
 #else
         private readonly Frame _box = new Frame();
 #endif
