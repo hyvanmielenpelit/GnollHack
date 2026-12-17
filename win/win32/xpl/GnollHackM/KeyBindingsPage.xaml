@@ -130,7 +130,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <!-- Selectors: Context and Layer on one row or on two, placed in code; the hint beside the Layer control or
+                        <!-- Selectors: Context and Modifier on one row or on two, placed in code; the hint beside the Modifier control or
                              on a line of its own -->
                         <Grid Grid.Row="0" x:Name="SelectorsLayout" RowSpacing="0" ColumnSpacing="0" HorizontalOptions="Fill" VerticalOptions="Start">
                             <Grid.RowDefinitions>
@@ -148,7 +148,7 @@
                             </StackLayout>
                             <StackLayout Grid.Row="0" Grid.Column="1" x:Name="LayerRow" Orientation="Horizontal" Spacing="0" Margin="24,0,0,0" HorizontalOptions="Start" VerticalOptions="Center">
                                 <StackLayout x:Name="LayerGroup" Orientation="Horizontal" Spacing="12" VerticalOptions="Center">
-                                    <Label x:Name="LayerLabel" Text="LAYER" FontFamily="LatoBold" FontSize="12" CharacterSpacing="1" TextColor="Black" VerticalOptions="Center" />
+                                    <Label x:Name="LayerLabel" Text="MODIFIER" FontFamily="LatoBold" FontSize="12" CharacterSpacing="1" TextColor="Black" VerticalOptions="Center" />
                                     <controls:GHSegmentedControl x:Name="LayerSegments" VerticalOptions="Center" SelectedIndexChanged="LayerSegments_SelectedIndexChanged" />
                                 </StackLayout>
                                 <Label x:Name="LayerHintLabel" Text="" IsVisible="False" FontFamily="LatoRegular" FontSize="12" TextColor="Black" Margin="16,0,0,0"

@@ -40,8 +40,8 @@ namespace GnollHackX.UnitTests
         };
         private static readonly string[] SidePanelButtons = { "Add", "Replace", "Remove", "Default" };
         private static readonly string[] OneColumnButtons = { "Add", "Replace", "Remove", "Default", "Show" };
-        private const string HintText = "Hold a modifier to see its layer";
-        private const double CaptionWidth = 64;
+        private const string HintText = "Hold a modifier to see its keys";
+        private const double CaptionWidth = 72;
         private const double ControlHeight = 36;
         private const double SearchBoxHeight = 36;
         private const double MinTextWidth = 380;
@@ -179,7 +179,7 @@ namespace GnollHackX.UnitTests
                     Assert.True(contextWidth <= column + 0.01,
                         at + ": Context takes " + contextWidth + " of " + column);
                     Assert.True(layerWidth + hint <= column + 0.01,
-                        at + ": Layer takes " + (layerWidth + hint) + " of " + column);
+                        at + ": Modifier takes " + (layerWidth + hint) + " of " + column);
                 }
             }
 

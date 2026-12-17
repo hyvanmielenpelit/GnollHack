@@ -27,9 +27,9 @@ namespace GnollHackX
 
         public IList<string> ContextTexts { get; set; }
         public IList<string> ContextShortTexts { get; set; }
-        /* Only the Layer segments that are shown */
+        /* Only the Modifier segments that are shown */
         public IList<string> LayerTexts { get; set; }
-        /* The width of one selector caption, CONTEXT or LAYER */
+        /* The width of one selector caption, CONTEXT or MODIFIER */
         public double CaptionWidth { get; set; }
         public string HintText { get; set; }
         public IList<string> LegendTexts { get; set; }
@@ -131,7 +131,7 @@ namespace GnollHackX
         public GHKeyboardSize EffectiveSize { get; internal set; }
         public double ColumnWidth { get; internal set; }
 
-        /* The Context and Layer controls: one row or two, captions, text padding and font size, short Context texts */
+        /* The Context and Modifier controls: one row or two, captions, text padding and font size, short Context texts */
         public int SelectorRows { get; internal set; }
         public bool ShowCaptions { get; internal set; }
         public double SegmentPadding { get; internal set; }
@@ -464,7 +464,7 @@ namespace GnollHackX
             return fit;
         }
 
-        /* The Context and Layer controls at a column width, first match wins: one row with captions and the full
+        /* The Context and Modifier controls at a column width, first match wins: one row with captions and the full
            Context texts; when compact is asked, one row with the short Context texts; two rows, with captions and then
            without, Context taking its short texts where the full ones do not fit; else two rows at the last rung that
            overflow */

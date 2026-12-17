@@ -194,7 +194,7 @@ namespace GnollHackX.Pages.MainScreen
         private GHPhysicalKey _pressedKey = GHPhysicalKey.None;
         private long _pressedTouchId = -1;
         private KeyBindingsListItem _selectedItem;
-        /* What the Layer segments' marks were last computed for */
+        /* What the Modifier segments' marks were last computed for */
         private KeyBindingsListItem _marksItem;
         private GHKeyContextKind _marksContext = GHKeyContextKind.Play;
         private GHKeyBindingResolver _marksResolver;
@@ -992,7 +992,7 @@ namespace GnollHackX.Pages.MainScreen
             LayerSegments.Items = layers;
             FilterSegments.Items = new List<string> { "All", "Changed", "No key" };
             FilterSegments.SelectedIndex = 0;
-            LayerHintLabel.Text = "Hold Shift, Ctrl or " + (_isMac ? "Option" : "Alt") + " to preview a layer";
+            LayerHintLabel.Text = "Hold Shift, Ctrl or " + (_isMac ? "Option" : "Alt") + " to preview a modifier";
             LayerHintLineLabel.Text = LayerHintLabel.Text;
 
             HeaderLabel.SizeChanged += (s, e) => QueueLayoutPass(false);
@@ -1170,7 +1170,7 @@ namespace GnollHackX.Pages.MainScreen
         }
 #endif
 
-        /* CONTEXT and LAYER get the width of the wider caption, so both segmented controls start at the same x on one
+        /* CONTEXT and MODIFIER get the width of the wider caption, so both segmented controls start at the same x on one
            line or two. Measured with Skia, since the labels have no handlers yet. */
         private void SetSelectorCaptionWidths()
         {
@@ -2333,17 +2333,17 @@ namespace GnollHackX.Pages.MainScreen
             if (state.Has(GHKeyCapFlags.Modifier))
             {
                 List<InspectorPart> modifierParts = new List<InspectorPart>();
-                AddInspectorPart(modifierParts, "Click it to show its layer, or hold it.", false);
+                AddInspectorPart(modifierParts, "Click it to toggle the modifier, or hold it.", false);
                 SetInspectorLine(keyText, "Modifier key", false, modifierParts);
                 SetInspectorButtons(false, false, false, false);
                 return;
             }
             if (state.Has(GHKeyCapFlags.Reserved) || state.Has(GHKeyCapFlags.Unavailable))
             {
-                /* A key with no identity shows only its base legend, so the layer is named */
+                /* A key with no identity shows only its base legend, so the modifier is named */
                 List<InspectorPart> lockedParts = new List<InspectorPart>();
                 if (state.Identity.IsEmpty && _shownLayer != GHKeyboardLayer.None)
-                    AddInspectorPart(lockedParts, GHKeyboardViewStates.LayerDisplayName(_shownLayer, _isMac) + " layer",
+                    AddInspectorPart(lockedParts, GHKeyboardViewStates.LayerDisplayName(_shownLayer, _isMac) + " modifier",
                         true);
                 AddInspectorPart(lockedParts, ContextDisplayName(_context), true);
                 AddInspectorPart(lockedParts, state.LockReason, false);
@@ -2885,7 +2885,7 @@ namespace GnollHackX.Pages.MainScreen
             return false;
         }
 
-        /* While an action is selected, a dot marks each Layer segment on which a key of the drawn keyboard does the
+        /* While an action is selected, a dot marks each Modifier segment on which a key of the drawn keyboard does the
            action in the shown context, as the keyboard's highlight would show it; recomputed only when the selection,
            the context, the bindings, the geometry or the layout changes */
         private void RefreshLayerMarks()
@@ -4108,7 +4108,7 @@ namespace GnollHackX.Pages.MainScreen
             if (_popupMode != PopupMode.Capture || _captureItem == null)
                 return;
             StringBuilder sb = new StringBuilder();
-            sb.Append("Layer: ").Append(GHKeyboardViewStates.LayerDisplayName(EffectiveLayer(), _isMac));
+            sb.Append("Modifier: ").Append(GHKeyboardViewStates.LayerDisplayName(EffectiveLayer(), _isMac));
             PopupOkButton.IsEnabled = false;
             if (!_capturedKey.IsEmpty)
             {

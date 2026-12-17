@@ -569,7 +569,7 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* The Context and Layer controls: their text padding and font size, the Context texts, the captions, one row or
+        /* The Context and Modifier controls: their text padding and font size, the Context texts, the captions, one row or
            two, and the hint's place */
         private void ApplySelectors(GHKeyBindingsPageLayout layout)
         {
