@@ -84,10 +84,11 @@ namespace GnollHackX.Pages.MainScreen
         private const double DisabledButtonOpacity = 0.5;
         private const double ToastMaxWidth = 720.0;
         private const double ToastMinWidth = 200.0;
-        /* The popups' widths: the action picker and the two template popups are wide, the others small; at least
-           PopupMinWidth and at most the page's width less 20 DIP. Under PopupStackedFooterWidth the image buttons of
-           the action picker and the template preview get a row of their own, and under PickerShortTitleWidth the
-           action picker's title is shortened. */
+        /* The popups' widths: the action picker, the Presets popup, the Save Preset and Duplicate Preset popups and the
+           Unsaved Changes popup are wide, the others small; at least PopupMinWidth and at most the page's width less
+           20 DIP. Under PopupStackedFooterWidth the image buttons of the action picker, the Presets popup and the Save
+           Preset and Duplicate Preset popups get a row of their own, and under PickerShortTitleWidth the action
+           picker's title is shortened. */
         private const double PopupWideWidth = 640.0;
         private const double PopupSmallWidth = 480.0;
         private const double PopupMinWidth = 280.0;
@@ -96,13 +97,19 @@ namespace GnollHackX.Pages.MainScreen
         /* Between the popup's width and the action picker's rows' width: the panel's 1 DIP outline on each side, the
            body's 14 DIP padding on each side, the list card's outline and a 12 DIP allowance for the scroll bar */
         private const double PickerListChrome = 2.0 + 28.0 + 2.0 + 12.0;
-        /* The messages of the Templates popup and of the two name popups while the name is valid */
-        private const string TemplatesText = "Apply a system template or one of your custom templates. It replaces your "
-            + "current key bindings, and you can undo it.";
-        /* Added to TemplatesText while a changed system template's bindings are in use */
-        private const string SaveCustomText = " To keep your custom key bindings, choose New.";
-        private const string NewTemplateText = "Name the template and choose what it starts from.";
-        private const string RenameTemplateText = "Type a new name for the template.";
+        /* The messages of the Presets popup and of the name popups while the name is valid */
+        private const string TemplatesText = "Apply a preset to use its key bindings. Built-in presets cannot be "
+            + "changed; save your changes as a preset of your own.";
+        private const string PresetSaveText = "Save your current key bindings as a new preset.";
+        private const string PresetDuplicateText = "Name the copy. It becomes your active preset.";
+        /* Added to PresetDuplicateText while the bindings differ from the active preset */
+        private const string PresetDuplicateReplacesText = " It replaces your unsaved changes; Undo brings them back.";
+        private const string RenameTemplateText = "Type a new name for the preset.";
+        /* Between the popup body's width and a preset card's content: the card's 1 DIP outline and 12 DIP padding on
+           each side */
+        private const double TemplateCardSideChrome = 2.0 + 24.0;
+        /* A preset card of the player's own has five buttons: Apply, Duplicate, Rename, Share and Delete */
+        private const int UserTemplateCardButtons = 5;
         /* GHSpecialKey names only A and Z of the letters */
         private const GHSpecialKey SpecialKeyY = GHSpecialKey.A + ('Y' - 'A');
 
@@ -143,8 +150,19 @@ namespace GnollHackX.Pages.MainScreen
             KeyCode,
             Capture,
             Templates,
-            TemplateNew,
+            PresetSave,
+            PresetDuplicate,
             TemplateRename,
+            UnsavedChanges,
+        }
+
+        /* Where the Save Preset popup was opened from: the command row, the Presets popup or the Unsaved Changes
+           popup */
+        private enum PresetSaveOrigin
+        {
+            Page = 0,
+            Presets,
+            ClosePrompt,
         }
 
         private readonly GamePage _gamePage;
@@ -276,8 +294,8 @@ namespace GnollHackX.Pages.MainScreen
         private GHKeyIdentity _capturedKey;
         private GHPhysicalKey _capturePhysicalKey = GHPhysicalKey.None;
         private bool _templateShiftMovesFar = true;
-        /* The Apply button of the card with the Shift moves far option, whether that template is in use exactly, and
-           the option it is in use with */
+        /* The Apply button of the card with the Shift moves far option, whether that template is active, and the
+           option it is active with */
         private GHFlatButton _optionApplyButton;
         private bool _optionApplyExact;
         private bool _optionActiveShiftMovesFar;
@@ -291,7 +309,7 @@ namespace GnollHackX.Pages.MainScreen
         private string _templateSubtitleText;
         /* The custom templates' folder; null when its path is not known */
         private readonly GHKeyBindingUserTemplateStore _templateStore;
-        /* The custom templates as the Templates popup last listed them, and whether that listing failed */
+        /* The custom templates as last listed, and whether that listing failed */
         private List<GHKeyBindingUserTemplate> _userTemplates = new List<GHKeyBindingUserTemplate>();
         private bool _userTemplatesReadFailed = false;
         /* The active custom template as last read for the line under the title, and the id it was read for; null when
@@ -304,11 +322,15 @@ namespace GnollHackX.Pages.MainScreen
         private string _renameTemplateId;
         /* A custom template is being shared or templates imported; another share or import does nothing meanwhile */
         private bool _templateFileOperationBusy = false;
-        /* What the New Template popup starts from: 0 the current bindings, 1 GnollHack default, 2 WASD, 3 Vi-keys; and
-           the cards that choose it */
-        private int _newTemplateBase = 0;
-        private readonly List<View> _newTemplateCards = new List<View>();
-        /* The custom template cards' buttons are under their text, for the popup's width they were built for */
+        /* Where the Save Preset popup was opened from, which decides where Cancel and Back go and what Save does after
+           it has written the preset */
+        private PresetSaveOrigin _presetSaveOrigin = PresetSaveOrigin.Page;
+        /* What the Duplicate Preset popup copies: a system template, with the Shift moves far choice its card had at the
+           click, or a custom template; the other one is null */
+        private GHKeyBindingTemplate _duplicateSystem;
+        private GHKeyBindingUserTemplate _duplicateUser;
+        private bool _duplicateShiftMovesFar = true;
+        /* The template cards' buttons are under their text, for the popup's width they were built for */
         private bool _templateButtonsBelow = false;
 
         private int _toastSerial = 0;
@@ -935,11 +957,11 @@ namespace GnollHackX.Pages.MainScreen
             PickerClearButton.Glyph = ClearGlyph;
             SetButtonDescription(PickerClearButton, "Clear the key");
             SetButtonDescription(PickerCodeButton, "Send a key code...");
-            SetButtonDescription(PopupBackButton, "Back to the templates");
-            TemplateNewButton.Icon = GHButtonIcon.Add;
-            SetButtonDescription(TemplateNewButton, "New custom template...");
+            SetButtonDescription(PopupBackButton, "Back to the presets");
+            TemplateNewButton.Icon = GHButtonIcon.Save;
+            SetButtonDescription(TemplateNewButton, "Save your key bindings as a preset...");
             TemplateImportButton.Icon = GHButtonIcon.Import;
-            SetButtonDescription(TemplateImportButton, "Import key binding templates...");
+            SetButtonDescription(TemplateImportButton, "Import key binding presets...");
 
             BuildEmptyView(dark);
             SetSelectorCaptionWidths();
@@ -955,11 +977,12 @@ namespace GnollHackX.Pages.MainScreen
             ToastCloseButton.WidthRequest = GHApp.IsDesktop ? 32 : 44;
             SetButtonDescription(ToastCloseButton, "Close");
             UIUtils.SetViewCursorOnHandler(ToastCloseButton, GameCursorType.Info);
-            SetButtonDescription(TemplatesButton, "Templates...");
+            SetButtonDescription(TemplatesButton, "Presets...");
+            SetButtonDescription(PresetSaveButton, "Save your key bindings as a preset...");
 #if GNH_MAUI
             TemplateSubtitleLabel.FontAutoScalingEnabled = false;
 #endif
-            SetButtonDescription(TemplateSubtitleLabel, "Templates...");
+            SetButtonDescription(TemplateSubtitleLabel, "Presets...");
             TapGestureRecognizer subtitleTap = new TapGestureRecognizer();
             subtitleTap.Tapped += (s, e) =>
             {
@@ -1377,8 +1400,8 @@ namespace GnollHackX.Pages.MainScreen
             foreach (Label label in new Label[] { LayoutLabel, SizeLabel, MovementLabel, MovementNoteLabel,
                 LayerHintLabel, LayerHintLineLabel, PopupCaptionLabel, PickerStatusLabel, PickerCountLabel, TemplateSubtitleLabel })
                 label.TextColor = secondary;
-            foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, UndoButton, RedoButton, ChangeButton, AddKeyButton,
-                ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
+            foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, PresetSaveButton, UndoButton, RedoButton,
+                ChangeButton, AddKeyButton, ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
                 PopupBackButton, TemplateNewButton, TemplateImportButton })
                 button.DarkMode = dark;
             foreach (Picker picker in new Picker[] { LayoutPicker, SizePicker, MovementPicker })
@@ -1545,6 +1568,7 @@ namespace GnollHackX.Pages.MainScreen
         private void SetEditingAvailable(bool available)
         {
             TemplatesButton.IsEnabled = available;
+            PresetSaveButton.IsEnabled = available;
             UndoButton.IsEnabled = available;
             RedoButton.IsEnabled = available;
             MovementPicker.IsEnabled = available;
@@ -1595,50 +1619,13 @@ namespace GnollHackX.Pages.MainScreen
             RefreshTemplateSubtitle();
         }
 
-        /* The active template's name on a line under the title: hidden when none is active or it cannot be read. A
-           changed system template's bindings read Custom (<template>). A custom template is looked up in the listed
-           templates when they were listed, else read from its file. */
+        /* The active template's name on a line under the title, with " (modified)" while the bindings differ from its
+           own; hidden when none is active or it cannot be read */
         private void RefreshTemplateSubtitle()
         {
-            string text = null;
-            string id = _editor != null ? _editor.ActiveTemplateId : null;
-            GHKeyBindingTemplate system;
-            GHKeyBindingTemplateOptions systemOptions;
-            bool exact = true;
-            if (ActiveSystemTemplate(out system, out systemOptions))
-            {
-                exact = SystemTemplateMatches(system, systemOptions);
-                text = exact ? system.DisplayName : CustomBindingsName(system);
-            }
-            else if (id != null && !GHKeyBindingTemplates.IsSystemActiveId(id))
-            {
-                if (!string.Equals(_activeTemplateReadId, id, StringComparison.Ordinal))
-                {
-                    _activeTemplate = null;
-                    _activeTemplateReadId = id;
-                    if (_userTemplatesListed)
-                    {
-                        _activeTemplate = FindUserTemplate(id);
-                    }
-                    else if (_templateStore != null)
-                    {
-                        List<string> diagnostics = new List<string>();
-                        try
-                        {
-                            _activeTemplate = _templateStore.Find(id, diagnostics);
-                        }
-                        catch (Exception ex)
-                        {
-                            GHApp.MaybeWriteGHLog("KeyBindingsPage: reading the active custom template: " + ex.Message);
-                        }
-                        foreach (string diagnostic in diagnostics)
-                            GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
-                    }
-                }
-                if (_activeTemplate != null && _activeTemplate.IsReadable)
-                    text = _activeTemplate.Name
-                        + (_editor.Matches(_activeTemplate.Snapshot) ? "" : " (unsaved changes)");
-            }
+            string name;
+            bool matches = ActivePresetMatches(out name);
+            string text = name == null ? null : (matches ? name : ModifiedName(name));
             bool visible = text != null;
             if (TemplateSubtitleLabel.IsVisible == visible && (!visible || _templateSubtitleText == text))
                 return;
@@ -1646,6 +1633,67 @@ namespace GnollHackX.Pages.MainScreen
             TemplateSubtitleLabel.Text = visible ? text : "";
             TemplateSubtitleLabel.IsVisible = visible;
             QueueLayoutPass(false);
+        }
+
+        /* "<name> (modified)": the name of a template whose bindings were changed */
+        private static string ModifiedName(string name)
+        {
+            return name + " (modified)";
+        }
+
+        /* Whether the bindings are the active template's own, and its name: a system template's display name, or a
+           readable custom template's name. False with a null name when no template is active or the active one cannot
+           be read. */
+        private bool ActivePresetMatches(out string name)
+        {
+            name = null;
+            if (_editor == null)
+                return false;
+            GHKeyBindingTemplate system;
+            GHKeyBindingTemplateOptions systemOptions;
+            if (ActiveSystemTemplate(out system, out systemOptions))
+            {
+                name = system.DisplayName;
+                return SystemTemplateMatches(system, systemOptions);
+            }
+            GHKeyBindingUserTemplate t = ActiveUserTemplate();
+            if (t == null)
+                return false;
+            name = t.Name;
+            return _editor.Matches(t.Snapshot);
+        }
+
+        /* The active custom template when it can be read, else null. It is looked up in the listed templates when they
+           were listed, else read from its file, once for each active id. */
+        private GHKeyBindingUserTemplate ActiveUserTemplate()
+        {
+            string id = _editor != null ? _editor.ActiveTemplateId : null;
+            if (id == null || GHKeyBindingTemplates.IsSystemActiveId(id))
+                return null;
+            if (!string.Equals(_activeTemplateReadId, id, StringComparison.Ordinal))
+            {
+                _activeTemplate = null;
+                _activeTemplateReadId = id;
+                if (_userTemplatesListed)
+                {
+                    _activeTemplate = FindUserTemplate(id);
+                }
+                else if (_templateStore != null)
+                {
+                    List<string> diagnostics = new List<string>();
+                    try
+                    {
+                        _activeTemplate = _templateStore.Find(id, diagnostics);
+                    }
+                    catch (Exception ex)
+                    {
+                        GHApp.MaybeWriteGHLog("KeyBindingsPage: reading the active custom template: " + ex.Message);
+                    }
+                    foreach (string diagnostic in diagnostics)
+                        GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
+                }
+            }
+            return _activeTemplate != null && _activeTemplate.IsReadable ? _activeTemplate : null;
         }
 
         private void RefreshMovementSelector()
@@ -3154,7 +3202,7 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* Asks before deleting the key bindings; applying GnollHack default in Templates is the undoable reset */
+        /* Asks before deleting the key bindings; applying GnollHack default in Presets is the undoable reset */
         private async Task ConfirmResetAsync()
         {
             if (_editor == null)
@@ -3179,7 +3227,7 @@ namespace GnollHackX.Pages.MainScreen
             if (_editor.IsRunningGame)
                 sb.Append(" In the game you are playing, some keys change back only when you next start or load a game.");
             sb.Append("\n\nTo revert to the defaults without deleting files, apply ")
-                .Append(GHKeyBindingTemplates.GnollHackDefault.DisplayName).Append(" in Templates instead.");
+                .Append(GHKeyBindingTemplates.GnollHackDefault.DisplayName).Append(" in Presets instead.");
             bool reset = await AppUtils.DisplayMessageBox(this, "Delete Key Bindings?", sb.ToString(), "Delete", "Cancel");
             if (reset && _editor != null && !_closing)
                 await ResetEverythingAndCloseAsync();
@@ -3385,7 +3433,8 @@ namespace GnollHackX.Pages.MainScreen
         private void ApplyPopupSize()
         {
             bool wide = _popupMode == PopupMode.ActionPicker || _popupMode == PopupMode.Templates
-                || _popupMode == PopupMode.TemplateNew;
+                || _popupMode == PopupMode.PresetSave || _popupMode == PopupMode.PresetDuplicate
+                || _popupMode == PopupMode.UnsavedChanges;
             double maxWidth = wide ? PopupWideWidth : PopupSmallWidth;
             double width = _pageWidth > 0 ? Math.Min(maxWidth, Math.Max(PopupMinWidth, _pageWidth - 20)) : maxWidth;
             if (Math.Abs(PopupContainer.WidthRequest - width) >= 0.5)
@@ -3397,8 +3446,10 @@ namespace GnollHackX.Pages.MainScreen
                 FillTemplatesList();
 
             bool picker = _popupMode == PopupMode.ActionPicker;
-            bool nameEntry = _popupMode == PopupMode.TemplateNew || _popupMode == PopupMode.TemplateRename;
-            bool sideButtons = picker || _popupMode == PopupMode.Templates || _popupMode == PopupMode.TemplateNew;
+            bool nameEntry = _popupMode == PopupMode.PresetSave || _popupMode == PopupMode.PresetDuplicate
+                || _popupMode == PopupMode.TemplateRename;
+            bool sideButtons = picker || _popupMode == PopupMode.Templates || _popupMode == PopupMode.PresetSave
+                || _popupMode == PopupMode.PresetDuplicate;
             bool stacked = sideButtons && width < PopupStackedFooterWidth;
             int row = stacked ? 1 : 0;
             int column = stacked ? 0 : 2;
@@ -3467,26 +3518,52 @@ namespace GnollHackX.Pages.MainScreen
             _capturedKey = default(GHKeyIdentity);
             _capturePhysicalKey = GHPhysicalKey.None;
             _renameTemplateId = null;
+            _duplicateSystem = null;
+            _duplicateUser = null;
             ClearPickerState();
             PopupListLayout.Children.Clear();
             PopupGrid.IsVisible = false;
             SyncShownLayer();
         }
 
-        /* Cancel, Escape, the close cross and a tap on the backdrop: the name popups return to the Templates popup, and
-           every other popup closes */
+        /* Cancel, Escape, the close cross, a tap on the backdrop and Android Back: the Rename and Duplicate Preset
+           popups return to the Presets popup, and the Save Preset popup to where it was opened from (the command row
+           closes it); the Unsaved Changes popup closes, so the screen stays open; every other popup closes */
         private void CancelPopup(bool playSound)
         {
-            if (_popupMode == PopupMode.TemplateNew || _popupMode == PopupMode.TemplateRename)
+            switch (_popupMode)
             {
+            case PopupMode.PresetSave:
+                if (_presetSaveOrigin == PresetSaveOrigin.Page)
+                {
+                    ClosePopup(playSound);
+                    return;
+                }
                 if (playSound)
                     AppUtils.PlayButtonClickedSound();
-                OpenTemplates();
-                if (_popupMode != PopupMode.Templates)
-                    ClosePopup(false);
+                if (_presetSaveOrigin == PresetSaveOrigin.ClosePrompt)
+                    OpenUnsavedChanges();
+                else
+                    ReturnToTemplates();
+                return;
+            case PopupMode.PresetDuplicate:
+            case PopupMode.TemplateRename:
+                if (playSound)
+                    AppUtils.PlayButtonClickedSound();
+                ReturnToTemplates();
+                return;
+            default:
+                ClosePopup(playSound);
                 return;
             }
-            ClosePopup(playSound);
+        }
+
+        /* Opens the Presets popup again; when it cannot open, the popup closes */
+        private void ReturnToTemplates()
+        {
+            OpenTemplates();
+            if (_popupMode != PopupMode.Templates)
+                ClosePopup(false);
         }
 
         /* The popup's message; the scrolled list's height limit follows the message's height */
@@ -3550,11 +3627,18 @@ namespace GnollHackX.Pages.MainScreen
             case PopupMode.ActionPicker:
                 AssignPickerSelection(false);
                 break;
-            case PopupMode.TemplateNew:
-                CreateTemplate(false);
+            case PopupMode.PresetSave:
+                SavePreset(false);
+                break;
+            case PopupMode.PresetDuplicate:
+                DuplicatePreset(false);
                 break;
             case PopupMode.TemplateRename:
                 RenameTemplate(false);
+                break;
+            case PopupMode.UnsavedChanges:
+                ClosePopup(false);
+                ContinueClose();
                 break;
             default:
                 ClosePopup(false);
@@ -3569,7 +3653,8 @@ namespace GnollHackX.Pages.MainScreen
                 RebuildPickerItems(true);
             else if (_popupMode == PopupMode.KeyCode)
                 RefreshKeyCodePopup();
-            else if (_popupMode == PopupMode.TemplateNew || _popupMode == PopupMode.TemplateRename)
+            else if (_popupMode == PopupMode.PresetSave || _popupMode == PopupMode.PresetDuplicate
+                || _popupMode == PopupMode.TemplateRename)
                 RefreshNamePopup();
         }
 
@@ -3579,8 +3664,10 @@ namespace GnollHackX.Pages.MainScreen
                 AssignPickerSelection(true);
             else if (_popupMode == PopupMode.KeyCode)
                 ApplyKeyCode();
-            else if (_popupMode == PopupMode.TemplateNew)
-                CreateTemplate(true);
+            else if (_popupMode == PopupMode.PresetSave)
+                SavePreset(true);
+            else if (_popupMode == PopupMode.PresetDuplicate)
+                DuplicatePreset(true);
             else if (_popupMode == PopupMode.TemplateRename)
                 RenameTemplate(true);
         }
@@ -4180,12 +4267,12 @@ namespace GnollHackX.Pages.MainScreen
             OpenTemplates(null);
         }
 
-        /* The Templates popup; failure, when not null, is shown instead of its message */
+        /* The Presets popup; failure, when not null, is shown instead of its message */
         private void OpenTemplates(string failure)
         {
             if (_editor == null || _openedWithController)
                 return;
-            ShowPopup(PopupMode.Templates, "Templates", TemplatesText, false, null, "Close");
+            ShowPopup(PopupMode.Templates, "Presets", TemplatesText, false, null, "Close");
             GHKeyBindingTemplate activeSystem;
             GHKeyBindingTemplateOptions activeOptions;
             if (ActiveSystemTemplate(out activeSystem, out activeOptions) && activeSystem.HasShiftMovesFarOption)
@@ -4196,17 +4283,29 @@ namespace GnollHackX.Pages.MainScreen
             RefreshTemplates(failure);
         }
 
-        /* Lists the custom templates again and fills the Templates popup. A listed folder that no longer has the active
-           template makes it inactive; a failed listing shows its reason, lists no custom template and forgets nothing.
-           failure, when not null, is shown instead of the popup's message. */
+        /* Lists the custom templates again and fills the Presets popup. A failed listing shows its reason after
+           failure. failure, when not null, is shown instead of the popup's message. */
         private void RefreshTemplates(string failure)
         {
-            GHKeyBindingTemplate activeSystem;
-            GHKeyBindingTemplateOptions activeOptions;
-            bool customBindings = ActiveSystemTemplate(out activeSystem, out activeOptions)
-                && !SystemTemplateMatches(activeSystem, activeOptions);
-            string message = failure ?? (customBindings ? TemplatesText + SaveCustomText : TemplatesText);
+            string message = failure ?? TemplatesText;
+            string listFailure = ListUserTemplates();
+            if (listFailure != null)
+                message = (failure != null ? failure + "\n" : "") + listFailure;
+            /* Without a listing, neither the template limit nor the names in use can be checked */
+            TemplateNewButton.IsEnabled = !_userTemplatesReadFailed;
+            TemplateImportButton.IsEnabled = !_userTemplatesReadFailed;
+            FillTemplatesList();
+            SetPopupMessage(message);
+            RefreshTemplateSubtitle();
+        }
+
+        /* Lists the custom templates into _userTemplates; the active custom template is looked up again afterwards. A
+           listed folder that no longer has the active template makes it inactive. Null on success, else the reason to
+           show; a failed listing lists no custom template and forgets nothing. */
+        private string ListUserTemplates()
+        {
             List<string> diagnostics = new List<string>();
+            string failure = null;
             _activeTemplate = null;
             _activeTemplateReadId = null;
             try
@@ -4214,7 +4313,7 @@ namespace GnollHackX.Pages.MainScreen
                 _userTemplates = TemplateStore.List(diagnostics);
                 _userTemplatesReadFailed = false;
                 _userTemplatesListed = true;
-                string active = _editor.ActiveTemplateId;
+                string active = _editor != null ? _editor.ActiveTemplateId : null;
                 if (active != null && FindUserTemplate(active) == null && !IsKnownSystemActiveId(active))
                     _editor.ForgetTemplate(active);
             }
@@ -4224,16 +4323,30 @@ namespace GnollHackX.Pages.MainScreen
                 _userTemplates = new List<GHKeyBindingUserTemplate>();
                 _userTemplatesReadFailed = true;
                 _userTemplatesListed = false;
-                message = (failure != null ? failure + "\n" : "") + "Your custom templates could not be read: "
-                    + ex.Message;
+                failure = "Your presets could not be read: " + ex.Message;
             }
             foreach (string diagnostic in diagnostics)
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: " + diagnostic);
-            /* Without a listing, neither the template limit nor the names in use can be checked */
-            TemplateNewButton.IsEnabled = !_userTemplatesReadFailed;
-            TemplateImportButton.IsEnabled = !_userTemplatesReadFailed;
-            FillTemplatesList();
-            SetPopupMessage(message);
+            return failure;
+        }
+
+        /* Lists the custom templates when they have not been listed, and refreshes the line under the title then; false
+           with the reason when the folder is not available or the listing fails */
+        private bool EnsureListed(out string failure)
+        {
+            failure = null;
+            if (_userTemplatesListed)
+                return true;
+            failure = ListUserTemplates();
+            RefreshTemplateSubtitle();
+            return failure == null;
+        }
+
+        /* Lists the custom templates again after a template file was written, so that the listing and the line under
+           the title have the file as it is now */
+        private void RelistAfterWrite()
+        {
+            ListUserTemplates();
             RefreshTemplateSubtitle();
         }
 
@@ -4243,7 +4356,7 @@ namespace GnollHackX.Pages.MainScreen
             get
             {
                 if (_templateStore == null)
-                    throw new InvalidOperationException("The custom templates' folder is not available.");
+                    throw new InvalidOperationException("The folder of your presets is not available.");
                 return _templateStore;
             }
         }
@@ -4336,7 +4449,8 @@ namespace GnollHackX.Pages.MainScreen
                 out trimmed);
         }
 
-        /* The system templates' cards, the custom templates' cards and, when the screen has learned characters for the
+        /* The CURRENT KEY BINDINGS card while the bindings differ from the active template's or no template is active,
+           the system templates' cards, the custom templates' cards and, when the screen has learned characters for the
            selected layout, the learned keys' card, each group under its caption */
         private void FillTemplatesList()
         {
@@ -4356,23 +4470,31 @@ namespace GnollHackX.Pages.MainScreen
 
             SetPopupHeader(null, null);
 
-            PopupListLayout.Children.Add(CreatePopupCaption("SYSTEM TEMPLATES", dark));
+            string activeName;
+            if (!ActivePresetMatches(out activeName))
+            {
+                PopupListLayout.Children.Add(CreatePopupCaption("CURRENT KEY BINDINGS", dark));
+                PopupListLayout.Children.Add(CreateCurrentBindingsCard(activeName, dark));
+            }
+
+            PopupListLayout.Children.Add(CreatePopupCaption("BUILT-IN PRESETS", dark));
             _optionApplyButton = null;
             foreach (GHKeyBindingTemplate template in GHKeyBindingTemplates.All)
             {
-                /* A system template is active only while its bindings are in use exactly; changed, they are custom */
-                bool exact = systemActive && !systemModified && activeSystem.Kind == template.Kind;
-                bool otherOption = exact && template.HasShiftMovesFarOption
+                /* The active system template stays active when its bindings are changed; its card then says Modified */
+                bool isActive = systemActive && activeSystem.Kind == template.Kind;
+                bool otherOption = isActive && template.HasShiftMovesFarOption
                     && _templateShiftMovesFar != activeSystemOptions.ShiftMovesFar;
-                PopupListLayout.Children.Add(CreateTemplateCard(template, exact, !exact || otherOption));
+                PopupListLayout.Children.Add(CreateTemplateCard(template, isActive, isActive && systemModified,
+                    !isActive || otherOption));
                 if (template.HasShiftMovesFarOption)
                 {
-                    _optionApplyExact = exact;
-                    _optionActiveShiftMovesFar = exact && activeSystemOptions.ShiftMovesFar;
+                    _optionApplyExact = isActive;
+                    _optionActiveShiftMovesFar = isActive && activeSystemOptions.ShiftMovesFar;
                 }
             }
 
-            PopupListLayout.Children.Add(CreatePopupCaption("CUSTOM TEMPLATES", dark));
+            PopupListLayout.Children.Add(CreatePopupCaption("YOUR PRESETS", dark));
             if (_userTemplates.Count > 0)
             {
                 foreach (GHKeyBindingUserTemplate t in _userTemplates)
@@ -4382,8 +4504,8 @@ namespace GnollHackX.Pages.MainScreen
             else if (!_userTemplatesReadFailed)
             {
                 Label empty = new Label();
-                empty.Text = "You have no custom templates yet. Choose New to save your current key bindings as one, "
-                    + "or Import to add one someone shared.";
+                empty.Text = "You have no presets of your own yet. Choose Save... to keep your current key bindings, "
+                    + "Duplicate on a preset to start from it, or Import... to add one someone shared.";
                 empty.FontFamily = "LatoRegular";
                 empty.FontSize = 13;
                 empty.TextColor = GHSegmentedControl.BodyTextColor(dark);
@@ -4414,11 +4536,12 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* A system template's card: its name, with an ACTIVE pill while its bindings are in use exactly, its
-           description and the WASD template's Shift moves far option; the active card is outlined and filled in the
-           active color. Its labeled Apply button shows when canApply. A tap on the text of a template that is not active
-           applies it. */
-        private View CreateTemplateCard(GHKeyBindingTemplate t, bool active, bool canApply)
+        /* A system template's card: its name, with an ACTIVE pill on the active template, its description, a second
+           line Modified while the active template's bindings are changed, and the WASD template's Shift moves far
+           option; the active card is outlined and filled in the active color. Its buttons are beside the text, or under
+           it in a narrow popup: the labeled Apply, shown when canApply, and Duplicate. A tap on the text of a template
+           that is not active applies it. */
+        private View CreateTemplateCard(GHKeyBindingTemplate t, bool active, bool modified, bool canApply)
         {
             bool dark = GHApp.DarkMode;
             StackLayout text = new StackLayout();
@@ -4432,6 +4555,15 @@ namespace GnollHackX.Pages.MainScreen
             description.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
             description.LineBreakMode = LineBreakMode.WordWrap;
             text.Children.Add(description);
+            if (modified)
+            {
+                Label modifiedLabel = new Label();
+                modifiedLabel.Text = "Modified";
+                modifiedLabel.FontFamily = "LatoRegular";
+                modifiedLabel.FontSize = 13;
+                modifiedLabel.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
+                text.Children.Add(modifiedLabel);
+            }
             if (t.HasShiftMovesFarOption)
                 text.Children.Add(CreateShiftMovesFarOption(dark));
             if (!active)
@@ -4459,6 +4591,10 @@ namespace GnollHackX.Pages.MainScreen
                 }
             }
 
+            StackLayout buttons = new StackLayout();
+            buttons.Orientation = StackOrientation.Horizontal;
+            buttons.Spacing = GHKeyBindingsPopupLayout.TemplateCardButtonGap;
+            buttons.VerticalOptions = LayoutOptions.Center;
             GHFlatButton apply = new GHFlatButton();
             apply.Text = "Apply";
             apply.DarkMode = dark;
@@ -4474,13 +4610,79 @@ namespace GnollHackX.Pages.MainScreen
             };
             if (t.HasShiftMovesFarOption)
                 _optionApplyButton = apply;
-            return CreatePopupCard(text, apply, dark, active, false);
+            buttons.Children.Add(apply);
+            buttons.Children.Add(CreateTemplateIconButton(GHButtonIcon.Duplicate, "Duplicate " + t.DisplayName + "...",
+                () => OpenDuplicatePreset(t, null)));
+            return CreatePopupCard(text, buttons, dark, active, _templateButtonsBelow);
         }
 
-        /* The name of a changed system template's bindings: Custom, with the template in parentheses */
-        private static string CustomBindingsName(GHKeyBindingTemplate template)
+        /* The CURRENT KEY BINDINGS card: that the bindings differ from the active template's, or that no template is
+           active (activeName is null), with Save..., which opens the Save Preset popup, and, while the active template
+           can be read, Revert */
+        private View CreateCurrentBindingsCard(string activeName, bool dark)
         {
-            return "Custom (" + template.DisplayName + ")";
+            Label text = new Label();
+            text.Text = activeName != null ? "Your key bindings differ from \"" + activeName + "\"."
+                : "Your key bindings are not saved in a preset.";
+            text.FontFamily = "LatoRegular";
+            text.FontSize = 13;
+            text.TextColor = GHSegmentedControl.BodyTextColor(dark);
+            text.LineBreakMode = LineBreakMode.WordWrap;
+            text.VerticalOptions = LayoutOptions.Center;
+
+            StackLayout buttons = new StackLayout();
+            buttons.Orientation = StackOrientation.Horizontal;
+            buttons.Spacing = GHKeyBindingsPopupLayout.TemplateCardButtonGap;
+            buttons.VerticalOptions = LayoutOptions.Center;
+            GHFlatButton save = new GHFlatButton();
+            save.Text = "Save...";
+            save.DarkMode = dark;
+            save.Icon = GHButtonIcon.Save;
+            save.VerticalOptions = LayoutOptions.Center;
+            SetButtonDescription(save, "Save your key bindings as a preset...");
+            save.Clicked += (s, e) =>
+            {
+                AppUtils.PlayButtonClickedSound();
+                OpenPresetSave(PresetSaveOrigin.Presets);
+            };
+            buttons.Children.Add(save);
+            if (activeName != null)
+            {
+                GHFlatButton revert = new GHFlatButton();
+                revert.Text = "Revert";
+                revert.DarkMode = dark;
+                revert.Icon = GHButtonIcon.Revert;
+                revert.VerticalOptions = LayoutOptions.Center;
+                SetButtonDescription(revert, "Put back the key bindings of \"" + activeName + "\"");
+                revert.Clicked += (s, e) =>
+                {
+                    AppUtils.PlayButtonClickedSound();
+                    RevertToActiveTemplate();
+                };
+                buttons.Children.Add(revert);
+            }
+            return CreatePopupCard(text, buttons, dark, false, _templateButtonsBelow);
+        }
+
+        /* Applies the active template's own bindings as one edit and closes the popup: a system template with the
+           options of its active id, a custom template with its saved bindings */
+        private void RevertToActiveTemplate()
+        {
+            if (_editor == null || _popupMode != PopupMode.Templates)
+                return;
+            GHKeyBindingTemplate system;
+            GHKeyBindingTemplateOptions options;
+            if (ActiveSystemTemplate(out system, out options))
+            {
+                ClosePopup(false);
+                ApplyResult(_editor.ActivateBuiltIn(system, options, _layout), default(GHKeyIdentity), false);
+                return;
+            }
+            GHKeyBindingUserTemplate t = ActiveUserTemplate();
+            if (t == null)
+                return;
+            ClosePopup(false);
+            ApplyResult(_editor.LoadSnapshot(t.Snapshot, t.Id, null), default(GHKeyIdentity), false);
         }
 
         /* A template's name in bold, with the ACTIVE pill after it on the active template */
@@ -4593,13 +4795,13 @@ namespace GnollHackX.Pages.MainScreen
             return row;
         }
 
-        /* A card of the Templates popup: the content at the left and the button at the right */
+        /* A card of the in-page popups: the content at the left and the button at the right */
         private static View CreatePopupCard(View content, View button, bool dark)
         {
             return CreatePopupCard(content, button, dark, false, false);
         }
 
-        /* A card of the Templates popup: the button at the right of the content, or under it, or none; the active
+        /* A card of the in-page popups: the button at the right of the content, or under it, or none; the active
            template's card is outlined at 2 DIP and filled in the active color */
         private static View CreatePopupCard(View content, View button, bool dark, bool active, bool buttonBelow)
         {
@@ -4636,12 +4838,12 @@ namespace GnollHackX.Pages.MainScreen
                 new Thickness(11, 9, 11, 9), 2);
         }
 
-        /* A custom template's card: its name, with an ACTIVE pill on the active template, and on the second line that
-           the active template has unsaved changes or when the template was saved; the active card is outlined and
-           filled in the active color. Its icon buttons are beside the text, or under it in a narrow popup: the filled
-           Apply on a template that is not active and Save on the active one share the first slot, then Rename, Share
-           and Delete. An unreadable template has only Delete, after three empty slots. A tap on the text of a
-           template that is not active applies it. */
+        /* A custom template's card: its name, with an ACTIVE pill on the active template, and on the second line
+           Modified while the active template's bindings are changed, else when the template was saved; the active card
+           is outlined and filled in the active color. Its five icon buttons are beside the text, or under it in a narrow
+           popup, as wide as fits there: the filled Apply on a template that is not active (an empty slot on the active
+           one), Duplicate, Rename, Share and Delete. An unreadable template has only Delete, after four empty slots. A
+           tap on the text of a template that is not active applies it. */
         private View CreateUserTemplateCard(GHKeyBindingUserTemplate t, bool active, bool activeModified,
             bool buttonsBelow)
         {
@@ -4651,12 +4853,12 @@ namespace GnollHackX.Pages.MainScreen
             StackLayout text = new StackLayout();
             text.Spacing = 2;
             text.VerticalOptions = LayoutOptions.Center;
-            text.Children.Add(CreateTemplateTitleRow(readable ? t.Name : "Unreadable template", active, dark));
+            text.Children.Add(CreateTemplateTitleRow(readable ? t.Name : "Unreadable preset", active, dark));
             Label detail = new Label();
             if (!readable)
-                detail.Text = "This template could not be read.";
+                detail.Text = "This preset could not be read.";
             else if (active && activeModified)
-                detail.Text = "Unsaved changes";
+                detail.Text = "Modified";
             else
                 detail.Text = "Saved " + t.SavedUtc.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
             detail.FontFamily = "LatoRegular";
@@ -4686,51 +4888,62 @@ namespace GnollHackX.Pages.MainScreen
 
             StackLayout buttons = new StackLayout();
             buttons.Orientation = StackOrientation.Horizontal;
-            buttons.Spacing = 6;
+            buttons.Spacing = GHKeyBindingsPopupLayout.TemplateCardButtonGap;
             buttons.VerticalOptions = LayoutOptions.Center;
             GHFlatButton delete = CreateTemplateIconButton(GHButtonIcon.Delete,
-                readable ? "Delete \"" + t.Name + "\"..." : "Delete the unreadable template...",
+                readable ? "Delete \"" + t.Name + "\"..." : "Delete the unreadable preset...",
                 () => RunTemplateConfirmation(() => ConfirmDeleteTemplateAsync(t)));
+            double iconWidth = buttonsBelow
+                ? GHKeyBindingsPopupLayout.TemplateCardIconWidth(
+                    PopupContainer.WidthRequest - GHKeyBindingsPopupLayout.BodySideChrome - TemplateCardSideChrome,
+                    delete.ButtonHeight, UserTemplateCardButtons)
+                : delete.ButtonHeight;
+            int emptySlots;
             if (readable)
             {
                 if (active)
                 {
-                    GHFlatButton save = CreateTemplateIconButton(GHButtonIcon.Save,
-                        "Save your current key bindings to \"" + t.Name + "\"...",
-                        () => RunTemplateConfirmation(ConfirmSaveActiveTemplateAsync));
-                    save.IsEnabled = activeModified;
-                    buttons.Children.Add(save);
+                    emptySlots = 1;
                 }
                 else
                 {
+                    emptySlots = 0;
                     GHFlatButton apply = CreateTemplateIconButton(GHButtonIcon.Apply, "Apply \"" + t.Name + "\"",
                         () => ApplyUserTemplate(t));
                     apply.IsAccent = true;
                     buttons.Children.Add(apply);
                 }
+            }
+            else
+            {
+                emptySlots = UserTemplateCardButtons - 1;
+            }
+            /* Empty slots keep Duplicate, Rename, Share and Delete in their columns */
+            int slot;
+            for (slot = 0; slot < emptySlots; slot++)
+            {
+                ContentView spacer = new ContentView();
+                spacer.WidthRequest = iconWidth;
+                buttons.Children.Insert(0, spacer);
+            }
+            if (readable)
+            {
+                buttons.Children.Add(CreateTemplateIconButton(GHButtonIcon.Duplicate, "Duplicate \"" + t.Name + "\"...",
+                    () => OpenDuplicatePreset(null, t)));
                 buttons.Children.Add(CreateTemplateIconButton(GHButtonIcon.Rename, "Rename \"" + t.Name + "\"...",
                     () => OpenRenameTemplate(t)));
                 buttons.Children.Add(CreateTemplateIconButton(GHButtonIcon.Share, "Share \"" + t.Name + "\"...",
                     () => RunTemplateConfirmation(() => ShareUserTemplateAsync(t))));
             }
-            else
-            {
-                /* Empty first to third slots keep Delete in the fourth column */
-                int slot;
-                for (slot = 0; slot < 3; slot++)
-                {
-                    ContentView spacer = new ContentView();
-                    spacer.WidthRequest = delete.ButtonHeight;
-                    buttons.Children.Add(spacer);
-                }
-            }
             buttons.Children.Add(delete);
+            foreach (View button in buttons.Children)
+                button.WidthRequest = iconWidth;
 
             return CreatePopupCard(text, buttons, dark, active, buttonsBelow);
         }
 
-        /* A square icon-only button of a custom template's card, named by its description; a click plays the click
-           sound and runs onClick */
+        /* A square icon-only button of a template's card, named by its description; a click plays the click sound and
+           runs onClick */
         private static GHFlatButton CreateTemplateIconButton(GHButtonIcon icon, string description, Action onClick)
         {
             GHFlatButton button = new GHFlatButton();
@@ -4771,8 +4984,9 @@ namespace GnollHackX.Pages.MainScreen
             ApplyResult(_editor.LoadSnapshot(t.Snapshot, t.Id, null), default(GHKeyIdentity), false);
         }
 
-        /* Saves the current bindings into the active custom template once the player confirms, and fills the popup
-           anew */
+        /* Update in the Save Preset popup: saves the current bindings into the active custom template once the player
+           confirms, lists the templates again and continues as after Save; a failure is shown in the popup, which stays
+           open. The bindings and the undo steps do not change. */
         private async Task ConfirmSaveActiveTemplateAsync()
         {
             if (_editor == null)
@@ -4780,12 +4994,11 @@ namespace GnollHackX.Pages.MainScreen
             GHKeyBindingUserTemplate t = FindUserTemplate(_editor.ActiveTemplateId);
             if (t == null || !t.IsReadable)
                 return;
-            bool save = await ShowMessagePopupAsync("Save Template?", "The key bindings saved in \"" + t.Name
-                + "\" will be replaced with your current ones. This cannot be undone.", "Save", "Cancel");
-            if (!save || _closing || _popupMode != PopupMode.Templates || _editor == null
+            bool save = await ShowMessagePopupAsync("Update Preset?", "The key bindings saved in \"" + t.Name
+                + "\" will be replaced with your current ones. This cannot be undone.", "Update", "Cancel");
+            if (!save || _closing || _popupMode != PopupMode.PresetSave || _editor == null
                 || !string.Equals(_editor.ActiveTemplateId, t.Id, StringComparison.Ordinal))
                 return;
-            string failure = null;
             try
             {
                 TemplateStore.Save(t.Id, _editor.CurrentSnapshot());
@@ -4793,9 +5006,14 @@ namespace GnollHackX.Pages.MainScreen
             catch (Exception ex)
             {
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: saving a custom template: " + ex.Message);
-                failure = "The template could not be saved: " + ex.Message;
+                SetPopupMessage("The preset could not be updated: " + ex.Message);
+                return;
             }
-            RefreshTemplates(failure);
+            RelistAfterWrite();
+            PresetSaveOrigin origin = _presetSaveOrigin;
+            ClosePopup(false);
+            if (origin == PresetSaveOrigin.ClosePrompt)
+                ContinueClose();
         }
 
         /* Deletes a custom template once the player confirms; no undo or redo step names it afterwards. The bindings do
@@ -4804,9 +5022,9 @@ namespace GnollHackX.Pages.MainScreen
         {
             if (_editor == null || t == null)
                 return;
-            string message = (t.IsReadable ? "\"" + t.Name + "\"" : "The unreadable template")
+            string message = (t.IsReadable ? "\"" + t.Name + "\"" : "The unreadable preset")
                 + " will be deleted from this device. Your current key bindings stay as they are. This cannot be undone.";
-            bool delete = await ShowMessagePopupAsync("Delete Template?", message, "Delete", "Cancel",
+            bool delete = await ShowMessagePopupAsync("Delete Preset?", message, "Delete", "Cancel",
                 titleColor: GHColors.Red);
             if (!delete || _closing || _popupMode != PopupMode.Templates || _editor == null)
                 return;
@@ -4819,13 +5037,13 @@ namespace GnollHackX.Pages.MainScreen
             catch (Exception ex)
             {
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: deleting a custom template: " + ex.Message);
-                failure = "The template could not be deleted: " + ex.Message;
+                failure = "The preset could not be deleted: " + ex.Message;
             }
             RefreshTemplates(failure);
         }
 
         /* Writes a copy of a custom template into the archive folder and shares it. On the active template with unsaved
-           changes, the player first confirms that the changes are left out. The Templates popup stays open. */
+           changes, the player first confirms that the changes are left out. The Presets popup stays open. */
         private async Task ShareUserTemplateAsync(GHKeyBindingUserTemplate t)
         {
             if (_templateFileOperationBusy || _editor == null || t == null || !t.IsReadable
@@ -4837,8 +5055,8 @@ namespace GnollHackX.Pages.MainScreen
                 if (string.Equals(_editor.ActiveTemplateId, t.Id, StringComparison.Ordinal)
                     && !_editor.Matches(t.Snapshot))
                 {
-                    bool share = await ShowMessagePopupAsync("Share Template?", "Your unsaved changes are not in the "
-                        + "shared file. Save the template first to include them.", "Share", "Cancel");
+                    bool share = await ShowMessagePopupAsync("Share Preset?", "Your unsaved changes are not in the "
+                        + "shared file. Update the preset first to include them.", "Share", "Cancel");
                     if (!share || _closing || _popupMode != PopupMode.Templates)
                         return;
                 }
@@ -4854,10 +5072,10 @@ namespace GnollHackX.Pages.MainScreen
                     || ex is UnauthorizedAccessException)
                 {
                     GHApp.MaybeWriteGHLog("KeyBindingsPage: sharing a custom template: " + ex.Message);
-                    SetPopupMessage("The template could not be shared: " + ex.Message);
+                    SetPopupMessage("The preset could not be shared: " + ex.Message);
                     return;
                 }
-                await AppUtils.ShareFile(this, path, "GnollHack Key Binding Template");
+                await AppUtils.ShareFile(this, path, "GnollHack Key Binding Preset");
             }
             finally
             {
@@ -4879,8 +5097,8 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* Imports the files the player picks, in order, as new custom templates, and says what happened in the
-           Templates popup's message, or in the toast when that popup has closed or changed meanwhile. Nothing is loaded
-           or activated. With MaxTemplates custom templates, the Templates popup says so instead. Nothing is imported
+           Presets popup's message, or in the toast when that popup has closed or changed meanwhile. Nothing is loaded
+           or activated. With MaxTemplates custom templates, the Presets popup says so instead. Nothing is imported
            while the custom templates cannot be listed. */
         private async Task ImportTemplatesAsync()
         {
@@ -4898,7 +5116,7 @@ namespace GnollHackX.Pages.MainScreen
                 /* Any file type: the content decides */
                 IEnumerable<FileResult> files = await FilePicker.PickMultipleAsync(new PickOptions
                 {
-                    PickerTitle = "Import Key Binding Templates"
+                    PickerTitle = "Import Key Binding Presets"
                 });
                 if (files == null || _closing || _userTemplatesReadFailed)
                     return;
@@ -5005,36 +5223,110 @@ namespace GnollHackX.Pages.MainScreen
             return bytes;
         }
 
+        private void PresetSaveButton_Clicked(object sender, EventArgs e)
+        {
+            AppUtils.PlayButtonClickedSound();
+            OpenPresetSave(PresetSaveOrigin.Page);
+        }
+
         private void TemplateNewButton_Clicked(object sender, EventArgs e)
         {
             AppUtils.PlayButtonClickedSound();
-            OpenNewTemplate();
+            OpenPresetSave(PresetSaveOrigin.Presets);
         }
 
-        /* The New Template popup: a name, first free among "My template", "My template 2"..., and what the template
-           starts from. With MaxTemplates custom templates, the Templates popup says so instead. */
-        private void OpenNewTemplate()
+        /* Null when a new custom template can be written: the custom templates are listed, which this lists them for
+           when they have not been, and there are fewer than MaxTemplates; else why not */
+        private string NewPresetRefusal()
         {
-            if (_editor == null || _openedWithController || _popupMode != PopupMode.Templates
-                || _userTemplatesReadFailed)
-                return;
+            string failure;
+            if (!EnsureListed(out failure))
+                return failure;
             if (_userTemplates.Count >= GHKeyBindingUserTemplateStore.MaxTemplates)
+                return TooManyTemplatesText();
+            return null;
+        }
+
+        /* Shows in the Presets popup why a preset cannot be created, opening the popup when another one is shown; a
+           failed listing shows its own reason */
+        private void ShowPresetRefusal(string refusal)
+        {
+            string message = _userTemplatesReadFailed ? null : refusal;
+            if (_popupMode == PopupMode.Templates)
+                RefreshTemplates(message);
+            else
+                OpenTemplates(message);
+        }
+
+        /* The Save Preset popup, opened from the command row, the Presets popup or the Unsaved Changes popup: a name,
+           first free among "My preset", "My preset 2"..., for the current bindings, and, while a readable custom
+           template is active, the OR UPDATE card that saves them into it instead. Back shows when it was opened from a
+           popup. When no preset can be created, the Presets popup says why; the Unsaved Changes popup disables its
+           Save... card for the same reasons, and is shown again. */
+        private void OpenPresetSave(PresetSaveOrigin origin)
+        {
+            if (_editor == null || _openedWithController)
+                return;
+            string refusal = NewPresetRefusal();
+            if (refusal != null)
             {
-                SetPopupMessage(TooManyTemplatesText());
+                if (origin == PresetSaveOrigin.ClosePrompt)
+                    OpenUnsavedChanges();
+                else
+                    ShowPresetRefusal(refusal);
                 return;
             }
             string name = GHKeyBindingUserTemplateFile.FirstFreeName(_userTemplates, SystemTemplateNames());
-            _newTemplateBase = 0;
-            ShowPopup(PopupMode.TemplateNew, "New Template", NewTemplateText, true, "Create", "Cancel");
+            ShowPopup(PopupMode.PresetSave, "Save Preset", PresetSaveText, true, "Save", "Cancel");
+            _presetSaveOrigin = origin;
             PopupEntry.MaxLength = GHKeyBindingUserTemplateFile.MaxNameLength;
-            PopupEntry.Placeholder = "Template name";
-            PopupBackButton.IsVisible = true;
-            PopupScrollView.IsVisible = true;
-            FillNewTemplateList();
+            PopupEntry.Placeholder = "Preset name";
+            PopupBackButton.IsVisible = origin != PresetSaveOrigin.Page;
+            SetButtonDescription(PopupBackButton,
+                origin == PresetSaveOrigin.ClosePrompt ? "Back to Unsaved Changes" : "Back to the presets");
+            FillPresetSaveList();
+            PopupScrollView.IsVisible = PopupListLayout.Children.Count > 0;
             /* After ShowPopup, which clears and focuses the entry */
             PopupEntry.Text = name;
             RefreshNamePopup();
             SelectPopupEntryText();
+        }
+
+        /* The OR UPDATE card of the Save Preset popup while a readable custom template is active: its name, and Update,
+           enabled while the bindings differ from the template's, which saves them into it */
+        private void FillPresetSaveList()
+        {
+            bool dark = GHApp.DarkMode;
+            PopupListLayout.Children.Clear();
+            GHKeyBindingUserTemplate t = FindUserTemplate(_editor != null ? _editor.ActiveTemplateId : null);
+            if (t == null || !t.IsReadable)
+                return;
+            PopupListLayout.Children.Add(CreatePopupCaption("OR UPDATE", dark));
+            StackLayout text = new StackLayout();
+            text.Spacing = 2;
+            text.VerticalOptions = LayoutOptions.Center;
+            text.Children.Add(CreateTemplateTitleRow(t.Name, false, dark));
+            Label description = new Label();
+            description.Text = "Replace its saved key bindings with your current ones.";
+            description.FontFamily = "LatoRegular";
+            description.FontSize = 13;
+            description.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
+            description.LineBreakMode = LineBreakMode.WordWrap;
+            text.Children.Add(description);
+            GHFlatButton update = new GHFlatButton();
+            update.Text = "Update";
+            update.DarkMode = dark;
+            update.Icon = GHButtonIcon.Save;
+            update.VerticalOptions = LayoutOptions.Center;
+            update.IsEnabled = !_editor.Matches(t.Snapshot);
+            SetButtonDescription(update, "Save your current key bindings to \"" + t.Name + "\"...");
+            update.Clicked += (s, e) =>
+            {
+                AppUtils.PlayButtonClickedSound();
+                RunTemplateConfirmation(ConfirmSaveActiveTemplateAsync);
+            };
+            PopupListLayout.Children.Add(CreatePopupCard(text, update, dark, false,
+                GHKeyBindingsPopupLayout.TemplateCardButtonsBelow(PopupContainer.WidthRequest)));
         }
 
         /* Selects all of the popup entry's text, so typing replaces it */
@@ -5051,163 +5343,62 @@ namespace GnollHackX.Pages.MainScreen
         private static string TooManyTemplatesText()
         {
             return "You can have at most " + GHKeyBindingUserTemplateStore.MaxTemplates.ToString(CultureInfo.InvariantCulture)
-                + " custom templates. Delete one first.";
+                + " presets of your own. Delete one first.";
         }
 
-        /* The START FROM cards: the current bindings, then the system templates in their order, the WASD template with
-           its Shift moves far option */
-        private void FillNewTemplateList()
-        {
-            bool dark = GHApp.DarkMode;
-            PopupListLayout.Children.Clear();
-            _newTemplateCards.Clear();
-            PopupListLayout.Children.Add(CreatePopupCaption("START FROM", dark));
-            AddNewTemplateBaseCard(0, "Your current key bindings", "Saves the bindings you see now.", null);
-            int i;
-            for (i = 0; i < GHKeyBindingTemplates.All.Count; i++)
-            {
-                GHKeyBindingTemplate template = GHKeyBindingTemplates.All[i];
-                AddNewTemplateBaseCard(i + 1, template.DisplayName, template.Description,
-                    template.HasShiftMovesFarOption ? CreateShiftMovesFarOption(dark) : null);
-            }
-            UpdateNewTemplateCards();
-        }
-
-        /* A START FROM card; a tap selects it */
-        private void AddNewTemplateBaseCard(int index, string title, string description, View option)
-        {
-            bool dark = GHApp.DarkMode;
-            StackLayout text = new StackLayout();
-            text.Spacing = 2;
-            Label name = new Label();
-            name.Text = title;
-            name.FontFamily = "LatoBold";
-            name.FontSize = 15;
-            name.TextColor = GHSegmentedControl.BodyTextColor(dark);
-            text.Children.Add(name);
-            Label descriptionLabel = new Label();
-            descriptionLabel.Text = description;
-            descriptionLabel.FontFamily = "LatoRegular";
-            descriptionLabel.FontSize = 13;
-            descriptionLabel.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
-            descriptionLabel.LineBreakMode = LineBreakMode.WordWrap;
-            text.Children.Add(descriptionLabel);
-            if (option != null)
-                text.Children.Add(option);
-            View card = KeyBindingsStyle.CreateBox(text, GHSegmentedControl.OutlineColor(dark),
-                KeyBindingsStyle.CardFill(dark), 8, new Thickness(12, 10, 12, 10));
-            TapGestureRecognizer tap = new TapGestureRecognizer();
-            tap.Tapped += (s, e) =>
-            {
-                try
-                {
-                    if (_popupMode != PopupMode.TemplateNew || _newTemplateBase == index)
-                        return;
-                    AppUtils.PlayButtonClickedSound();
-                    _newTemplateBase = index;
-                    UpdateNewTemplateCards();
-                }
-                catch (Exception ex)
-                {
-                    GHApp.ReportCaughtException(ex);
-                }
-            };
-            card.GestureRecognizers.Add(tap);
-            UIUtils.SetViewCursorOnHandler(card, GameCursorType.Info);
-            _newTemplateCards.Add(card);
-            PopupListLayout.Children.Add(card);
-        }
-
-        /* The selected START FROM card has the accent outline and the selection fill */
-        private void UpdateNewTemplateCards()
-        {
-            bool dark = GHApp.DarkMode;
-            int i;
-            for (i = 0; i < _newTemplateCards.Count; i++)
-            {
-                bool selected = i == _newTemplateBase;
-                KeyBindingsStyle.SetBoxColors(_newTemplateCards[i],
-                    selected ? GHSegmentedControl.AccentColor(dark) : GHSegmentedControl.OutlineColor(dark),
-                    selected ? KeyBindingsStyle.SelectedRowFill(dark) : KeyBindingsStyle.CardFill(dark));
-            }
-        }
-
-        /* The name popups: Create or Rename is enabled while the name is valid, and the message says what is wrong with
-           it */
+        /* The name popups: Save, Create or Rename is enabled while the name is valid, and the message says what is
+           wrong with it */
         private void RefreshNamePopup()
         {
             bool rename = _popupMode == PopupMode.TemplateRename;
             string trimmed;
             string message = ValidateTemplateName(PopupEntry.Text, rename ? _renameTemplateId : null, out trimmed);
             PopupOkButton.IsEnabled = message == null;
-            SetPopupMessage(message ?? (rename ? RenameTemplateText : NewTemplateText));
+            string valid = rename ? RenameTemplateText
+                : _popupMode == PopupMode.PresetDuplicate ? DuplicatePresetText() : PresetSaveText;
+            SetPopupMessage(message ?? valid);
         }
 
-        /* The new template's bindings: the current ones, or a system template applied to empty layers; what the system
-           template does not change as planned is added to notes. Throws InvalidOperationException when the system
-           template's result is refused. */
-        private GHKeyBindingSnapshot BuildNewTemplateSnapshot(List<string> notes)
+        /* The name a new preset is given in the Save Preset or Duplicate Preset popup, or null when it is refused: the
+           popup then shows why and stays open */
+        private string ValidNewPresetName()
         {
-            if (_newTemplateBase <= 0 || _newTemplateBase > GHKeyBindingTemplates.All.Count)
-                return _editor.CurrentSnapshot();
-            GHKeyBindingTemplateOptions options = new GHKeyBindingTemplateOptions();
-            options.ShiftMovesFar = _templateShiftMovesFar;
-            options.Mac = _isMac;
-            return _editor.SnapshotFromBuiltIn(GHKeyBindingTemplates.All[_newTemplateBase - 1], options, _layout, notes);
-        }
-
-        /* Writes the new template and loads it as one edit, which makes it active, and closes the popup. A refused load
-           deletes the file again; a failure is shown in the popup, which stays open. */
-        private void CreateTemplate(bool playSound)
-        {
-            if (_popupMode != PopupMode.TemplateNew || _editor == null)
-                return;
             string trimmed;
             string invalid = ValidateTemplateName(PopupEntry.Text, null, out trimmed);
             if (invalid != null)
             {
                 PopupOkButton.IsEnabled = false;
                 SetPopupMessage(invalid);
-                return;
+                return null;
             }
             if (_userTemplates.Count >= GHKeyBindingUserTemplateStore.MaxTemplates)
             {
                 SetPopupMessage(TooManyTemplatesText());
-                return;
+                return null;
             }
+            return trimmed;
+        }
 
-            List<string> notes = new List<string>();
-            GHKeyBindingSnapshot snapshot;
-            try
-            {
-                snapshot = BuildNewTemplateSnapshot(notes);
-            }
-            catch (InvalidOperationException ex)
-            {
-                SetPopupMessage(ex.Message);
-                return;
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-                SetPopupMessage("The template could not be saved: " + ex.Message);
-                return;
-            }
-
+        /* Writes a new custom template with the snapshot, loads it as one edit, which makes it active, and lists the
+           templates again. Null with the edit's result on success, else the failure to show; a refused load deletes
+           the file again. */
+        private string CreatePreset(string name, GHKeyBindingSnapshot snapshot, List<string> notes,
+            out GHKeyBindingEditResult result)
+        {
+            result = null;
             GHKeyBindingUserTemplate t;
             try
             {
-                t = TemplateStore.Create(trimmed, snapshot);
+                t = TemplateStore.Create(name, snapshot);
             }
             catch (Exception ex)
             {
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: creating a custom template: " + ex.Message);
-                SetPopupMessage("The template could not be saved: " + ex.Message);
-                return;
+                return "The preset could not be saved: " + ex.Message;
             }
 
-            GHKeyBindingEditResult result = _editor.LoadSnapshot(t.Snapshot, t.Id, notes);
-            if (!result.Succeeded)
+            GHKeyBindingEditResult loaded = _editor.LoadSnapshot(t.Snapshot, t.Id, notes);
+            if (!loaded.Succeeded)
             {
                 try
                 {
@@ -5217,7 +5408,126 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     GHApp.MaybeWriteGHLog("KeyBindingsPage: deleting a refused custom template: " + ex.Message);
                 }
-                SetPopupMessage(result.RefusalReason ?? "The template could not be loaded.");
+                return loaded.RefusalReason ?? "The preset could not be loaded.";
+            }
+            RelistAfterWrite();
+            result = loaded;
+            return null;
+        }
+
+        /* Save in the Save Preset popup: writes the current bindings as a new preset and makes it active as one edit,
+           then closes the popup, and the screen too when the popup was opened from the Unsaved Changes popup. A
+           failure is shown in the popup, which stays open. */
+        private void SavePreset(bool playSound)
+        {
+            if (_popupMode != PopupMode.PresetSave || _editor == null)
+                return;
+            string name = ValidNewPresetName();
+            if (name == null)
+                return;
+            GHKeyBindingEditResult result;
+            string failure = CreatePreset(name, _editor.CurrentSnapshot(), null, out result);
+            if (failure != null)
+            {
+                SetPopupMessage(failure);
+                return;
+            }
+            PresetSaveOrigin origin = _presetSaveOrigin;
+            ClosePopup(playSound);
+            ApplyResult(result, default(GHKeyIdentity), false);
+            if (origin == PresetSaveOrigin.ClosePrompt)
+                ContinueClose();
+        }
+
+        /* The Duplicate Preset popup's message: it also says that the copy replaces the current bindings while they
+           differ from the active preset, or no preset is active */
+        private string DuplicatePresetText()
+        {
+            string name;
+            return ActivePresetMatches(out name) ? PresetDuplicateText : PresetDuplicateText + PresetDuplicateReplacesText;
+        }
+
+        /* The Duplicate Preset popup for a system template, with the Shift moves far choice its card has now, or for a
+           readable custom template: a name, first free among "<name> copy", "<name> copy 2"... When no preset can be
+           created, the Presets popup says why. */
+        private void OpenDuplicatePreset(GHKeyBindingTemplate system, GHKeyBindingUserTemplate user)
+        {
+            if (_editor == null || _openedWithController || _popupMode != PopupMode.Templates)
+                return;
+            if (system == null && (user == null || !user.IsReadable))
+                return;
+            string refusal = NewPresetRefusal();
+            if (refusal != null)
+            {
+                ShowPresetRefusal(refusal);
+                return;
+            }
+            bool shiftMovesFar = _templateShiftMovesFar;
+            string source = system != null ? system.DisplayName : user.Name;
+            string name = GHKeyBindingUserTemplateFile.FirstFreeCopyName(source, _userTemplates, SystemTemplateNames());
+            ShowPopup(PopupMode.PresetDuplicate, "Duplicate Preset", DuplicatePresetText(), true, "Create", "Cancel");
+            _duplicateSystem = system;
+            _duplicateUser = system == null ? user : null;
+            _duplicateShiftMovesFar = shiftMovesFar;
+            SetPopupHeader(null, source);
+            PopupEntry.MaxLength = GHKeyBindingUserTemplateFile.MaxNameLength;
+            PopupEntry.Placeholder = "Preset name";
+            PopupBackButton.IsVisible = true;
+            SetButtonDescription(PopupBackButton, "Back to the presets");
+            PopupScrollView.IsVisible = false;
+            /* After ShowPopup, which clears and focuses the entry */
+            PopupEntry.Text = name;
+            RefreshNamePopup();
+            SelectPopupEntryText();
+        }
+
+        /* Create in the Duplicate Preset popup: writes the copy as a new preset and makes it active as one edit, like
+           Apply, and closes the popup. A system template is copied as applied to empty layers; a custom template as
+           saved, not with the current bindings. A failure is shown in the popup, which stays open. */
+        private void DuplicatePreset(bool playSound)
+        {
+            if (_popupMode != PopupMode.PresetDuplicate || _editor == null)
+                return;
+            string name = ValidNewPresetName();
+            if (name == null)
+                return;
+            List<string> notes = new List<string>();
+            GHKeyBindingSnapshot snapshot;
+            if (_duplicateSystem != null)
+            {
+                GHKeyBindingTemplateOptions options = new GHKeyBindingTemplateOptions();
+                options.ShiftMovesFar = _duplicateShiftMovesFar;
+                options.Mac = _isMac;
+                try
+                {
+                    snapshot = _editor.SnapshotFromBuiltIn(_duplicateSystem, options, _layout, notes);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    SetPopupMessage(ex.Message);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                    SetPopupMessage("The preset could not be saved: " + ex.Message);
+                    return;
+                }
+            }
+            else if (_duplicateUser != null && _duplicateUser.IsReadable)
+            {
+                snapshot = _duplicateUser.Snapshot;
+            }
+            else
+            {
+                return;
+            }
+
+            GHKeyBindingEditResult result;
+            string failure = CreatePreset(name, snapshot, notes, out result);
+            if (failure != null)
+            {
+                SetPopupMessage(failure);
                 return;
             }
             ClosePopup(playSound);
@@ -5230,11 +5540,11 @@ namespace GnollHackX.Pages.MainScreen
             if (_editor == null || _openedWithController || t == null || !t.IsReadable
                 || _popupMode != PopupMode.Templates)
                 return;
-            ShowPopup(PopupMode.TemplateRename, "Rename Template", RenameTemplateText, true, "Rename", "Cancel");
+            ShowPopup(PopupMode.TemplateRename, "Rename Preset", RenameTemplateText, true, "Rename", "Cancel");
             _renameTemplateId = t.Id;
             SetPopupHeader(null, t.Name);
             PopupEntry.MaxLength = GHKeyBindingUserTemplateFile.MaxNameLength;
-            PopupEntry.Placeholder = "Template name";
+            PopupEntry.Placeholder = "Preset name";
             PopupScrollView.IsVisible = false;
             /* After ShowPopup, which clears and focuses the entry */
             PopupEntry.Text = t.Name;
@@ -5242,7 +5552,7 @@ namespace GnollHackX.Pages.MainScreen
             SelectPopupEntryText();
         }
 
-        /* Renames the template and returns to the Templates popup, which shows a failure; the template's own name in
+        /* Renames the template and returns to the Presets popup, which shows a failure; the template's own name in
            any letter case is valid, and an unchanged name writes nothing */
         private void RenameTemplate(bool playSound)
         {
@@ -5270,7 +5580,7 @@ namespace GnollHackX.Pages.MainScreen
                 catch (Exception ex)
                 {
                     GHApp.MaybeWriteGHLog("KeyBindingsPage: renaming a custom template: " + ex.Message);
-                    failure = "The template could not be renamed: " + ex.Message;
+                    failure = "The preset could not be renamed: " + ex.Message;
                 }
             }
             OpenTemplates(failure);
@@ -5303,8 +5613,15 @@ namespace GnollHackX.Pages.MainScreen
             RefreshDetails();
         }
 
+        /* Back in the Save Preset and Duplicate Preset popups goes where Cancel goes; elsewhere it opens the Presets
+           popup */
         private void PopupBackButton_Clicked(object sender, EventArgs e)
         {
+            if (_popupMode == PopupMode.PresetSave || _popupMode == PopupMode.PresetDuplicate)
+            {
+                CancelPopup(true);
+                return;
+            }
             AppUtils.PlayButtonClickedSound();
             OpenTemplates();
         }
@@ -5390,8 +5707,127 @@ namespace GnollHackX.Pages.MainScreen
             SaveAndClose();
         }
 
+        /* Saves and closes; asks first when ShouldAskBeforeClose */
+        private void SaveAndClose()
+        {
+            try
+            {
+                if (_closing)
+                    return;
+                if (IsInPagePopupOpen)
+                    ClosePopup(false);
+                if (ShouldAskBeforeClose())
+                {
+                    OpenUnsavedChanges();
+                    return;
+                }
+                ContinueClose();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* Whether Close asks before closing: the bindings differ from those the screen opened with and from the
+           active template's, or no template is active. Never while the app exits, while a controller is in use or
+           while editing waits for a keyboard. */
+        private bool ShouldAskBeforeClose()
+        {
+            if (_closingForAppExit || GHGamepadService.IsActive || _openedWithController || _editor == null)
+                return false;
+            if (!_editor.ChangedSinceOpened)
+                return false;
+            string name;
+            return !ActivePresetMatches(out name);
+        }
+
+        /* The Unsaved Changes popup: Close keeps the changed bindings in use, Keep Editing returns to the screen, and
+           two cards: Save... opens the Save Preset popup, disabled with the reason as its text when no preset can be
+           created, and Discard puts back the bindings the screen opened with and closes */
+        private void OpenUnsavedChanges()
+        {
+            if (_editor == null || _closing)
+            {
+                if (IsInPagePopupOpen)
+                    ClosePopup(false);
+                return;
+            }
+            string refusal = NewPresetRefusal();
+            string activeName;
+            ActivePresetMatches(out activeName);
+            string message = activeName != null
+                ? "Your key bindings differ from \"" + activeName + "\". Close keeps them in use as \""
+                    + ModifiedName(activeName) + "\"."
+                : "Your key bindings are not saved in a preset. Close keeps them in use.";
+            ShowPopup(PopupMode.UnsavedChanges, "Unsaved Changes", message, false, "Close", "Keep Editing");
+            bool dark = GHApp.DarkMode;
+            bool below = GHKeyBindingsPopupLayout.TemplateCardButtonsBelow(PopupContainer.WidthRequest);
+
+            GHFlatButton save = new GHFlatButton();
+            save.Text = "Save...";
+            save.DarkMode = dark;
+            save.Icon = GHButtonIcon.Save;
+            save.VerticalOptions = LayoutOptions.Center;
+            save.IsEnabled = refusal == null;
+            SetButtonDescription(save, "Save your key bindings as a preset...");
+            save.Clicked += (s, e) =>
+            {
+                AppUtils.PlayButtonClickedSound();
+                OpenPresetSave(PresetSaveOrigin.ClosePrompt);
+            };
+            PopupListLayout.Children.Add(CreatePopupCard(CreatePromptCardText("Save as a preset",
+                refusal ?? "Keeps your changes under a name of your own.", dark), save, dark, false, below));
+
+            GHFlatButton discard = new GHFlatButton();
+            discard.Text = "Discard";
+            discard.DarkMode = dark;
+            discard.Icon = GHButtonIcon.Revert;
+            discard.VerticalOptions = LayoutOptions.Center;
+            SetButtonDescription(discard, "Discard your changes and close");
+            discard.Clicked += (s, e) =>
+            {
+                AppUtils.PlayButtonClickedSound();
+                DiscardAndClose();
+            };
+            PopupListLayout.Children.Add(CreatePopupCard(CreatePromptCardText("Discard changes",
+                "Puts back the key bindings you had when you opened this screen. Changes to your presets themselves are "
+                + "kept.", dark), discard, dark, false, below));
+        }
+
+        /* A card's text in the Unsaved Changes popup: the title in bold and the description under it */
+        private static View CreatePromptCardText(string title, string description, bool dark)
+        {
+            StackLayout text = new StackLayout();
+            text.Spacing = 2;
+            text.VerticalOptions = LayoutOptions.Center;
+            text.Children.Add(CreateTemplateTitleRow(title, false, dark));
+            Label descriptionLabel = new Label();
+            descriptionLabel.Text = description;
+            descriptionLabel.FontFamily = "LatoRegular";
+            descriptionLabel.FontSize = 13;
+            descriptionLabel.TextColor = KeyBindingsStyle.SecondaryTextColor(dark);
+            descriptionLabel.LineBreakMode = LineBreakMode.WordWrap;
+            text.Children.Add(descriptionLabel);
+            return text;
+        }
+
+        /* Discard in the Unsaved Changes popup: puts back the bindings and the active template the screen opened with,
+           shows them, and saves and closes; when saving fails and the player keeps editing, the screen shows what it
+           opened with */
+        private void DiscardAndClose()
+        {
+            if (_popupMode != PopupMode.UnsavedChanges || _editor == null)
+                return;
+            ClosePopup(false);
+            _editor.RestoreOpened();
+            HideToast();
+            RefreshAll();
+            ContinueClose();
+        }
+
         /* Saves and closes; when saving fails, the player chooses between editing on and closing without saving */
-        private async void SaveAndClose()
+        private async void ContinueClose()
         {
             try
             {

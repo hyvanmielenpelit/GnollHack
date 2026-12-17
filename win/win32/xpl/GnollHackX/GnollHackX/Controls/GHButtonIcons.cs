@@ -25,7 +25,9 @@ namespace GnollHackX.Controls
         Delete,
         Apply,
         Check,
-        Add
+        Add,
+        Duplicate,
+        Revert
     }
 
     /* Line icons drawn on a 24-unit grid with round caps and joins, scaled to the requested size */
@@ -102,6 +104,12 @@ namespace GnollHackX.Controls
                     case GHButtonIcon.Add:
                         canvas.DrawLine(12, 5, 12, 19, stroke);
                         canvas.DrawLine(5, 12, 19, 12, stroke);
+                        break;
+                    case GHButtonIcon.Duplicate:
+                        DrawDuplicate(canvas, stroke);
+                        break;
+                    case GHButtonIcon.Revert:
+                        DrawRevert(canvas, stroke);
                         break;
                     default:
                         break;
@@ -239,6 +247,28 @@ namespace GnollHackX.Controls
             DrawPolyline(canvas, stroke, 6, 6, 7, 21, 17, 21, 18, 6);
             canvas.DrawLine(10, 10, 10, 17, stroke);
             canvas.DrawLine(14, 10, 14, 17, stroke);
+        }
+
+        /* Two rounded squares, the front one down and to the right; the back one stops short of the front one */
+        private static void DrawDuplicate(SKCanvas canvas, SKPaint stroke)
+        {
+            canvas.DrawLine(7, 14, 6, 14, stroke);
+            canvas.DrawArc(new SKRect(4, 10, 8, 14), 90, 90, false, stroke);
+            canvas.DrawLine(4, 12, 4, 6, stroke);
+            canvas.DrawArc(new SKRect(4, 4, 8, 8), 180, 90, false, stroke);
+            canvas.DrawLine(6, 4, 12, 4, stroke);
+            canvas.DrawArc(new SKRect(10, 4, 14, 8), 270, 90, false, stroke);
+            canvas.DrawLine(14, 6, 14, 7, stroke);
+            canvas.DrawRoundRect(new SKRect(10, 10, 20, 20), 2, 2, stroke);
+        }
+
+        /* A circle open at the top left, drawn anticlockwise from its left side, with an arrowhead at its top
+           pointing left */
+        private static void DrawRevert(SKCanvas canvas, SKPaint stroke)
+        {
+            canvas.DrawArc(new SKRect(5, 6, 19, 20), 180, -270, false, stroke);
+            canvas.DrawLine(12, 6, 14.5f, 3.5f, stroke);
+            canvas.DrawLine(12, 6, 14.5f, 8.5f, stroke);
         }
     }
 }

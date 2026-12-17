@@ -1128,5 +1128,82 @@ namespace GnollHackX.UnitTests
             frontendOnly.MarkFrontendSaved();
             Assert.False(frontendOnly.FrontendLayerChanged);
         }
+
+        /* ---------- Opening state ---------- */
+
+        [Fact]
+        public void ChangedSinceOpened_FollowsTheBindingsButNotTheActiveTemplate()
+        {
+            GHKeyBindingEditor ed = NewEditor(activeTemplateId: IdA);
+            Assert.False(ed.ChangedSinceOpened);
+
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Name("search")).Succeeded);
+            Assert.True(ed.ChangedSinceOpened);
+            Assert.True(ed.Undo());
+            Assert.False(ed.ChangedSinceOpened);
+
+            Assert.True(ed.SetScheme(true).Succeeded);
+            Assert.True(ed.ChangedSinceOpened);
+            Assert.True(ed.Undo());
+            Assert.False(ed.ChangedSinceOpened);
+
+            Assert.True(ed.LoadSnapshot(ed.CurrentSnapshot(), IdB, null).Changed);
+            Assert.Equal(IdB, ed.ActiveTemplateId);
+            Assert.False(ed.ChangedSinceOpened);
+        }
+
+        [Fact]
+        public void RestoreOpened_PutsBackTheOpeningBindingsAndTemplate_AndClearsUndoAndRedo()
+        {
+            GHKeyBindingEditor ed = NewEditor(activeTemplateId: IdA);
+            Assert.True(ed.LoadSnapshot(OtherSnapshot(), IdB, null).Changed);
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Name("search")).Succeeded);
+            Assert.True(ed.SetScheme(true).Succeeded);
+            Assert.True(ed.Undo());
+            Assert.True(ed.CanUndo);
+            Assert.True(ed.CanRedo);
+            Assert.True(ed.ChangedSinceOpened);
+            Assert.True(ed.NeedsSave);
+
+            ed.RestoreOpened();
+            Assert.False(ed.ChangedSinceOpened);
+            Assert.False(ed.CanUndo);
+            Assert.False(ed.CanRedo);
+            Assert.Equal(IdA, ed.ActiveTemplateId);
+            Assert.False(ed.DefaultViKeys);
+            Assert.True(ed.EngineBindings.IsEmpty);
+            Assert.Empty(ed.FrontendEntries);
+            Assert.NotEqual(Name("search"), ed.Resolver.Resolve(KeyBindingTestData.F(5), GHKeyContextKind.Play).Action);
+            Assert.False(ed.NeedsSave);
+        }
+
+        [Fact]
+        public void RestoreOpened_AfterTheChangesWereSaved_NeedsSave()
+        {
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Name("search")).Succeeded);
+            ed.MarkSaved();
+            Assert.False(ed.NeedsSave);
+
+            ed.RestoreOpened();
+            Assert.Empty(ed.FrontendEntries);
+            Assert.True(ed.FrontendLayerChanged);
+            Assert.True(ed.NeedsSave);
+            ed.MarkSaved();
+            Assert.False(ed.NeedsSave);
+        }
+
+        [Fact]
+        public void RestoreOpened_AfterForgetTemplate_LeavesNoActiveTemplate()
+        {
+            GHKeyBindingEditor ed = NewEditor(activeTemplateId: IdA);
+            Assert.True(ed.LoadSnapshot(OtherSnapshot(), IdB, null).Changed);
+            ed.ForgetTemplate(IdA);
+
+            ed.RestoreOpened();
+            Assert.Null(ed.ActiveTemplateId);
+            Assert.True(ed.EngineBindings.IsEmpty);
+            Assert.Empty(ed.FrontendEntries);
+        }
     }
 }

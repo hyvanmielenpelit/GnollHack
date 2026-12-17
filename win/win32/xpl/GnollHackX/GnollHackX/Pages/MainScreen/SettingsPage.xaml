@@ -612,14 +612,6 @@
                                             HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="YesClipNormalSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
-                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                <Label Text="Show Keyboard Shortcuts"
-                                    FontFamily="Underwood" TextColor="Black"
-                                    FontSize="15"
-                                    VerticalOptions="Center" 
-                                    HorizontalOptions="Start" />
-                                <Switch Grid.Column="1" x:Name="ShowKeyboardShortcutsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
-                            </Grid>
 
                             <Label Text="Drawing" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
@@ -886,6 +878,55 @@
                                         </x:Array>
                                     </Picker.ItemsSource>
                                 </Picker>
+                            </Grid>
+
+                            <Label Text="Keyboard" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
+                            <Grid x:Name="KeyBindingsGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                                <Label Text="Key Bindings"
+                                    x:Name="KeyBindingsLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <controls:CustomImageButton Grid.Column="1" x:Name="KeyBindingsButton" Text="Edit" FontSize="13" WidthRequest="90" HeightRequest="35" FontFamily="Diablo"
+                                    BackgroundColor="Transparent" TextColor="White"
+                                    Clicked="KeyBindingsButton_Clicked"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="End" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Default Vi-Keys"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="DefaultVIKeysSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Show Keyboard Shortcuts"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="ShowKeyboardShortcutsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid x:Name="DisableWindowsKeyGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                                <Label Text="Disable Windows Key"
+                                    x:Name="DisableWindowsKeyLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="DisableWindowsKeySwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid x:Name="AllowOptionKeysGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                                <Label Text="Allow Option Keys"
+                                    x:Name="AllowOptionKeysLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="AllowOptionKeysSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
 
                             <StackLayout x:Name="GamepadSettingsLayout" Spacing="6" IsVisible="False">
@@ -2417,24 +2458,6 @@
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="MetalSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="MetalSwitch_Toggled" />
                             </Grid>
-                            <Grid x:Name="DisableWindowsKeyGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
-                                <Label Text="Disable Windows Key"
-                                    x:Name="DisableWindowsKeyLabel"
-                                    FontFamily="Underwood" TextColor="Black"
-                                    FontSize="15"
-                                    VerticalOptions="Center" 
-                                    HorizontalOptions="Start" />
-                                <Switch Grid.Column="1" x:Name="DisableWindowsKeySwitch" HorizontalOptions="End" VerticalOptions="Center" />
-                            </Grid>
-                            <Grid x:Name="AllowOptionKeysGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
-                                <Label Text="Allow Option Keys"
-                                    x:Name="AllowOptionKeysLabel"
-                                    FontFamily="Underwood" TextColor="Black"
-                                    FontSize="15"
-                                    VerticalOptions="Center"
-                                    HorizontalOptions="Start" />
-                                <Switch Grid.Column="1" x:Name="AllowOptionKeysSwitch" HorizontalOptions="End" VerticalOptions="Center" />
-                            </Grid>
                             <Grid x:Name="ApplicationMenuEntryGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
                                 <Label Text="Application Menu Entry"
                                     x:Name="ApplicationMenuEntryLabel"
@@ -2443,27 +2466,6 @@
                                     VerticalOptions="Center"
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="ApplicationMenuEntrySwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="ApplicationMenuEntrySwitch_Toggled" />
-                            </Grid>
-                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                <Label Text="Default Vi-Keys"
-                                    FontFamily="Underwood" TextColor="Black"
-                                    FontSize="15"
-                                    VerticalOptions="Center" 
-                                    HorizontalOptions="Start" />
-                                <Switch Grid.Column="1" x:Name="DefaultVIKeysSwitch" HorizontalOptions="End" VerticalOptions="Center" />
-                            </Grid>
-                            <Grid x:Name="KeyBindingsGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
-                                <Label Text="Key Bindings"
-                                    x:Name="KeyBindingsLabel"
-                                    FontFamily="Underwood" TextColor="Black"
-                                    FontSize="15"
-                                    VerticalOptions="Center"
-                                    HorizontalOptions="Start" />
-                                <controls:CustomImageButton Grid.Column="1" x:Name="KeyBindingsButton" Text="Edit" FontSize="13" WidthRequest="90" HeightRequest="35" FontFamily="Diablo"
-                                    BackgroundColor="Transparent" TextColor="White"
-                                    Clicked="KeyBindingsButton_Clicked"
-                                    VerticalOptions="Center"
-                                    HorizontalOptions="End" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label 

@@ -7,7 +7,8 @@ namespace GnollHackX.UnitTests
     /* Covers the Key Bindings page's popup height budget with a fixed-width fake measure: across a sweep of page
        heights and popup widths the action picker and the scrolled list fit the page; the action picker's forms are
        taken in order; the reported cases give their list heights; the message's lines are counted at line breaks and
-       by words; the image buttons fit the body; an unknown page height shows everything. */
+       by words; the image buttons fit the body; a template card's icon buttons fit its row; an unknown page height
+       shows everything. */
     public class GHKeyBindingsPopupLayoutTests
     {
         /* 0.55 x the font size per character, 0.6 in bold */
@@ -245,11 +246,39 @@ namespace GnollHackX.UnitTests
         [Fact]
         public void TemplateCardButtonsGoBelowInANarrowPopup()
         {
-            Assert.Equal(440.0, PopupLayout.TemplateCardButtonsBelowWidth, 6);
-            Assert.True(PopupLayout.TemplateCardButtonsBelow(439.9));
+            Assert.Equal(482.0, PopupLayout.TemplateCardButtonsBelowWidth, 6);
+            Assert.True(PopupLayout.TemplateCardButtonsBelow(481.9));
+            Assert.True(PopupLayout.TemplateCardButtonsBelow(440));
             Assert.True(PopupLayout.TemplateCardButtonsBelow(300));
-            Assert.False(PopupLayout.TemplateCardButtonsBelow(440));
+            Assert.False(PopupLayout.TemplateCardButtonsBelow(482));
             Assert.False(PopupLayout.TemplateCardButtonsBelow(640));
+        }
+
+        [Fact]
+        public void TemplateCardIconsKeepTheirHeightInAWidePopup()
+        {
+            /* A 470 DIP popup less the body's chrome and the card's padding and outline */
+            double available = 470 - PopupLayout.BodySideChrome - 26;
+            Assert.Equal(44.0, PopupLayout.TemplateCardIconWidth(available, 44, 5), 6);
+            Assert.Equal(36.0, PopupLayout.TemplateCardIconWidth(available, 36, 5), 6);
+        }
+
+        [Fact]
+        public void TemplateCardIconsShrinkToFitA280Popup()
+        {
+            double available = 280 - PopupLayout.BodySideChrome - 26;
+            double width = PopupLayout.TemplateCardIconWidth(available, 44, 5);
+            Assert.True(width < 44);
+            Assert.True(width >= PopupLayout.TemplateCardIconMinWidth);
+            Assert.True(5 * width + 4 * PopupLayout.TemplateCardButtonGap <= available + 1e-9);
+            Assert.Equal(40.0, width, 6);
+        }
+
+        [Fact]
+        public void TemplateCardIconsNeverGoBelowTheMinimum()
+        {
+            Assert.Equal(PopupLayout.TemplateCardIconMinWidth, PopupLayout.TemplateCardIconWidth(50, 44, 5), 6);
+            Assert.Equal(44.0, PopupLayout.TemplateCardIconWidth(500, 44, 0), 6);
         }
 
         [Fact]

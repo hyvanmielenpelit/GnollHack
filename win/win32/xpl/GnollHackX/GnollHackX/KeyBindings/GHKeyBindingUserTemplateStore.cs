@@ -54,7 +54,7 @@ namespace GnollHackX
         public GHKeyBindingUserTemplateStore(string directory, GHKeyBindingCatalog catalog)
         {
             if (string.IsNullOrEmpty(directory))
-                throw new ArgumentException("The template folder is not set.", nameof(directory));
+                throw new ArgumentException("The preset folder is not set.", nameof(directory));
             _directory = directory;
             _catalog = catalog;
         }
@@ -154,7 +154,7 @@ namespace GnollHackX
         {
             string normalized = GHKeyBindingUserTemplateFile.NormalizeName(name);
             if (normalized.Length == 0)
-                throw new ArgumentException("The template name is empty.", nameof(name));
+                throw new ArgumentException("The preset name is empty.", nameof(name));
             return normalized;
         }
 
@@ -226,7 +226,7 @@ namespace GnollHackX
                 return new GHKeyBindingImportResult(null, GHKeyBindingImportFailure.NotATemplate, 0);
             if (existing.Count >= MaxTemplates)
                 return ImportFailure(GHKeyBindingImportFailure.LimitReached, "there are already "
-                    + MaxTemplates.ToString(CultureInfo.InvariantCulture) + " templates", diagnostics);
+                    + MaxTemplates.ToString(CultureInfo.InvariantCulture) + " presets", diagnostics);
 
             GHKeyBindingUserTemplate created = Create(GHKeyBindingUserTemplateFile.ImportName(name, existing,
                 builtInNames), snapshot);
@@ -271,7 +271,7 @@ namespace GnollHackX
         private string PathOf(string id)
         {
             if (!IsValidId(id))
-                throw new ArgumentException("Not a template id: " + (id ?? "null"), nameof(id));
+                throw new ArgumentException("Not a preset id: " + (id ?? "null"), nameof(id));
             return Path.Combine(_directory, id + FileExtension);
         }
 
@@ -320,14 +320,14 @@ namespace GnollHackX
         private GHKeyBindingUserTemplate ReadExisting(string id, string path, out string text)
         {
             if (!File.Exists(path))
-                throw new FileNotFoundException("The template file does not exist.", path);
+                throw new FileNotFoundException("The preset file does not exist.", path);
             text = File.ReadAllText(path, Utf8NoBom);
             string name;
             DateTime? saved;
             GHKeyBindingSnapshot snapshot;
             List<string> messages = new List<string>();
             if (!GHKeyBindingUserTemplateFile.TryParse(text, _catalog, out name, out saved, out snapshot, messages))
-                throw new InvalidDataException("The template could not be read"
+                throw new InvalidDataException("The preset could not be read"
                     + (messages.Count > 0 ? ": " + messages[0] : "."));
             return new GHKeyBindingUserTemplate(id, name, saved ?? LastWriteTimeUtc(path), snapshot);
         }

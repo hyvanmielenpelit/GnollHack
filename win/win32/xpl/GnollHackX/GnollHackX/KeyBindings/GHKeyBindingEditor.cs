@@ -131,6 +131,7 @@ namespace GnollHackX
         private readonly List<State> _redo = new List<State>();
         private State _state;
         private State _saved;
+        private State _opened;
         private bool _engineRewrite;
         private bool _frontendRewrite;
         private GHKeyBindingResolver _resolver;
@@ -172,6 +173,7 @@ namespace GnollHackX
             if (Normalize(normalized, out refusal))
                 s = normalized;
             _state = s;
+            _opened = s.Clone();
             _engineRewrite = engineFileNeedsRewrite || !_state.Engine.ContentEquals(_saved.Engine);
             _frontendRewrite = frontendFileNeedsRewrite || FrontendText(_state.Frontend) != FrontendText(_saved.Frontend);
         }
@@ -339,6 +341,23 @@ namespace GnollHackX
         public bool ActiveTemplateChanged
         {
             get { return !string.Equals(_state.ActiveTemplateId, _saved.ActiveTemplateId, StringComparison.Ordinal); }
+        }
+
+        /* Whether the Movement keys, the engine layer or the frontend layer differ from the bindings the screen opened
+           with; the active template is not compared */
+        public bool ChangedSinceOpened
+        {
+            get { return !SameLayers(_state, _opened); }
+        }
+
+        /* Puts back the bindings and the active template the screen opened with, and clears the undo and redo steps.
+           Not an undo step; NeedsSave then says whether the files differ from what was last written. */
+        public void RestoreOpened()
+        {
+            _state = _opened.Clone();
+            _resolver = null;
+            _undo.Clear();
+            _redo.Clear();
         }
 
         /* Whether the engine layer differs from what the running game loaded: those changes take effect at the next
@@ -642,7 +661,7 @@ namespace GnollHackX
             GHKeyboardLayout layout)
         {
             if (template == null)
-                return GHKeyBindingEditResult.Refused("No template was chosen.");
+                return GHKeyBindingEditResult.Refused("No preset was chosen.");
             return ActivateBuiltIn(template, options, layout, template.DisplayName + " is active.");
         }
 
@@ -710,7 +729,7 @@ namespace GnollHackX
         public GHKeyBindingEditResult ApplyTemplate(GHTemplatePlan plan)
         {
             if (plan == null)
-                return GHKeyBindingEditResult.Refused("No template was chosen.");
+                return GHKeyBindingEditResult.Refused("No preset was chosen.");
             State next = _state.Clone();
             List<string> notes = new List<string>();
             ApplyPlanTo(next, plan, notes);
@@ -790,7 +809,7 @@ namespace GnollHackX
             IEnumerable<string> extraNotes, string toast)
         {
             if (snapshot == null)
-                return GHKeyBindingEditResult.Refused("No template was chosen.");
+                return GHKeyBindingEditResult.Refused("No preset was chosen.");
             List<string> notes = new List<string>();
             State next = BuildLoadedState(snapshot, string.IsNullOrEmpty(templateId) ? null : templateId, notes);
             string refusal;
@@ -818,13 +837,15 @@ namespace GnollHackX
             return result;
         }
 
-        /* Makes a template that no longer exists inactive in the current state and in every undo and redo step that
-           names it. Not an undo step; the saved state keeps it, so NeedsSave is true until the next save. */
+        /* Makes a template that no longer exists inactive in the current state, in the opening state and in every undo
+           and redo step that names it. Not an undo step; the saved state keeps it, so NeedsSave is true until the next
+           save. */
         public void ForgetTemplate(string id)
         {
             if (string.IsNullOrEmpty(id))
                 return;
             ForgetTemplateIn(_state, id);
+            ForgetTemplateIn(_opened, id);
             foreach (State s in _undo)
                 ForgetTemplateIn(s, id);
             foreach (State s in _redo)

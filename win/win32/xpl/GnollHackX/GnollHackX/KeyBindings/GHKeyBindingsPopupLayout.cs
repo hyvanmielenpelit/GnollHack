@@ -23,7 +23,7 @@ namespace GnollHackX
     }
 
     /* The height budget of the Key Bindings page's popups. FitPicker decides which parts of the action picker show
-       and its list's height, ScrollHeightLimit the height limit of the Templates popups' scrolled list, and
+       and its list's height, ScrollHeightLimit the height limit of the preset popups' scrolled list, and
        ImageButtonWidth the width of the image buttons at the popup's foot. */
     public sealed class GHKeyBindingsPopupLayout
     {
@@ -70,11 +70,14 @@ namespace GnollHackX
         public const double ComfortableListHeight = 200;
         public const double MaximumListHeight = 460;
         public const double MinimumListHeight = 40;
-        /* The Templates popups' scrolled list */
+        /* The scrolled list of the Presets, Save Preset and Unsaved Changes popups */
         public const double MaximumScrollHeight = 420;
         public const double MinimumScrollHeight = 40;
-        /* A custom template card's buttons go under its text in a popup narrower than this */
-        public const double TemplateCardButtonsBelowWidth = 440.0;
+        /* A preset card's buttons go under its text in a popup narrower than this */
+        public const double TemplateCardButtonsBelowWidth = 482.0;
+        /* Between two of a template card's buttons, and the narrowest an icon button under the text gets */
+        public const double TemplateCardButtonGap = 6.0;
+        public const double TemplateCardIconMinWidth = 24.0;
 
         /* The action picker's forms, tried in order: everything; without the current card's description line;
            without the status line too; without the current card too */
@@ -140,10 +143,21 @@ namespace GnollHackX
             return Math.Max(MinimumScrollHeight, Math.Min(MaximumScrollHeight, input.PageHeight - others));
         }
 
-        /* Whether a custom template card's buttons go under its text rather than beside it */
+        /* Whether a template card's buttons go under its text rather than beside it */
         public static bool TemplateCardButtonsBelow(double popupWidth)
         {
             return popupWidth < TemplateCardButtonsBelowWidth;
+        }
+
+        /* The width of each of count icon buttons in a row under a template card's text: the button's height, or what
+           availableWidth leaves for each after the spacing between them where that is less, never below
+           TemplateCardIconMinWidth */
+        public static double TemplateCardIconWidth(double availableWidth, double buttonHeight, int count)
+        {
+            if (count < 1)
+                return Math.Max(TemplateCardIconMinWidth, buttonHeight);
+            double share = (availableWidth - (count - 1) * TemplateCardButtonGap) / count;
+            return Math.Max(TemplateCardIconMinWidth, Math.Min(buttonHeight, share));
         }
 
         /* ImageButtonMaxWidth, or half of the body's width less the spacing between the buttons where that is less */

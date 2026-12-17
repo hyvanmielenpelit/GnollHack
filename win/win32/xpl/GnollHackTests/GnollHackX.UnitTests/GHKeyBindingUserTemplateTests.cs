@@ -202,19 +202,19 @@ namespace GnollHackX.UnitTests
             existing.Add(new GHKeyBindingUserTemplate(Id('b'), null, Saved, null));
             string trimmed;
 
-            Assert.Equal("Type a name for the template.", Validate(existing, "", null, out trimmed));
-            Assert.Equal("Type a name for the template.", Validate(existing, "   ", null, out trimmed));
-            Assert.Equal("Type a name for the template.", Validate(existing, null, null, out trimmed));
+            Assert.Equal("Type a name for the preset.", Validate(existing, "", null, out trimmed));
+            Assert.Equal("Type a name for the preset.", Validate(existing, "   ", null, out trimmed));
+            Assert.Equal("Type a name for the preset.", Validate(existing, null, null, out trimmed));
             Assert.Equal("Use at most 40 characters.", Validate(existing, new string('x', 41), null, out trimmed));
             Assert.Null(Validate(existing, " " + new string('x', 40) + " ", null, out trimmed));
             Assert.Equal(new string('x', 40), trimmed);
             Assert.Null(Validate(existing, "a\tb", null, out trimmed));
             Assert.Equal("ab", trimmed);
-            Assert.Equal("A template named \"Mine\" already exists.", Validate(existing, " mINE ", null, out trimmed));
+            Assert.Equal("A preset named \"Mine\" already exists.", Validate(existing, " mINE ", null, out trimmed));
             Assert.Null(Validate(existing, " mINE ", Id('a'), out trimmed));
             Assert.Equal("mINE", trimmed);
-            Assert.Equal("\"WASD\" is the name of a system template.", Validate(existing, "wasd", null, out trimmed));
-            Assert.Equal("\"Vi-keys (classic NetHack)\" is the name of a system template.",
+            Assert.Equal("\"WASD\" is the name of a built-in preset.", Validate(existing, "wasd", null, out trimmed));
+            Assert.Equal("\"Vi-keys (classic NetHack)\" is the name of a built-in preset.",
                 Validate(existing, "vi-KEYS (classic nethack)", Id('a'), out trimmed));
             Assert.Null(Validate(existing, "  Laptop  ", null, out trimmed));
             Assert.Equal("Laptop", trimmed);
@@ -224,11 +224,59 @@ namespace GnollHackX.UnitTests
         public void FirstFreeName_SkipsTakenNames()
         {
             List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
-            Assert.Equal("My template", GHKeyBindingUserTemplateFile.FirstFreeName(existing, SystemNames()));
-            existing.Add(Template(Id('a'), "My template"));
-            Assert.Equal("My template 2", GHKeyBindingUserTemplateFile.FirstFreeName(existing, SystemNames()));
-            existing.Add(Template(Id('b'), "my TEMPLATE 2"));
-            Assert.Equal("My template 3", GHKeyBindingUserTemplateFile.FirstFreeName(existing, SystemNames()));
+            Assert.Equal("My preset", GHKeyBindingUserTemplateFile.FirstFreeName(existing, SystemNames()));
+            existing.Add(Template(Id('a'), "My preset"));
+            Assert.Equal("My preset 2", GHKeyBindingUserTemplateFile.FirstFreeName(existing, SystemNames()));
+            existing.Add(Template(Id('b'), "my PRESET 2"));
+            Assert.Equal("My preset 3", GHKeyBindingUserTemplateFile.FirstFreeName(existing, SystemNames()));
+        }
+
+        [Fact]
+        public void FirstFreeCopyName_AddsCopyAndThenANumber()
+        {
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            Assert.Equal("WASD copy", GHKeyBindingUserTemplateFile.FirstFreeCopyName("WASD", existing, SystemNames()));
+            existing.Add(Template(Id('a'), "wasd COPY"));
+            Assert.Equal("WASD copy 2", GHKeyBindingUserTemplateFile.FirstFreeCopyName("WASD", existing, SystemNames()));
+            existing.Add(Template(Id('b'), "WASD copy 2"));
+            Assert.Equal("WASD copy 3", GHKeyBindingUserTemplateFile.FirstFreeCopyName("WASD", existing, SystemNames()));
+            Assert.Equal("Mine copy", GHKeyBindingUserTemplateFile.FirstFreeCopyName("  Mine ", existing, SystemNames()));
+        }
+
+        [Fact]
+        public void FirstFreeCopyName_ShortensTheSourceAndKeepsTheSuffix()
+        {
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            string source = new string('x', 40);
+            string name = GHKeyBindingUserTemplateFile.FirstFreeCopyName(source, existing, SystemNames());
+            Assert.Equal(new string('x', 35) + " copy", name);
+            Assert.Equal(GHKeyBindingUserTemplateFile.MaxNameLength, name.Length);
+
+            existing.Add(Template(Id('a'), name));
+            name = GHKeyBindingUserTemplateFile.FirstFreeCopyName(source, existing, SystemNames());
+            Assert.Equal(new string('x', 33) + " copy 2", name);
+
+            /* A space left at the cut is trimmed */
+            string spaced = new string('x', 34) + " yyyyy";
+            Assert.Equal(new string('x', 34) + " copy",
+                GHKeyBindingUserTemplateFile.FirstFreeCopyName(spaced, new List<GHKeyBindingUserTemplate>(), SystemNames()));
+        }
+
+        [Fact]
+        public void FirstFreeCopyName_DoesNotSplitASurrogatePair()
+        {
+            /* U+1F5E1 is a surrogate pair: the cut goes before it or after it, never between its halves */
+            string dagger = char.ConvertFromUtf32(0x1F5E1);
+            string source = new string('x', 34) + dagger + "zzz";
+            string name = GHKeyBindingUserTemplateFile.FirstFreeCopyName(source, new List<GHKeyBindingUserTemplate>(),
+                SystemNames());
+            Assert.Equal(new string('x', 34) + " copy", name);
+            Assert.False(char.IsHighSurrogate(name[33]));
+            Assert.True(name.Length <= GHKeyBindingUserTemplateFile.MaxNameLength);
+
+            source = new string('x', 33) + dagger + "zzz";
+            name = GHKeyBindingUserTemplateFile.FirstFreeCopyName(source, new List<GHKeyBindingUserTemplate>(), SystemNames());
+            Assert.Equal(new string('x', 33) + dagger + " copy", name);
         }
 
         /* ---------- Store ---------- */
@@ -429,9 +477,9 @@ namespace GnollHackX.UnitTests
         {
             Assert.Equal("My keys.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(" .. My keys. . "));
             Assert.Equal("a.b.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName("a.b"));
-            Assert.Equal("template.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(" . . "));
-            Assert.Equal("template.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(""));
-            Assert.Equal("template.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(null));
+            Assert.Equal("preset.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(" . . "));
+            Assert.Equal("preset.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(""));
+            Assert.Equal("preset.gnhkeys", GHKeyBindingUserTemplateFile.ExportFileName(null));
         }
 
         [Fact]
@@ -478,12 +526,12 @@ namespace GnollHackX.UnitTests
         public void ImportName_EmptyGivesTheDefault()
         {
             List<GHKeyBindingUserTemplate> none = new List<GHKeyBindingUserTemplate>();
-            Assert.Equal("Imported template", GHKeyBindingUserTemplateFile.DefaultImportName);
-            Assert.Equal("Imported template", ImportName(none, ""));
-            Assert.Equal("Imported template", ImportName(none, "   "));
-            Assert.Equal("Imported template", ImportName(none, "\t\u0001"));
-            Assert.Equal("Imported template", ImportName(none, null));
-            Assert.Equal("Imported template", GHKeyBindingUserTemplateFile.ImportName("", null, null));
+            Assert.Equal("Imported preset", GHKeyBindingUserTemplateFile.DefaultImportName);
+            Assert.Equal("Imported preset", ImportName(none, ""));
+            Assert.Equal("Imported preset", ImportName(none, "   "));
+            Assert.Equal("Imported preset", ImportName(none, "\t\u0001"));
+            Assert.Equal("Imported preset", ImportName(none, null));
+            Assert.Equal("Imported preset", GHKeyBindingUserTemplateFile.ImportName("", null, null));
         }
 
         [Fact]
@@ -589,11 +637,11 @@ namespace GnollHackX.UnitTests
             List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
             existing.Add(Template(Id('a'), "Mine"));
             string trimmed;
-            Assert.Equal("\"WASD\" is the name of a system template.",
+            Assert.Equal("\"WASD\" is the name of a built-in preset.",
                 Validate(existing, "WASD\u200B", null, out trimmed));
-            Assert.Equal("A template named \"Mine\" already exists.",
+            Assert.Equal("A preset named \"Mine\" already exists.",
                 Validate(existing, "\u202EMine", null, out trimmed));
-            Assert.Equal("Type a name for the template.", Validate(existing, "\u200B\u200D", null, out trimmed));
+            Assert.Equal("Type a name for the preset.", Validate(existing, "\u200B\u200D", null, out trimmed));
         }
 
         [Fact]
@@ -737,10 +785,10 @@ namespace GnollHackX.UnitTests
             Assert.Equal("", Summary(null, null, null, null, 0));
             Assert.Equal("", Summary(new string[0], new KeyValuePair<string, int>[0], new string[0], new string[0], 0));
             Assert.Equal("Imported \"Laptop (2)\".", Summary(new[] { "Laptop (2)" }, null, null, null, 0));
-            Assert.Equal("Imported 2 templates: \"A\" and \"B\".", Summary(new[] { "A", "B" }, null, null, null, 0));
-            Assert.Equal("Imported 3 templates: \"A\", \"B\" and \"C\".",
+            Assert.Equal("Imported 2 presets: \"A\" and \"B\".", Summary(new[] { "A", "B" }, null, null, null, 0));
+            Assert.Equal("Imported 3 presets: \"A\", \"B\" and \"C\".",
                 Summary(new[] { "A", "B", "C" }, null, null, null, 0));
-            Assert.Equal("Imported 12 templates: \"A\", \"B\", \"C\" and 9 more.",
+            Assert.Equal("Imported 12 presets: \"A\", \"B\", \"C\" and 9 more.",
                 Summary(new[] { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L" }, null, null, null, 0));
         }
 
@@ -751,7 +799,7 @@ namespace GnollHackX.UnitTests
                 + "use them.", Summary(null, new[] { Skip("Laptop (2)", 2), Skip("Desk", 0) }, null, null, 0));
             Assert.Equal("1 of the bindings in \"Desk\" were left out because this version of GnollHack cannot use "
                 + "them.", Summary(null, new[] { Skip("Desk", 1) }, null, null, 0));
-            Assert.Equal("Some bindings were left out of 3 templates because this version of GnollHack cannot use "
+            Assert.Equal("Some bindings were left out of 3 presets because this version of GnollHack cannot use "
                 + "them.", Summary(null, new[] { Skip("A", 1), Skip("B", 0), Skip("C", 4), Skip("D", 2) }, null,
                 null, 0));
             Assert.Equal("", Summary(null, new[] { Skip("A", 0) }, null, null, 0));
@@ -760,11 +808,11 @@ namespace GnollHackX.UnitTests
         [Fact]
         public void Summary_FilesNotImported()
         {
-            Assert.Equal("\"notes.txt\" is not a GnollHack key binding template.",
+            Assert.Equal("\"notes.txt\" is not a GnollHack key binding preset.",
                 Summary(null, null, null, new[] { "notes.txt" }, 0));
-            Assert.Equal("2 files are not GnollHack key binding templates: \"a.txt\" and \"b.ini\".",
+            Assert.Equal("2 files are not GnollHack key binding presets: \"a.txt\" and \"b.ini\".",
                 Summary(null, null, null, new[] { "a.txt", "b.ini" }, 0));
-            Assert.Equal("3 files are not GnollHack key binding templates: \"a.txt\", \"b.ini\" and 1 more.",
+            Assert.Equal("3 files are not GnollHack key binding presets: \"a.txt\", \"b.ini\" and 1 more.",
                 Summary(null, null, null, new[] { "a.txt", "b.ini", "c.png" }, 0));
             Assert.Equal("\"big.gnhkeys\" could not be imported.",
                 Summary(null, null, new[] { "big.gnhkeys" }, null, 0));
@@ -777,9 +825,9 @@ namespace GnollHackX.UnitTests
         [Fact]
         public void Summary_Limit()
         {
-            Assert.Equal("2 files were not imported: you can have at most 100 custom templates.",
+            Assert.Equal("2 files were not imported: you can have at most 100 presets of your own.",
                 Summary(null, null, null, null, 2));
-            Assert.Equal("1 file was not imported: you can have at most 100 custom templates.",
+            Assert.Equal("1 file was not imported: you can have at most 100 presets of your own.",
                 Summary(null, null, null, null, 1));
         }
 
@@ -790,10 +838,10 @@ namespace GnollHackX.UnitTests
             imported[0] = "Two\nlines";
             KeyValuePair<string, int>[] skipped = { Skip("T1", 1), Skip("T2", 2), Skip("T3", 3) };
             string text = Summary(imported, skipped, Names("F", 50), Names("N", 50), 5);
-            Assert.Equal("Imported 100 templates: \"Two lines\", \"T1\", \"T2\" and 97 more.\n"
-                + "Some bindings were left out of 3 templates because this version of GnollHack cannot use them.\n"
+            Assert.Equal("Imported 100 presets: \"Two lines\", \"T1\", \"T2\" and 97 more.\n"
+                + "Some bindings were left out of 3 presets because this version of GnollHack cannot use them.\n"
                 + "100 files could not be imported: \"F0\", \"F1\" and 98 more.\n"
-                + "5 files were not imported: you can have at most 100 custom templates.", text);
+                + "5 files were not imported: you can have at most 100 presets of your own.", text);
             Assert.Equal(4, text.Split('\n').Length);
             Assert.DoesNotContain("\r", text);
         }

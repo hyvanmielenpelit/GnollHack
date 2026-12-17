@@ -80,16 +80,16 @@ namespace GnollHackX
         public const string SavedPrefix = "SAVED=";
         public const string ViKeysPrefix = "VIKEYS=";
         public const string SavedFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
-        public const string DefaultNameBase = "My template";
+        public const string DefaultNameBase = "My preset";
 
         /* Shared copies: their extension, the largest file an import reads, the name of an imported template whose
            own name is empty, and the longest file name before the extension */
         public const string ExportFileExtension = ".gnhkeys";
         public const int MaxImportBytes = 256 * 1024;
-        public const string DefaultImportName = "Imported template";
+        public const string DefaultImportName = "Imported preset";
         public const int MaxExportFileNameLength = 60;
 
-        public const string EmptyNameText = "Type a name for the template.";
+        public const string EmptyNameText = "Type a name for the preset.";
         public const string NameTooLongText = "Use at most 40 characters.";
 
         /* The file's text; the name is written as NormalizeName gives it, which must not be empty */
@@ -99,7 +99,7 @@ namespace GnollHackX
                 throw new ArgumentNullException(nameof(snapshot));
             string normalized = NormalizeName(name);
             if (normalized.Length == 0)
-                throw new ArgumentException("The template name is empty.", nameof(name));
+                throw new ArgumentException("The preset name is empty.", nameof(name));
             string nl = newline ?? Environment.NewLine;
             DateTime utc = savedUtc.Kind == DateTimeKind.Local ? savedUtc.ToUniversalTime() : savedUtc;
 
@@ -152,7 +152,7 @@ namespace GnollHackX
             {
                 if (text == null)
                 {
-                    messages.Add("the template has no text");
+                    messages.Add("the preset has no text");
                     return false;
                 }
 
@@ -175,7 +175,7 @@ namespace GnollHackX
                         if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out version)
                             || version != CurrentVersion)
                         {
-                            messages.Add("unsupported template version: " + value);
+                            messages.Add("unsupported preset version: " + value);
                             return false;
                         }
                     }
@@ -215,7 +215,7 @@ namespace GnollHackX
 
                 if (string.IsNullOrEmpty(readName))
                 {
-                    messages.Add("the template has no name");
+                    messages.Add("the preset has no name");
                     return false;
                 }
 
@@ -269,7 +269,7 @@ namespace GnollHackX
                     if (t == null || t.Name == null || string.Equals(t.Id, exceptId, StringComparison.Ordinal))
                         continue;
                     if (NamesEqual(t.Name, trimmed))
-                        return "A template named \"" + t.Name + "\" already exists.";
+                        return "A preset named \"" + t.Name + "\" already exists.";
                 }
             }
             if (builtInNames != null)
@@ -277,7 +277,7 @@ namespace GnollHackX
                 foreach (string builtIn in builtInNames)
                 {
                     if (builtIn != null && NamesEqual(builtIn, trimmed))
-                        return "\"" + builtIn + "\" is the name of a system template.";
+                        return "\"" + builtIn + "\" is the name of a built-in preset.";
                 }
             }
             return null;
@@ -356,7 +356,7 @@ namespace GnollHackX
             if (text == null)
                 throw new ArgumentNullException(nameof(text));
             if (string.IsNullOrEmpty(name) || !string.Equals(name, NormalizeName(name), StringComparison.Ordinal))
-                throw new ArgumentException("The template name is empty or not normalized.", nameof(name));
+                throw new ArgumentException("The preset name is empty or not normalized.", nameof(name));
 
             List<string> contents = new List<string>();
             List<string> ends = new List<string>();
@@ -438,7 +438,7 @@ namespace GnollHackX
             return line.Trim().StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
         }
 
-        /* The first valid name of "My template", "My template 2", "My template 3"... */
+        /* The first valid name of "My preset", "My preset 2", "My preset 3"... */
         public static string FirstFreeName(IEnumerable<GHKeyBindingUserTemplate> existing,
             IEnumerable<string> builtInNames)
         {
@@ -457,6 +457,37 @@ namespace GnollHackX
             return DefaultNameBase;
         }
 
+        /* The first valid name of "<source> copy", "<source> copy 2", "<source> copy 3"...; source is CleanName of
+           sourceName, DefaultNameBase when that is empty. Where a candidate would be longer than MaxNameLength, the
+           source part is cut without splitting a surrogate pair and its trailing white space is trimmed; the suffix is
+           kept whole. */
+        public static string FirstFreeCopyName(string sourceName, IEnumerable<GHKeyBindingUserTemplate> existing,
+            IEnumerable<string> builtInNames)
+        {
+            List<GHKeyBindingUserTemplate> templates = existing != null
+                ? new List<GHKeyBindingUserTemplate>(existing) : null;
+            List<string> builtIns = builtInNames != null ? new List<string>(builtInNames) : null;
+            string source = CleanName(sourceName);
+            if (source.Length == 0)
+                source = DefaultNameBase;
+            string first = null;
+            int n;
+            for (n = 1; n < int.MaxValue; n++)
+            {
+                string suffix = n == 1 ? " copy" : " copy " + n.ToString(CultureInfo.InvariantCulture);
+                string head = Cut(source, MaxNameLength - suffix.Length);
+                while (head.Length > 0 && (char.IsWhiteSpace(head[head.Length - 1]) || IsJoiner(head[head.Length - 1])))
+                    head = head.Substring(0, head.Length - 1);
+                string candidate = head + suffix;
+                string trimmed;
+                if (ValidateName(candidate, templates, builtIns, null, out trimmed) == null)
+                    return trimmed;
+                if (first == null)
+                    first = CleanName(candidate);
+            }
+            return first;
+        }
+
         private const string ForbiddenFileNameCharacters = "\\/:*?\"<>|";
 
         private static readonly string[] WindowsDeviceNames =
@@ -471,7 +502,7 @@ namespace GnollHackX
         /* A file name for the shared copy: the name with \ / : * ? " < > |, control characters, line and paragraph
            separators and unpaired surrogates replaced by '_', and the characters CleanName removes otherwise dropped;
            leading and trailing spaces and dots trimmed, cut to MaxExportFileNameLength characters without splitting a
-           surrogate pair, "template" when nothing is left. A leading '_' goes before a Windows device name: CON, PRN,
+           surrogate pair, "preset" when nothing is left. A leading '_' goes before a Windows device name: CON, PRN,
            AUX, NUL, CONIN$, CONOUT$, COM and LPT with 0-9 or a superscript 1-3, in any case, alone or before a '.'.
            Then ExportFileExtension. */
         public static string ExportFileName(string name)
@@ -501,7 +532,7 @@ namespace GnollHackX
             }
             string baseName = Cut(sb.ToString().Trim(' ', '.'), MaxExportFileNameLength);
             if (baseName.Length == 0)
-                baseName = "template";
+                baseName = "preset";
             if (IsWindowsDeviceName(baseName))
                 baseName = Cut("_" + baseName, MaxExportFileNameLength).TrimEnd(' ', '.');
             return baseName + ExportFileExtension;
@@ -649,7 +680,7 @@ namespace GnollHackX
         }
     }
 
-    /* The message the Templates popup shows after an import: at most four lines, built from counts so that many files
+    /* The message the Presets popup shows after an import: at most four lines, built from counts so that many files
        cannot make it longer. Names are quoted, with control characters shown as spaces and format characters
        other than the joiners left out. */
     public static class GHKeyBindingImportSummary
@@ -668,7 +699,7 @@ namespace GnollHackX
             if (imported == 1)
                 lines.Add("Imported " + Quote(importedNames[0]) + ".");
             else if (imported > 1)
-                lines.Add("Imported " + Count(imported) + " templates: " + NameList(importedNames, 3) + ".");
+                lines.Add("Imported " + Count(imported) + " presets: " + NameList(importedNames, 3) + ".");
 
             List<KeyValuePair<string, int>> skipped = new List<KeyValuePair<string, int>>();
             if (skippedByTemplate != null)
@@ -683,7 +714,7 @@ namespace GnollHackX
                 lines.Add(Count(skipped[0].Value) + " of the bindings in " + Quote(skipped[0].Key) + " were left out"
                     + CannotUseText);
             else if (skipped.Count > 1)
-                lines.Add("Some bindings were left out of " + Count(skipped.Count) + " templates" + CannotUseText);
+                lines.Add("Some bindings were left out of " + Count(skipped.Count) + " presets" + CannotUseText);
 
             int failedCount = failedFileNames != null ? failedFileNames.Count : 0;
             int notTemplateCount = notTemplateFileNames != null ? notTemplateFileNames.Count : 0;
@@ -699,18 +730,18 @@ namespace GnollHackX
             }
             else if (notTemplateCount == 1)
             {
-                lines.Add(Quote(notTemplateFileNames[0]) + " is not a GnollHack key binding template.");
+                lines.Add(Quote(notTemplateFileNames[0]) + " is not a GnollHack key binding preset.");
             }
             else if (notTemplateCount > 1)
             {
-                lines.Add(Count(notTemplateCount) + " files are not GnollHack key binding templates: "
+                lines.Add(Count(notTemplateCount) + " files are not GnollHack key binding presets: "
                     + NameList(notTemplateFileNames, 2) + ".");
             }
 
             if (limitRefused > 0)
                 lines.Add(Count(limitRefused) + (limitRefused == 1 ? " file was" : " files were")
                     + " not imported: you can have at most " + Count(GHKeyBindingUserTemplateStore.MaxTemplates)
-                    + " custom templates.");
+                    + " presets of your own.");
 
             return string.Join("\n", lines.ToArray());
         }
