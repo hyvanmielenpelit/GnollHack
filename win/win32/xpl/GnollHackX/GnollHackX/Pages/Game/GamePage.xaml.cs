@@ -1415,10 +1415,12 @@ namespace GnollHackX.Pages.Game
             string text = button.LblText;
             double labelWidth = string.IsNullOrEmpty(text) ? 0 : _cornerLabelMeasurePaint.MeasureText(text);
             double lineHeight = _cornerLabelMeasurePaint.FontSpacing;
-            /* The label sits at the button's bottom, above the shortcut row when shortcuts are shown */
-            double labelMiddle = bottomOffset + lineHeight * (showShortcuts ? 1.5 : 0.5);
+            double descent = Math.Max(0, _cornerLabelMeasurePaint.FontMetrics.Descent);
+            /* The label's line ends at the button's bottom, above the shortcut row when shortcuts are shown; its letters
+               end at the baseline, one descent above the line's bottom */
+            double labelBaseline = bottomOffset + (showShortcuts ? lineHeight : 0) + descent;
             double existingInset = sideGap + Math.Max(0, (buttonWidth - labelWidth) / 2);
-            double labelShift = model.ShiftAlongX(isLeft ? ScreenCornerPosition.BottomLeft : ScreenCornerPosition.BottomRight, (float)labelMiddle, (float)existingInset);
+            double labelShift = model.ShiftAlongX(isLeft ? ScreenCornerPosition.BottomLeft : ScreenCornerPosition.BottomRight, (float)labelBaseline, (float)existingInset);
             if (labelShift > shift)
                 shift = labelShift;
         }
