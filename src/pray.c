@@ -20,6 +20,7 @@ static void fry_by_god(aligntyp, boolean);
 static void gods_angry(aligntyp);
 static void gods_upset(aligntyp);
 static void consume_offering(struct obj *);
+static boolean pray_revive(void);
 static boolean water_prayer(boolean);
 static boolean symbol_prayer(boolean);
 static boolean altar_prayer(boolean);
@@ -2504,6 +2505,59 @@ crown_here:
     return;
 }
 
+/* revives the first tame pet's corpse or statue on the hero's spot;
+   returns TRUE if a pet came back to life */
+static boolean
+pray_revive(void)
+{
+    struct obj *otmp;
+    struct monst *omon = 0, *mtmp = 0;
+    schar was_tame;
+    boolean bears_grudge = FALSE;
+
+    for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp->nexthere)
+    {
+        if ((otmp->otyp != CORPSE && otmp->otyp != STATUE) || !has_omonst(otmp))
+            continue;
+
+        omon = OMONST(otmp);
+        if (omon->mtame <= 0 || is_mon_isminion(omon) || is_mon_issummoned(omon))
+            continue;
+
+        /* animate_statue() turns other golems into new flesh golems without saved traits */
+        if (otmp->otyp == STATUE && otmp->corpsenm >= LOW_PM && is_golem(&mons[otmp->corpsenm])
+            && otmp->corpsenm != PM_FLESH_GOLEM)
+            continue;
+
+        break;
+    }
+
+    if (!otmp)
+        return FALSE;
+
+    was_tame = omon->mtame;
+    if (has_edog(omon) && !mindless(&mons[omon->mnum]))
+        bears_grudge = (EDOG(omon)->killed_by_u == 1 || EDOG(omon)->abuse > 2);
+
+    if (otmp->otyp == CORPSE)
+        mtmp = revive(otmp, TRUE, -1, FALSE); /* otmp is gone if successful */
+    else
+        mtmp = animate_statue(otmp, u.ux, u.uy, ANIMATE_SPELL, (int *) 0); /* likewise */
+
+    if (!mtmp)
+        return FALSE;
+
+    /* the god returns the pet; only a grudge keeps it from being tame */
+    if (!mtmp->mtame && !bears_grudge && has_edog(mtmp))
+    {
+        mtmp->mtame = was_tame;
+        set_mon_mpeaceful(mtmp, 1);
+        newsym(mtmp->mx, mtmp->my);
+    }
+
+    return TRUE;
+}
+
 /* either blesses or curses water on the altar,
  * returns true if it found any water here.
  */
@@ -3867,7 +3921,10 @@ prayer_done(void) /* M. Stephenson (1.0.3b) */
     {
         /* coaligned */
         if (on_altar())
+        {
+            (void) pray_revive();
             (void) altar_prayer(TRUE);
+        }
 
         pleased(alignment); /* nice */
     }
