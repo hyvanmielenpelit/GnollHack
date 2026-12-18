@@ -119,7 +119,7 @@ Y for Rest, cancels that.
 | View | Inventory | -- | Equipment (the equipment screen, as the Equipment button opens) | -- |
 | D-pad | Walk one step per press, repeating while held; two directions together walk diagonally | -- | **Zoom**: Up/Down zoom in and out, one step per press and then continuously while held, Left toggles the minimap, Right returns to normal zoom | -- |
 | Left stick | Walk (8-way); with **Aim and Confirm**, aim, and A moves | -- | Run in that direction; with Aim and Confirm, aim, and A runs | -- |
-| Right stick | Pan the map | | | |
+| Right stick | Pan the map | Start a **far look** (see Far look) | | |
 | L3 (also the left trackpad's click) | **Run**: the next direction, on the left stick or the D-pad, runs as the keyboard's `G` prefix does | -- | Center the map on the hero | -- |
 | R3 | Open the Toggles radial | | | |
 | L4, L5, R4, R5 (back grips) | Configurable; defaults Pick-axe, Polearm, Cast Quick, Zap Quick | | | |
@@ -188,13 +188,33 @@ releasing the trigger confirms. This covers L2 or R2 alone, L1 + R2, R1 + L2 and
 radial, because it is a prefix: press a direction on the left stick or the D-pad next. Any other key,
 including B, gets the core's invalid direction help.
 
+**Far look.** Holding L1 alone and pushing the right stick past its engage threshold, while the game
+waits for a command, starts the engine's quick far look (`glance`, the `'` key); a gentler push with
+L1 held does nothing, and the map does not pan. The look cursor starts on the hero and leaves it in
+the pushed direction. In a look started this way the right stick moves the cursor, with the left
+stick's usual steps and 8-square jumps, and the D-pad moves it one square per press; the view follows
+the cursor even with Auto-Center off or in Look Mode, and stays where the look left it. While the
+cursor moves, the message line describes the square under it. A describes the square, View opens its
+encyclopedia entry without asking, and B cancels; each ends the look, which uses no game time.
+Pushing the **left stick** past its engage threshold ends the look as B does and walks the hero in
+that direction, as on the map, once the push has been held for 0.2 seconds
+(`GamepadLookWalkExitHoldMs`): a flick only ends the look, and a light touch does nothing. Releasing L1 or the stick does not end it, so L2/R2 can hop
+between monsters with the stick at rest, and after a look L1 must be pressed again to start another.
+An open overlay (More Messages, the Status Screen) still takes the right stick, and L1 + R1 + the
+right stick still pans. Look Far started any other way (the commands radial, or a trigger, grip or
+Quick slot set to Look Far) is an ordinary position prompt: the left stick moves its cursor and the
+right stick pans.
+
 **Map overlays.** While More Messages or the Status Screen (the extended status bar) is open
 (both from the Toggles radial), the right stick and D-pad Up/Down scroll it, B closes it, and the left stick
 still walks.
 
 **Choosing a position** (getpos): the left stick moves the cursor, with 8-square jumps at full
-push; the right stick pans. A selects, B cancels, L1/R1 go to the previous/next interesting
-spot, L2/R2 to the previous/next monster, and Y puts the cursor on the hero.
+push, and the right stick pans; in a far look the right stick started, the right stick moves the
+cursor and the left stick ends the look and walks (see Far look). A selects, B cancels, L1/R1 go to the
+previous/next interesting spot, L2/R2 to the previous/next monster, X to the next object, and Y puts
+the cursor on the hero. In a look prompt, View shows the details: the description and the
+encyclopedia entry, without asking.
 
 **Choosing a direction** (getdir): the direction radial answers every direction prompt while the
 controller is active; see [Radials](#radials). After touch, the mouse or a key, the prompt's arrows

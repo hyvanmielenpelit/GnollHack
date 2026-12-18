@@ -419,7 +419,8 @@ namespace GnollHackX
             if (gamePage == null)
                 return;
 
-            if (force == 0 && (gamePage.MapNoClipMode || gamePage.MapLookMode || gamePage.ZoomMiniMode)) //|| (!_gamePage.ZoomAlternateMode && _gamePage.MapNoClipMode) || (_gamePage.ZoomAlternateMode && _gamePage.MapAlternateNoClipMode) 
+            /* A look that L1 + right stick started follows its cursor whatever the clip and look modes */
+            if (force == 0 && (((gamePage.MapNoClipMode || gamePage.MapLookMode) && !gamePage.GamepadStickLookActive) || gamePage.ZoomMiniMode)) //|| (!_gamePage.ZoomAlternateMode && _gamePage.MapNoClipMode) || (_gamePage.ZoomAlternateMode && _gamePage.MapAlternateNoClipMode)
                 return; /* No clip mode ignores cliparound commands */
 
             //This may be slightly slower to register, but likely more often in UI thread, so should cause fewer lock conflicts

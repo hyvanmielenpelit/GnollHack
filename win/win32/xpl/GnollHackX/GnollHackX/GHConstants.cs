@@ -650,6 +650,8 @@ namespace GnollHackX
         public const int GamepadPendingCommandMs = 350;             /* a refused discrete button waits this long for the game */
         public const int GamepadInterruptMinBusyMs = 150;           /* B interrupts only a busy period at least this long */
         public const int GamepadDirectionRadialWindowMs = 1000;     /* a trigger's press opens the direction radial for a prompt within this time */
+        public const int GamepadLookStartTimeoutMs = 1000;          /* L1 + right stick's look key waits this long for the look prompt */
+        public const int GamepadLookWalkExitHoldMs = 200;           /* a left-stick push that ends that look walks only when held this long */
         public const float GamepadZoomPressRatio = 1.10f;           /* one D-pad press with R1 */
         public const int GamepadZoomHoldDelayMs = 250;              /* a held direction starts zooming after this */
         public const double GamepadZoomDoublingSeconds = 1.0;       /* a held direction doubles or halves the zoom in this time */

@@ -117,6 +117,11 @@ namespace GnollHackX.Pages.Game
         private GamepadCommand _gamepadPending = null;
         private long _gamepadPendingDeadline = 0;
         private readonly GamepadStickDirection _gamepadLeftDirection = new GamepadStickDirection();
+        /* The right stick moving the cursor of a look it started */
+        private readonly GamepadStickDirection _gamepadRightDirection = new GamepadStickDirection();
+        private long _gamepadWalkExitHoldUntil = 0;          /* the left stick that ended that look walks from this tick on; 0 for none */
+        /* A far look that L1 + right stick started; UI thread */
+        private readonly GHGamepadLookStick _gamepadLookStick = new GHGamepadLookStick(GamepadMsToTicks(GHConstants.GamepadLookStartTimeoutMs));
         /* Aim and Confirm: the aimed sector and A's steps; UI thread */
         private readonly GHGamepadAimStepper _gamepadAimStepper = new GHGamepadAimStepper(
             GamepadMsToTicks(GHConstants.GamepadWalkFirstRepeatDelayMs), GamepadMsToTicks(GHConstants.GamepadWalkRepeatIntervalMs));
@@ -149,12 +154,16 @@ namespace GnollHackX.Pages.Game
         /* Read by SetTargetClip on the game thread and by the paint thread */
         private int _gamepadPanHold = 0;
         private int _gamepadDirectionRadialShown = 0;   /* the direction radial is on the canvas, its closing fade included */
+        private int _gamepadStickLook = 0;              /* _gamepadLookStick is active; read by ClientCallback_Cliparound */
 
         /* The direction radial replaces the map's direction arrows */
         private bool GamepadDirectionRadialShown { get { return Interlocked.CompareExchange(ref _gamepadDirectionRadialShown, 0, 0) != 0; } }
 
         /* The right stick is panning: auto-center keeps the view where it is */
         private bool GamepadPanHold { get { return Interlocked.CompareExchange(ref _gamepadPanHold, 0, 0) != 0; } }
+
+        /* A look that L1 + right stick started is requested or up: the view follows its cursor even with auto-center off */
+        public bool GamepadStickLookActive { get { return Interlocked.CompareExchange(ref _gamepadStickLook, 0, 0) != 0; } }
 
         /* The clip's share of the map's screen position, as the map paint and IssueNHCommandViaTouch compute it: zero
            unless a clip is set and the map is larger than the canvas */
@@ -295,6 +304,10 @@ namespace GnollHackX.Pages.Game
             _gamepadInterruptSent = false;
             _gamepadMessageScrollRemainder = 0f;
             DisarmGamepadSticks();
+            _gamepadLookStick.Reset();
+            _gamepadRightDirection.Reset();
+            _gamepadWalkExitHoldUntil = 0;
+            Interlocked.Exchange(ref _gamepadStickLook, 0);
             _gamepadHintsDirty = true;
             SetGamepadHintStripVisible(false);
             if (unsubscribe && _gamepadStateSubscribed)
@@ -1163,6 +1176,11 @@ namespace GnollHackX.Pages.Game
                     if (pressed)
                         SubmitGamepadKeys(getPos, now, MapK(nh_keyfunc.NHKF_GETPOS_MON_NEXT));
                     break;
+                case GHGamepadButton.View:
+                    /* Details: a look's verbose pick, which opens the encyclopedia entry without asking */
+                    if (pressed && IsGamepadLookCursorNow())
+                        SubmitGamepadKeys(getPos, now, MapK(nh_keyfunc.NHKF_GETPOS_PICK_V));
+                    break;
                 case GHGamepadButton.DPadUp:
                 case GHGamepadButton.DPadDown:
                 case GHGamepadButton.DPadLeft:
@@ -1368,23 +1386,64 @@ namespace GnollHackX.Pages.Game
 
         private void UpdateMapGamepadSticks(GHGamepadMapContext ctx, GHGamepadSticks sticks, double dtSeconds, long now)
         {
-            /* Left stick: walk or aim, run with R1, getpos cursor; then D-pad walking */
+            /* First, so that a look that has just ended disarms both sticks before either acts */
+            UpdateGamepadStickLook(ctx, now);
+
+            /* Left stick: walk or aim, run with R1, getpos cursor, except that in a look the right stick started a
+               firm push ends the look to walk; then D-pad walking */
             if (_gamepadLeftStickDisarmed)
             {
                 _gamepadLeftDirection.Reset();
                 ClearGamepadAim();
             }
+            else if (_gamepadLookStick.IsSteering && ctx == GHGamepadMapContext.GetPos
+                && sticks.LeftMagnitude >= GHConstants.GamepadStickActivateMagnitude)
+                ExitGamepadStickLookToWalk(now);
             else
                 UpdateGamepadLeftStick(ctx, sticks, now);
             UpdateGamepadDPadWalk(ctx, now);
             UpdateGamepadDPadZoom(now, dtSeconds);
 
-            /* Right stick: scroll an open overlay, else pan the map */
+            /* Right stick: scroll an open overlay, else move the cursor of a look it started, else start a look with
+               L1 alone, else pan the map */
             bool rightActive = !_gamepadRightStickDisarmed && sticks.RightMagnitude > 0f;
-            if (rightActive && (ShowExtendedStatusBar || ForceAllMessages))
+            bool overlayOpen = ShowExtendedStatusBar || ForceAllMessages;
+            bool rightCursor = false;
+            if (rightActive && overlayOpen)
             {
                 StopGamepadPanning();
                 ScrollGamepadOverlay(sticks, dtSeconds);
+            }
+            else if (_gamepadLookStick.IsSteering)
+            {
+                _gamepadMessageScrollRemainder = 0f;
+                StopGamepadPanning();
+                if (rightActive)
+                {
+                    UpdateGamepadRightStickCursor(sticks, now);
+                    rightCursor = true;
+                }
+            }
+            else if (_gamepadLookStick.IsActive)
+            {
+                /* The look key was sent and its prompt has not appeared yet */
+                _gamepadMessageScrollRemainder = 0f;
+                StopGamepadPanning();
+            }
+            else if ((ctx == GHGamepadMapContext.Normal || ctx == GHGamepadMapContext.Busy)
+                && _gamepadLeftModifierHeld && !_gamepadRightModifierHeld)
+            {
+                /* L1 alone: no panning; an engaged push starts a far look when the game waits for a command */
+                _gamepadMessageScrollRemainder = 0f;
+                StopGamepadPanning();
+                if (rightActive
+                    && _gamepadLookStick.ShouldStart(_gamepadLeftModifierHeld, _gamepadRightModifierHeld,
+                        ctx == GHGamepadMapContext.Normal, overlayOpen, sticks.RightMagnitude >= GHConstants.GamepadStickActivateMagnitude)
+                    && TrySendGamepadKey(GHGamepadMapContext.Normal, GHApp.MapCommand('\'')))
+                {
+                    _gamepadLookStick.NoteStarted(now);
+                    SetGamepadStickLookActive(true);
+                }
             }
             else if (rightActive)
             {
@@ -1396,6 +1455,60 @@ namespace GnollHackX.Pages.Game
                 _gamepadMessageScrollRemainder = 0f;
                 StopGamepadPanning();
             }
+            /* A right stick not moving the cursor starts over with the settle time on its next push */
+            if (!rightCursor)
+                _gamepadRightDirection.Reset();
+        }
+
+        /* The look that L1 + right stick started follows the game: its prompt turns the request into steering, and
+           leaving the prompt for another context ends the look and disarms both sticks, or only the right one when
+           the left stick's Escape ended it, so that its held push walks. The game is Busy between the prompt's keys,
+           after every cursor step, so Busy and an unmodeled wait do not end it. */
+        private void UpdateGamepadStickLook(GHGamepadMapContext ctx, long now)
+        {
+            bool lookPrompt = ctx == GHGamepadMapContext.GetPos && IsGamepadLookCursorNow();
+            bool gameBusy = ctx == GHGamepadMapContext.Busy || ctx == GHGamepadMapContext.UnknownWait;
+            if (_gamepadLookStick.NoteContext(lookPrompt, gameBusy, now))
+            {
+                if (_gamepadLookStick.EndedByWalkExit)
+                {
+                    _gamepadRightStickDisarmed = true;
+                    StopGamepadPanning();
+                }
+                else
+                {
+                    DisarmGamepadSticks();
+                    _gamepadWalkExitHoldUntil = 0;
+                }
+                _gamepadRightDirection.Reset();
+            }
+            SetGamepadStickLookActive(_gamepadLookStick.IsActive);
+        }
+
+        /* A firm left-stick push in a look the right stick started: Escape ends the look, once, and the push walks
+           when it is still held after GamepadLookWalkExitHoldMs; a refused Escape is retried on the next update */
+        private void ExitGamepadStickLookToWalk(long now)
+        {
+            _gamepadLeftDirection.Reset();
+            if (!_gamepadLookStick.WalkExitSent && TrySendGamepadKey(GHGamepadMapContext.GetPos, GHConstants.CancelChar))
+            {
+                _gamepadLookStick.NoteWalkExitSent();
+                _gamepadWalkExitHoldUntil = now + GamepadMsToTicks(GHConstants.GamepadLookWalkExitHoldMs);
+            }
+        }
+
+        private void SetGamepadStickLookActive(bool active)
+        {
+            int value = active ? 1 : 0;
+            if (Interlocked.Exchange(ref _gamepadStickLook, value) != value)
+                _gamepadHintsDirty = true;
+        }
+
+        /* The game's cursor is a look's: glance, whatis on the map, or a look the radial started */
+        private static bool IsGamepadLookCursorNow()
+        {
+            GHGame game = GHApp.CurrentGHGame;
+            return game != null && game.CursorTypeNow == game_cursor_types.CURSOR_STYLE_LOOK_CURSOR;
         }
 
         private void UpdateGamepadLeftStick(GHGamepadMapContext ctx, GHGamepadSticks sticks, long now)
@@ -1404,35 +1517,17 @@ namespace GnollHackX.Pages.Game
             int family = ctx == GHGamepadMapContext.Normal || ctx == GHGamepadMapContext.Busy ? GamepadFamilyWalk
                 : ctx == GHGamepadMapContext.GetPos ? GamepadFamilyCursor : GamepadFamilyNone;
             float m = sticks.LeftMagnitude;
-            bool engaged = d.Active ? m >= GHConstants.GamepadStickReleaseMagnitude : m >= GHConstants.GamepadStickActivateMagnitude;
-            if (!engaged || family == GamepadFamilyNone)
+            int sector;
+            bool settled;
+            if (family == GamepadFamilyNone || !TrackGamepadStickDirection(d, family, sticks.LeftX, sticks.LeftY, m, now, out sector, out settled))
             {
                 d.Reset();
                 ClearGamepadAim();
+                _gamepadWalkExitHoldUntil = 0;
                 return;
             }
             if (family != GamepadFamilyWalk)
                 ClearGamepadAim();
-            if (family != d.Family)
-            {
-                /* A new use of the stick starts over with the settle time */
-                d.Reset();
-                d.Family = family;
-            }
-            d.Active = true;
-
-            int sector = GetGamepadStickSector(sticks.LeftX, sticks.LeftY, d.Sector);
-            if (sector != d.Sector)
-            {
-                d.Sector = sector;
-                d.SectorSinceTicks = now;
-                d.NextStepTicks = now;
-                d.FirstStep = true;
-                d.RunSent = false;
-                d.FullPushSinceTicks = 0;
-            }
-            bool settled = !d.FirstStep || m >= GHConstants.GamepadStickSettleBypassMagnitude
-                || now - d.SectorSinceTicks >= GamepadMsToTicks(GHConstants.GamepadWalkSettleMs);
             int dir = GamepadSectorDirections[sector];
 
             switch (family)
@@ -1445,6 +1540,9 @@ namespace GnollHackX.Pages.Game
                         UpdateGamepadAimSteps(ctx, now);
                         break;
                     }
+                    /* The push that ended a far look walks only once held long enough */
+                    if (now < _gamepadWalkExitHoldUntil)
+                        break;
                     if (!settled || d.RunSent || now < d.NextStepTicks)
                         break;
                     /* A due step or run that the gate holds back signals the busy game */
@@ -1468,33 +1566,87 @@ namespace GnollHackX.Pages.Game
                         SignalGamepadBusyInput(ctx);
                     break;
                 case GamepadFamilyCursor:
-                    if (m >= GHConstants.GamepadCursorJumpMagnitude)
-                    {
-                        if (d.FullPushSinceTicks == 0)
-                            d.FullPushSinceTicks = now;
-                    }
-                    else
-                    {
-                        d.FullPushSinceTicks = 0;
-                    }
-                    if (!settled || now < d.NextStepTicks)
-                        break;
-                    if (d.FullPushSinceTicks != 0 && now - d.FullPushSinceTicks >= GamepadMsToTicks(GHConstants.GamepadCursorJumpHoldMs))
-                    {
-                        if (TrySendGamepadKey(GHGamepadMapContext.GetPos, GamepadSectorJumpLetters[sector]))
-                        {
-                            d.NextStepTicks = now + GamepadMsToTicks(GHConstants.GamepadCursorJumpIntervalMs);
-                            d.FirstStep = false;
-                        }
-                    }
-                    else if (TrySendGamepadKey(GHGamepadMapContext.GetPos, dir))
-                    {
-                        d.NextStepTicks = now + GamepadMsToTicks(d.FirstStep ? GHConstants.GamepadCursorFirstRepeatDelayMs : GHConstants.GamepadCursorRepeatIntervalMs);
-                        d.FirstStep = false;
-                    }
+                    StepGamepadCursor(d, sector, m, settled, now);
                     break;
                 default:
                     break;
+            }
+        }
+
+        /* The right stick in a look it started: the getpos cursor, as the left stick moves it */
+        private void UpdateGamepadRightStickCursor(GHGamepadSticks sticks, long now)
+        {
+            GamepadStickDirection d = _gamepadRightDirection;
+            float m = sticks.RightMagnitude;
+            int sector;
+            bool settled;
+            if (!TrackGamepadStickDirection(d, GamepadFamilyCursor, sticks.RightX, sticks.RightY, m, now, out sector, out settled))
+            {
+                d.Reset();
+                return;
+            }
+            StepGamepadCursor(d, sector, m, settled, now);
+        }
+
+        /* A stick's engagement with hysteresis, its sector and the settle time; false when it is not engaged, and the
+           caller resets d */
+        private static bool TrackGamepadStickDirection(GamepadStickDirection d, int family, float x, float y, float m, long now,
+            out int sector, out bool settled)
+        {
+            sector = -1;
+            settled = false;
+            bool engaged = d.Active ? m >= GHConstants.GamepadStickReleaseMagnitude : m >= GHConstants.GamepadStickActivateMagnitude;
+            if (!engaged)
+                return false;
+            if (family != d.Family)
+            {
+                /* A new use of the stick starts over with the settle time */
+                d.Reset();
+                d.Family = family;
+            }
+            d.Active = true;
+
+            sector = GetGamepadStickSector(x, y, d.Sector);
+            if (sector != d.Sector)
+            {
+                d.Sector = sector;
+                d.SectorSinceTicks = now;
+                d.NextStepTicks = now;
+                d.FirstStep = true;
+                d.RunSent = false;
+                d.FullPushSinceTicks = 0;
+            }
+            settled = !d.FirstStep || m >= GHConstants.GamepadStickSettleBypassMagnitude
+                || now - d.SectorSinceTicks >= GamepadMsToTicks(GHConstants.GamepadWalkSettleMs);
+            return true;
+        }
+
+        /* A getpos cursor step in the stick's sector, or an 8-square jump after a held full push */
+        private void StepGamepadCursor(GamepadStickDirection d, int sector, float m, bool settled, long now)
+        {
+            if (m >= GHConstants.GamepadCursorJumpMagnitude)
+            {
+                if (d.FullPushSinceTicks == 0)
+                    d.FullPushSinceTicks = now;
+            }
+            else
+            {
+                d.FullPushSinceTicks = 0;
+            }
+            if (!settled || now < d.NextStepTicks)
+                return;
+            if (d.FullPushSinceTicks != 0 && now - d.FullPushSinceTicks >= GamepadMsToTicks(GHConstants.GamepadCursorJumpHoldMs))
+            {
+                if (TrySendGamepadKey(GHGamepadMapContext.GetPos, GamepadSectorJumpLetters[sector]))
+                {
+                    d.NextStepTicks = now + GamepadMsToTicks(GHConstants.GamepadCursorJumpIntervalMs);
+                    d.FirstStep = false;
+                }
+            }
+            else if (TrySendGamepadKey(GHGamepadMapContext.GetPos, GamepadSectorDirections[sector]))
+            {
+                d.NextStepTicks = now + GamepadMsToTicks(d.FirstStep ? GHConstants.GamepadCursorFirstRepeatDelayMs : GHConstants.GamepadCursorRepeatIntervalMs);
+                d.FirstStep = false;
             }
         }
 
@@ -2194,8 +2346,8 @@ namespace GnollHackX.Pages.Game
 
         /* Shown while the gamepad is the active input, outside radials and the loading screen; the hints change only
            with the context, the L1 and R1 layers and their chord, the controller style, the dialog kind, the triggers'
-           primary and secondary commands, the quick spell or, on the map, whether there are none, one or several
-           context buttons. The canvas repaints only
+           primary and secondary commands, the quick spell, a look's cursor and a stick-started look or, on the map,
+           whether there are none, one or several context buttons. The canvas repaints only
            when the hints differ from the shown ones. The command bar and the strip's position follow on every call. */
         private void UpdateGamepadHintStrip(GHGamepadMapContext ctx)
         {
@@ -2240,8 +2392,9 @@ namespace GnollHackX.Pages.Game
                     _gamepadHintQuickSpellName = quickSpellName;
                     _gamepadHintsDirty = true;
                 }
-                int key = (((((int)GetGamepadOwnerFamily(ctx) * 64 + (int)dialog) * 16 + (int)style) * 4 + layers) * 4 + _gamepadHintContextCount) * 2
-                    + (_gamepadAimStepper.IsAiming ? 1 : 0);
+                bool lookCursor = ctx == GHGamepadMapContext.GetPos && IsGamepadLookCursorNow();
+                int key = (((((((int)GetGamepadOwnerFamily(ctx) * 64 + (int)dialog) * 16 + (int)style) * 4 + layers) * 4 + _gamepadHintContextCount) * 2
+                    + (_gamepadAimStepper.IsAiming ? 1 : 0)) * 2 + (_gamepadLookStick.IsSteering ? 1 : 0)) * 2 + (lookCursor ? 1 : 0);
                 if (_gamepadHintsDirty || key != _gamepadHintKey)
                 {
                     _gamepadHintsDirty = false;
@@ -2439,6 +2592,7 @@ namespace GnollHackX.Pages.Game
                         AddGamepadTriggerHint(hints, GHGamepadButton.RT, _gamepadHintRTSecondaryCommand, _gamepadHintQuickSpellName);
                         hints.Add(new GHGamepadHint(GHGamepadButton.RB, "Quick", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.Menu, "Abilities", false));
+                        hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.RightStick, "Look"));
                     }
                     else if (_gamepadRightModifierHeld)
                     {
@@ -2485,6 +2639,13 @@ namespace GnollHackX.Pages.Game
                     hints.Add(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, "Interesting"));
                     hints.Add(GHGamepadHint.Pair(GHGamepadButton.LT, GHGamepadButton.RT, "Monsters"));
                     hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Self", false));
+                    if (_gamepadLookStick.IsSteering)
+                    {
+                        hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.RightStick, "Cursor"));
+                        hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.LeftStick, "Walk"));
+                    }
+                    if (IsGamepadLookCursorNow())
+                        hints.Add(new GHGamepadHint(GHGamepadButton.View, "Details", false));
                     break;
                 case GHGamepadMapContext.GetDir:
                     hints.Add(new GHGamepadHint(GHGamepadButton.B, "Cancel", false));
