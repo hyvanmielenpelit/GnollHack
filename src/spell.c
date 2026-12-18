@@ -3547,6 +3547,8 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
         {
         case SPE_MASS_CONFLICT:
             play_sfx_sound(SFX_CONFLICT);
+            if (!Conflict && !u.uconduct.conflicts++)
+                livelog_printf(LL_CONDUCT, "caused conflict for the first time");
             break;
         case SPE_MIRROR_IMAGE:
             play_sfx_sound(SFX_MIRROR_IMAGE);
