@@ -1265,7 +1265,8 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* The rounded box draws the outline, so the native control's own border is removed. On WinUI a combo box
-           stretches over its whole width, so a click anywhere in the box opens it. */
+           stretches over its whole width, so a click anywhere in the box opens it. On Android the underline background
+           goes, and with it the vertical padding that would clip the text in the box. */
         private static void RemoveNativeBorder(View view)
         {
 #if WINDOWS
@@ -1285,11 +1286,21 @@ namespace GnollHackX.Pages.MainScreen
                 if (control != null)
                     control.BorderThickness = new Avalonia.Thickness(0);
             };
+#elif ANDROID
+            view.HandlerChanged += (s, e) =>
+            {
+                Android.Widget.TextView textView = view.Handler?.PlatformView as Android.Widget.TextView;
+                if (textView == null)
+                    return;
+                textView.Background = null;
+                textView.SetPadding(textView.PaddingLeft, 0, textView.PaddingRight, 0);
+            };
 #endif
         }
 
         /* The search box draws the outline and sets the height, so the native text box's border, also while it is
-           focused, its minimum height and its vertical padding are removed and its text is centered */
+           focused, its minimum height and its vertical padding are removed and its text is centered. On Android the
+           underline background and the vertical padding go, and the soft input follows ApplySoftInputPolicy. */
         private static void FitSearchEntry(Entry entry)
         {
 #if WINDOWS
@@ -1331,6 +1342,38 @@ namespace GnollHackX.Pages.MainScreen
                     new Avalonia.Thickness(0)));
                 textBox.Styles.Add(focused);
             };
+#elif ANDROID
+            entry.HandlerChanged += (s, e) =>
+            {
+                Android.Widget.EditText editText = entry.Handler?.PlatformView as Android.Widget.EditText;
+                if (editText == null)
+                    return;
+                editText.Background = null;
+                editText.SetPadding(editText.PaddingLeft, 0, editText.PaddingRight, 0);
+                ApplySoftInputPolicy(entry);
+            };
+#endif
+        }
+
+        /* A connected physical keyboard needs no on-screen keyboard, and asking for one makes some keyboards,
+           such as Samsung's, float a language bubble over the page */
+        private static void ApplySoftInputPolicy(Entry entry)
+        {
+#if ANDROID
+            // WORKAROUND(WA-ANDROID-0003): Samsung Keyboard floats a language bubble over a focused field
+            Android.Widget.EditText editText = entry.Handler?.PlatformView as Android.Widget.EditText;
+            if (editText == null)
+                return;
+            bool showSoftInput = !GHApp.IsKeyboardConnected;
+            if (editText.ShowSoftInputOnFocus == showSoftInput)
+                return;
+            editText.ShowSoftInputOnFocus = showSoftInput;
+            if (showSoftInput && editText.IsFocused)
+            {
+                Android.Views.InputMethods.InputMethodManager imm = editText.Context?.GetSystemService(
+                    Android.Content.Context.InputMethodService) as Android.Views.InputMethods.InputMethodManager;
+                imm?.ShowSoftInput(editText, Android.Views.InputMethods.ShowFlags.Implicit);
+            }
 #endif
         }
 
@@ -1344,12 +1387,14 @@ namespace GnollHackX.Pages.MainScreen
         {
             entry.Focused += (s, e) =>
             {
+                ApplySoftInputPolicy(entry);
                 bool dark = GHApp.DarkMode;
                 KeyBindingsStyle.SetBoxColors(host.Content, GHSegmentedControl.AccentColor(dark),
                     KeyBindingsStyle.SearchFill(dark));
             };
             entry.Unfocused += (s, e) =>
             {
+                ApplySoftInputPolicy(entry);
                 bool dark = GHApp.DarkMode;
                 KeyBindingsStyle.SetBoxColors(host.Content, GHSegmentedControl.OutlineColor(dark),
                     KeyBindingsStyle.SearchFill(dark));

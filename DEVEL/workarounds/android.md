@@ -92,3 +92,38 @@ estimate is written to the app log as an "Estimated corners" line with the raw v
 
 Checks:
 - 2026-12-17 | Galaxy A52s, Android 14 (A528BXXSBGYI3), GnollHack 3.59 (459) | unverified | Seen over adb: all four reported radii are 0. Device check M1 of follow-up A pending.
+
+## WA-ANDROID-0003: Samsung Keyboard floats a language bubble over a focused field with a physical keyboard
+
+- Status: active
+- Added: 2026-12-19
+- GnollHack version: 3.61 (461)
+- Component: Android OS
+- Package: Android
+- Defective version: Samsung Keyboard on One UI (Galaxy A52s class); version unknown
+- Platforms: Android
+- Upstream issue: none
+- Upstream status when added: not-needed
+- Upstream status: not-needed
+- Last checked: 2026-12-19
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.xaml.cs` (`KeyBindingsPage.ApplySoftInputPolicy`)
+- Remove when: never (vendor design); remove if the page's text fields stop requesting the soft input another way, and Verify removal passes.
+
+**Symptom.** With a physical keyboard connected, focusing the Key Bindings page's search box shows a
+round bubble with the input language ("US") floating over the page until the box loses the focus.
+
+**Cause.** The bubble is part of Samsung Keyboard's UI for physical keyboards. It appears when an
+app asks for the on-screen keyboard; an `EditText` asks on every focus while `ShowSoftInputOnFocus`
+is true, which is the default. Samsung documents no way for an app to hide it.
+
+**Workaround.** `ApplySoftInputPolicy` sets `ShowSoftInputOnFocus` to false on the page's text fields
+while `GHApp.IsKeyboardConnected` is true, and back to true otherwise, at handler connection and on
+each focus and unfocus. When it turns the soft input back on for a field that already has the focus,
+it requests the on-screen keyboard directly.
+
+**Verify removal.** On a Samsung phone with Samsung Keyboard as the input method and a Bluetooth
+keyboard connected: make `ApplySoftInputPolicy` return at once, build, open Settings, press Edit on
+the Key Bindings row and tap the search box. If no bubble appears, the workaround is no longer needed.
+
+Checks:
+- 2026-12-19 | Samsung phone (Galaxy A52s class), Android version unknown, GnollHack 3.61 (461) | unverified | Device check M2 of key_bindings_android_text_fields pending.
