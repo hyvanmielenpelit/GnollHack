@@ -1208,3 +1208,40 @@ inspector button's text and glyph must stay inside its outline.
 
 Checks:
 - 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Seen on the Mac and on Avalonia Windows (user screenshots). An outline width without the ancestor invalidation made the buttons overlap on Avalonia Windows. Read `ViewHandler.MapInvalidateMeasure` and `MauiView.InvalidateMeasure` at the tag; `git tag --contains 270ad1a2` lists no tag in the ACM clone. No upstream issue: 270ad1a2 on main covers it.
+
+## WA-AVALONIA-0032: ACM's label drops its formatted text when a property named Text changes
+
+- Status: active
+- Added: 2026-12-19
+- GnollHack version: 3.62 (462)
+- Component: Avalonia.Controls.Maui
+- Package: Avalonia.Controls.Maui
+- Defective version: Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434
+- Platforms: Linux, macOS, Windows (Avalonia)
+- Upstream issue: none (report drafted, not filed)
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-19
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.xaml.cs` (`KeyBindingsPage.SetInspectorLine`)
+- Remove when: an ACM release that GnollHack uses keeps a label's FormattedText when its Text mapping runs, and Verify removal passes.
+- Related: WA-AVALONIA-0030, WA-AVALONIA-0031
+
+**Symptom.** On the Key Bindings page the text line of the inspector card (the action's name, context, description
+and default) stays blank after a key or an action is selected. Seen on Avalonia Windows; the Mac showed the same.
+
+**Cause.** `ToolTipProperties.TextProperty` is an attached property named "Text", so setting a label's tooltip makes
+MAUI's `Element.OnBindablePropertySet` update the handler's "Text" mapping. ACM's `LabelHandler.MapText` calls
+`UpdateTextPlainText`, which clears the TextBlock's runs and sets its plain Text, without checking for
+FormattedText (MAUI's own Controls-level `Label.MapText` checks `HasFormattedTextSpans`). A Debug trace on Avalonia
+Windows showed `MapFormattedText` adding the runs and `MapText`, called from `ToolTipProperties.SetText`, removing
+them right after, on every selection whose tooltip text changed.
+
+**Workaround.** On Avalonia the inspector line's tooltip is set on its parent grid (`InspectorLineGrid`), whose
+handler has no Text mapping, instead of on the formatted label.
+
+**Verify removal.** Set the tooltip on `InspectorLineLabel` on Avalonia too, build the Avalonia Windows flavor, open
+Settings, Key Bindings, Edit, and click several keys on the drawn keyboard. The inspector card must show each key's
+action name and description.
+
+Checks:
+- 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Read `LabelHandler.MapText` and `UpdateTextPlainText` at the tag; a Debug trace of the TextBlock's runs on Avalonia Windows showed the clearing with its call stack. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui for FormattedText.

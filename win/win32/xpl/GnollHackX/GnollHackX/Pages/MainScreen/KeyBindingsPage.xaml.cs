@@ -2629,7 +2629,14 @@ namespace GnollHackX.Pages.MainScreen
 #if GNH_MAUI
             SemanticProperties.SetDescription(InspectorLineLabel, text);
             if (GHApp.IsDesktop)
+            {
+#if GNH_AVALONIA
+                // WORKAROUND(WA-AVALONIA-0032): ACM's label drops its formatted text when a property named Text changes
+                ToolTipProperties.SetText(InspectorLineGrid, text.Length > 0 ? text : null);
+#else
                 ToolTipProperties.SetText(InspectorLineLabel, text.Length > 0 ? text : null);
+#endif
+            }
 #else
             AutomationProperties.SetName(InspectorLineLabel, text);
 #endif
