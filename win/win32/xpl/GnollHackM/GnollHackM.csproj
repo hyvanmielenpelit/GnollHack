@@ -360,6 +360,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadMath.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadAimStepper.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadLookStick.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadFacing.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadButtonTracker.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadControllerSelector.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadGlyphs.cs" />
@@ -795,6 +796,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadMath.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadAimStepper.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadLookStick.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadFacing.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadButtonTracker.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadControllerSelector.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadGlyphs.cs" />

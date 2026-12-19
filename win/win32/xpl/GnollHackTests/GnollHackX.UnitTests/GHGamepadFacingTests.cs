@@ -1,0 +1,306 @@
+using Xunit;
+
+namespace GnollHackX.UnitTests
+{
+    /* Covers the Facing control style's logic in GHGamepadFacing.cs: the faced sector, the diagonal lock's sector,
+       a hold button's tap, the A + B chord window and the held repeat; times in milliseconds */
+    public class GHGamepadFacingTests
+    {
+        private const double AxisDead = 15.0;
+        private const double Hysteresis = 8.0;
+
+        /* A unit stick vector at a compass angle, 0 north and clockwise, with +Y down */
+        private static void Vector(double degrees, out float x, out float y)
+        {
+            double radians = degrees * System.Math.PI / 180.0;
+            x = (float)System.Math.Sin(radians);
+            y = (float)-System.Math.Cos(radians);
+        }
+
+        private static int Snap(double degrees, int current)
+        {
+            float x, y;
+            Vector(degrees, out x, out y);
+            return GHGamepadFacing.SnapToDiagonal(x, y, current, AxisDead, Hysteresis);
+        }
+
+        [Fact]
+        public void Facing_StartsSouth()
+        {
+            GHGamepadFacing f = new GHGamepadFacing();
+            Assert.Equal(4, f.Sector);
+            Assert.Equal(GHGamepadFacing.InitialSector, f.Sector);
+        }
+
+        [Fact]
+        public void Set_ReportsChangesOnly()
+        {
+            GHGamepadFacing f = new GHGamepadFacing();
+            Assert.True(f.Set(2));
+            Assert.Equal(2, f.Sector);
+            Assert.False(f.Set(2));
+            Assert.True(f.Set(7));
+            Assert.Equal(7, f.Sector);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(8)]
+        [InlineData(100)]
+        public void Set_IgnoresInvalidSectors(int sector)
+        {
+            GHGamepadFacing f = new GHGamepadFacing();
+            f.Set(6);
+            Assert.False(f.Set(sector));
+            Assert.Equal(6, f.Sector);
+        }
+
+        [Fact]
+        public void Reset_FacesSouth()
+        {
+            GHGamepadFacing f = new GHGamepadFacing();
+            f.Set(0);
+            f.Reset();
+            Assert.Equal(4, f.Sector);
+        }
+
+        [Theory]
+        [InlineData(0, false, 0)]
+        [InlineData(1, true, 1)]
+        [InlineData(2, false, 1)]
+        [InlineData(3, true, 1)]
+        [InlineData(4, false, 0)]
+        [InlineData(5, true, -1)]
+        [InlineData(6, false, -1)]
+        [InlineData(7, true, -1)]
+        public void IsDiagonalAndHorizontalSide_ForEachSector(int sector, bool diagonal, int side)
+        {
+            Assert.Equal(diagonal, GHGamepadFacing.IsDiagonal(sector));
+            Assert.Equal(side, GHGamepadFacing.HorizontalSide(sector));
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(8)]
+        public void IsDiagonalAndHorizontalSide_OutsideTheCompass(int sector)
+        {
+            Assert.False(GHGamepadFacing.IsDiagonal(sector));
+            Assert.Equal(0, GHGamepadFacing.HorizontalSide(sector));
+        }
+
+        [Theory]
+        [InlineData(45.0, 1)]
+        [InlineData(135.0, 3)]
+        [InlineData(225.0, 5)]
+        [InlineData(315.0, 7)]
+        public void Snap_EachQuadrant(double degrees, int expected)
+        {
+            Assert.Equal(expected, Snap(degrees, -1));
+        }
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(90.0)]
+        [InlineData(180.0)]
+        [InlineData(270.0)]
+        public void Snap_AnAxisIsNoDirection(double degrees)
+        {
+            Assert.Equal(-1, Snap(degrees, -1));
+            /* A cardinal sector held before the lock does not count as held */
+            Assert.Equal(-1, Snap(degrees, (int)(degrees / 45.0)));
+        }
+
+        [Theory]
+        [InlineData(14.0, -1)]
+        [InlineData(16.0, 1)]
+        [InlineData(74.0, 1)]
+        [InlineData(76.0, -1)]
+        [InlineData(104.0, -1)]
+        [InlineData(106.0, 3)]
+        [InlineData(346.0, -1)]
+        [InlineData(344.0, 7)]
+        public void Snap_DeadBandEdges(double degrees, int expected)
+        {
+            Assert.Equal(expected, Snap(degrees, -1));
+        }
+
+        [Fact]
+        public void Snap_ZeroVectorIsNoDirection()
+        {
+            Assert.Equal(-1, GHGamepadFacing.SnapToDiagonal(0f, 0f, -1, AxisDead, Hysteresis));
+            Assert.Equal(-1, GHGamepadFacing.SnapToDiagonal(0f, 0f, 3, AxisDead, Hysteresis));
+        }
+
+        [Fact]
+        public void Snap_HeldDiagonalSurvivesASmallCrossing()
+        {
+            /* Northeast held: inside the north axis's dead band, and up to the hysteresis past the axis */
+            Assert.Equal(1, Snap(5.0, 1));
+            Assert.Equal(1, Snap(355.0, 1));
+            Assert.Equal(1, Snap(95.0, 1));
+        }
+
+        [Fact]
+        public void Snap_HeldDiagonalGivesWayToALargeCrossing()
+        {
+            /* Past the hysteresis the plain rule applies: first the dead band, then the next quadrant */
+            Assert.Equal(-1, Snap(350.0, 1));
+            Assert.Equal(7, Snap(330.0, 1));
+            Assert.Equal(-1, Snap(100.0, 1));
+            Assert.Equal(3, Snap(120.0, 1));
+        }
+
+        [Fact]
+        public void HoldTap_UnusedHoldIsATap()
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            Assert.False(h.IsHeld);
+            h.Press();
+            Assert.True(h.IsHeld);
+            h.Release();
+            Assert.False(h.IsHeld);
+            Assert.True(h.TakeTap());
+        }
+
+        [Fact]
+        public void HoldTap_TakeTapIsTrueOnlyOnce()
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            h.Press();
+            h.Release();
+            Assert.True(h.TakeTap());
+            Assert.False(h.TakeTap());
+        }
+
+        [Fact]
+        public void HoldTap_UsedHoldIsNoTap()
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            h.Press();
+            h.NoteUsed();
+            h.Release();
+            Assert.False(h.TakeTap());
+        }
+
+        [Fact]
+        public void HoldTap_CancelledHoldIsNoTap()
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            h.Press();
+            h.Cancel();
+            Assert.False(h.IsHeld);
+            Assert.False(h.TakeTap());
+        }
+
+        [Fact]
+        public void HoldTap_NoTapWithoutRelease()
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            Assert.False(h.TakeTap());
+            h.Press();
+            Assert.False(h.TakeTap());
+        }
+
+        [Fact]
+        public void HoldTap_NoteUsedWithoutAHoldDoesNothing()
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            h.NoteUsed();
+            h.Press();
+            h.Release();
+            Assert.True(h.TakeTap());
+        }
+
+        [Fact]
+        public void HoldTap_ReleaseWithoutPressClearsAStaleTap()
+        {
+            /* A long press gets no short press event, so its tap is never taken; the release of a later press
+               that started no hold, as with L1 held, must not find it */
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            h.Press();
+            h.Release();
+            h.Release();
+            Assert.False(h.TakeTap());
+        }
+
+        [Fact]
+        public void HoldTap_UsedHoldAfterAStaleTapIsNoTap()
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            h.Press();
+            h.Release();
+            h.Press();
+            h.NoteUsed();
+            h.Release();
+            Assert.False(h.TakeTap());
+        }
+
+        [Fact]
+        public void Chord_PartnerInsideTheWindow()
+        {
+            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
+            Assert.False(c.IsPending);
+            c.Press(1000);
+            Assert.True(c.IsPending);
+            Assert.False(c.IsDue(1069));
+            Assert.True(c.Partner(1069));
+            Assert.False(c.IsPending);
+            Assert.False(c.IsDue(2000));
+        }
+
+        [Fact]
+        public void Chord_PartnerAfterTheWindow()
+        {
+            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
+            c.Press(1000);
+            Assert.False(c.Partner(1070));
+            Assert.True(c.IsPending);
+            Assert.True(c.IsDue(1070));
+        }
+
+        [Fact]
+        public void Chord_DueWithoutAPartner()
+        {
+            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
+            Assert.False(c.IsDue(5000));
+            c.Press(1000);
+            Assert.False(c.IsDue(1000));
+            Assert.True(c.IsDue(1070));
+            c.Clear();
+            Assert.False(c.IsDue(1070));
+            Assert.False(c.Partner(1070));
+        }
+
+        [Fact]
+        public void Chord_PartnerWithoutAPressIsFalse()
+        {
+            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
+            Assert.False(c.Partner(0));
+        }
+
+        [Fact]
+        public void HoldRepeat_FirstDelayThenInterval()
+        {
+            GHGamepadHoldRepeat r = new GHGamepadHoldRepeat(220, 90);
+            Assert.False(r.IsActive);
+            Assert.False(r.IsDue(10000));
+            r.Start(1000);
+            Assert.True(r.IsActive);
+            Assert.False(r.IsDue(1219));
+            Assert.True(r.IsDue(1220));
+            r.NoteSent(1220);
+            Assert.False(r.IsDue(1309));
+            Assert.True(r.IsDue(1310));
+        }
+
+        [Fact]
+        public void HoldRepeat_StopEndsIt()
+        {
+            GHGamepadHoldRepeat r = new GHGamepadHoldRepeat(220, 90);
+            r.Start(0);
+            r.Stop();
+            Assert.False(r.IsActive);
+            Assert.False(r.IsDue(10000));
+        }
+    }
+}

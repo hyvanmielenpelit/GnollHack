@@ -30,11 +30,13 @@ C	dropmany	0	37	drop many items
 C	droptype	0	68	drop specific item types
 C	eat	100	101	eat something
 C	effects	43	218	pause, resume, or end spell effects
+C	engage	2	146	attack in a direction, or chat with a peaceful creature seen there
 C	engrave	100	69	engrave writing on the floor
 C	engravequick	0	197	engrave the preset writing on the floor
 C	enhance	3	0	advance or check weapon and spell skills
 C	examine	3a03	248	describe an item
 C	exploremode	1	0	enter explore (discovery) mode
+C	face	3	145	turn to face a direction without moving
 C	fire	100	102	fire ammunition from quiver
 C	force	22	230	force a lock
 C	genocided	1	231	list genocided monsters

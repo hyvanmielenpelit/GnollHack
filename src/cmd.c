@@ -165,6 +165,8 @@ static int dolight(void);
 static int timed_occupation(void);
 static int doextcmd(void);
 static int dotravel(void);
+static int doface(void);
+static int doengage(void);
 static int doterrain(void);
 static int wiz_wish(void);
 static int wiz_identify(void);
@@ -5782,6 +5784,60 @@ doattributes(void)
     return 0;
 }
 
+/*
+ * doface()
+ *
+ * The #face command: turns the hero toward a direction without moving. It takes no time, and neither it nor its
+ * direction is stored for the repeat key (see parse()). Only the east or west part of the direction shows, as the
+ * side the hero's sprite faces.
+ */
+static int
+doface(void)
+{
+    int res, saved_skip_savech = skip_savech;
+
+    skip_savech = 1;
+    res = getdir((char *) 0, "Face", (const char *) 0);
+    skip_savech = saved_skip_savech;
+    if (res && !u.dz && (u.dx || u.dy))
+        update_u_facing(2);
+    return 0;
+}
+
+/*
+ * doengage()
+ *
+ * The #engage command: acts on the square in a direction. A creature there that the hero can tell is peaceful or
+ * tame is chatted with, as #chat toward it would. Anything else is attacked as the fight prefix (F) attacks: an
+ * unseen monster is hit, a wielded pick-axe digs, and an empty square costs the move. A confused, stunned or
+ * hallucinating hero cannot tell who is peaceful and attacks, as attack_checks() then asks no confirmation.
+ */
+static int
+doengage(void)
+{
+    struct monst *mtmp;
+    int x, y;
+
+    if (!getdir((char *) 0, "Attack", (const char *) 0) || u.dz || (!u.dx && !u.dy))
+        return 0;
+    x = u.ux + u.dx;
+    y = u.uy + u.dy;
+    mtmp = (!u.uswallow && isok(x, y)) ? m_at(x, y) : (struct monst *) 0;
+    if (mtmp && canspotmon(mtmp) && !is_undetected(mtmp) && M_AP_TYPE(mtmp) == M_AP_NOTHING
+        && (is_peaceful(mtmp) || is_tame(mtmp))
+        && !Confusion && !Hallucination && !Stunned)
+    {
+        update_u_facing(2);
+        return dochatmon(mtmp);
+    }
+    /* The fight prefix's own steps in rhack() */
+    context.forcefight = 1;
+    domove_attempting |= DOMOVE_WALK;
+    domove();
+    context.forcefight = 0;
+    return 1;
+}
+
 /* M('c') command */
 int
 docommandmenu(void)
@@ -6751,6 +6807,7 @@ struct ext_func_tab extcmdlist[] = {
     { 'D', "droptype", "drop specific item types", doddrop },
     { 'e', "eat", "eat something", doeat, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_allobj, "eat" },
     { M('Z'), "effects", "pause, resume, or end spell effects", doeffects, IFBURIED | AUTOCOMPLETE | INSPELLMENU },
+    { M(18), "engage", "attack in a direction, or chat with a peaceful creature seen there", doengage, AUTOCOMPLETE },
     { 'E', "engrave", "engrave writing on the floor", doengrave, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_styluses, "write with" },
     { M('E'), "engravequick", "engrave the preset writing on the floor", doengravequick },
     { '\0', "enhance", "advance or check weapon and spell skills", enhance_weapon_skill, IFBURIED | AUTOCOMPLETE },
@@ -6758,6 +6815,7 @@ struct ext_func_tab extcmdlist[] = {
         doitemdescriptions, IFBURIED | AUTOCOMPLETE | SINGLE_OBJ_CMD_INFO | ALLOW_RETURN_TO_INVENTORY | ALLOW_RETURN_TO_CMD_MENU | CMD_MENU_AUTO_CLICK_OK, ATR_NONE, NO_COLOR, 0,
         getobj_allobj, "examine" },
     { '\0', "exploremode", "enter explore (discovery) mode", enter_explore_mode, IFBURIED },
+    { M(17), "face", "turn to face a direction without moving", doface, IFBURIED | AUTOCOMPLETE },
     { 'f', "fire", "fire ammunition from quiver", dofire, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_allowall, "fire" },
     { M('f'), "force", "force a lock", doforce, AUTOCOMPLETE | INCMDMENU },
     { M('g'), "genocided", "list genocided monsters", dogenocidedmonsters, IFBURIED },
@@ -10496,11 +10554,17 @@ parse(void)
     }
     else
     {
-        last_multi = multi;
-        if (!(foo == ' ' && !flags.rest_on_space) && foo != 13)
+        const struct ext_func_tab *ft = Cmd.commands[foo & 0x0ff];
+
+        /* #face leaves the repeat key's command and count as they are */
+        if (!(ft && ft->ef_funct == doface))
         {
-            savech(0); /* reset input queue */
-            savech((char)foo);
+            last_multi = multi;
+            if (!(foo == ' ' && !flags.rest_on_space) && foo != 13)
+            {
+                savech(0); /* reset input queue */
+                savech((char)foo);
+            }
         }
     }
 

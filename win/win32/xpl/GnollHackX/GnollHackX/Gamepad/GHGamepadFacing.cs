@@ -1,0 +1,261 @@
+using System;
+
+namespace GnollHackX
+{
+    /// <summary>
+    /// How the controller moves and attacks on the map: the values of Settings, Controller, Control Style.
+    /// </summary>
+    public enum GHGamepadControlStyle
+    {
+        /// <summary>The left stick moves, and A does what is possible on the hero's square.</summary>
+        Standard = 0,
+        /// <summary>The hero faces a direction, and A acts on the square in front.</summary>
+        Facing = 1
+    }
+
+    /// <summary>
+    /// The direction the hero faces in the Facing control style, as a compass sector, and the sector arithmetic
+    /// the style needs. Free of UI types, so that the unit tests compile it.
+    /// </summary>
+    public sealed class GHGamepadFacing
+    {
+        /// <summary>The sector a new game starts with: south.</summary>
+        public const int InitialSector = 4;
+
+        private int _sector = InitialSector;
+
+        /// <summary>The faced sector, 0-7 clockwise from north.</summary>
+        public int Sector { get { return _sector; } }
+
+        /// <summary>
+        /// Faces <paramref name="sector"/>. A value outside 0-7 is ignored.
+        /// </summary>
+        /// <returns>True when the facing changed.</returns>
+        public bool Set(int sector)
+        {
+            if (sector < 0 || sector > 7 || sector == _sector)
+                return false;
+            _sector = sector;
+            return true;
+        }
+
+        /// <summary>Faces south again, as at the start of a game.</summary>
+        public void Reset()
+        {
+            _sector = InitialSector;
+        }
+
+        /// <summary>Whether <paramref name="sector"/> is northeast, southeast, southwest or northwest.</summary>
+        public static bool IsDiagonal(int sector)
+        {
+            return sector >= 0 && sector <= 7 && (sector & 1) == 1;
+        }
+
+        /// <summary>
+        /// The side of the hero's sprite a sector shows: -1 for the west sectors, +1 for the east ones, and 0 for
+        /// north, south and a value outside 0-7, which leave the sprite as it is.
+        /// </summary>
+        public static int HorizontalSide(int sector)
+        {
+            if (sector >= 1 && sector <= 3)
+                return 1;
+            if (sector >= 5 && sector <= 7)
+                return -1;
+            return 0;
+        }
+
+        /// <summary>
+        /// The diagonal sector of a stick vector for the diagonal lock, with +X right and +Y down.
+        /// </summary>
+        /// <param name="x">The stick's horizontal axis.</param>
+        /// <param name="y">The stick's vertical axis.</param>
+        /// <param name="current">The sector the stick holds now, or -1 for none.</param>
+        /// <param name="axisDeadDegrees">A push this close to straight up, down, left or right is no direction.</param>
+        /// <param name="hysteresisDegrees">A held diagonal stays this far past the edges of its quadrant.</param>
+        /// <returns>1 (NE), 3 (SE), 5 (SW) or 7 (NW), or -1 for no direction.</returns>
+        public static int SnapToDiagonal(float x, float y, int current, double axisDeadDegrees, double hysteresisDegrees)
+        {
+            if (x == 0f && y == 0f)
+                return -1;
+
+            double angle = Math.Atan2(x, -y) * 180.0 / Math.PI;
+            if (angle < 0)
+                angle += 360.0;
+
+            if (IsDiagonal(current))
+            {
+                double delta = (angle - current * 45.0) % 360.0;
+                if (delta > 180.0)
+                    delta -= 360.0;
+                else if (delta < -180.0)
+                    delta += 360.0;
+                if (Math.Abs(delta) <= 45.0 + hysteresisDegrees)
+                    return current;
+            }
+
+            double fromAxis = angle % 90.0;
+            if (Math.Min(fromAxis, 90.0 - fromAxis) <= axisDeadDegrees)
+                return -1;
+            int quadrant = (int)(angle / 90.0);
+            if (quadrant > 3)
+                quadrant = 3;
+            return quadrant * 2 + 1;
+        }
+    }
+
+    /// <summary>
+    /// A button that is a hold modifier while it is down and a tap when it is released unused. One per button.
+    /// </summary>
+    /// <remarks>
+    /// The page calls <see cref="Release"/> for every release of the button, and <see cref="Press"/> only for a
+    /// press that starts a hold. The tap is then taken with <see cref="TakeTap"/> on the button tracker's short
+    /// press event, which does not come for a long press. Free of UI types, so that the unit tests compile it.
+    /// </remarks>
+    public sealed class GHGamepadHoldTap
+    {
+        private bool _held;
+        private bool _used;
+        private bool _tapPending;
+
+        /// <summary>Whether a hold is in progress.</summary>
+        public bool IsHeld { get { return _held; } }
+
+        /// <summary>Starts a hold, unused, and drops a tap that an earlier press left behind.</summary>
+        public void Press()
+        {
+            _held = true;
+            _used = false;
+            _tapPending = false;
+        }
+
+        /// <summary>The hold did something, so its release is no tap. Does nothing while no hold is in progress.</summary>
+        public void NoteUsed()
+        {
+            if (_held)
+                _used = true;
+        }
+
+        /// <summary>
+        /// Ends the hold. A tap is pending afterward exactly when a hold was in progress and unused, so a release
+        /// that follows no <see cref="Press"/> also clears a tap that was never taken.
+        /// </summary>
+        public void Release()
+        {
+            _tapPending = _held && !_used;
+            _held = false;
+            _used = false;
+        }
+
+        /// <summary>Takes the pending tap.</summary>
+        /// <returns>True once for a pending tap.</returns>
+        public bool TakeTap()
+        {
+            bool tap = _tapPending;
+            _tapPending = false;
+            return tap;
+        }
+
+        /// <summary>Ends the hold with no tap pending.</summary>
+        public void Cancel()
+        {
+            _held = false;
+            _used = false;
+            _tapPending = false;
+        }
+    }
+
+    /// <summary>
+    /// A button whose action waits a short window for a partner button, so that the two pressed together mean
+    /// something else. Times are in ticks of any unit. Free of UI types, so that the unit tests compile it.
+    /// </summary>
+    public sealed class GHGamepadChordWindow
+    {
+        private readonly long _windowTicks;
+        private bool _pending;
+        private long _pressedTicks;
+
+        /// <param name="windowTicks">How long the button waits for its partner.</param>
+        public GHGamepadChordWindow(long windowTicks)
+        {
+            _windowTicks = windowTicks;
+        }
+
+        /// <summary>Whether a press is waiting for its partner or for the window to pass.</summary>
+        public bool IsPending { get { return _pending; } }
+
+        /// <summary>The button went down.</summary>
+        public void Press(long now)
+        {
+            _pending = true;
+            _pressedTicks = now;
+        }
+
+        /// <summary>The partner button went down.</summary>
+        /// <returns>True when a press was waiting and its window had not passed; the press is then used up.</returns>
+        public bool Partner(long now)
+        {
+            if (!_pending || now - _pressedTicks >= _windowTicks)
+                return false;
+            _pending = false;
+            return true;
+        }
+
+        /// <summary>Whether the window has passed with no partner. The caller acts and calls <see cref="Clear"/>.</summary>
+        public bool IsDue(long now)
+        {
+            return _pending && now - _pressedTicks >= _windowTicks;
+        }
+
+        /// <summary>Drops the waiting press.</summary>
+        public void Clear()
+        {
+            _pending = false;
+        }
+    }
+
+    /// <summary>
+    /// The repeat of an action while its buttons stay held: once after the first delay, then at the interval.
+    /// Times are in ticks of any unit. Free of UI types, so that the unit tests compile it.
+    /// </summary>
+    public sealed class GHGamepadHoldRepeat
+    {
+        private readonly long _firstDelayTicks;
+        private readonly long _intervalTicks;
+        private bool _active;
+        private long _nextTicks;
+
+        public GHGamepadHoldRepeat(long firstDelayTicks, long intervalTicks)
+        {
+            _firstDelayTicks = firstDelayTicks;
+            _intervalTicks = intervalTicks;
+        }
+
+        /// <summary>Whether the buttons are held since <see cref="Start"/>.</summary>
+        public bool IsActive { get { return _active; } }
+
+        /// <summary>The action was done once by the press itself; the next one is due after the first delay.</summary>
+        public void Start(long now)
+        {
+            _active = true;
+            _nextTicks = now + _firstDelayTicks;
+        }
+
+        /// <summary>Whether the next repeat is due.</summary>
+        public bool IsDue(long now)
+        {
+            return _active && now >= _nextTicks;
+        }
+
+        /// <summary>The due repeat was sent; the next one is due after the interval.</summary>
+        public void NoteSent(long now)
+        {
+            _nextTicks = now + _intervalTicks;
+        }
+
+        /// <summary>A button was released.</summary>
+        public void Stop()
+        {
+            _active = false;
+        }
+    }
+}

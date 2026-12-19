@@ -68,8 +68,12 @@ namespace GnollHackX.Pages.Game
                             case GHRequestType.ShowDirections:
                                 _directionPromptVerb = req.RequestString;
                                 _directionPromptObject = req.RequestString2;
-                                DoShowDirections();
-                                OpenGamepadDirectionRadialForPrompt();
+                                /* The Facing style's L1 tap answers its Fire prompt itself, with no direction UI */
+                                if (!TryAnswerGamepadDirectionPromptByFacing())
+                                {
+                                    DoShowDirections();
+                                    OpenGamepadDirectionRadialForPrompt();
+                                }
                                 break;
                             case GHRequestType.HideDirections:
                                 DoHideDirections();
@@ -647,6 +651,7 @@ namespace GnollHackX.Pages.Game
             ShowNumberPad = false;
             _directionPromptVerb = null;
             _directionPromptObject = null;
+            _gamepadDirectionPromptHidden = false;
         }
         public void DoShowNumberPad()
         {

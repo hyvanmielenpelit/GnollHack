@@ -104,7 +104,9 @@ namespace GnollHackX.Pages.Game
 
         /* Acts on Pressed, and on Repeat for D-pad Left and Right; every other event is swallowed, except the release
            of the opener of a radial that confirms on it, where a cancelled release leaves the prompt under the radial
-           unanswered. The direction radial answers D-pad Up, D-pad Down and Y directly; elsewhere Y is the definition's
+           unanswered. In the Facing control style a trigger released from the direction radial with nothing selected
+           leaves the prompt unanswered too, and the radial that A confirms then opens on the faced direction, so
+           that a trigger never acts by itself. The direction radial answers D-pad Up, D-pad Down and Y directly; elsewhere Y is the definition's
            item action, and X switches sets in the Actions radial and in a radial with set tabs. Menu closes the radial
            and returns false, so that the caller opens the game menu; in a Spells radial it shows the same menu as the
            list instead. */
@@ -118,7 +120,8 @@ namespace GnollHackX.Pages.Game
             GHGamepadButton opener = GetRadialOpenerButton(def);
             if (def != null && def.ReleaseConfirms && e.Kind == GHGamepadButtonEventKind.Released && e.Button == opener)
             {
-                if (e.IsCancelled)
+                bool facing = GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing;
+                if (e.IsCancelled || (facing && IsGamepadDirectionRadial(def) && _radialState.HighlightedItem == null))
                     DismissRadialMenu(GHRadialCloseReason.Superseded);
                 else
                     ApplyRadialInput(GHRadialInput.OpenerReleased);

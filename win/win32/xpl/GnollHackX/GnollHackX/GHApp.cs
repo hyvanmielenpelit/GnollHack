@@ -1474,6 +1474,7 @@ namespace GnollHackX
         private static int _gamepadEnabled = 1;
         private static int _gamepadHideCommandBar = 1;
         private static int _gamepadAimAndConfirm = 0;
+        private static int _gamepadControlStyle = 0;
         private static int _spellFavoritesAutoAdd = 1;
         private static int _spellFavoritesInitialAdd = 1;
         private static int _useSingleMoreCommandsPage = 0;
@@ -1501,6 +1502,14 @@ namespace GnollHackX
         }
         /* The Aim and Confirm setting: the left stick aims and A moves */
         public static bool GamepadAimAndConfirm { get { return Interlocked.CompareExchange(ref _gamepadAimAndConfirm, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadAimAndConfirm, value ? 1 : 0); } }
+        /* The Control Style setting: how the controller moves and attacks on the map */
+        public static GHGamepadControlStyle GamepadControlStyle
+        {
+            get { return Interlocked.CompareExchange(ref _gamepadControlStyle, 0, 0) == (int)GHGamepadControlStyle.Facing ? GHGamepadControlStyle.Facing : GHGamepadControlStyle.Standard; }
+            set { Interlocked.Exchange(ref _gamepadControlStyle, value == GHGamepadControlStyle.Facing ? (int)GHGamepadControlStyle.Facing : (int)GHGamepadControlStyle.Standard); }
+        }
+        /* Aim and Confirm applies in the Standard control style only */
+        public static bool GamepadAimAndConfirmActive { get { return GamepadAimAndConfirm && GamepadControlStyle == GHGamepadControlStyle.Standard; } }
         /* The New Spells to Favorites setting: a spell learned during play goes to the first empty Hotbar slot */
         public static bool SpellFavoritesAutoAdd { get { return Interlocked.CompareExchange(ref _spellFavoritesAutoAdd, 0, 0) != 0; } set { Interlocked.Exchange(ref _spellFavoritesAutoAdd, value ? 1 : 0); } }
         /* The Initial Spells to Favorites setting: a new character's starting spells go to the first empty Hotbar slots */

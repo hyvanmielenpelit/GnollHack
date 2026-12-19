@@ -197,7 +197,8 @@ namespace GnollHackX
             _dirty = true;
         }
 
-        /* Opens the menu on def.InitialPageIndex, clamped to the pages, with no highlight.
+        /* Opens the menu on def.InitialPageIndex, clamped to the pages, with def.InitialHighlightSlot highlighted when
+           that is a filled slot of that page, and with no highlight otherwise.
            Reopening during the closing animation continues from the current visibility. Replacing a menu that is still open
            calls no OnClosed: the host closes it first. */
         public bool Open(GHRadialMenuDefinition def, long nowTicks)
@@ -231,6 +232,10 @@ namespace GnollHackX
                 Array.Clear(_weights, 0, _weights.Length);
 
             _selector.Reset(!def.StickArmedAtOpen);
+            GHRadialPage initialPage = def.Pages[_pageIndex];
+            if (def.InitialHighlightSlot >= 0 && def.InitialHighlightSlot < initialPage.SlotCount
+                && initialPage.GetItem(def.InitialHighlightSlot) != null)
+                _selector.SetHighlight(def.InitialHighlightSlot);
             _previousPage = -1;
             _previousPageObject = null;
             _previousPageHighlight = -1;

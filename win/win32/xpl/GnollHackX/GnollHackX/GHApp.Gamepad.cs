@@ -26,14 +26,16 @@ namespace GnollHackX
 
         public static readonly GHGamepadButton[] GamepadGrips = { GHGamepadButton.L4, GHGamepadButton.L5, GHGamepadButton.R4, GHGamepadButton.R5 };
 
-        /* Use Controller, Hide Command Bar, Hint Size, Aim and Confirm, Initial Spells to Favorites, New Spells to Favorites,
-           the grips, the trigger commands and the Quick radial slots from the preferences, each missing one at its
-           default */
+        /* Use Controller, Hide Command Bar, Hint Size, Control Style, Aim and Confirm, Initial Spells to Favorites,
+           New Spells to Favorites, the grips, the trigger commands and the Quick radial slots from the preferences,
+           each missing one at its default */
         public static void LoadGamepadSettings()
         {
             GamepadEnabled = Preferences.Get("GamepadEnabled", true);
             GamepadHideCommandBar = Preferences.Get("GamepadHideCommandBar", true);
             GamepadHintScale = Preferences.Get("GamepadHintScale", 1.0f);
+            GamepadControlStyle = Preferences.Get("GamepadControlStyle", (int)GHGamepadControlStyle.Standard) == (int)GHGamepadControlStyle.Facing
+                ? GHGamepadControlStyle.Facing : GHGamepadControlStyle.Standard;
             GamepadAimAndConfirm = Preferences.Get("GamepadAimAndConfirm", false);
             SpellFavoritesAutoAdd = Preferences.Get("GamepadSpellHotbarAutoAdd", true);
             SpellFavoritesInitialAdd = Preferences.Get("SpellFavoritesInitialAdd", true);
@@ -351,5 +353,13 @@ namespace GnollHackX
             new ScreenScaleItem("175%", 1.75f),
             new ScreenScaleItem("200%", 2.0f),
         };
+
+        /* The Control Style picker's items, in the order of GHGamepadControlStyle */
+        public static readonly List<string> GamepadControlStyleItems = new List<string>() { "Standard", "Facing" };
+
+        /* The default keys of the engine's "face" and "engage" commands, which the Facing control style sends through
+           MapCommand */
+        public static readonly int GamepadFaceCommand = GHUtils.Meta(17);
+        public static readonly int GamepadEngageCommand = GHUtils.Meta(18);
     }
 }

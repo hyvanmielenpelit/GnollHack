@@ -206,6 +206,7 @@ namespace GnollHackX
         public int OwningStick;                         /* 0 = left, 1 = right */
         public int SwitchSetPageIndex = -1;             /* SwitchSet jumps here, and back to page 0 from here on; -1 = unused */
         public int InitialPageIndex;                    /* the page Open shows first, clamped to the pages */
+        public int InitialHighlightSlot = -1;           /* the slot of that page Open highlights when it is filled; -1 for none */
         public Action<GHRadialItem> OnActivate;
         public Action<GHRadialCloseReason> OnClosed;
 
