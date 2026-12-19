@@ -5861,7 +5861,7 @@ namespace GnollHackX.Pages.MainScreen
             return !ActivePresetMatches(out name);
         }
 
-        /* The Unsaved Changes popup: Close keeps the changed bindings in use, Keep Editing returns to the screen, and
+        /* The Unsaved Changes popup: Close keeps the changed bindings in use, Go Back returns to the screen, and
            two cards: Save... opens the Save Preset popup, disabled with the reason as its text when no preset can be
            created, and Discard puts back the bindings the screen opened with and closes */
         private void OpenUnsavedChanges()
@@ -5879,7 +5879,7 @@ namespace GnollHackX.Pages.MainScreen
                 ? "Your key bindings differ from \"" + activeName + "\". Close keeps them in use as \""
                     + ModifiedName(activeName) + "\"."
                 : "Your key bindings are not saved in a preset. Close keeps them in use.";
-            ShowPopup(PopupMode.UnsavedChanges, "Unsaved Changes", message, false, "Close", "Keep Editing");
+            ShowPopup(PopupMode.UnsavedChanges, "Unsaved Changes", message, false, "Close", "Go Back");
             bool dark = GHApp.DarkMode;
             bool below = GHKeyBindingsPopupLayout.TemplateCardButtonsBelow(PopupContainer.WidthRequest);
 
@@ -5961,7 +5961,7 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     /* Dismissing the message keeps the screen open */
                     bool discard = await AppUtils.DisplayMessageBox(this, "Key Bindings Not Saved",
-                        "Your key bindings could not be saved: " + error, "Close Without Saving", "Keep Editing");
+                        "Your key bindings could not be saved: " + error, "Close Without Saving", "Go Back");
                     if (_closingForAppExit)
                         return;
                     if (!discard)
