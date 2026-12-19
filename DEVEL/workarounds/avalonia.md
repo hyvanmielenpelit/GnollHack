@@ -1132,3 +1132,79 @@ Ctrl+Shift+1: no line may be logged.
 
 Checks:
 - 2026-12-16 | Avalonia.X11 12.1.4 | still-needed | Read in `src/Avalonia.X11/X11Window.Ime.cs` and `X11KeyTransform.cs` at tag 12.1.4, and on master at c4d24e9dab. Computed for ten XKB layouts with libxkbcommon. No upstream issue found: searched AvaloniaUI/Avalonia for KeySymbol.
+
+## WA-AVALONIA-0030: ACM's CollectionView cannot build rows from a DataTemplateSelector
+
+- Status: active
+- Added: 2026-12-19
+- GnollHack version: 3.62 (462)
+- Component: Avalonia.Controls.Maui
+- Package: Avalonia.Controls.Maui
+- Defective version: Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434
+- Platforms: Linux, macOS, Windows (Avalonia)
+- Upstream issue: none (report drafted, not filed)
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-19
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.xaml.cs` (`KeyBindingsPage.CreateListTemplate`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.xaml.cs` (`KeyBindingsListRowView`)
+- Remove when: an ACM release that GnollHack uses resolves a DataTemplateSelector in its CollectionView, and Verify removal passes.
+
+**Symptom.** On the Key Bindings page the Actions panel and the action picker popup list nothing: no headers, no
+rows, no empty view. Nothing is logged.
+
+**Cause.** ACM's `CollectionViewExtensions.UpdateItemTemplate` builds every row with
+`itemsView.ItemTemplate.CreateContent()`. For a `DataTemplateSelector`, MAUI's `ElementTemplate.CreateContent`
+throws "Cannot call CreateContent directly on a DataTemplateSelector". Only ACM's Compatibility ListView resolves
+selectors.
+
+**Workaround.** On Avalonia the two lists use one `DataTemplate` whose `KeyBindingsListRowView` shows a header row
+or an action row by its item. MAUI keeps `KeyBindingsListTemplateSelector`.
+
+**Verify removal.** Make `CreateListTemplate` return `new KeyBindingsListTemplateSelector(host)` on Avalonia too.
+Build the Avalonia Windows flavor and open Settings, Key Bindings, Edit. The Actions panel must list the
+categories and their actions, and Change on a key must open a picker that lists actions.
+
+Checks:
+- 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Read in `src/Avalonia.Controls.Maui/Extensions/CollectionViewExtensions.cs` at tag 11.0.0-rc.3.26301.1434 and on main at 9e85eff4; MAUI's `ElementTemplate.CreateContent` rejects selectors. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui for DataTemplateSelector. Device check M1 pending.
+
+## WA-AVALONIA-0031: ACM measures a flat button narrower than its text
+
+- Status: active
+- Added: 2026-12-19
+- GnollHack version: 3.62 (462)
+- Component: Avalonia.Controls.Maui
+- Package: Avalonia.Controls.Maui
+- Defective version: Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434
+- Platforms: macOS, Windows (Avalonia)
+- Upstream issue: https://github.com/AvaloniaUI/Avalonia.Controls.Maui/pull/248
+- Upstream status when added: fixed-unreleased
+- Upstream status: fixed-unreleased
+- Fixed upstream in: https://github.com/AvaloniaUI/Avalonia.Controls.Maui/pull/248
+- Last checked: 2026-12-19
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Controls/GHFlatButton.cs` (`GHFlatButton.UpdateWidth`)
+- Remove when: an ACM release that GnollHack uses contains commit 270ad1a2 (PR #248), and Verify removal passes.
+- Related: WA-AVALONIA-0030
+
+**Symptom.** On the Key Bindings page the inspector card's Change, Add, Clear and Restore buttons draw their text
+past the right side of their outline: "Clear" loses its last letter, and "Change" touches the outline. Seen on the
+macOS and Windows Avalonia builds.
+
+**Cause.** `KeyBindingsPage` changes these buttons' font size, padding and glyph after they are first laid out.
+In ACM, invalidating a view's measure (`ViewHandler.MapInvalidateMeasure`, then `MauiView.InvalidateMeasure`)
+reaches only that view's own Avalonia control, so its ancestors keep their measured sizes. With a natural width,
+the outline kept its first, narrower size. With an explicit `WidthRequest` on the outline alone, the outlines grew,
+but the `StackLayout` holding them still placed them at their old widths, so they overlapped. ACM commit 270ad1a2
+("Invalidate ancestor measures when a MAUI view's measure is invalidated", PR #248) propagates the invalidation,
+but it is in no ACM release. DejaVu Sans Mono has the glyphs, so a font fallback is not the cause.
+
+**Workaround.** On Avalonia, `GHFlatButton.UpdateWidth` runs whenever the text, glyph, icon, font size or padding
+change. It sets the outline's `WidthRequest` from Skia widths of the text and glyph, the padding and the outline.
+When that width changes, it invalidates the measure of the outline and of every ancestor up to the page. A button
+showing a glyph or icon alone, or built before the typefaces are loaded, keeps its natural width.
+
+**Verify removal.** Remove the `UpdateWidth` calls on Avalonia, build the Avalonia Windows flavor, open Settings,
+Key Bindings, Edit, click a key on the drawn keyboard, and resize the window across the inspector's layouts. Every
+inspector button's text and glyph must stay inside its outline.
+
+Checks:
+- 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Seen on the Mac and on Avalonia Windows (user screenshots). An outline width without the ancestor invalidation made the buttons overlap on Avalonia Windows. Read `ViewHandler.MapInvalidateMeasure` and `MauiView.InvalidateMeasure` at the tag; `git tag --contains 270ad1a2` lists no tag in the ACM clone. No upstream issue: 270ad1a2 on main covers it.

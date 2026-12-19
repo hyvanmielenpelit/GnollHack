@@ -124,6 +124,9 @@ namespace GnollHackX.Controls
             {
                 _label.Text = value;
                 UpdateGlyphOnly();
+#if GNH_AVALONIA
+                UpdateWidth();
+#endif
             }
         }
 
@@ -140,6 +143,9 @@ namespace GnollHackX.Controls
                 _glyph.Text = value;
                 _glyph.IsVisible = hasGlyph && _iconKind == GHButtonIcon.None;
                 UpdateGlyphOnly();
+#if GNH_AVALONIA
+                UpdateWidth();
+#endif
             }
         }
 
@@ -158,6 +164,9 @@ namespace GnollHackX.Controls
                 _icon.IsVisible = hasIcon;
                 _glyph.IsVisible = !hasIcon && !string.IsNullOrEmpty(_glyph.Text);
                 UpdateGlyphOnly();
+#if GNH_AVALONIA
+                UpdateWidth();
+#endif
                 UpdateColors();
             }
         }
@@ -248,6 +257,9 @@ namespace GnollHackX.Controls
                     _row.Margin = margin;
                 else
                     _label.Margin = margin;
+#if GNH_AVALONIA
+                UpdateWidth();
+#endif
             }
         }
 
@@ -261,8 +273,62 @@ namespace GnollHackX.Controls
                     return;
                 _fontSize = value;
                 _label.FontSize = _fontSize;
+#if GNH_AVALONIA
+                UpdateWidth();
+#endif
             }
         }
+
+#if GNH_AVALONIA
+        // WORKAROUND(WA-AVALONIA-0031): ACM measures a flat button narrower than its text
+        /* The outline's width from Skia widths: the padding on both sides, the glyph or icon and its spacing, the text,
+           and the 1 DIP outline on both sides. A glyph or icon alone keeps the width the button is given. A new width
+           invalidates the measure of the outline and of every ancestor up to the page, which ACM does not do itself. */
+        private void UpdateWidth()
+        {
+            bool hasIcon = _iconKind != GHButtonIcon.None;
+            bool hasGlyph = !hasIcon && !string.IsNullOrEmpty(_glyph.Text);
+            bool hasText = !string.IsNullOrEmpty(_label.Text);
+            bool glyphOnly = !hasText && _row != null && (hasGlyph || hasIcon);
+            bool unmeasurable = (hasText && GHApp.LatoRegular == null)
+                || (hasGlyph && GHApp.DejaVuSansMonoTypeface == null);
+            double width = -1;
+            if (!glyphOnly && !unmeasurable)
+            {
+                width = 2 * _horizontalTextPadding + 2;
+                if (hasText)
+                    width += MeasureWidth(_label.Text, GHApp.LatoRegular, _fontSize);
+                if (hasGlyph)
+                    width += MeasureWidth(_glyph.Text, GHApp.DejaVuSansMonoTypeface, GlyphFontSize) + GlyphSpacing;
+                else if (hasIcon)
+                    width += _icon.WidthRequest + GlyphSpacing;
+                width = Math.Ceiling(width);
+            }
+            if (Math.Abs(_box.WidthRequest - width) < 0.01)
+                return;
+            _box.WidthRequest = width;
+            Element element = _box;
+            while (element != null)
+            {
+                Microsoft.Maui.IView view = element as Microsoft.Maui.IView;
+                if (view != null)
+                    view.InvalidateMeasure();
+                if (element is Page)
+                    break;
+                element = element.Parent;
+            }
+        }
+
+        private static double MeasureWidth(string text, SkiaSharp.SKTypeface typeface, double fontSize)
+        {
+            using (GHSkiaFontPaint paint = new GHSkiaFontPaint())
+            {
+                paint.Typeface = typeface;
+                paint.TextSize = (float)fontSize;
+                return paint.MeasureText(text);
+            }
+        }
+#endif
 
         protected override void OnPropertyChanged(string propertyName = null)
         {

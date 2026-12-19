@@ -381,7 +381,7 @@ namespace GnollHackX.Pages.MainScreen
             ContentGrid.Opacity = 0;
             KeyboardCanvas.MousePointer += KeyboardCanvas_MousePointer;
             _listRowHost = new RowHost(this, false, GHKeyBindingsPageLayout.SidePanelWidth - ActionListChrome);
-            ActionsView.ItemTemplate = new KeyBindingsListTemplateSelector(_listRowHost);
+            ActionsView.ItemTemplate = CreateListTemplate(_listRowHost);
             ActionsView.ItemsSource = _items;
             AttachActionsListRelayout();
 
@@ -2723,6 +2723,17 @@ namespace GnollHackX.Pages.MainScreen
 
         /* ---------- The action list ---------- */
 
+        /* The action list's and the picker's row template */
+        private static DataTemplate CreateListTemplate(IKeyBindingsRowHost host)
+        {
+#if GNH_AVALONIA
+            // WORKAROUND(WA-AVALONIA-0030): ACM's CollectionView cannot build rows from a DataTemplateSelector
+            return new DataTemplate(() => new KeyBindingsListRowView(host));
+#else
+            return new KeyBindingsListTemplateSelector(host);
+#endif
+        }
+
         /* The zoom commands of the engine, shown with their interface actions */
         private static readonly KeyValuePair<string, GHGuiAction>[] ZoomPairs =
         {
@@ -4024,7 +4035,7 @@ namespace GnollHackX.Pages.MainScreen
             _pickerView.VerticalScrollBarVisibility = ScrollBarVisibility.Always;
             _pickerView.HorizontalOptions = LayoutOptions.Fill;
             _pickerView.VerticalOptions = LayoutOptions.Fill;
-            _pickerView.ItemTemplate = new KeyBindingsListTemplateSelector(_pickerRowHost);
+            _pickerView.ItemTemplate = CreateListTemplate(_pickerRowHost);
             _pickerView.ItemsSource = _pickerItems;
             Grid.SetRow(_pickerView, 1);
             list.Children.Add(_pickerView);
@@ -6754,6 +6765,50 @@ namespace GnollHackX.Pages.MainScreen
             return row != null && row.IsHeader ? _header : _action;
         }
     }
+
+#if GNH_AVALONIA
+    // WORKAROUND(WA-AVALONIA-0030): ACM's CollectionView cannot build rows from a DataTemplateSelector
+    /* A row of an action list that shows its item as a category header or an action row; each kind of row is built
+       on first use, and the one not shown holds no item */
+    public sealed class KeyBindingsListRowView : ContentView
+    {
+        private readonly IKeyBindingsRowHost _host;
+        private KeyBindingsHeaderRowView _header;
+        private KeyBindingsActionRowView _action;
+
+        public KeyBindingsListRowView(IKeyBindingsRowHost host)
+        {
+            _host = host;
+        }
+
+        protected override void OnBindingContextChanged()
+        {
+            base.OnBindingContextChanged();
+            KeyBindingsListItem item = BindingContext as KeyBindingsListItem;
+            View shown;
+            if (item != null && item.IsHeader)
+            {
+                if (_header == null)
+                    _header = new KeyBindingsHeaderRowView(_host);
+                if (_action != null)
+                    _action.BindingContext = null;
+                _header.BindingContext = item;
+                shown = _header;
+            }
+            else
+            {
+                if (_action == null)
+                    _action = new KeyBindingsActionRowView(_host);
+                if (_header != null)
+                    _header.BindingContext = null;
+                _action.BindingContext = item;
+                shown = _action;
+            }
+            if (!ReferenceEquals(Content, shown))
+                Content = shown;
+        }
+    }
+#endif
 
     /* A category header. Where the host's headers collapse: the category color as a bar, a chevron pointing down when
        expanded and right when collapsed, the name in letter-spaced capitals and a hairline to the right edge; a tap
