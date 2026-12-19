@@ -233,6 +233,15 @@ dotnet build win/win32/xpl/GnollHackM/GnollHackM.csproj -c Debug -f net11.0-ios 
 
 > Check `GnollHackM.csproj` for current target framework monikers — they change over time.
 
+**Android: Debug and Release are equally fine** for verification builds and device installs (`-t:Install`): on
+.NET 11 a Release build takes about as long as a Debug one. A Release build from the command line differs in two
+ways that `GnollHackM.csproj` sets:
+
+- It uploads debug symbols to Sentry whenever `SENTRY_AUTH_TOKEN` is set (`EnableSentryUploadForPublish`). Pass
+  `-p:GnhSentryUpload=false` unless the upload is wanted.
+- It writes the app bundle `bin\Release\<android-tfm>\com.soundmindentertainment.gnollhack.aab`, replacing the one
+  there. Copy a bundle that is still needed aside first.
+
 ### WinUI 3 release builds
 
 Release builds for players are **published**, never copied from `bin\Release`: ReadyToRun

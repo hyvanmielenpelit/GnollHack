@@ -34,7 +34,7 @@ The devices:
 | Linux PC, Xbox controller | Avalonia Linux | Yes | **Platform** | From the Linux package; see [Xbox on Desktop Linux](#xbox-on-desktop-linux) |
 | Windows PC, Xbox controller | Avalonia Windows | No | **Platform** for its own code; otherwise a backup and extra check | Directly, from the build output; see [Xbox on Avalonia Windows](#xbox-on-avalonia-windows) |
 | Mac, Xbox or PlayStation controller | Avalonia macOS | No | **Platform** for its own code | From Terminal on the Mac; see [Controller on Avalonia macOS](#controller-on-avalonia-macos) |
-| Android phone, USB-C clip-on or Bluetooth controller | MAUI Android | Yes | **Platform** | Debug build installed with dotnet; see [Controller on Android](#controller-on-android) |
+| Android phone, USB-C clip-on or Bluetooth controller | MAUI Android | Yes | **Platform** | Debug or Release build installed with dotnet; see [Controller on Android](#controller-on-android) |
 | iPhone or iPad, clip-on or Bluetooth controller | MAUI iOS | Yes | **Platform** | Debug build deployed from Visual Studio with `GnollHackM.sln`, paired to the Mac; see [Controller on iOS](#controller-on-ios) |
 
 A platform's first implementation gets a full pass on its device; after that this rule applies.
@@ -285,7 +285,8 @@ The Android build's controller code is tested on an Android phone with a real co
 such as the Backbone One or a Bluetooth one, and needs no Deck.
 
 1. Restore and install a Debug build from `win\win32\xpl\GnollHackM`, with the phone connected by USB or by Android's
-   Wireless debugging. `<android-tfm>` is the Android entry of `TargetFrameworks` in `GnollHackM.csproj`:
+   Wireless debugging. `<android-tfm>` is the Android entry of `TargetFrameworks` in `GnollHackM.csproj`. A Release
+   build (`-c Release -p:GnhSentryUpload=false`) is equally fine and about as quick; see `build_pipeline`:
 
    ```powershell
    dotnet restore GnollHackM.csproj
