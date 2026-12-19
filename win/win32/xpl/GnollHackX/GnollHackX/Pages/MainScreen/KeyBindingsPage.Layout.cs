@@ -804,7 +804,7 @@ namespace GnollHackX.Pages.MainScreen
 
         /* Copies _shownItems into the list's collection, in place with one Reset when they differ. On iOS the
            collection is kept empty while the list is hidden: there rows under a hidden ancestor measure 0 high, and
-           the list would create every one of them. */
+           the list would create every one of them (https://github.com/dotnet/maui/issues/42081). */
         private void SyncActionList()
         {
 #if GNH_MAUI && IOS

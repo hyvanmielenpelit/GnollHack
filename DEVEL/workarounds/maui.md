@@ -1567,12 +1567,13 @@ Checks:
 - Package: Microsoft.Maui.Controls
 - Defective version: Microsoft.Maui.Controls 11.0.20
 - Platforms: iOS
-- Upstream issue: none
+- Upstream issue: https://github.com/dotnet/maui/issues/42081
 - Upstream status when added: unreported
-- Upstream status: unreported
+- Upstream status: fixed-unreleased
+- Fixed upstream in: https://github.com/dotnet/maui/pull/41501
 - Last checked: 2026-12-19
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.SyncActionList`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.OpenDropdown`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.CloseDropdown`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.ApplyForm`)
-- Remove when: MAUI's `Items2` CollectionView handler on iOS no longer creates the rows of a list under a collapsed ancestor, in a release GnollHack uses, and Verify removal passes.
+- Remove when: a MAUI release GnollHack uses contains dotnet/maui#41501 (or another fix that keeps the rows of a list under a collapsed ancestor at their real heights on iOS), and Verify removal passes.
 - Related: WA-MAUI-0038
 
 **Symptom.** On an iPhone, the Key Bindings page froze for about half a second while opening, with its
@@ -1606,3 +1607,5 @@ visibility is set without it. Then:
 
 Checks:
 - 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Seen on an iPhone before the workaround: all 252 rows of the hidden list created at zero height in one native layout, about 537 ms (plans: hyvanmielenpelit/GnollHack/2026-12-19/key_bindings_ios_open_layout).
+- 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Upstream: dotnet/maui#41501 (merged to main 2026-12-08) makes LayoutExtensions.MeasureContent skip only locally hidden content, which should fix this; it is not on net11.0 or inflight/11.0.1xx-sr4, and no release contains it. A backport request is drafted (maui_issue_collectionview_hidden_ancestor_v1.md in the plans task above).
+- 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Filed dotnet/maui#42081, asking for #41501 in .NET 11 servicing; repro https://github.com/hyvanmielenpelit/maui-collectionview-hidden-ancestor (iPhone 11, iOS 27.2.1: 300 of 300 rows created while hidden, 911 ms; Pixel 6a: 0 rows).
