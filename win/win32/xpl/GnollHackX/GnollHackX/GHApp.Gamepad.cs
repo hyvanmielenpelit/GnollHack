@@ -357,9 +357,9 @@ namespace GnollHackX
         /* The Control Style picker's items, in the order of GHGamepadControlStyle */
         public static readonly List<string> GamepadControlStyleItems = new List<string>() { "Standard", "Facing" };
 
-        /* The default keys of the engine's "face" and "engage" commands, which the Facing control style sends through
-           MapCommand */
-        public static readonly int GamepadFaceCommand = GHUtils.Meta(17);
-        public static readonly int GamepadEngageCommand = GHUtils.Meta(18);
+        /* The default keys of the engine's "face" and "engage" commands, Alt+( and Alt+), which the Facing control
+           style sends through MapCommand */
+        public static readonly int GamepadFaceCommand = GHUtils.Meta('(');
+        public static readonly int GamepadEngageCommand = GHUtils.Meta(')');
     }
 }

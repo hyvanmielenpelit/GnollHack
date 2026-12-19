@@ -68,7 +68,7 @@ namespace GnollHackX.Pages.Game
                             case GHRequestType.ShowDirections:
                                 _directionPromptVerb = req.RequestString;
                                 _directionPromptObject = req.RequestString2;
-                                /* The Facing style's L1 tap answers its Fire prompt itself, with no direction UI */
+                                /* The Facing style answers a forward command's prompt itself, with no direction UI */
                                 if (!TryAnswerGamepadDirectionPromptByFacing())
                                 {
                                     DoShowDirections();

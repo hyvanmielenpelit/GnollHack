@@ -6766,7 +6766,9 @@ show_conduct(int final)
 /* ordered by command name */
 /* The M(n) keys below are sent by on-screen buttons. The Key Bindings screen gives a command that has lost
    all its keys a free byte among M(31), M(16) and Alt with space or punctuation (GHInternalKeys.cs), and
-   moves it when a default key takes that byte. */
+   moves it when a default key takes that byte. No command can have M(17) to M(25), M(28) or M(30): rhack()
+   tries movement before this table, and unctrl() turns them into '1' to '9', which run with number_pad,
+   and into '<' and '>'. */
 struct ext_func_tab extcmdlist[] = {
     { '#', "#", "perform an extended command", doextcmd, IFBURIED | GENERALCMD },
     { M('?'), "?", "list all extended commands", doextlist, IFBURIED | GENERALCMD },
@@ -6807,7 +6809,7 @@ struct ext_func_tab extcmdlist[] = {
     { 'D', "droptype", "drop specific item types", doddrop },
     { 'e', "eat", "eat something", doeat, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_allobj, "eat" },
     { M('Z'), "effects", "pause, resume, or end spell effects", doeffects, IFBURIED | AUTOCOMPLETE | INSPELLMENU },
-    { M(18), "engage", "attack in a direction, or chat with a peaceful creature seen there", doengage, AUTOCOMPLETE },
+    { M(')'), "engage", "attack in a direction, or chat with a peaceful creature seen there", doengage, AUTOCOMPLETE },
     { 'E', "engrave", "engrave writing on the floor", doengrave, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_styluses, "write with" },
     { M('E'), "engravequick", "engrave the preset writing on the floor", doengravequick },
     { '\0', "enhance", "advance or check weapon and spell skills", enhance_weapon_skill, IFBURIED | AUTOCOMPLETE },
@@ -6815,7 +6817,7 @@ struct ext_func_tab extcmdlist[] = {
         doitemdescriptions, IFBURIED | AUTOCOMPLETE | SINGLE_OBJ_CMD_INFO | ALLOW_RETURN_TO_INVENTORY | ALLOW_RETURN_TO_CMD_MENU | CMD_MENU_AUTO_CLICK_OK, ATR_NONE, NO_COLOR, 0,
         getobj_allobj, "examine" },
     { '\0', "exploremode", "enter explore (discovery) mode", enter_explore_mode, IFBURIED },
-    { M(17), "face", "turn to face a direction without moving", doface, IFBURIED | AUTOCOMPLETE },
+    { M('('), "face", "turn to face a direction without moving", doface, IFBURIED | AUTOCOMPLETE },
     { 'f', "fire", "fire ammunition from quiver", dofire, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_allowall, "fire" },
     { M('f'), "force", "force a lock", doforce, AUTOCOMPLETE | INCMDMENU },
     { M('g'), "genocided", "list genocided monsters", dogenocidedmonsters, IFBURIED },

@@ -137,7 +137,6 @@ namespace GnollHackX.Pages.Game
             GamepadMsToTicks(GHConstants.GamepadFacingChordWindowMs));                  /* A waits for B before it acts */
         private readonly GHGamepadHoldRepeat _gamepadStepRepeat = new GHGamepadHoldRepeat(
             GamepadMsToTicks(GHConstants.GamepadWalkFirstRepeatDelayMs), GamepadMsToTicks(GHConstants.GamepadWalkRepeatIntervalMs));
-        private bool _gamepadFacingAnswerArmed = false;     /* the L1 tap's Fire is out: its direction prompt gets the faced direction */
         private bool _gamepadDirectionPromptHidden = false; /* a direction prompt is up whose UI was skipped because the facing answers it */
         private int _gamepadFaceWantedSide = 0;             /* the sprite side a turn asked for and the engine has not been sent: -1 west, +1 east, 0 none */
         private int _gamepadFaceSentSide = 0;               /* the side the sprite has by the current X hold's #face, or by a step or attack since; 0 for unknown */
@@ -340,7 +339,6 @@ namespace GnollHackX.Pages.Game
             _gamepadStepRepeat.Stop();
             _gamepadFaceWantedSide = 0;
             _gamepadFaceSentSide = 0;
-            _gamepadFacingAnswerArmed = false;
             if (_gamepadDirectionPromptHidden)
             {
                 /* The facing's answer is dropped with the pending slot: the prompt becomes an ordinary one */
@@ -507,24 +505,39 @@ namespace GnollHackX.Pages.Game
                 _gamepadFaceSentSide = side;
                 _gamepadFaceWantedSide = 0;
             }
-            if (_gamepadFacingAnswerArmed && _gamepadPending == null)
-            {
-                /* The game waits for a new command: Fire ended without asking a direction */
-                GHGame game;
-                int serial;
-                if (CanSendGamepadKey(GHGamepadMapContext.Normal, out game, out serial))
-                    _gamepadFacingAnswerArmed = false;
-            }
         }
 
-        /* The direction prompt of the L1 tap's Fire is answered with the faced direction, with no radial and no
-           direction arrows; false for every other prompt, which is then shown */
+        /* The commands whose direction prompt the Facing style answers with the faced direction, by the name
+           getdir() gives the prompt: neither has a use for Self */
+        private static readonly string[] GamepadForwardCommands = { "Fire", "Kick" };
+
+        /* Whether the direction prompt that is up is a forward command's, in the Facing style with the controller
+           as the active input */
+        private bool IsGamepadForwardDirectionPrompt()
+        {
+            if (GHApp.GamepadControlStyle != GHGamepadControlStyle.Facing || !GHGamepadService.IsActive)
+                return false;
+            string command = _directionPromptVerb;
+            if (command == null)
+                return false;
+            int i;
+            for (i = 0; i < GamepadForwardCommands.Length; i++)
+            {
+                if (string.Equals(GamepadForwardCommands[i], command, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
+
+        /* A forward command's direction prompt is answered with the faced direction, with no radial and no direction
+           arrows, unless the trigger that ran the command is still held: its radial then opens, the stick aims, and
+           its release answers. False for every other prompt, which is then shown. */
         private bool TryAnswerGamepadDirectionPromptByFacing()
         {
-            if (!_gamepadFacingAnswerArmed)
+            if (!IsGamepadForwardDirectionPrompt())
                 return false;
-            _gamepadFacingAnswerArmed = false;
-            if (!GHGamepadService.IsActive || GHApp.GamepadControlStyle != GHGamepadControlStyle.Facing)
+            if (_gamepadDirectionRadialTrigger != GHGamepadButton.Count
+                && Stopwatch.GetTimestamp() - _gamepadDirectionRadialArmedTicks <= GamepadMsToTicks(GHConstants.GamepadDirectionRadialWindowMs))
                 return false;
             _gamepadDirectionPromptHidden = true;
             _gamepadDirectionRadialTrigger = GHGamepadButton.Count;
@@ -950,10 +963,9 @@ namespace GnollHackX.Pages.Game
                     else if (facing && e.Kind == GHGamepadButtonEventKind.ShortPressed && _gamepadFireTap.TakeTap())
                     {
                         /* Fire may first ask which item to fire, where a direction key would pick an inventory
-                           letter: the direction is given when its prompt comes */
+                           letter: its direction prompt, when it comes, is a forward command's */
                         SignalGamepadBusyInput(ctx);
                         SubmitGamepadKeys(normal, now, GHApp.MapCommand('f'));
-                        _gamepadFacingAnswerArmed = true;
                     }
                     break;
                 case GHGamepadButton.RB:
