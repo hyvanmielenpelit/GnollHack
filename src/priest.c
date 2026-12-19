@@ -132,6 +132,10 @@ pick_move:
     {
         nx = poss[i].x;
         ny = poss[i].y;
+        /* mfndpos() can list the hero's square (ALLOW_U) and an occupied square that mtmp may attack
+           (ALLOW_M, ALLOW_TM, ALLOW_MDISP), but this routine only moves, so never step onto either */
+        if (MON_AT(nx, ny) || (nx == u.ux && ny == u.uy))
+            continue;
         if (IS_ROOM(levl[nx][ny].typ)
             || (is_mon_isshk(mtmp) && (!in_his_shop || ESHK(mtmp)->following)))
         {
