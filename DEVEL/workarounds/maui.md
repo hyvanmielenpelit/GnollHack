@@ -1527,6 +1527,7 @@ Checks:
 - Last checked: 2026-12-19
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.RelayoutActionsList`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.OpenDropdown`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.AttachActionsListRelayout`)
 - Remove when: MAUI's `Items2` CollectionView handler on iOS lays a CollectionView out again when it gets its size after an ancestor is shown, in a release GnollHack uses, and Verify removal passes.
+- Related: WA-MAUI-0039
 
 **Symptom.** On iOS, the search dropdown of the Key Bindings page's one-column form opens with an empty
 action list: the filter segments show, but there are no rows and no empty view.
@@ -1537,7 +1538,9 @@ action list: the filter segments show, but there are no rows and no empty view.
 `ItemsViewController2.ViewDidLoad` says that this layout does not invalidate on a bounds change.
 `ItemsViewController2.UpdateVisibility` reloads and re-lays out the native view only when the
 CollectionView's own `IsVisible` changes, not an ancestor's. The list is laid out at zero size while hidden,
-and is apparently not laid out again when the dropdown gives it a size.
+and is apparently not laid out again when the dropdown gives it a size. A later iPhone trace showed the hidden
+list with a 374x232 frame and all its rows created at zero height (`WA-MAUI-0039`), so the zero size is
+probably the rows', not the list's.
 
 **Workaround.** After the dropdown opens, and whenever the list's size changes while it is shown, the page
 posts `RelayoutActionsList`. That invalidates the native collection view's layout, reloads it and lays it out.
@@ -1553,3 +1556,53 @@ method logs the list's bounds and its number of visible cells.
 
 Checks:
 - 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Seen on an iPhone: empty dropdown list; cause inferred from the MAUI source. The workaround awaits device check M3 of developer_runbook_v2.md (plans: hyvanmielenpelit/GnollHack/2026-12-19/key_bindings_ios_dropdowns).
+- 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | unverified | An iPhone trace showed the hidden list with a 374x232 frame and all 252 rows created at zero height, so the recorded cause is probably incomplete. Since WA-MAUI-0039 the rows are created while the list is shown; whether this workaround is still needed is to be re-checked (plans: hyvanmielenpelit/GnollHack/2026-12-19/key_bindings_ios_open_layout).
+
+## WA-MAUI-0039: CollectionView under a hidden ancestor creates every row on iOS
+
+- Status: active
+- Added: 2026-12-19
+- GnollHack version: 3.61 (461)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Controls
+- Defective version: Microsoft.Maui.Controls 11.0.20
+- Platforms: iOS
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-19
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.SyncActionList`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.OpenDropdown`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.CloseDropdown`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.ApplyForm`)
+- Remove when: MAUI's `Items2` CollectionView handler on iOS no longer creates the rows of a list under a collapsed ancestor, in a release GnollHack uses, and Verify removal passes.
+- Related: WA-MAUI-0038
+
+**Symptom.** On an iPhone, the Key Bindings page froze for about half a second while opening, with its
+first frame in the wrong layout on screen. A trace showed the hidden actions list of the one-column form
+creating and binding all 252 of its rows, about 2.1 ms each, in one native layout.
+
+**Cause.** Read in the MAUI source at 11.0.20; the effect on UIKit is inferred from the trace. Visibility is
+cumulative (`VisualElement.UpdateEffectiveVisibility`, `IView.Visibility`). `TemplatedCell2` adds each row
+as a logical child of the CollectionView, so a row under a hidden ancestor is collapsed, and
+`LayoutExtensions.MeasureContent` measures a `ContentView` with collapsed content as zero. `TemplatedCell2`
+uses that measured height for the cell, and collapses headers and footers on purpose (dotnet/maui#30924), but
+not item rows. With every row at zero height, a hidden `UICollectionView` that still has a frame keeps
+asking for cells until the items run out. The Key Bindings list keeps the frame it had when it was last
+shown, or from the page's first layout.
+
+**Workaround.** On iOS the list's collection is kept empty while the list is hidden.
+`KeyBindingsPage.SyncActionList` copies the shown actions into it only while the side panel or the dropdown
+is shown, and empties it otherwise. `OpenDropdown` fills it after showing the panel, so the rows are created
+at their real heights; `CloseDropdown` and `ApplyForm` empty it before hiding the panel, so that rows already
+created are not collapsed to zero height. The collection is changed in place with one Reset; `ItemsSource` is
+never set again, since a new `ItemsSource` rebuilds every row. Other platforms keep the collection filled.
+
+**Verify removal.** Remove the four tagged blocks, so that `SyncActionList` always copies and the panel's
+visibility is set without it. Then:
+- Build for iOS in Release and run on an iPhone in portrait, with a hardware keyboard connected, so that the
+  page uses its one-column form.
+- Open Settings, and in the Key Bindings row tap Edit: the page must show its keyboard with no pause of about
+  half a second.
+- Open the dropdown, close it by tapping an action, and tap a key on the drawn keyboard at once: it must be
+  selected without a pause.
+
+Checks:
+- 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Seen on an iPhone before the workaround: all 252 rows of the hidden list created at zero height in one native layout, about 537 ms (plans: hyvanmielenpelit/GnollHack/2026-12-19/key_bindings_ios_open_layout).

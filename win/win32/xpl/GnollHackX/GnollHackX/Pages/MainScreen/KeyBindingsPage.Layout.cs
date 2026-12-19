@@ -32,7 +32,37 @@ namespace GnollHackX.Pages.MainScreen
     /* The Key Bindings screen's layout: the frame margins, the top area, the content area from
        GHKeyBindingsPageLayout, and the search dropdown of the one-column form */
     public partial class KeyBindingsPage
+#if GNH_MAUI
+        : Microsoft.Maui.ICrossPlatformLayout
+#endif
     {
+#if GNH_MAUI
+        /* Temporary open-sequence timing trace: ContentPage's own measure and arrange of the page's content, as in
+           MAUI's ContentPage, timed */
+        Size Microsoft.Maui.ICrossPlatformLayout.CrossPlatformMeasure(double widthConstraint, double heightConstraint)
+        {
+            double start = _openTraceWatch.Elapsed.TotalMilliseconds;
+            Size content = Microsoft.Maui.Layouts.LayoutExtensions.MeasureContent(this, widthConstraint, heightConstraint);
+            TraceOpen("page measure for " + widthConstraint.ToString("F0", CultureInfo.InvariantCulture) + "x"
+                + heightConstraint.ToString("F0", CultureInfo.InvariantCulture) + " took "
+                + (_openTraceWatch.Elapsed.TotalMilliseconds - start).ToString("F1", CultureInfo.InvariantCulture)
+                + " ms, content " + content.Width.ToString("F0", CultureInfo.InvariantCulture) + "x"
+                + content.Height.ToString("F0", CultureInfo.InvariantCulture));
+            return new Size(widthConstraint, heightConstraint);
+        }
+
+        Size Microsoft.Maui.ICrossPlatformLayout.CrossPlatformArrange(Rect bounds)
+        {
+            double start = _openTraceWatch.Elapsed.TotalMilliseconds;
+            Frame = bounds;
+            Microsoft.Maui.Layouts.LayoutExtensions.ArrangeContent(this, bounds);
+            TraceOpen("page arrange for " + bounds.Width.ToString("F0", CultureInfo.InvariantCulture) + "x"
+                + bounds.Height.ToString("F0", CultureInfo.InvariantCulture) + " took "
+                + (_openTraceWatch.Elapsed.TotalMilliseconds - start).ToString("F1", CultureInfo.InvariantCulture) + " ms");
+            return bounds.Size;
+        }
+#endif
+
         /* A page narrower than this has NarrowContentMargin inside the frame instead of ContentMargin */
         private const double NarrowMarginPageWidth = 600.0;
         private const double NarrowContentMargin = 12.0;
@@ -72,17 +102,34 @@ namespace GnollHackX.Pages.MainScreen
         /* Text widths already measured for the layout calculator */
         private readonly Dictionary<string, double> _layoutTextWidths = new Dictionary<string, double>();
 
-        /* The keyboard's first height from the best estimate of the page's size, so that the first layout is close */
-        private void SetInitialCanvasHeight()
+        private static bool IsUsableSize(double width, double height)
+        {
+            return width > 0 && height > 0 && !double.IsNaN(width) && !double.IsNaN(height);
+        }
+
+        /* Before the first native layout, from the best estimate of the page's size: the frame margins, compact-only,
+           the command bar when compact-only, the form and the keyboard's height, so that the first layout already has
+           the page's form. The estimate is the opening page's size, else the game page's, else the window's. The
+           first layout pass applies the real size; this one leaves _pageWidth, _pageHeight, _pageLayout and
+           _columnSettled unset. Must run before StartLoading, which builds the keyboard's states for _geometry. */
+        private void ApplyInitialLayout(double openerWidth, double openerHeight)
         {
             double width = 0;
             double height = 0;
+            string source = "none";
             try
             {
-                if (_gamePage != null && _gamePage.CurrentPageWidth > 0)
+                if (IsUsableSize(openerWidth, openerHeight))
+                {
+                    width = openerWidth;
+                    height = openerHeight;
+                    source = "opener";
+                }
+                else if (_gamePage != null && IsUsableSize(_gamePage.CurrentPageWidth, _gamePage.CurrentPageHeight))
                 {
                     width = _gamePage.CurrentPageWidth;
                     height = _gamePage.CurrentPageHeight;
+                    source = "game page";
                 }
                 else
                 {
@@ -92,6 +139,7 @@ namespace GnollHackX.Pages.MainScreen
                     {
                         width = app.Windows[0].Width;
                         height = app.Windows[0].Height;
+                        source = "window";
                     }
 #else
                     Page main = Application.Current != null ? Application.Current.MainPage : null;
@@ -99,6 +147,7 @@ namespace GnollHackX.Pages.MainScreen
                     {
                         width = main.Width;
                         height = main.Height;
+                        source = "main page";
                     }
 #endif
                 }
@@ -108,18 +157,33 @@ namespace GnollHackX.Pages.MainScreen
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: estimating the page size: " + ex.Message);
                 width = 0;
             }
-            if (width <= 0 || height <= 0 || double.IsNaN(width) || double.IsNaN(height) || _layout == null)
+            if (!IsUsableSize(width, height) || _layout == null)
+            {
+                TraceOpen("constructor: no size estimate");
                 return;
+            }
 
+            ApplyFrameMargins(width, height);
             double band = FrameBandInnerEdge * FrameScale(width, height);
-            double side = band + (width < NarrowMarginPageWidth ? NarrowContentMargin : ContentMargin);
-            double contentWidth = width - 2 * side;
+            double contentWidth = width - 2 * _contentSide;
             double contentHeight = height - 2 * band - InitialTopAndFooterEstimate;
             if (contentWidth <= 0 || contentHeight <= 0)
                 return;
+            UpdateCompactOnly(contentWidth);
+            /* Measuring the title and the buttons needs their handlers; the first layout pass places them for real */
+            if (_compactOnly)
+            {
+                _commandsBelow = true;
+                _titleInRow = false;
+                ArrangeCommandBar();
+            }
             GHKeyBindingsPageLayout layout = GHKeyBindingsPageLayout.Compute(
                 CreateLayoutInput(contentWidth, contentHeight));
+            ApplyForm(layout);
             KeyboardCanvas.HeightRequest = Math.Max(MinCanvasHeight, Math.Floor(layout.KeyboardHeight));
+            TraceOpen("constructor: estimate " + width.ToString("F0", CultureInfo.InvariantCulture) + "x"
+                + height.ToString("F0", CultureInfo.InvariantCulture) + " from " + source + ", compact only " + _compactOnly
+                + ", side panel " + _sidePanel + ", commands below " + _commandsBelow);
         }
 
         /* ---------- Page layout ---------- */
@@ -127,6 +191,8 @@ namespace GnollHackX.Pages.MainScreen
         protected override void OnSizeAllocated(double width, double height)
         {
             base.OnSizeAllocated(width, height);
+            TraceOpen("size allocated " + width.ToString("F0", CultureInfo.InvariantCulture) + "x"
+                + height.ToString("F0", CultureInfo.InvariantCulture) + " (pass already queued " + _layoutPassQueued + ")");
             QueueLayoutPass(false);
         }
 
@@ -169,43 +235,64 @@ namespace GnollHackX.Pages.MainScreen
 
         /* Lays out for the settled sizes: the page's size and the frame margins when the page's size changed; whether
            only the Compact keyboard is offered and the command bar's arrangement, in every pass; and the content area
-           when its size changed or it was marked dirty. A page below MinLayoutSide in either direction is skipped. */
+           when its size changed or it was marked dirty. A page below MinLayoutSide in either direction is skipped; the
+           first pass that is not lets MainGrid show. */
         private void RunLayoutPass()
         {
             _layoutPassQueued = false;
             if (_popping)
                 return;
+            bool sized = false;
             try
             {
                 double width = Width;
                 double height = Height;
                 if (width < MinLayoutSide || height < MinLayoutSide || double.IsNaN(width) || double.IsNaN(height))
+                {
+                    TraceOpen("layout pass: skipped, page " + width.ToString("F0", CultureInfo.InvariantCulture) + "x"
+                        + height.ToString("F0", CultureInfo.InvariantCulture));
                     return;
+                }
+                sized = true;
+                TraceOpen("layout pass: begin, page " + width.ToString("F0", CultureInfo.InvariantCulture) + "x"
+                    + height.ToString("F0", CultureInfo.InvariantCulture));
                 bool pageChanged = width != _pageWidth || height != _pageHeight;
                 if (pageChanged)
                 {
                     _pageWidth = width;
                     _pageHeight = height;
-                    ApplyFrameMargins();
+                    ApplyFrameMargins(width, height);
                     ApplyPageSize(width, height);
+                    TraceOpen("layout pass: frame margins and page size applied");
                 }
-                UpdateCompactOnly();
+                UpdateCompactOnly(ContentAreaWidth());
+                TraceOpen("layout pass: compact only " + _compactOnly);
                 UpdateTitlePlacement();
+                TraceOpen("layout pass: title placed (in row " + _titleInRow + ", commands below " + _commandsBelow + ")");
 
-                double contentWidth = ContentGrid.Width;
+                double contentWidth = ContentAreaWidth();
                 double contentHeight = ContentGrid.Height;
-                if (pageChanged || _columnLayoutDirty || contentWidth != _passContentWidth
-                    || contentHeight != _passContentHeight)
+                if (pageChanged || _columnLayoutDirty || Math.Abs(contentWidth - _passContentWidth) >= 0.5
+                    || Math.Abs(contentHeight - _passContentHeight) >= 0.5)
                 {
                     _passContentWidth = contentWidth;
                     _passContentHeight = contentHeight;
                     _columnLayoutDirty = false;
                     UpdatePageLayout();
+                    TraceOpen("layout pass: content area laid out for " + contentWidth.ToString("F0", CultureInfo.InvariantCulture)
+                        + "x" + contentHeight.ToString("F0", CultureInfo.InvariantCulture) + " (side panel " + _sidePanel
+                        + ", column settled " + _columnSettled + ")");
                 }
             }
             catch (Exception ex)
             {
                 GHApp.ReportCaughtException(ex);
+            }
+            /* After the catch, so that a pass that throws still shows the page */
+            if (sized && !_firstLayoutPassRun)
+            {
+                _firstLayoutPassRun = true;
+                TryShowMainGrid();
             }
         }
 
@@ -271,11 +358,9 @@ namespace GnollHackX.Pages.MainScreen
             return Math.Max(0.1, Math.Min(10.0, Math.Sqrt(Math.Max(0.0, sx * sy))));
         }
 
-        /* The frame band's inner line plus a content margin on every side */
-        private void ApplyFrameMargins()
+        /* The frame band's inner line plus a content margin on every side, for a page of this size */
+        private void ApplyFrameMargins(double width, double height)
         {
-            double width = _pageWidth;
-            double height = _pageHeight;
             if (width <= 0 || height <= 0)
                 return;
             double band = FrameBandInnerEdge * FrameScale(width, height);
@@ -302,17 +387,18 @@ namespace GnollHackX.Pages.MainScreen
 
         /* ---------- The top area ---------- */
 
-        /* The content area's laid-out width, or, before the first layout, the page's width inside the side margins */
+        /* The content area's width: MainGrid's width inside the side margins, which ContentGrid takes at the next native
+           layout; before MainGrid has a width, the page's width inside them */
         private double ContentAreaWidth()
         {
-            double width = ContentGrid.Width;
-            return width > 0 ? width : _pageWidth - 2 * _contentSide;
+            double width = MainGrid.Width;
+            return (width > 0 ? width : _pageWidth) - 2 * _contentSide;
         }
 
         /* Below a width only the Compact keyboard is offered: the Size picker and the picker captions are hidden */
-        private void UpdateCompactOnly()
+        private void UpdateCompactOnly(double contentWidth)
         {
-            bool compactOnly = GHKeyBindingsPageLayout.IsCompactOnly(ContentAreaWidth());
+            bool compactOnly = GHKeyBindingsPageLayout.IsCompactOnly(contentWidth);
             if (compactOnly == _compactOnly)
                 return;
             _compactOnly = compactOnly;
@@ -547,7 +633,16 @@ namespace GnollHackX.Pages.MainScreen
                     ActionPanel.WidthRequest = -1;
                     ActionPanel.HeightRequest = -1;
                 }
+#if GNH_MAUI && IOS
+                // WORKAROUND(WA-MAUI-0039): CollectionView under a hidden ancestor creates every row on iOS
+                if (!sidePanel)
+                    SyncActionList();
                 ActionPanel.IsVisible = sidePanel;
+                if (sidePanel)
+                    SyncActionList();
+#else
+                ActionPanel.IsVisible = sidePanel;
+#endif
                 /* The dropdown's body has no search box in its first row, which leaves that row's spacing */
                 ActionBodyGrid.Padding = new Thickness(12, sidePanel ? 12 : 4, 12, 4);
                 bool dark = GHApp.DarkMode;
@@ -756,6 +851,34 @@ namespace GnollHackX.Pages.MainScreen
 
         /* ---------- The search dropdown of the one-column form ---------- */
 
+        /* The actions list is shown: the side panel, or the open dropdown of the one-column form */
+        private bool IsActionListShown
+        {
+            get { return _sidePanel || _dropdownOpen; }
+        }
+
+        /* Copies _shownItems into the list's collection, in place with one Reset when they differ. On iOS the
+           collection is kept empty while the list is hidden: there rows under a hidden ancestor measure 0 high, and
+           the list would create every one of them. */
+        private void SyncActionList()
+        {
+#if GNH_MAUI && IOS
+            // WORKAROUND(WA-MAUI-0039): CollectionView under a hidden ancestor creates every row on iOS
+            if (!IsActionListShown)
+            {
+                if (_items.Count > 0)
+                    _items.ReplaceAll(null);
+                return;
+            }
+#endif
+            bool same = _shownItems.Count == _items.Count;
+            int i;
+            for (i = 0; same && i < _shownItems.Count; i++)
+                same = ReferenceEquals(_shownItems[i], _items[i]);
+            if (!same)
+                _items.ReplaceAll(_shownItems);
+        }
+
         private void OpenDropdown(bool focusEntry)
         {
             if (_sidePanel || _pageLayout == null)
@@ -766,6 +889,10 @@ namespace GnollHackX.Pages.MainScreen
                 DropdownBackdrop.IsVisible = true;
                 ActionPanel.IsVisible = true;
                 SearchTapCatcher.IsVisible = false;
+#if GNH_MAUI && IOS
+                // WORKAROUND(WA-MAUI-0039): CollectionView under a hidden ancestor creates every row on iOS
+                SyncActionList();
+#endif
 #if GNH_MAUI && IOS
                 // WORKAROUND(WA-MAUI-0038): CollectionView shows no items after a hidden ancestor is shown on iOS
                 PostToUiThread(RelayoutActionsList);
@@ -782,6 +909,11 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             bool focused = SearchEntry.IsFocused;
             _dropdownOpen = false;
+            _pendingScrollItem = null;
+#if GNH_MAUI && IOS
+            // WORKAROUND(WA-MAUI-0039): CollectionView under a hidden ancestor creates every row on iOS
+            SyncActionList();
+#endif
             ActionPanel.IsVisible = false;
             DropdownBackdrop.IsVisible = false;
             SearchTapCatcher.IsVisible = true;
@@ -792,7 +924,9 @@ namespace GnollHackX.Pages.MainScreen
                 RequestLeftColumnLayout();
         }
 
-        /* From the constructor, once the list has its items source */
+        /* From the constructor, once the list has its items source: on iOS the list's relayout, then, on every platform,
+           the scroll that waits for the list's first size; posted in that order, so that the scroll comes after the
+           relayout */
         private void AttachActionsListRelayout()
         {
 #if GNH_MAUI && IOS
@@ -804,6 +938,36 @@ namespace GnollHackX.Pages.MainScreen
                     PostToUiThread(RelayoutActionsList);
             };
 #endif
+            ActionsView.SizeChanged += (s, e) =>
+            {
+                if (_pendingScrollItem != null && ActionsView.Width > 0 && ActionsView.Height > 0)
+                    PostToUiThread(ScrollToPendingItem);
+            };
+        }
+
+        /* Scrolls the shown list to _pendingScrollItem once the list has a size; until then the item waits for the
+           list's SizeChanged */
+        private void ScrollToPendingItem()
+        {
+            try
+            {
+                KeyBindingsListItem item = _pendingScrollItem;
+                if (item == null)
+                    return;
+                if (!IsActionListShown)
+                {
+                    _pendingScrollItem = null;
+                    return;
+                }
+                if (ActionsView.Width <= 0 || ActionsView.Height <= 0)
+                    return;
+                _pendingScrollItem = null;
+                ActionsView.ScrollTo(item, null, ScrollToPosition.Center, false);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
 #if GNH_MAUI && IOS
@@ -903,9 +1067,9 @@ namespace GnollHackX.Pages.MainScreen
                 if (_sidePanel || !_dropdownOpen || (SearchEntry.Text ?? "").Trim().Length == 0)
                     return;
                 int i;
-                for (i = 0; i < _items.Count; i++)
+                for (i = 0; i < _shownItems.Count; i++)
                 {
-                    KeyBindingsListItem item = _items[i];
+                    KeyBindingsListItem item = _shownItems[i];
                     if (item == null || item.IsHeader)
                         continue;
                     AppUtils.PlayButtonClickedSound();

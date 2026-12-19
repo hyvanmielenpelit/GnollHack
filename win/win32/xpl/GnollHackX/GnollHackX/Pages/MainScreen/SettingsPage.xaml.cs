@@ -3285,7 +3285,7 @@ namespace GnollHackX.Pages.MainScreen
                 /* The screen reads and writes the Default Vi-Keys setting, so the switch's value is stored first */
                 GHApp.DefaultVIKeys = DefaultVIKeysSwitch.IsToggled;
                 Preferences.Set("DefaultVIKeys", DefaultVIKeysSwitch.IsToggled);
-                KeyBindingsPage page = new KeyBindingsPage(_gamePage);
+                KeyBindingsPage page = new KeyBindingsPage(_gamePage, Width, Height);
                 _keyBindingsPageOpen = true;
                 if (!await GHApp.TryPushModalPageAsync(page))
                 {
