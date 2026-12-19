@@ -373,6 +373,7 @@ namespace GnollHackX.Pages.MainScreen
             _listRowHost = new RowHost(this, false, GHKeyBindingsPageLayout.SidePanelWidth - ActionListChrome);
             ActionsView.ItemTemplate = new KeyBindingsListTemplateSelector(_listRowHost);
             ActionsView.ItemsSource = _items;
+            AttachActionsListRelayout();
 
             InitializeLayouts();
             InitializeSelectors();
@@ -1046,9 +1047,13 @@ namespace GnollHackX.Pages.MainScreen
         /* The padding inside a picker's box */
         private static readonly Thickness PickerBoxPadding = new Thickness(8, 0, 2, 0);
 
+        /* The chevron's strip at the right of a picker's box on touch platforms, and the picker's right margin */
+        private const double PickerChevronStripWidth = 24.0;
+
         /* A picker in a rounded box with a chevron glyph at its right. On WinUI and Avalonia the chevron lies over the
-           combo box's own glyph area and lets clicks through, and the native glyph is hidden; elsewhere a tap on it
-           opens the picker. The picker's width is fixed from its items by FitPickerWidth. */
+           combo box's own glyph area and lets clicks through, and the native glyph is hidden; elsewhere the chevron
+           sits in a transparent strip beside the picker, and a tap on the strip opens the picker. The picker's width
+           is fixed from its items by FitPickerWidth. */
         private void WrapPicker(ContentView host, Picker picker, bool dark)
         {
             host.Content = null;
@@ -1057,6 +1062,7 @@ namespace GnollHackX.Pages.MainScreen
             View chevron = KeyBindingsStyle.CreateChevronIcon(true, GHSegmentedControl.BodyTextColor(dark));
             chevron.HorizontalOptions = LayoutOptions.End;
             chevron.VerticalOptions = LayoutOptions.Center;
+            View chevronView = chevron;
             if (GHApp.IsDesktop)
             {
                 chevron.Margin = new Thickness(0, 0, 10, 0);
@@ -1065,8 +1071,16 @@ namespace GnollHackX.Pages.MainScreen
             }
             else
             {
-                picker.Margin = new Thickness(0, 0, 24, 0);
+                picker.Margin = new Thickness(0, 0, PickerChevronStripWidth, 0);
                 chevron.Margin = new Thickness(0, 0, 8, 0);
+                /* The glyph lets touches through, so the strip around it takes the tap */
+                ContentView chevronHost = new ContentView();
+                chevronHost.BackgroundColor = GHColors.Transparent;
+                chevronHost.WidthRequest = PickerChevronStripWidth;
+                chevronHost.HorizontalOptions = LayoutOptions.End;
+                chevronHost.VerticalOptions = LayoutOptions.Fill;
+                chevronHost.Content = chevron;
+                chevronView = chevronHost;
                 TapGestureRecognizer tap = new TapGestureRecognizer();
                 tap.Tapped += (s, e) =>
                 {
@@ -1080,9 +1094,9 @@ namespace GnollHackX.Pages.MainScreen
                         GHApp.ReportCaughtException(ex);
                     }
                 };
-                chevron.GestureRecognizers.Add(tap);
+                chevronHost.GestureRecognizers.Add(tap);
             }
-            grid.Children.Add(chevron);
+            grid.Children.Add(chevronView);
             View box = KeyBindingsStyle.CreateBox(grid, GHSegmentedControl.OutlineColor(dark), KeyBindingsStyle.FieldFill(dark), 6,
                 PickerBoxPadding);
             box.HeightRequest = CommandButtonHeight;
@@ -1266,7 +1280,8 @@ namespace GnollHackX.Pages.MainScreen
 
         /* The rounded box draws the outline, so the native control's own border is removed. On WinUI a combo box
            stretches over its whole width, so a click anywhere in the box opens it. On Android the underline background
-           goes, and with it the vertical padding that would clip the text in the box. */
+           goes, and with it the vertical padding that would clip the text in the box. On iOS the text field's
+           rounded-rectangle border goes. */
         private static void RemoveNativeBorder(View view)
         {
 #if WINDOWS
@@ -1295,12 +1310,20 @@ namespace GnollHackX.Pages.MainScreen
                 textView.Background = null;
                 textView.SetPadding(textView.PaddingLeft, 0, textView.PaddingRight, 0);
             };
+#elif GNH_MAUI && IOS
+            view.HandlerChanged += (s, e) =>
+            {
+                UIKit.UITextField textField = view.Handler?.PlatformView as UIKit.UITextField;
+                if (textField != null)
+                    textField.BorderStyle = UIKit.UITextBorderStyle.None;
+            };
 #endif
         }
 
         /* The search box draws the outline and sets the height, so the native text box's border, also while it is
            focused, its minimum height and its vertical padding are removed and its text is centered. On Android the
-           underline background and the vertical padding go, and the soft input follows ApplySoftInputPolicy. */
+           underline background and the vertical padding go, and the soft input follows ApplySoftInputPolicy. On iOS the
+           text field's rounded-rectangle border goes. */
         private static void FitSearchEntry(Entry entry)
         {
 #if WINDOWS
@@ -1351,6 +1374,13 @@ namespace GnollHackX.Pages.MainScreen
                 editText.Background = null;
                 editText.SetPadding(editText.PaddingLeft, 0, editText.PaddingRight, 0);
                 ApplySoftInputPolicy(entry);
+            };
+#elif GNH_MAUI && IOS
+            entry.HandlerChanged += (s, e) =>
+            {
+                UIKit.UITextField textField = entry.Handler?.PlatformView as UIKit.UITextField;
+                if (textField != null)
+                    textField.BorderStyle = UIKit.UITextBorderStyle.None;
             };
 #endif
         }

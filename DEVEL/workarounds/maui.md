@@ -1511,3 +1511,45 @@ MAUI's `BorderHandler`. Then:
 Checks:
 - 2026-12-17 | Microsoft.Maui.Controls 11.0.20 | still-needed | Benchmark: key 158.3 ms, key-cborder 112.5 ms per 40 rows without GC; gen2 per build about 2.9 and 1.0
 - 2026-12-17 | Microsoft.Maui.Controls 11.0.20 | removed | Removed by choice, not fixed upstream: Key Bindings opened 164 ms faster (median 976 against 1140 ms) with a third fewer gen2 collections, but its strokes sat on the pixel grid and looked harsher than MAUI's off-grid stroke, and the gain did not justify the code
+
+## WA-MAUI-0038: CollectionView shows no items after a hidden ancestor is shown on iOS
+
+- Status: active
+- Added: 2026-12-19
+- GnollHack version: 3.61 (461)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Controls
+- Defective version: Microsoft.Maui.Controls 11.0.20
+- Platforms: iOS
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-19
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.RelayoutActionsList`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.OpenDropdown`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.AttachActionsListRelayout`)
+- Remove when: MAUI's `Items2` CollectionView handler on iOS lays a CollectionView out again when it gets its size after an ancestor is shown, in a release GnollHack uses, and Verify removal passes.
+
+**Symptom.** On iOS, the search dropdown of the Key Bindings page's one-column form opens with an empty
+action list: the filter segments show, but there are no rows and no empty view.
+
+**Cause.** Inferred from the MAUI source at 11.0.20, and not yet confirmed on a device. The list
+(`ActionsView`) sits in `ActionPanel`, which stays hidden until the dropdown opens. On iOS, MAUI uses
+`CollectionViewHandler2` on a `UICollectionViewCompositionalLayout`, and a comment in
+`ItemsViewController2.ViewDidLoad` says that this layout does not invalidate on a bounds change.
+`ItemsViewController2.UpdateVisibility` reloads and re-lays out the native view only when the
+CollectionView's own `IsVisible` changes, not an ancestor's. The list is laid out at zero size while hidden,
+and is apparently not laid out again when the dropdown gives it a size.
+
+**Workaround.** After the dropdown opens, and whenever the list's size changes while it is shown, the page
+posts `RelayoutActionsList`. That invalidates the native collection view's layout, reloads it and lays it out.
+The call is posted because MAUI raises `SizeChanged` before it sets the native frame. In Debug builds the
+method logs the list's bounds and its number of visible cells.
+
+**Verify removal.** Remove the `PostToUiThread(RelayoutActionsList)` calls in `OpenDropdown` and
+`AttachActionsListRelayout`. Then:
+- Build for iOS and run on an iPhone in portrait, with a hardware keyboard connected, so that the page uses
+  its one-column form.
+- Open Settings > Key Bindings, tap the Search actions triangle, and confirm that the action rows show. Close
+  the dropdown, type into the search box, and confirm that the filtered rows show too.
+
+Checks:
+- 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Seen on an iPhone: empty dropdown list; cause inferred from the MAUI source. The workaround awaits device check M3 of developer_runbook_v2.md (plans: hyvanmielenpelit/GnollHack/2026-12-19/key_bindings_ios_dropdowns).

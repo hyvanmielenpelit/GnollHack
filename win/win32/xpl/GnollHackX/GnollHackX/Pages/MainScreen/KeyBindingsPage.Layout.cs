@@ -766,6 +766,10 @@ namespace GnollHackX.Pages.MainScreen
                 DropdownBackdrop.IsVisible = true;
                 ActionPanel.IsVisible = true;
                 SearchTapCatcher.IsVisible = false;
+#if GNH_MAUI && IOS
+                // WORKAROUND(WA-MAUI-0038): CollectionView shows no items after a hidden ancestor is shown on iOS
+                PostToUiThread(RelayoutActionsList);
+#endif
             }
             if (focusEntry && !SearchEntry.IsFocused)
                 SearchEntry.Focus();
@@ -787,6 +791,66 @@ namespace GnollHackX.Pages.MainScreen
             if (_formHeld && (GHApp.IsDesktop || !focused))
                 RequestLeftColumnLayout();
         }
+
+        /* From the constructor, once the list has its items source */
+        private void AttachActionsListRelayout()
+        {
+#if GNH_MAUI && IOS
+            // WORKAROUND(WA-MAUI-0038): CollectionView shows no items after a hidden ancestor is shown on iOS
+            ActionsView.SizeChanged += (s, e) =>
+            {
+                /* Posted: the native frame is set after SizeChanged */
+                if (ActionPanel.IsVisible)
+                    PostToUiThread(RelayoutActionsList);
+            };
+#endif
+        }
+
+#if GNH_MAUI && IOS
+        // WORKAROUND(WA-MAUI-0038): CollectionView shows no items after a hidden ancestor is shown on iOS
+        /* Lays the native list out again for its current size and reloads its cells */
+        private void RelayoutActionsList()
+        {
+            try
+            {
+                UIKit.UICollectionView collectionView = FindCollectionView(ActionsView.Handler?.PlatformView as UIKit.UIView);
+                if (collectionView == null || collectionView.Bounds.Width <= 0 || collectionView.Bounds.Height <= 0)
+                    return;
+                collectionView.CollectionViewLayout?.InvalidateLayout();
+                collectionView.ReloadData();
+                collectionView.LayoutIfNeeded();
+#if DEBUG
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: list relayout " + collectionView.Bounds.Width.ToString("F0", CultureInfo.InvariantCulture)
+                    + "x" + collectionView.Bounds.Height.ToString("F0", CultureInfo.InvariantCulture) + ", "
+                    + collectionView.VisibleCells.Length.ToString(CultureInfo.InvariantCulture) + " visible cells");
+#endif
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* The view itself or its first UICollectionView descendant */
+        private static UIKit.UICollectionView FindCollectionView(UIKit.UIView view)
+        {
+            if (view == null)
+                return null;
+            UIKit.UICollectionView collectionView = view as UIKit.UICollectionView;
+            if (collectionView != null)
+                return collectionView;
+            UIKit.UIView[] subviews = view.Subviews;
+            if (subviews == null)
+                return null;
+            foreach (UIKit.UIView subview in subviews)
+            {
+                UIKit.UICollectionView found = FindCollectionView(subview);
+                if (found != null)
+                    return found;
+            }
+            return null;
+        }
+#endif
 
         private void SearchTapCatcher_Tapped(object sender, EventArgs e)
         {
