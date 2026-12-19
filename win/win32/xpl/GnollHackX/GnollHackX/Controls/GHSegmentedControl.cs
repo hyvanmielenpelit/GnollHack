@@ -13,8 +13,8 @@ namespace GnollHackX.Controls
 #endif
 {
     /* A row of mutually exclusive choices in one rounded outline, with dividers between the segments. The selected
-       segment is filled with the accent color and its text is bold in the contrasting color; the others are
-       transparent. On desktop a hovered segment is shaded. Segments can be hidden, and marked with a dot at their top
+       segment is filled with the accent color and its text is bold in the contrasting color; the others are on the
+       plate color. On desktop a hovered segment is shaded. Segments can be hidden, and marked with a dot at their top
        right. Built in code from a Grid, a Border (MAUI) or Frame (Xamarin), Labels and tap gestures; the dividers are
        filled content views and the dots rounded borders, never a BoxView or a Shape, each of which is a Win2D control on
        Windows. UI thread only. */
@@ -89,7 +89,23 @@ namespace GnollHackX.Controls
            dark marble */
         public static Color AccentColor(bool dark)
         {
-            return dark ? Color.FromRgba(0xC9 / 255.0, 0xCC / 255.0, 0xD1 / 255.0, 1.0) : Color.FromRgba(0x8C / 255.0, 0x62 / 255.0, 0x00 / 255.0, 1.0);
+            return dark ? Color.FromRgba(0xC9 / 255.0, 0xCC / 255.0, 0xD1 / 255.0, 1.0)
+                : FromArgb(GHKeyBindingsPalette.Accent);
+        }
+
+        /* A 0xAARRGGBB value of GHKeyBindingsPalette as a color */
+        public static Color FromArgb(uint argb)
+        {
+            return Color.FromRgba(((argb >> 16) & 0xFF) / 255.0, ((argb >> 8) & 0xFF) / 255.0, (argb & 0xFF) / 255.0,
+                ((argb >> 24) & 0xFF) / 255.0);
+        }
+
+        /* The fill under unselected segments and flat buttons: a near-opaque cream on parchment, a translucent gray on
+           dark marble */
+        public static Color PlateColor(bool dark)
+        {
+            return dark ? Color.FromRgba(0x66 / 255.0, 0x66 / 255.0, 0x6A / 255.0, 0.33)
+                : FromArgb(GHKeyBindingsPalette.ControlPlate);
         }
 
         /* Text on the accent fill: white on the gold (5.4:1), near-black on the silver (11.7:1) */
@@ -101,7 +117,8 @@ namespace GnollHackX.Controls
         /* Control outlines: a dark warm brown on parchment and a mid gray on dark marble, both at least 3:1 */
         public static Color OutlineColor(bool dark)
         {
-            return dark ? Color.FromRgba(0x8A / 255.0, 0x8A / 255.0, 0x8A / 255.0, 1.0) : Color.FromRgba(0x5A / 255.0, 0x46 / 255.0, 0x30 / 255.0, 1.0);
+            return dark ? Color.FromRgba(0x8A / 255.0, 0x8A / 255.0, 0x8A / 255.0, 1.0)
+                : FromArgb(GHKeyBindingsPalette.Outline);
         }
 
         public static Color BodyTextColor(bool dark)
@@ -109,9 +126,11 @@ namespace GnollHackX.Controls
             return dark ? GHColors.White : GHColors.Black;
         }
 
-        private static Color HoverColor(bool dark)
+        /* The plate of a hovered segment or flat button */
+        public static Color HoverColor(bool dark)
         {
-            return dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.12) : Color.FromRgba(0.0, 0.0, 0.0, 0.08);
+            return dark ? Color.FromRgba(0x84 / 255.0, 0x84 / 255.0, 0x8A / 255.0, 0.42)
+                : FromArgb(GHKeyBindingsPalette.ControlPlateHover);
         }
 
         private static Color DividerColor(bool dark)
@@ -447,12 +466,13 @@ namespace GnollHackX.Controls
             Color accentText = AccentTextColor(dark);
             Color text = BodyTextColor(dark);
             Color hover = HoverColor(dark);
+            Color plate = PlateColor(dark);
             int i;
             for (i = 0; i < _segments.Count; i++)
             {
                 Segment s = _segments[i];
                 bool selected = i == _selectedIndex;
-                s.Container.BackgroundColor = selected ? accent : i == _hoverIndex ? hover : GHColors.Transparent;
+                s.Container.BackgroundColor = selected ? accent : i == _hoverIndex ? hover : plate;
                 s.Label.TextColor = selected ? accentText : text;
                 s.Label.FontFamily = selected ? "LatoBold" : "LatoRegular";
                 s.Marker.BackgroundColor = selected ? accentText : accent;

@@ -347,6 +347,12 @@ namespace GnollHackX.Pages.MainScreen
             BackgroundColor = GHColors.Transparent;
 #endif
             bkgView.FirstPaint += BkgView_FirstPaint;
+            SKImage liftedParchment = GHApp.DarkMode ? null : KeyBindingsStyle.LiftedParchment;
+            if (liftedParchment != null)
+            {
+                bkgView.CustomBackgroundBitmap = liftedParchment;
+                bkgView.BackgroundBitmap = BackgroundBitmaps.Custom;
+            }
             _gamePage = gamePage;
             _isMac = GHApp.IsMacOS || GHApp.IsiOS;
             _openedWithController = GHGamepadService.IsActive;
@@ -1394,11 +1400,14 @@ namespace GnollHackX.Pages.MainScreen
             bool dark = GHApp.DarkMode;
             Color text = GHSegmentedControl.BodyTextColor(dark);
             Color secondary = KeyBindingsStyle.SecondaryTextColor(dark);
+            Color pageSecondary = KeyBindingsStyle.PageSecondaryTextColor(dark);
             foreach (Label label in new Label[] { HeaderLabel, KeyboardNoteLabel, PendingLabel, LegacyBannerLabel, ContextLabel, LayerLabel,
                 ActionsHeaderLabel, PopupTitleLabel, PopupMessageLabel })
                 label.TextColor = text;
             foreach (Label label in new Label[] { LayoutLabel, SizeLabel, MovementLabel, MovementNoteLabel,
-                LayerHintLabel, LayerHintLineLabel, PopupCaptionLabel, PickerStatusLabel, PickerCountLabel, TemplateSubtitleLabel })
+                LayerHintLabel, LayerHintLineLabel, TemplateSubtitleLabel })
+                label.TextColor = pageSecondary;
+            foreach (Label label in new Label[] { PopupCaptionLabel, PickerStatusLabel, PickerCountLabel })
                 label.TextColor = secondary;
             foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, PresetSaveButton, UndoButton, RedoButton,
                 ChangeButton, AddKeyButton, ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
@@ -7163,14 +7172,65 @@ namespace GnollHackX.Pages.MainScreen
         }
     }
 
-    /* Colors and framed boxes of the Key Bindings screen. Text colors meet 4.5:1 and outlines 3:1 against the
-       parchment (light mode, average luminance) and the dark marble (dark mode). */
+    /* Colors and framed boxes of the Key Bindings screen. In light mode the page draws LiftedParchment, the parchment
+       with its dark edges lifted; text directly on the page then meets 4.5:1 and outlines 3:1 at
+       the darkest pixels of those edges, and controls and information bars sit on near-opaque plates. The light-mode
+       values are in GHKeyBindingsPalette, checked by GHKeyBindingsPaletteTests. On the dark marble, text meets 4.5:1
+       and outlines 3:1 throughout. */
     public static class KeyBindingsStyle
     {
-        /* Captions and hints: dark gray on parchment, light gray on dark marble */
+        private static SKImage _liftedParchment;
+
+        /* Captions and hints on a card, plate or popup: dark gray on parchment, light gray on dark marble */
         public static Color SecondaryTextColor(bool dark)
         {
             return dark ? GHColors.LightGray : GHColors.DarkerGray;
+        }
+
+        /* Captions and hints directly on the page: a warm near-black on parchment, light gray on dark marble */
+        public static Color PageSecondaryTextColor(bool dark)
+        {
+            return dark ? GHColors.LightGray : GHSegmentedControl.FromArgb(GHKeyBindingsPalette.PageSecondaryText);
+        }
+
+        /* The old-paper background with its dark tones lifted toward cream, opaque, at the bitmap's size; null when the
+           bitmap is not loaded. Made once, on the UI thread, and kept: drawing it costs no more than the dark marble,
+           where a color filter at draw time would make every repaint many times slower. */
+        public static SKImage LiftedParchment
+        {
+            get
+            {
+                if (_liftedParchment == null && GHApp.OldPaperBackgroundBitmap != null)
+                    _liftedParchment = CreateLiftedParchment(GHApp.OldPaperBackgroundBitmap);
+                return _liftedParchment;
+            }
+        }
+
+        /* Opaque, so that it draws without blending */
+        private static SKImage CreateLiftedParchment(SKImage source)
+        {
+            SKImageInfo info = new SKImageInfo(source.Width, source.Height, SKImageInfo.PlatformColorType,
+                SKAlphaType.Opaque);
+            using (SKSurface surface = SKSurface.Create(info))
+            {
+                if (surface == null)
+                    return null;
+                /* SkiaSharp 3 and later reject a null table, so alpha has an identity table */
+                using (SKColorFilter lift = SKColorFilter.CreateTable(GHContrast.CreateIdentityTable(),
+                    GHKeyBindingsPalette.CreateParchmentLiftTable(0), GHKeyBindingsPalette.CreateParchmentLiftTable(1),
+                    GHKeyBindingsPalette.CreateParchmentLiftTable(2)))
+                using (SKPaint paint = new SKPaint())
+                {
+                    paint.ColorFilter = lift;
+                    surface.Canvas.Clear(SKColors.Black);
+                    surface.Canvas.DrawImage(source, new SKRect(0, 0, source.Width, source.Height)
+#if GNH_MAUI
+                        , SKSamplingOptions.Default
+#endif
+                        , paint);
+                }
+                return surface.Snapshot();
+            }
         }
 
         public static Color CardFill(bool dark)
@@ -7209,10 +7269,10 @@ namespace GnollHackX.Pages.MainScreen
             return dark ? Color.FromRgba(1.0, 1.0, 1.0, 0.10) : Color.FromRgba(0x5A / 255.0, 0x46 / 255.0, 0x30 / 255.0, 0.14);
         }
 
-        /* Picker boxes */
+        /* Picker boxes: the controls' plate on parchment */
         public static Color FieldFill(bool dark)
         {
-            return dark ? PageCardFill(true) : Color.FromRgba(1.0, 1.0, 1.0, 0.55);
+            return dark ? PageCardFill(true) : GHSegmentedControl.PlateColor(false);
         }
 
         /* The search box is inset: darker than the card in light mode */
@@ -7221,14 +7281,15 @@ namespace GnollHackX.Pages.MainScreen
             return dark ? Color.FromRgba(0.0, 0.0, 0.0, 0.35) : Color.FromRgba(0x5A / 255.0, 0x46 / 255.0, 0x30 / 255.0, 0.10);
         }
 
+        /* Information bars: a pale gold plate on parchment, a faint silver on dark marble */
         public static Color InfoBarFill(bool dark)
         {
-            return AccentWithAlpha(dark, 0.12);
+            return dark ? AccentWithAlpha(true, 0.12) : GHSegmentedControl.FromArgb(GHKeyBindingsPalette.NoteFill);
         }
 
         public static Color InfoBarStroke(bool dark)
         {
-            return AccentWithAlpha(dark, 0.40);
+            return dark ? AccentWithAlpha(true, 0.40) : GHSegmentedControl.OutlineColor(false);
         }
 
         /* The band of every other action row: 5.5% darker on parchment, 8% lighter on dark marble */

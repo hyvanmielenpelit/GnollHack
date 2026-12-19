@@ -11,9 +11,10 @@ using Xamarin.Forms;
 namespace GnollHackX.Controls
 #endif
 {
-    /* A flat outlined button in the look of GHSegmentedControl: Lato 14 in a rounded 1 DIP outline, its width from the
-       text. On desktop a hovered button is shaded; a pressed one is shaded more. The accent style is filled with the
-       accent color. A disabled button has no fill, its text and outline at half strength, and raises no Clicked. Built in code from a Border (MAUI)
+    /* A flat outlined button in the look of GHSegmentedControl: Lato 14 on its plate color in a rounded 1 DIP outline,
+       its width from the text. On desktop a hovered button is shaded; a pressed one is shaded more. The accent style
+       is filled with the accent color. A disabled button keeps its plate and outline, dims its text, and raises no
+       Clicked. Built in code from a Border (MAUI)
        or Frame (Xamarin), a Label and gestures. An optional glyph of DejaVu Sans Mono, or a drawn icon, goes left of
        the text, in its color; with no text, the glyph or icon shows alone, centered. UI thread only. */
     public sealed class GHFlatButton : ContentView
@@ -323,10 +324,11 @@ namespace GnollHackX.Controls
             Color text;
             if (!IsEnabled)
             {
-                /* Legible but dim: the body text and the outline at half strength over no fill */
-                stroke = dark ? Color.FromRgba(0x8A / 255.0, 0x8A / 255.0, 0x8A / 255.0, 0.6) : Color.FromRgba(0x5A / 255.0, 0x46 / 255.0, 0x30 / 255.0, 0.6);
-                fill = GHColors.Transparent;
-                text = dark ? Color.FromRgba(1.0, 1.0, 1.0, DisabledTextAlpha) : Color.FromRgba(0.0, 0.0, 0.0, DisabledTextAlpha);
+                /* Legible but dim: the resting plate and outline, the text at about 3:1 */
+                stroke = GHSegmentedControl.OutlineColor(dark);
+                fill = GHSegmentedControl.PlateColor(dark);
+                text = dark ? Color.FromRgba(1.0, 1.0, 1.0, DisabledTextAlpha)
+                    : GHSegmentedControl.FromArgb(GHKeyBindingsPalette.DisabledText);
                 _label.FontFamily = _isAccent ? "LatoBold" : "LatoRegular";
             }
             else if (_isAccent)
@@ -341,13 +343,11 @@ namespace GnollHackX.Controls
                 stroke = GHSegmentedControl.OutlineColor(dark);
                 if (_pressed)
                     fill = dark ? Color.FromRgba(0x9C / 255.0, 0x9C / 255.0, 0xA4 / 255.0, 0.50)
-                        : Color.FromRgba(0.0, 0.0, 0.0, 0.16);
+                        : GHSegmentedControl.FromArgb(GHKeyBindingsPalette.ControlPlatePressed);
                 else if (_hover)
-                    fill = dark ? Color.FromRgba(0x84 / 255.0, 0x84 / 255.0, 0x8A / 255.0, 0.42)
-                        : Color.FromRgba(0.0, 0.0, 0.0, 0.08);
+                    fill = GHSegmentedControl.HoverColor(dark);
                 else
-                    fill = dark ? Color.FromRgba(0x66 / 255.0, 0x66 / 255.0, 0x6A / 255.0, 0.33)
-                        : Color.FromRgba(1.0, 1.0, 1.0, 0.45);
+                    fill = GHSegmentedControl.PlateColor(dark);
                 text = GHSegmentedControl.BodyTextColor(dark);
                 _label.FontFamily = "LatoRegular";
             }

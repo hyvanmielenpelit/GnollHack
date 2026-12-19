@@ -605,7 +605,7 @@ namespace GnollHackX.Pages.MainScreen
             if (show && (_legendDirty || !SameLegendLines(lines, _legendLines)))
             {
                 LegendLayout.Children.Clear();
-                Color textColor = KeyBindingsStyle.SecondaryTextColor(GHApp.DarkMode);
+                Color textColor = KeyBindingsStyle.PageSecondaryTextColor(GHApp.DarkMode);
                 foreach (int[] line in lines)
                 {
                     StackLayout row = new StackLayout();

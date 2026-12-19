@@ -349,6 +349,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHUiStallDetector.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHResumeStall.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHMapFps.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHContrast.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHVsyncPeriodEstimator.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHItemTwinkle.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHLeftSideButtons.cs" />
@@ -541,6 +542,7 @@
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCommandText.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardViewLayout.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPageLayout.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPalette.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPopupLayout.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsRowLayout.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardView.cs" />
@@ -782,6 +784,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFileDialogBehavior.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\FileDialog\GHFileDialogHost.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHMapFps.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHContrast.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHVsyncPeriodEstimator.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHItemTwinkle.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHLeftSideButtons.cs" />
@@ -974,6 +977,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCommandText.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardViewLayout.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPageLayout.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPalette.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsPopupLayout.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingsRowLayout.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardView.cs" />
