@@ -135,6 +135,9 @@ namespace GnollHackX
         private bool _engineRewrite;
         private bool _frontendRewrite;
         private GHKeyBindingResolver _resolver;
+        /* The game's defaults for _defaultResolverViKeys; null until needed */
+        private GHKeyBindingResolver _defaultResolver;
+        private bool _defaultResolverViKeys;
         private GHKeyBindingPlatform _platform;
         private bool _gripBridgeActive;
         private bool _steam;
@@ -207,6 +210,7 @@ namespace GnollHackX
             {
                 _platform = value;
                 _resolver = null;
+                _defaultResolver = null;
             }
         }
 
@@ -217,6 +221,7 @@ namespace GnollHackX
             {
                 _gripBridgeActive = value;
                 _resolver = null;
+                _defaultResolver = null;
             }
         }
 
@@ -227,6 +232,7 @@ namespace GnollHackX
             {
                 _steam = value;
                 _resolver = null;
+                _defaultResolver = null;
             }
         }
 
@@ -1464,6 +1470,9 @@ namespace GnollHackX
             GHKeyContextKind actionContext = before.Action.Kind == GHKeyTargetKind.Name ? GHKeyCode.ContextOfName(before.Action.Name) : context;
             if (!after.HasKeyboardKey(before.Action, actionContext))
             {
+                /* An action that has no key here by default has lost nothing */
+                if (!DefaultResolver().HasKeyboardKey(before.Action, actionContext))
+                    return text;
                 needsAttention = true;
                 return text + " " + prev + " now has no key.";
             }
@@ -1602,6 +1611,26 @@ namespace GnollHackX
             input.GripBridgeActive = _gripBridgeActive;
             input.Steam = _steam;
             return new GHKeyBindingResolver(input);
+        }
+
+        /* The game's defaults for the current Default Vi-Keys setting: no options file, no binding files and no running
+           game */
+        private GHKeyBindingResolver DefaultResolver()
+        {
+            if (_defaultResolver != null && _defaultResolverViKeys == _state.ViKeys)
+                return _defaultResolver;
+            GHKeyBindingResolverInput input = new GHKeyBindingResolverInput();
+            input.Catalog = _catalog;
+            input.DefaultViKeys = _state.ViKeys;
+            input.RestOnSpace = _restOnSpace;
+            input.OptionsFile = GHOptionsFileBindings.Empty;
+            input.FrontendEntries = new List<GHKeyMapEntry>();
+            input.Platform = _platform;
+            input.GripBridgeActive = _gripBridgeActive;
+            input.Steam = _steam;
+            _defaultResolver = new GHKeyBindingResolver(input);
+            _defaultResolverViKeys = _state.ViKeys;
+            return _defaultResolver;
         }
 
         private string KeyText(GHKeyIdentity id)

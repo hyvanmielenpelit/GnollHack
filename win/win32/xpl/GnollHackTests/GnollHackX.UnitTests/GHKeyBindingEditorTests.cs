@@ -331,6 +331,19 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void Clear_OfAnAddedMovementKey_DoesNotWarnWhenTheMovementHasNoKeyByDefault()
+        {
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.True(ed.Assign(Key('a'), GHKeyContextKind.Play, GHKeyTarget.FromMove(GHMoveDir.Up, GHMoveMode.Step)).Succeeded);
+
+            GHKeyBindingEditResult r = ed.Clear(Key('a'), GHKeyContextKind.Play);
+            Assert.True(r.Succeeded);
+            Assert.Equal("a was Go up.", r.Toast);
+            Assert.False(r.NeedsAttention);
+            Assert.Equal(Name("apply"), ed.Resolver.Resolve(Key('a'), GHKeyContextKind.Play).Action);
+        }
+
+        [Fact]
         public void Movement_OnAClassicKeyGoesToTheFrontendLayer()
         {
             GHKeyBindingEditor ed = NewEditor();
