@@ -253,27 +253,6 @@ namespace GnollHackX.Pages.MainScreen
         private bool _backgroundPainted = false;
         /* A layout pass has run for a page of at least MinLayoutSide in both directions */
         private bool _firstLayoutPassRun = false;
-        /* Temporary open-sequence timing trace: collected in memory from the page's creation and written to the app log
-           once, half a second after the content has faded in or when the page disappears. On iOS a display link also
-           counts frames and records every gap over OpenTraceStallMilliseconds between them. */
-        private const double OpenTraceStallMilliseconds = 50.0;
-        private readonly object _openTraceLock = new object();
-        private readonly System.Diagnostics.Stopwatch _openTraceWatch = System.Diagnostics.Stopwatch.StartNew();
-        private readonly StringBuilder _openTrace = new StringBuilder();
-        private bool _openTraceWritten = false;
-        private bool _openTraceKeyboardPainted = false;
-        private int _openTraceFrames = 0;
-        private double _openTraceLastFrame = -1;
-        /* The action list's rows created, bound and painted since the page was created, headers counted apart; UI
-           thread only */
-        internal static int OpenTraceRowsCreated = 0;
-        internal static int OpenTraceRowsBound = 0;
-        internal static int OpenTraceRowsPainted = 0;
-        internal static int OpenTraceHeadersCreated = 0;
-        internal static int OpenTraceHeadersBound = 0;
-#if GNH_MAUI && IOS
-        private CoreAnimation.CADisplayLink _openTraceDisplayLink;
-#endif
         /* One layout pass serves any number of size events and runs after the layout they come from; what it last laid
            out for */
         private bool _layoutPassQueued = false;
@@ -372,9 +351,6 @@ namespace GnollHackX.Pages.MainScreen
         public KeyBindingsPage(GamePage gamePage, double openerWidth, double openerHeight)
         {
             InitializeComponent();
-            StartOpenTraceFrames();
-            AttachOpenTraceViews();
-            TraceOpen("constructor: components initialized");
 #if WINDOWS
             /* A modal page with a background color keeps the page under it in the window, so a transparent page
                shows Settings, with the same background and frame, until its own background has painted */
@@ -413,13 +389,10 @@ namespace GnollHackX.Pages.MainScreen
             InitializeSelectors();
             InitializeGamepadNavigation();
             ApplyInitialLayout(openerWidth, openerHeight);
-            TraceOpen("constructor: set up, initial keyboard height "
-                + KeyboardCanvas.HeightRequest.ToString("F0", CultureInfo.InvariantCulture));
 
             /* Editing waits for the files to be read; Close before that saves nothing, since there is no editor */
             SetEditingAvailable(false);
             StartLoading();
-            TraceOpen("constructor: end");
         }
 
         /* ---------- Loading ---------- */
@@ -486,7 +459,6 @@ namespace GnollHackX.Pages.MainScreen
             Task.Run(() =>
             {
                 LoadResult result = null;
-                TraceOpen("load: worker start");
                 try
                 {
                     result = Load(inputs);
@@ -495,12 +467,10 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     GHApp.ReportCaughtException(ex);
                 }
-                TraceOpen("load: worker end");
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
                     try
                     {
-                        TraceOpen("load: result on UI thread (gate open " + _loadGateOpen + ")");
                         CompleteLoad(result);
                     }
                     catch (Exception ex)
@@ -539,7 +509,6 @@ namespace GnollHackX.Pages.MainScreen
 
         private void BkgView_FirstPaint(object sender, EventArgs e)
         {
-            TraceOpen("background: first paint ended (layout pass run " + (_pageWidth > 0) + ")");
             _backgroundPainted = true;
             TryShowMainGrid();
         }
@@ -558,7 +527,6 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             _mainShown = true;
             MainGrid.Opacity = 1.0;
-            TraceOpen("main grid: shown");
             OpenLoadGateLater();
         }
 
@@ -568,7 +536,6 @@ namespace GnollHackX.Pages.MainScreen
             {
                 await Task.Delay(ContentFadeFrameDelayMilliseconds);
                 _loadGateOpen = true;
-                TraceOpen("load gate: open (load ready " + _loadReady + ")");
                 TryApplyLoad();
             }
             catch (Exception ex)
@@ -582,7 +549,6 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 await Task.Delay(MainGridFallbackMilliseconds);
-                TraceOpen("main grid fallback timer");
                 ShowMainGrid();
             }
             catch (Exception ex)
@@ -694,7 +660,6 @@ namespace GnollHackX.Pages.MainScreen
         {
             if (_closing)
                 return;
-            TraceOpen("apply load: begin");
             _editor = result != null ? result.Editor : null;
             if (_editor == null)
             {
@@ -737,7 +702,6 @@ namespace GnollHackX.Pages.MainScreen
             _defaultResolverViKeys = result.DefaultViKeys;
             ActionsView.EmptyView = _emptyView;
             BuildLegend();
-            TraceOpen("apply load: legend built");
 
             UndoButton.IsEnabled = _editor.CanUndo;
             RedoButton.IsEnabled = _editor.CanRedo;
@@ -745,7 +709,6 @@ namespace GnollHackX.Pages.MainScreen
             RefreshContextButtons();
             RefreshLayerButtons();
             RefreshBanner();
-            TraceOpen("apply load: selectors and banner refreshed");
             GHKeyboardLayer layer = EffectiveLayer();
             if (result.States != null && ReferenceEquals(result.StatesGeometry, _geometry) && result.StatesLayer == layer
                 && result.StatesContext == _context && ReferenceEquals(result.StatesLayout, _layout))
@@ -753,19 +716,14 @@ namespace GnollHackX.Pages.MainScreen
                 _shownLayer = layer;
                 RefreshLayerButtons();
                 SetStates(result.States, layer, _context);
-                TraceOpen("apply load: worker's keyboard states used");
             }
             else
             {
                 RebuildStates();
-                TraceOpen("apply load: keyboard states rebuilt (worker's were for another geometry, layer, context or layout)");
             }
             RebuildShownItems();
-            TraceOpen("apply load: list items set (" + _shownItems.Count.ToString(CultureInfo.InvariantCulture) + " shown, "
-                + _items.Count.ToString(CultureInfo.InvariantCulture) + " in the list)");
             RefreshDetails();
             _loadApplied = true;
-            TraceOpen("apply load: end");
             TryShowContent();
         }
 
@@ -784,17 +742,13 @@ namespace GnollHackX.Pages.MainScreen
                 if (_contentShown)
                     return;
                 _contentShown = true;
-                TraceOpen("content: show requested (load applied " + _loadApplied + ", column settled " + _columnSettled + ")");
                 await Task.Delay(ContentFadeFrameDelayMilliseconds);
-                TraceOpen("content: fade start");
 #if GNH_MAUI
                 await ContentGrid.FadeToAsync(1.0, ContentFadeMilliseconds);
 #else
                 await ContentGrid.FadeTo(1.0, ContentFadeMilliseconds);
 #endif
                 ContentGrid.Opacity = 1.0;
-                TraceOpen("content: fade end");
-                WriteOpenTraceLater();
 #if DEBUG && GNH_MAUI
                 AssertNoWin2DViews();
 #endif
@@ -836,158 +790,11 @@ namespace GnollHackX.Pages.MainScreen
         }
 #endif
 
-        /* ---------- Temporary open-sequence timing trace ---------- */
-
-        /* Any thread: one line with the time since the page was created and, on iOS, the frames counted so far */
-        private void TraceOpen(string what)
-        {
-            try
-            {
-                double now = _openTraceWatch.Elapsed.TotalMilliseconds;
-                lock (_openTraceLock)
-                {
-                    if (_openTraceWritten)
-                        return;
-                    _openTrace.Append(now.ToString("F1", CultureInfo.InvariantCulture)).Append(" ms, frame ")
-                        .Append(_openTraceFrames.ToString(CultureInfo.InvariantCulture)).Append(", rows ")
-                        .Append(OpenTraceRowsCreated.ToString(CultureInfo.InvariantCulture)).Append('/')
-                        .Append(OpenTraceRowsBound.ToString(CultureInfo.InvariantCulture)).Append('/')
-                        .Append(OpenTraceRowsPainted.ToString(CultureInfo.InvariantCulture)).Append(", headers ")
-                        .Append(OpenTraceHeadersCreated.ToString(CultureInfo.InvariantCulture)).Append('/')
-                        .Append(OpenTraceHeadersBound.ToString(CultureInfo.InvariantCulture)).Append(", ")
-                        .Append(MainThread.IsMainThread ? "UI" : "worker").Append(": ").Append(what).Append('\n');
-                }
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
-        }
-
-        /* Size changes of the page's main views, and the search entry's and the list's handlers */
-        private void AttachOpenTraceViews()
-        {
-            OpenTraceRowsCreated = 0;
-            OpenTraceRowsBound = 0;
-            OpenTraceRowsPainted = 0;
-            OpenTraceHeadersCreated = 0;
-            OpenTraceHeadersBound = 0;
-            TraceSizeOf("RootGrid", RootGrid);
-            TraceSizeOf("MainGrid", MainGrid);
-            TraceSizeOf("TopStack", TopStack);
-            TraceSizeOf("PickersLayout", PickersLayout);
-            TraceSizeOf("CommandButtonsLayout", CommandButtonsLayout);
-            TraceSizeOf("ContentGrid", ContentGrid);
-            TraceSizeOf("LeftScroll", LeftScroll);
-            TraceSizeOf("LeftColumn", LeftColumn);
-            TraceSizeOf("SelectorsLayout", SelectorsLayout);
-            TraceSizeOf("KeyboardCanvas", KeyboardCanvas);
-            TraceSizeOf("LegendLayout", LegendLayout);
-            TraceSizeOf("InspectorCard", InspectorCard);
-            TraceSizeOf("ColumnSearchHost", ColumnSearchHost);
-            TraceSizeOf("SearchBox", SearchBox);
-            TraceSizeOf("ActionPanel", ActionPanel);
-            TraceSizeOf("ActionsView", ActionsView);
-            TraceSizeOf("FooterGrid", FooterGrid);
-#if GNH_MAUI
-            SearchEntry.HandlerChanged += (s, e) => TraceOpen("handler: SearchEntry " + (SearchEntry.Handler != null ? "set" : "removed"));
-            ActionsView.HandlerChanged += (s, e) => TraceOpen("handler: ActionsView " + (ActionsView.Handler != null ? "set" : "removed"));
-#endif
-        }
-
-        private void TraceSizeOf(string name, VisualElement view)
-        {
-            view.SizeChanged += (s, e) => TraceOpen("size: " + name + " " + view.Width.ToString("F0", CultureInfo.InvariantCulture)
-                + "x" + view.Height.ToString("F0", CultureInfo.InvariantCulture) + (view.IsVisible ? "" : " (hidden)"));
-        }
-
-        private void StartOpenTraceFrames()
-        {
-#if GNH_MAUI && IOS
-            try
-            {
-                _openTraceDisplayLink = CoreAnimation.CADisplayLink.Create(OpenTraceFrame);
-                _openTraceDisplayLink.AddToRunLoop(Foundation.NSRunLoop.Main, Foundation.NSRunLoopMode.Common);
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
-#endif
-        }
-
-        /* UI thread, once per display refresh while the main run loop is free */
-        private void OpenTraceFrame()
-        {
-            double now = _openTraceWatch.Elapsed.TotalMilliseconds;
-            lock (_openTraceLock)
-            {
-                if (_openTraceWritten)
-                    return;
-                _openTraceFrames++;
-                if (_openTraceLastFrame >= 0 && now - _openTraceLastFrame > OpenTraceStallMilliseconds)
-                {
-                    _openTrace.Append(now.ToString("F1", CultureInfo.InvariantCulture)).Append(" ms, frame ")
-                        .Append(_openTraceFrames.ToString(CultureInfo.InvariantCulture)).Append(", rows ")
-                        .Append(OpenTraceRowsCreated.ToString(CultureInfo.InvariantCulture)).Append('/')
-                        .Append(OpenTraceRowsBound.ToString(CultureInfo.InvariantCulture)).Append('/')
-                        .Append(OpenTraceRowsPainted.ToString(CultureInfo.InvariantCulture)).Append(", UI: STALL of ")
-                        .Append((now - _openTraceLastFrame).ToString("F1", CultureInfo.InvariantCulture))
-                        .Append(" ms since the previous frame\n");
-                }
-                _openTraceLastFrame = now;
-            }
-        }
-
-        private async void WriteOpenTraceLater()
-        {
-            try
-            {
-                await Task.Delay(500);
-                WriteOpenTrace();
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
-        }
-
-        private void WriteOpenTrace()
-        {
-            string text;
-            lock (_openTraceLock)
-            {
-                if (_openTraceWritten)
-                    return;
-                _openTraceWritten = true;
-                text = "KeyBindingsPage open trace (" + (GHApp.IsiOS ? "iOS" : "not iOS") + ", page "
-                    + Width.ToString("F0", CultureInfo.InvariantCulture) + "x" + Height.ToString("F0", CultureInfo.InvariantCulture)
-                    + ", compact only " + _compactOnly + ", side panel " + _sidePanel + "):\n" + _openTrace.ToString();
-                _openTrace.Clear();
-            }
-#if GNH_MAUI && IOS
-            try
-            {
-                if (_openTraceDisplayLink != null)
-                {
-                    _openTraceDisplayLink.Invalidate();
-                    _openTraceDisplayLink = null;
-                }
-            }
-            catch (Exception ex)
-            {
-                GHApp.ReportCaughtException(ex);
-            }
-#endif
-            GHApp.MaybeWriteGHLog(text, false, null, true);
-        }
-
         private async void ShowContentLater()
         {
             try
             {
                 await Task.Delay(ContentFadeFallbackMilliseconds);
-                TraceOpen("content fallback timer");
                 ShowContent();
             }
             catch (Exception ex)
@@ -2255,12 +2062,6 @@ namespace GnollHackX.Pages.MainScreen
             try
             {
                 SKCanvas canvas = e.Surface.Canvas;
-                if (!_openTraceKeyboardPainted)
-                {
-                    _openTraceKeyboardPainted = true;
-                    TraceOpen("keyboard: first paint begins, " + e.Info.Width.ToString(CultureInfo.InvariantCulture) + "x"
-                        + e.Info.Height.ToString(CultureInfo.InvariantCulture) + " px, view " + (_keyboardView != null));
-                }
                 if (_geometry == null || _keyboardView == null)
                 {
                     canvas.Clear(SKColors.Transparent);
@@ -6245,7 +6046,6 @@ namespace GnollHackX.Pages.MainScreen
 
         private void ContentPage_Appearing(object sender, EventArgs e)
         {
-            TraceOpen("appearing");
             GHApp.BackButtonPressed += BackButtonPressed;
             GHApp.ModifiersChanged += GHApp_ModifiersChanged;
             if (_keyboardView == null)
@@ -6274,8 +6074,6 @@ namespace GnollHackX.Pages.MainScreen
 
         private void ContentPage_Disappearing(object sender, EventArgs e)
         {
-            TraceOpen("disappearing");
-            WriteOpenTrace();
             GHApp.BackButtonPressed -= BackButtonPressed;
             GHApp.ModifiersChanged -= GHApp_ModifiersChanged;
 #if GNH_MAUI
@@ -7034,7 +6832,6 @@ namespace GnollHackX.Pages.MainScreen
                 UIUtils.SetViewCursorOnHandler(grid, GameCursorType.Info);
             }
             Content = grid;
-            KeyBindingsPage.OpenTraceHeadersCreated++;
         }
 
         private void Header_Tapped(object sender, EventArgs e)
@@ -7056,7 +6853,6 @@ namespace GnollHackX.Pages.MainScreen
         protected override void OnBindingContextChanged()
         {
             base.OnBindingContextChanged();
-            KeyBindingsPage.OpenTraceHeadersBound++;
             if (_item != null)
                 _item.PropertyChanged -= Item_PropertyChanged;
             _item = BindingContext as KeyBindingsListItem;
@@ -7152,7 +6948,6 @@ namespace GnollHackX.Pages.MainScreen
             _canvas.GestureRecognizers.Add(tap);
             UIUtils.SetViewCursorOnHandler(_canvas, GameCursorType.Info);
             Content = _canvas;
-            KeyBindingsPage.OpenTraceRowsCreated++;
         }
 
         /* A tap on or next to a key chip reports its key; elsewhere, and on "No key", "+N" and "(internal)", it is a
@@ -7189,7 +6984,6 @@ namespace GnollHackX.Pages.MainScreen
         protected override void OnBindingContextChanged()
         {
             base.OnBindingContextChanged();
-            KeyBindingsPage.OpenTraceRowsBound++;
             if (_item != null)
                 _item.PropertyChanged -= Item_PropertyChanged;
             _item = BindingContext as KeyBindingsListItem;
@@ -7332,7 +7126,6 @@ namespace GnollHackX.Pages.MainScreen
         {
             try
             {
-                KeyBindingsPage.OpenTraceRowsPainted++;
                 SKCanvas canvas = e.Surface.Canvas;
                 canvas.Clear(SKColors.Transparent);
                 KeyBindingsListItem item = _item;

@@ -32,37 +32,7 @@ namespace GnollHackX.Pages.MainScreen
     /* The Key Bindings screen's layout: the frame margins, the top area, the content area from
        GHKeyBindingsPageLayout, and the search dropdown of the one-column form */
     public partial class KeyBindingsPage
-#if GNH_MAUI
-        : Microsoft.Maui.ICrossPlatformLayout
-#endif
     {
-#if GNH_MAUI
-        /* Temporary open-sequence timing trace: ContentPage's own measure and arrange of the page's content, as in
-           MAUI's ContentPage, timed */
-        Size Microsoft.Maui.ICrossPlatformLayout.CrossPlatformMeasure(double widthConstraint, double heightConstraint)
-        {
-            double start = _openTraceWatch.Elapsed.TotalMilliseconds;
-            Size content = Microsoft.Maui.Layouts.LayoutExtensions.MeasureContent(this, widthConstraint, heightConstraint);
-            TraceOpen("page measure for " + widthConstraint.ToString("F0", CultureInfo.InvariantCulture) + "x"
-                + heightConstraint.ToString("F0", CultureInfo.InvariantCulture) + " took "
-                + (_openTraceWatch.Elapsed.TotalMilliseconds - start).ToString("F1", CultureInfo.InvariantCulture)
-                + " ms, content " + content.Width.ToString("F0", CultureInfo.InvariantCulture) + "x"
-                + content.Height.ToString("F0", CultureInfo.InvariantCulture));
-            return new Size(widthConstraint, heightConstraint);
-        }
-
-        Size Microsoft.Maui.ICrossPlatformLayout.CrossPlatformArrange(Rect bounds)
-        {
-            double start = _openTraceWatch.Elapsed.TotalMilliseconds;
-            Frame = bounds;
-            Microsoft.Maui.Layouts.LayoutExtensions.ArrangeContent(this, bounds);
-            TraceOpen("page arrange for " + bounds.Width.ToString("F0", CultureInfo.InvariantCulture) + "x"
-                + bounds.Height.ToString("F0", CultureInfo.InvariantCulture) + " took "
-                + (_openTraceWatch.Elapsed.TotalMilliseconds - start).ToString("F1", CultureInfo.InvariantCulture) + " ms");
-            return bounds.Size;
-        }
-#endif
-
         /* A page narrower than this has NarrowContentMargin inside the frame instead of ContentMargin */
         private const double NarrowMarginPageWidth = 600.0;
         private const double NarrowContentMargin = 12.0;
@@ -116,20 +86,17 @@ namespace GnollHackX.Pages.MainScreen
         {
             double width = 0;
             double height = 0;
-            string source = "none";
             try
             {
                 if (IsUsableSize(openerWidth, openerHeight))
                 {
                     width = openerWidth;
                     height = openerHeight;
-                    source = "opener";
                 }
                 else if (_gamePage != null && IsUsableSize(_gamePage.CurrentPageWidth, _gamePage.CurrentPageHeight))
                 {
                     width = _gamePage.CurrentPageWidth;
                     height = _gamePage.CurrentPageHeight;
-                    source = "game page";
                 }
                 else
                 {
@@ -139,7 +106,6 @@ namespace GnollHackX.Pages.MainScreen
                     {
                         width = app.Windows[0].Width;
                         height = app.Windows[0].Height;
-                        source = "window";
                     }
 #else
                     Page main = Application.Current != null ? Application.Current.MainPage : null;
@@ -147,7 +113,6 @@ namespace GnollHackX.Pages.MainScreen
                     {
                         width = main.Width;
                         height = main.Height;
-                        source = "main page";
                     }
 #endif
                 }
@@ -158,10 +123,7 @@ namespace GnollHackX.Pages.MainScreen
                 width = 0;
             }
             if (!IsUsableSize(width, height) || _layout == null)
-            {
-                TraceOpen("constructor: no size estimate");
                 return;
-            }
 
             ApplyFrameMargins(width, height);
             double band = FrameBandInnerEdge * FrameScale(width, height);
@@ -181,9 +143,6 @@ namespace GnollHackX.Pages.MainScreen
                 CreateLayoutInput(contentWidth, contentHeight));
             ApplyForm(layout);
             KeyboardCanvas.HeightRequest = Math.Max(MinCanvasHeight, Math.Floor(layout.KeyboardHeight));
-            TraceOpen("constructor: estimate " + width.ToString("F0", CultureInfo.InvariantCulture) + "x"
-                + height.ToString("F0", CultureInfo.InvariantCulture) + " from " + source + ", compact only " + _compactOnly
-                + ", side panel " + _sidePanel + ", commands below " + _commandsBelow);
         }
 
         /* ---------- Page layout ---------- */
@@ -191,8 +150,6 @@ namespace GnollHackX.Pages.MainScreen
         protected override void OnSizeAllocated(double width, double height)
         {
             base.OnSizeAllocated(width, height);
-            TraceOpen("size allocated " + width.ToString("F0", CultureInfo.InvariantCulture) + "x"
-                + height.ToString("F0", CultureInfo.InvariantCulture) + " (pass already queued " + _layoutPassQueued + ")");
             QueueLayoutPass(false);
         }
 
@@ -248,14 +205,8 @@ namespace GnollHackX.Pages.MainScreen
                 double width = Width;
                 double height = Height;
                 if (width < MinLayoutSide || height < MinLayoutSide || double.IsNaN(width) || double.IsNaN(height))
-                {
-                    TraceOpen("layout pass: skipped, page " + width.ToString("F0", CultureInfo.InvariantCulture) + "x"
-                        + height.ToString("F0", CultureInfo.InvariantCulture));
                     return;
-                }
                 sized = true;
-                TraceOpen("layout pass: begin, page " + width.ToString("F0", CultureInfo.InvariantCulture) + "x"
-                    + height.ToString("F0", CultureInfo.InvariantCulture));
                 bool pageChanged = width != _pageWidth || height != _pageHeight;
                 if (pageChanged)
                 {
@@ -263,12 +214,9 @@ namespace GnollHackX.Pages.MainScreen
                     _pageHeight = height;
                     ApplyFrameMargins(width, height);
                     ApplyPageSize(width, height);
-                    TraceOpen("layout pass: frame margins and page size applied");
                 }
                 UpdateCompactOnly(ContentAreaWidth());
-                TraceOpen("layout pass: compact only " + _compactOnly);
                 UpdateTitlePlacement();
-                TraceOpen("layout pass: title placed (in row " + _titleInRow + ", commands below " + _commandsBelow + ")");
 
                 double contentWidth = ContentAreaWidth();
                 double contentHeight = ContentGrid.Height;
@@ -279,9 +227,6 @@ namespace GnollHackX.Pages.MainScreen
                     _passContentHeight = contentHeight;
                     _columnLayoutDirty = false;
                     UpdatePageLayout();
-                    TraceOpen("layout pass: content area laid out for " + contentWidth.ToString("F0", CultureInfo.InvariantCulture)
-                        + "x" + contentHeight.ToString("F0", CultureInfo.InvariantCulture) + " (side panel " + _sidePanel
-                        + ", column settled " + _columnSettled + ")");
                 }
             }
             catch (Exception ex)
