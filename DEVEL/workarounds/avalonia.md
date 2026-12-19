@@ -1166,6 +1166,7 @@ categories and their actions, and Change on a key must open a picker that lists 
 
 Checks:
 - 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Read in `src/Avalonia.Controls.Maui/Extensions/CollectionViewExtensions.cs` at tag 11.0.0-rc.3.26301.1434 and on main at 9e85eff4; MAUI's `ElementTemplate.CreateContent` rejects selectors. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui for DataTemplateSelector. Device check M1 pending.
+- 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | still-needed | Device checks M1 and M2 (plans: hyvanmielenpelit/GnollHack/2026-12-19/key_bindings_avalonia_list) passed on Avalonia Windows with the workaround; without it the lists were empty on the Mac and on Windows.
 
 ## WA-AVALONIA-0031: ACM measures a flat button narrower than its text
 
@@ -1208,6 +1209,7 @@ inspector button's text and glyph must stay inside its outline.
 
 Checks:
 - 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Seen on the Mac and on Avalonia Windows (user screenshots). An outline width without the ancestor invalidation made the buttons overlap on Avalonia Windows. Read `ViewHandler.MapInvalidateMeasure` and `MauiView.InvalidateMeasure` at the tag; `git tag --contains 270ad1a2` lists no tag in the ACM clone. No upstream issue: 270ad1a2 on main covers it.
+- 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | still-needed | Device check M3 (key_bindings_avalonia_list) passed on the Mac, and the buttons looked right on Avalonia Windows. Without the outline width the texts clipped, and without the ancestor invalidation the buttons overlapped (user screenshots).
 
 ## WA-AVALONIA-0032: ACM's label drops its formatted text when a property named Text changes
 
@@ -1245,3 +1247,4 @@ action name and description.
 
 Checks:
 - 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Read `LabelHandler.MapText` and `UpdateTextPlainText` at the tag; a Debug trace of the TextBlock's runs on Avalonia Windows showed the clearing with its call stack. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui for FormattedText.
+- 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | still-needed | Device check M1 (key_bindings_avalonia_list) passed on Avalonia Windows with the workaround; without it the trace showed the runs removed and the line stayed blank.
