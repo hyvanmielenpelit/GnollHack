@@ -1026,18 +1026,13 @@ namespace GnollHackX.Pages.Game
                         break;
                     if (mod && rightMod)
                     {
-                        /* The Facing style's commands radial; unused in the Standard style */
-                        if (facing)
-                            OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
+                        /* The Actions radial on its context page, running nothing */
+                        OpenRadialMenu(BuildGamepadActionsRadial(ctx, false));
                     }
                     else if (mod)
                     {
-                        /* The Facing style's context command, as A alone in the Standard style, which opens the
-                           commands radial here */
-                        if (facing)
-                            RunGamepadContextOrCommands(ctx);
-                        else
-                            OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
+                        /* The commands radial */
+                        OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
                     }
                     else if (facing)
                     {
@@ -1331,8 +1326,8 @@ namespace GnollHackX.Pages.Game
             return count;
         }
 
-        /* The context command, or the Actions radial on its commands when there is none: A in the Standard style,
-           and L1 + A and X's tap in the Facing style */
+        /* The context command, or the Actions radial on its commands when there is none: A in the Standard style
+           and X's tap in the Facing style */
         private void RunGamepadContextOrCommands(GHGamepadMapContext ctx)
         {
             if (RunGamepadContextCommand(ctx) == 0)
@@ -3144,15 +3139,19 @@ namespace GnollHackX.Pages.Game
                         AddGamepadHeldModifierHint(hints, GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, null));
                         if (facing)
                         {
-                            /* A, B and X as under L1 in the Standard style, and Y as under L1 + R1 there */
-                            hints.Add(new GHGamepadHint(GHGamepadButton.A, "Commands", false));
+                            /* B and X as under L1 in the Standard style, A the context page, and Y as under L1 + R1
+                               there */
+                            hints.Add(new GHGamepadHint(GHGamepadButton.A, "Context", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search 20", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.X, "Stash", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Rest", false));
                             hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Zoom"));
                         }
                         else
+                        {
+                            hints.Add(new GHGamepadHint(GHGamepadButton.A, "Context", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Rest", false));
+                        }
                         /* Releasing a shoulder from the unused chord opens the Quick radial */
                         if (_gamepadShoulderChord)
                         {
@@ -3166,9 +3165,8 @@ namespace GnollHackX.Pages.Game
                         AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.LB, null, true));
                         if (facing)
                         {
-                            /* A, B and X as alone in the Standard style, and Y as under L1 there */
-                            hints.Add(new GHGamepadHint(GHGamepadButton.A,
-                                _gamepadHintContextCount == 1 ? "Act" : _gamepadHintContextCount > 1 ? "Actions" : "Commands", false));
+                            /* A and Y as under L1 in the Standard style, and B and X as alone there */
+                            hints.Add(new GHGamepadHint(GHGamepadButton.A, "Commands", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.X, "Pick up", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Wait", false));

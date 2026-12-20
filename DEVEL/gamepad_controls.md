@@ -107,7 +107,7 @@ Y for Rest, cancels that.
 
 | Control | Alone | L1 held | R1 held | L1 + R1 held |
 |---------|-------|---------|---------|--------------|
-| A | **Context command**: runs it when there is exactly one, opens the Actions radial when there are several, and opens it on its commands when there is none | Open the **commands radial** | -- | -- |
+| A | **Context command**: runs it when there is exactly one, opens the Actions radial when there are several, and opens it on its commands when there is none | Open the **commands radial** | -- | Open the Actions radial on its **context page**, running nothing |
 | B | **Search**; first closes an overlay, and interrupts running and other occupations instead | Search 20 times | -- | -- |
 | X | Pick up | Pick and Stash | -- | -- |
 | Y | **Repeat** | Wait | -- | Rest |
@@ -181,8 +181,10 @@ above.
 | R1 + View | **Alternative zoom** on or off |
 | L1 + View | **Equipment** |
 | Y | As in the Standard style: **Repeat**, **Wait** under L1 and **Rest** under L1 + R1 |
-| L1 + A, B, X | What the button does alone in the Standard style: the **context command**, **Search** (which first closes an overlay, and interrupts a busy game instead) and **Pick up** |
-| L1 + R1 + A, B, X | What L1 + the button does in the Standard style: the **commands radial**, **Search 20** and **Pick and Stash** |
+| L1 + A | The **commands radial**, as in the Standard style |
+| L1 + B, X | What the button does alone in the Standard style: **Search** (which first closes an overlay, and interrupts a busy game instead) and **Pick up** |
+| L1 + R1 + A | The Actions radial on its **context page**, as in the Standard style |
+| L1 + R1 + B, X | What L1 + the button does in the Standard style: **Search 20** and **Pick and Stash** |
 | L1 tap | **Fire** the way the hero faces |
 | Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
 | R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing |
