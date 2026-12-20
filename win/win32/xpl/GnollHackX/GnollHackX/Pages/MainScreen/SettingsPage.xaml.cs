@@ -13,10 +13,12 @@ using System.Net.Http;
 using System.Threading;
 using System.Text.RegularExpressions;
 using static System.Net.Mime.MediaTypeNames;
+using SkiaSharp;
 
 
 #if GNH_MAUI
 using GnollHackX;
+using SkiaSharp.Views.Maui;
 using Microsoft.Maui.Controls.PlatformConfiguration;
 using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
 using Picker = Microsoft.Maui.Controls.Picker;
@@ -29,6 +31,7 @@ namespace GnollHackM
 using Xamarin.Forms;
 using Xamarin.Forms.Xaml;
 using Xamarin.Essentials;
+using SkiaSharp.Views.Forms;
 using Xamarin.Forms.PlatformConfiguration;
 using Xamarin.Forms.PlatformConfiguration.iOSSpecific;
 using Picker = Xamarin.Forms.Picker;
@@ -270,7 +273,6 @@ namespace GnollHackX.Pages.MainScreen
 
             bool isDarkMode = GHApp.DarkMode;
             lblHeader.TextColor = isDarkMode ? GHColors.White : GHColors.Black;
-            GamepadInfoHintLabel.TextColor = isDarkMode ? GHColors.White : GHColors.Black;
             SetTournamentModeLabelColors(GHApp.TournamentMode);
             SetChildrenDarkModeTextColor(RootLayout, isDarkMode);
             if (isDarkMode)
@@ -2497,7 +2499,6 @@ namespace GnollHackX.Pages.MainScreen
         {
             bool available = GHApp.IsGamepadAvailable;
             GamepadSettingsLayout.IsVisible = available;
-            GamepadInfoHintLabel.Text = "Press " + GHGamepadGlyphs.GetLabel(GHGamepadButton.X, GHGamepadService.Style) + " on a setting for its description.";
             GamepadGripLayout.IsVisible = available && GHGamepadService.Capabilities.HasGrips;
             GamepadEnabledSwitch.IsToggled = GHApp.GamepadEnabled;
             GamepadHideCommandBarSwitch.IsToggled = GHApp.GamepadHideCommandBar;
@@ -2545,13 +2546,12 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* Quick Radials and the subtitle on the descriptions' button while the Controller section is shown and
-           Use Controller is on; Bar Commands otherwise, and also while Hide Command Bar is off */
+        /* Quick Radials while the Controller section is shown and Use Controller is on; Bar Commands otherwise, and
+           also while Hide Command Bar is off */
         private void UpdateCommandSectionVisibility()
         {
             bool triggers = GamepadSettingsLayout.IsVisible && GamepadEnabledSwitch.IsToggled;
             GamepadTriggerLayout.IsVisible = triggers;
-            GamepadInfoHintLabel.IsVisible = triggers;
             BarCommandsLayout.IsVisible = !triggers || !GamepadHideCommandBarSwitch.IsToggled;
         }
 
@@ -3350,10 +3350,18 @@ namespace GnollHackX.Pages.MainScreen
             GnollHackM.Platforms.iOS.FlexGestureSuppressor.SetActive(true);
 #endif
             _gamepadNavigator.Attach();
+            GHGamepadService.StateChanged += SettingsGamepadService_StateChanged;
+            RefreshSettingsHintStrip();
         }
         private void ContentPage_Disappearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed -= BackButtonPressed;
+            GHGamepadService.StateChanged -= SettingsGamepadService_StateChanged;
+            SettingsHintCanvas.IsVisible = false;
+            GHGamepadHintRenderer settingsHintRenderer = _settingsHintRenderer;
+            _settingsHintRenderer = null;
+            if (settingsHintRenderer != null)
+                settingsHintRenderer.Dispose();
 #if GNH_MAUI && IOS
             // WORKAROUND(WA-IOS-0001): Liquid Glass flex pan recognizers lose taps on switches
             GnollHackM.Platforms.iOS.FlexGestureSuppressor.SetActive(false);
@@ -3404,6 +3412,7 @@ namespace GnollHackX.Pages.MainScreen
 
                 lblHeader.Margin = UIUtils.GetHeaderMarginWithBorder(bkgView.BorderStyle, width, height);
                 CloseButton.Margin = UIUtils.GetFooterMarginWithBorder(bkgView.BorderStyle, width, height);
+                SettingsHintCanvas.Margin = CloseButton.Margin;
             }
         }
 
@@ -3905,7 +3914,6 @@ namespace GnollHackX.Pages.MainScreen
                 SetDarkMode(e.Value);
                 bkgView.InvalidateSurface();
                 lblHeader.TextColor = e.Value ? GHColors.White : GHColors.Black;
-                GamepadInfoHintLabel.TextColor = e.Value ? GHColors.White : GHColors.Black;
                 SetChildrenDarkModeTextColor(RootLayout, e.Value);
                 if (e.Value)
                 {
@@ -4386,8 +4394,99 @@ namespace GnollHackX.Pages.MainScreen
 
         public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
         {
+            RefreshSettingsHintStrip();
             if (UpdateGamepadPickerSticks(sticks, dtSeconds))
                 _gamepadNavigator.UpdateSticks(sticks, dtSeconds);
+        }
+
+        /* The page's hint strip, in the Close button's place: while the controller is the active input the button is
+           hidden and B closes the page, and the strip shows unless an overlay with its own controls is open */
+        private const double SettingsHintRowHeight = 40.0;      /* the strip's line at 100% Hint Size */
+        private const float SettingsHintFontSize = 13f;         /* the hint strip's label size */
+        private const int SettingsHintMinimumCount = 3;         /* hints kept when dropping ones that do not fit */
+        private readonly List<GHGamepadHint> _settingsHints = new List<GHGamepadHint>();
+        private readonly List<GHGamepadHint> _settingsPaintHints = new List<GHGamepadHint>();
+        private GHGamepadHintRenderer _settingsHintRenderer;
+
+        private void SettingsGamepadService_StateChanged()
+        {
+            RefreshSettingsHintStrip();
+        }
+
+        private void RefreshSettingsHintStrip()
+        {
+            bool active = GHGamepadService.IsActive;
+            double closeOpacity = active ? 0.0 : 1.0;
+            if (CloseButton.Opacity != closeOpacity)
+                CloseButton.Opacity = closeOpacity;
+            if (CloseButton.InputTransparent != active)
+                CloseButton.InputTransparent = active;
+
+            bool show = active && !PickerListGrid.IsVisible && !PickerRadialCanvas.IsVisible && !PopupGrid.IsVisible
+                && !TextGrid.IsVisible && !WaitLayout.IsVisible && !MessagePopup.IsPopupOpen && !GHFileDialogHost.IsOpen;
+            if (show && _settingsHints.Count == 0)
+            {
+                _settingsHints.Add(new GHGamepadHint(GHGamepadButton.A, "Select", false));
+                _settingsHints.Add(new GHGamepadHint(GHGamepadButton.X, "Description", false));
+                _settingsHints.Add(new GHGamepadHint(GHGamepadButton.B, "Close", false));
+                _settingsHints.Add(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, "Section"));
+                _settingsHints.Add(GHGamepadHint.Pair(GHGamepadButton.LT, GHGamepadButton.RT, "Top/Bottom"));
+            }
+            double hintHeight = Math.Max(CloseButton.HeightRequest, Math.Round(SettingsHintRowHeight * GHApp.GamepadHintScale));
+            if (SettingsHintCanvas.HeightRequest != hintHeight)
+                SettingsHintCanvas.HeightRequest = hintHeight;
+            if (SettingsHintCanvas.IsVisible != show)
+            {
+                SettingsHintCanvas.IsVisible = show;
+                if (show)
+                    SettingsHintCanvas.InvalidateSurface();
+            }
+        }
+
+        /* One line centered in the Close button's place, dropping the last hints while the row needs two lines */
+        private void SettingsHintCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
+        {
+            SKCanvas canvas = e.Surface.Canvas;
+            canvas.Clear(SKColors.Transparent);
+            if (_settingsHints.Count == 0)
+                return;
+            if (_settingsHintRenderer == null)
+            {
+                GHGamepadHintRenderer created = new GHGamepadHintRenderer();
+                created.LabelTypeface = GHApp.LatoRegular;
+                created.BoldTypeface = GHApp.LatoBold;
+                _settingsHintRenderer = created;
+            }
+            GHGamepadHintRenderer renderer = _settingsHintRenderer;
+            int pixelWidth = e.Info.Width;
+            int pixelHeight = e.Info.Height;
+            double dipWidth = SettingsHintCanvas.Width;
+            float scale;
+            if (dipWidth > 0 && pixelWidth > 0)
+                scale = (float)(pixelWidth / dipWidth);
+            else
+                scale = GHApp.DisplayDensity > 0 ? GHApp.DisplayDensity : 1.0f;
+
+            renderer.UseTextBlobCaching = GHApp.UseTextBlobCaching;
+            float baseFontSize = SettingsHintFontSize * scale;
+            float fontSize = baseFontSize * GHApp.GamepadHintScale;
+            float maxWidth = pixelWidth - 2f * fontSize * GHGamepadHintRenderer.BackingPadOfFont;
+            GHGamepadStyle style = GHGamepadService.Style;
+            _settingsPaintHints.Clear();
+            _settingsPaintHints.AddRange(_settingsHints);
+            renderer.LayoutRow(_settingsPaintHints, style, fontSize, maxWidth);
+            while (renderer.LineCount > 1 && _settingsPaintHints.Count > SettingsHintMinimumCount)
+            {
+                _settingsPaintHints.RemoveAt(_settingsPaintHints.Count - 1);
+                renderer.LayoutRow(_settingsPaintHints, style, fontSize, maxWidth);
+            }
+            if (renderer.LineCount > 1)
+                renderer.LayoutRowWithin(_settingsPaintHints, style, fontSize, baseFontSize, maxWidth, 1);
+            if (renderer.LineCount == 0)
+                return;
+
+            float bottomY = pixelHeight * 0.5f + renderer.RowHeight * 0.5f;
+            renderer.DrawRow(canvas, _settingsPaintHints, style, pixelWidth * 0.5f, bottomY, 1.0f, true);
         }
 
         public bool SendGamepadButtonToPopup(GHGamepadButtonEvent e) => MessagePopup.HandleGamepadButton(e);

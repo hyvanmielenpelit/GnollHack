@@ -191,6 +191,7 @@ namespace GnollHackX.Pages.Game
                 _textScrollSpeedOn = false;
                 _textScrollSpeedRecords.Clear();
                 InterlockedTextScrollOffset = _textScrollOffset;
+                TotalTextHeight = 0;
             }
 
             TextCanvas.RevertBlackAndWhite = !GHApp.DarkMode;
@@ -703,7 +704,7 @@ namespace GnollHackX.Pages.Game
                         j++;
                         y += textPaint.FontMetrics.Descent + fontspacingpadding;
                     }
-                    TotalTextHeight = y - curmenuoffset;
+                    TotalTextHeight = y - curmenuoffset + TextGamepadBottomReserveDips * scale;
                 }
             }
             canvas.Flush();

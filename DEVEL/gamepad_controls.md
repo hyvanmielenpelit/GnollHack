@@ -57,8 +57,10 @@ The other pages work the same way, with these additions:
   and one outside the list closes it. Left/Right step a
   picker or a volume slider (5 %, held to repeat), or move between two buttons in one row. L1/R1
   jump to the previous/next section. X shows the row's explanation, as tapping its label does.
-  A subtitle under the page's title says so, naming the button for the pad in use.
-  B saves and closes, as Escape does; if a field is invalid, the focus goes to its row.
+  B saves and closes, as Escape does; if a field is invalid, the focus goes to its row. While the
+  controller is the active input, the Close button is hidden and a hint strip in its place names A Select,
+  X Description, B Close, L1/R1 Section and L2/R2 Top/Bottom; it hides while a list, radial, popup or
+  dialog with its own controls is open.
 - **Library, Oracle, Music, Snapshots, Achievements, Save Transfer:** the focus moves over the
   rows and the buttons below them; A opens a row.
 - **Top Scores and Replays:** Up/Down move the list's selection, and A opens the dumplog or plays
@@ -465,14 +467,14 @@ menu follow the same rules:
 
 | Control | Action |
 |---------|--------|
-| Left stick, D-pad | Move the focus; in menus D-pad Left/Right page |
+| Left stick, D-pad | Move the focus; in menus D-pad Left/Right page. Text windows: scroll, and D-pad Left/Right page |
 | Right stick | Scroll |
 | A | Confirm, OK, or select the focused item; hold A on a menu row for its count or actions |
 | B | Cancel, close, back |
 | X | Menus and the count dialog: OK (accept the selection). getline: the list |
 | Y | Menus: All / None (select or unselect every item, in menus that select several). Count dialog: All. getline: reopen the Steam keyboard |
-| L1 / R1 | Menus: jump between sections. Count dialog: -10 / +10 |
-| L2 / R2 | Menus: first or last row. Count dialog: -100 / +100 |
+| L1 / R1 | Menus: jump between sections, or page in a menu without section headings. Text windows: page. Count dialog: -10 / +10 |
+| L2 / R2 | Menus: first or last row. Text windows: top or end. Count dialog: -100 / +100 |
 | Menu | Pick up, Pick & Stash and Take out menus: stash the focused item or not (toggle its stash mark) |
 | View | Pick up, Pick & Stash and Take out menus: Stash all / None (select every item to be stashed, or unselect every item). Inventory menus: close |
 
@@ -481,6 +483,14 @@ has none; Y answers Yes and X answers No when the prompt offers them. In an inve
 equipment menu, Menu flips between the item list and the equipment view, like the flip button;
 on the equipment view B closes the menu, and no other button does anything. Touch, moving the mouse or pressing a keyboard key leaves controller mode until the
 controller is used again; tapping a menu row moves the focus there.
+
+A menu with section headings shows L1/R1 Section in its hint strip. When a menu or text window is taller than its
+window, the strip also ends with the right stick's Scroll, L1/R1 Page (in menus without section headings and in
+text windows) and L2/R2 Top/End. While the controller is the active input, menus and text windows scroll far
+enough for their last line to clear the hint strip. Moving the focus to a menu's last item, or pressing R2 there,
+scrolls on toward the menu's end, so the text after it, such as the inventory's Weight Summary, comes into view.
+Moving to the first item, or pressing L2 there, scrolls toward the top. In both cases it goes only as far as the
+focused item stays in view.
 
 The press that makes the controller the active input only reveals the focus and the hints on pages,
 in menus and in dialogs. On the map, in radials, getpos, getdir and replays, and through the keyboard

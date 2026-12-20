@@ -2,7 +2,8 @@ using System;
 
 namespace GnollHackX
 {
-    /* Stick and trigger math shared by the analog backends and GHGamepadService */
+    /* Stick and trigger math shared by the analog backends and GHGamepadService, and the scroll math of the gamepad
+       focus in menus */
     public static class GHGamepadMath
     {
         /* Bits of a stick's virtual direction mask */
@@ -99,6 +100,44 @@ namespace GnollHackX
             if (dtSeconds <= 0.0 || doublingSeconds <= 0.0)
                 return 1f;
             return (float)Math.Pow(2.0, dtSeconds / doublingSeconds);
+        }
+
+        /* The scroll offset (0 at the top, negative further down) that shows a focused row whose top and bottom at offset
+           0 are top0 and bottom0, in a view of the given height over content of contentHeight. The row is kept a margin
+           (half a row, at most a quarter of the view) inside the edges with the least movement from offset; a row taller
+           than the view is aligned to the top. With isLast the row also scrolls on toward the end, and otherwise with
+           isFirst toward the top, as far as the row stays inside the margin. */
+        public static float GetFocusScrollOffset(float offset, float height, float contentHeight, float top0, float bottom0,
+            bool isFirst, bool isLast)
+        {
+            float rowHeight = bottom0 - top0;
+            float margin = Math.Max(0f, Math.Min(0.5f * rowHeight, height / 4));
+            float bottomLimit = Math.Min(0f, height - contentHeight);
+            float want = offset;
+            if (rowHeight > height)
+            {
+                want = -top0;
+            }
+            else
+            {
+                if (top0 + want < margin)
+                    want = margin - top0;
+                else if (bottom0 + want > height - margin)
+                    want = height - margin - bottom0;
+                if (isLast)
+                {
+                    float end = Math.Max(bottomLimit, margin - top0);
+                    if (end < want)
+                        want = end;
+                }
+                else if (isFirst)
+                {
+                    float start = Math.Min(0f, height - margin - bottom0);
+                    if (start > want)
+                        want = start;
+                }
+            }
+            return Math.Max(bottomLimit, Math.Min(0f, want));
         }
 
         public static float Clamp(float value, float minimum, float maximum)

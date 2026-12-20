@@ -66,9 +66,32 @@ namespace GnollHackX.Pages.Game
         private readonly int[] _savedMenuFocusIndex = NewGamepadIndexArray((int)ghmenu_styles.MAX_GHMENU_STYLES);
         private bool _menuGamepadFocusResolved = true;
         private int _menuGamepadFocusPending = 0;               /* scroll the focus into view once rows are painted */
+        private bool _menuGamepadFocusPendingRevealsEnds = false; /* the deferred scroll reveals the menu's ends */
         private bool IsMenuGamepadFocusPending
         {
             get { return Interlocked.CompareExchange(ref _menuGamepadFocusPending, 0, 0) != 0; }
+        }
+
+        /* While the controller is the active input outside replays: how far up into the text and menu canvases the hint
+           strip can reach at its tallest, in DIPs. Set on the UI thread, read by the paints, which add it to the scroll range */
+        private float _textGamepadBottomReserveDips = 0f;
+        private float _menuGamepadBottomReserveDips = 0f;
+        private float TextGamepadBottomReserveDips
+        {
+            get { return Interlocked.CompareExchange(ref _textGamepadBottomReserveDips, 0f, 0f); }
+            set { Interlocked.Exchange(ref _textGamepadBottomReserveDips, value); }
+        }
+        private float MenuGamepadBottomReserveDips
+        {
+            get { return Interlocked.CompareExchange(ref _menuGamepadBottomReserveDips, 0f, 0f); }
+            set { Interlocked.Exchange(ref _menuGamepadBottomReserveDips, value); }
+        }
+        /* The reserve the latest menu paint added to TotalMenuHeight, in canvas pixels */
+        private float _menuGamepadBottomInsetPx = 0f;
+        private float MenuGamepadBottomInsetPx
+        {
+            get { return Interlocked.CompareExchange(ref _menuGamepadBottomInsetPx, 0f, 0f); }
+            set { Interlocked.Exchange(ref _menuGamepadBottomInsetPx, value); }
         }
 
         private static int[] NewGamepadIndexArray(int length)
@@ -677,6 +700,32 @@ namespace GnollHackX.Pages.Game
             }
         }
 
+        /* The canvas height above the band the hint strip can cover, in canvas pixels */
+        private float GetMenuGamepadVisibleHeight()
+        {
+            return Math.Max(0f, GetMenuCanvasHeight() - MenuGamepadBottomInsetPx);
+        }
+
+        /* The list side is taller than the canvas less the strip's band; false before the menu's rows have been painted */
+        private bool IsMenuGamepadContentOverflowing()
+        {
+            if (MenuEquipmentSideShown || !IsMenuPainted())
+                return false;
+            float height = GetMenuCanvasHeight();
+            return height > 0 && TotalMenuHeight - height >= 1f;
+        }
+
+        /* The text window's text is taller than its canvas less the strip's band */
+        private bool IsTextGamepadContentOverflowing()
+        {
+            float height;
+            lock (_savedTextCanvasLock)
+            {
+                height = _savedTextCanvasHeight;
+            }
+            return height > 0 && TotalTextHeight - height >= 1f;
+        }
+
         /* A row's painted top and bottom with the scroll offset of that paint taken out; false before it is painted */
         private bool TryGetMenuRowBounds0(int idx, out float top0, out float bottom0)
         {
@@ -712,7 +761,7 @@ namespace GnollHackX.Pages.Game
             if (!TryGetMenuRowBounds0(idx, out top0, out bottom0))
                 return true;
             float offset = InterlockedMenuScrollOffset;
-            return top0 + offset >= 0 && bottom0 + offset <= GetMenuCanvasHeight();
+            return top0 + offset >= 0 && bottom0 + offset <= GetMenuGamepadVisibleHeight();
         }
 
         /* The first (dir 1) or last (dir -1) focusable row fully inside the canvas, scanning from start; -1 if none */
@@ -720,7 +769,7 @@ namespace GnollHackX.Pages.Game
         {
             if (items == null)
                 return -1;
-            float height = GetMenuCanvasHeight();
+            float height = GetMenuGamepadVisibleHeight();
             float offset = InterlockedMenuScrollOffset;
             lock (_menuUIDrawBoundsLock)
             {
@@ -751,6 +800,7 @@ namespace GnollHackX.Pages.Game
             BumpGamepadDialogSerial();
             MenuGamepadFocusIndex = -1;
             _menuGamepadFocusResolved = false;
+            _menuGamepadFocusPendingRevealsEnds = false;
             Interlocked.Exchange(ref _menuGamepadFocusPending, GHGamepadService.IsActive ? 1 : 0);
         }
 
@@ -796,7 +846,7 @@ namespace GnollHackX.Pages.Game
                 focus = FindMenuGamepadFocusable(items, how, -1, 1);
 
             _menuGamepadFocusResolved = true;
-            SetMenuGamepadFocus(focus);
+            SetMenuGamepadFocus(focus, false);
         }
 
         private void EnsureMenuGamepadFocusResolved()
@@ -835,15 +885,16 @@ namespace GnollHackX.Pages.Game
             }
             else if (!valid)
             {
-                SetMenuGamepadFocus(FindMenuGamepadFocusable(items, how, -1, 1));
+                SetMenuGamepadFocus(FindMenuGamepadFocusable(items, how, -1, 1), false);
             }
         }
 
-        private void SetMenuGamepadFocus(int idx)
+        /* revealEnds: a navigation move, which also brings the text before the first or after the last row into view */
+        private void SetMenuGamepadFocus(int idx, bool revealEnds)
         {
             MenuGamepadFocusIndex = idx;
             _gamepadHintsDirty = true;
-            EnsureMenuGamepadFocusVisible();
+            EnsureMenuGamepadFocusVisible(revealEnds);
         }
 
         /* Called from UpdateMenuCanvas while the focus waits for painted rows */
@@ -861,15 +912,18 @@ namespace GnollHackX.Pages.Game
                     ResolveMenuGamepadFocus();
                 return;
             }
-            EnsureMenuGamepadFocusVisible();
+            EnsureMenuGamepadFocusVisible(_menuGamepadFocusPendingRevealsEnds);
         }
 
-        /* Scrolls the menu so that the focused row is inside the canvas with a margin; the jump is immediate */
-        private void EnsureMenuGamepadFocusVisible()
+        /* Scrolls the menu so that the focused row is inside the canvas above the hint strip's band with a margin; with
+           revealEnds the first and last focusable rows also bring the rows before or after them into view; the jump is
+           immediate */
+        private void EnsureMenuGamepadFocusVisible(bool revealEnds)
         {
             int focus = MenuGamepadFocusIndex;
             if (focus < 0 || MenuEquipmentSideShown)
             {
+                _menuGamepadFocusPendingRevealsEnds = false;
                 Interlocked.Exchange(ref _menuGamepadFocusPending, 0);
                 return;
             }
@@ -877,22 +931,20 @@ namespace GnollHackX.Pages.Game
             float top0, bottom0;
             if (height <= 0 || !TryGetMenuRowBounds0(focus, out top0, out bottom0))
             {
+                _menuGamepadFocusPendingRevealsEnds = revealEnds;
                 Interlocked.Exchange(ref _menuGamepadFocusPending, 1);
                 return;
             }
             Interlocked.Exchange(ref _menuGamepadFocusPending, 0);
 
-            float rowHeight = bottom0 - top0;
-            float margin = Math.Max(0f, Math.Min(0.5f * rowHeight, height / 4));
+            float inset = MenuGamepadBottomInsetPx;
+            var items = MenuCanvas.MenuItems;
+            SelectionMode how = MenuCanvas.SelectionHow;
+            bool isFirst = revealEnds && FindMenuGamepadFocusable(items, how, focus, -1) < 0;
+            bool isLast = revealEnds && FindMenuGamepadFocusable(items, how, focus, 1) < 0;
             float offset = InterlockedMenuScrollOffset;
-            float want = offset;
-            if (rowHeight > height)
-                want = -top0;
-            else if (top0 + want < margin)
-                want = margin - top0;
-            else if (bottom0 + want > height - margin)
-                want = height - margin - bottom0;
-            want = Math.Max(Math.Min(0f, height - TotalMenuHeight), Math.Min(0f, want));
+            float want = GHGamepadMath.GetFocusScrollOffset(offset, Math.Max(0f, height - inset), TotalMenuHeight - inset,
+                top0, bottom0, isFirst, isLast);
             if (want != offset)
                 ScrollMenuByPixels(want - offset);
         }
@@ -907,7 +959,7 @@ namespace GnollHackX.Pages.Game
             if (!TryGetMenuRowBounds0(focus, out top0, out bottom0))
                 return;
             float offset = InterlockedMenuScrollOffset;
-            float height = GetMenuCanvasHeight();
+            float height = GetMenuGamepadVisibleHeight();
             bool above = top0 + offset < 0;
             bool below = bottom0 + offset > height;
             if (!above && !below)
@@ -933,7 +985,7 @@ namespace GnollHackX.Pages.Game
             if (target < 0 && allowWrap && items != null)
                 target = FindMenuGamepadFocusable(items, how, dir > 0 ? -1 : items.Count, dir);
             if (target >= 0 && target != focus)
-                SetMenuGamepadFocus(target);
+                SetMenuGamepadFocus(target, true);
         }
 
         /* A page up or down: the furthest focusable row within one canvas height of the focused row */
@@ -945,7 +997,7 @@ namespace GnollHackX.Pages.Game
             if (items == null || focus < 0)
                 return;
             int target = focus;
-            float height = GetMenuCanvasHeight();
+            float height = GetMenuGamepadVisibleHeight();
             bool havePaint = false;
             lock (_menuUIDrawBoundsLock)
             {
@@ -992,7 +1044,7 @@ namespace GnollHackX.Pages.Game
             if (target == focus)
                 target = FindMenuGamepadFocusable(items, how, focus, dir);
             if (target >= 0 && target != focus)
-                SetMenuGamepadFocus(target);
+                SetMenuGamepadFocus(target, true);
         }
 
         private static bool MenuHasSectionHeaders(IList<GHMenuItem> items)
@@ -1057,7 +1109,7 @@ namespace GnollHackX.Pages.Game
                 }
             }
             if (target >= 0 && target != focus)
-                SetMenuGamepadFocus(target);
+                SetMenuGamepadFocus(target, true);
         }
 
         /* Hold A on a row: the count dialog or the menu's special action; false if neither applies */
@@ -1087,6 +1139,7 @@ namespace GnollHackX.Pages.Game
                 {
                     FlipMenuCanvas();
                     /* The focus resolves, or scrolls into view, once the list side has been painted */
+                    _menuGamepadFocusPendingRevealsEnds = false;
                     Interlocked.Exchange(ref _menuGamepadFocusPending, 1);
                 }
                 else if (button == GHGamepadButton.B && isPress && MenuCancelButton.IsEnabled)
@@ -1156,7 +1209,9 @@ namespace GnollHackX.Pages.Game
                             int target = button == GHGamepadButton.LT ? FindMenuGamepadFocusable(items, how, -1, 1)
                                 : FindMenuGamepadFocusable(items, how, items != null ? items.Count : 0, -1);
                             if (target >= 0 && target != focus)
-                                SetMenuGamepadFocus(target);
+                                SetMenuGamepadFocus(target, true);
+                            else if (target >= 0)
+                                EnsureMenuGamepadFocusVisible(true);
                         }
                     }
                     break;
@@ -1241,6 +1296,51 @@ namespace GnollHackX.Pages.Game
             return MenuFlipButton.IsVisible && MenuFlipButton.IsEnabled;
         }
 
+        /* Hint strip reserve */
+
+        /* The strip's tallest box (two lines at the Hint Size) reaches margin.Bottom + its row area above the bottom of
+           RootGrid; the reserve is that height less the canvas's own distance from the bottom. It does not depend on the
+           hints shown, so it cannot change which hints are shown. */
+        internal void UpdateGamepadDialogBottomReserves()
+        {
+            float text = 0f, menu = 0f;
+            if (GHGamepadService.IsActive && !PlayingReplay && _gamepadHintCanvasHeightDips > 0f)
+            {
+                double reach = GamepadHintGrid.Margin.Bottom + _gamepadHintCanvasHeightDips - GamepadHintExtraHeightDips;
+                double gap;
+                if (TextGrid.IsVisible && TryGetGamepadViewBottomGap(TextCanvas, out gap))
+                    text = (float)Math.Max(0.0, reach - gap);
+                if (MenuGrid.IsVisible && TryGetGamepadViewBottomGap(MenuCanvas, out gap))
+                    menu = (float)Math.Max(0.0, reach - gap);
+            }
+            if (Math.Abs(text - TextGamepadBottomReserveDips) >= 0.5f)
+                TextGamepadBottomReserveDips = text;
+            if (Math.Abs(menu - MenuGamepadBottomReserveDips) >= 0.5f)
+                MenuGamepadBottomReserveDips = menu;
+        }
+
+        /* The distance from the view's bottom to the bottom of RootGrid; false when it is not laid out under RootGrid */
+        private bool TryGetGamepadViewBottomGap(VisualElement view, out double bottomGap)
+        {
+            bottomGap = 0;
+            double rootHeight = RootGrid.Height;
+            if (view.Height <= 0 || rootHeight <= 0)
+                return false;
+            double top = 0;
+            Element element = view;
+            while (element != null && element != RootGrid)
+            {
+                VisualElement visual = element as VisualElement;
+                if (visual != null)
+                    top += visual.Y + visual.TranslationY;
+                element = element.Parent;
+            }
+            if (element == null)
+                return false;
+            bottomGap = rootHeight - (top + view.Height);
+            return true;
+        }
+
         /* Hints */
 
         /* Changes in what the hints show mark the hint strip for a rebuild */
@@ -1250,10 +1350,14 @@ namespace GnollHackX.Pages.Game
             switch (ctx)
             {
                 case GHGamepadDialogContext.Menu:
-                    signature = signature * 31 + MenuGamepadFocusIndex;
-                    signature = signature * 31 + (MenuOKButton.IsEnabled ? 1 : 0) + (_unselectOnTap ? 2 : 0)
+                    signature = (signature * 31 + MenuGamepadFocusIndex) * 128
+                        + (MenuOKButton.IsEnabled ? 1 : 0) + (_unselectOnTap ? 2 : 0)
                         + (MenuEquipmentSideShown ? 4 : 0) + (MenuFlipButton.IsVisible ? 8 : 0)
-                        + (MenuShowsStashToggles ? 16 : 0) + (_unstashAllOnTap ? 32 : 0);
+                        + (MenuShowsStashToggles ? 16 : 0) + (_unstashAllOnTap ? 32 : 0)
+                        + (IsMenuGamepadContentOverflowing() ? 64 : 0);
+                    break;
+                case GHGamepadDialogContext.Text:
+                    signature = signature * 2 + (IsTextGamepadContentOverflowing() ? 1 : 0);
                     break;
                 case GHGamepadDialogContext.Yn:
                     signature = signature * 31 + (FindYnGamepadAnswerButton('y') != null ? 1 : 0)
@@ -1311,6 +1415,8 @@ namespace GnollHackX.Pages.Game
                 case GHGamepadDialogContext.Text:
                     hints.Add(new GHGamepadHint(GHGamepadButton.A, "Close", false));
                     hints.Add(new GHGamepadHint(GHGamepadButton.B, "Close", false));
+                    if (IsTextGamepadContentOverflowing())
+                        AddGamepadScrollHints(hints, true);
                     break;
                 case GHGamepadDialogContext.MenuCount:
                     hints.Add(new GHGamepadHint(GHGamepadButton.A, "OK", false));
@@ -1343,6 +1449,7 @@ namespace GnollHackX.Pages.Game
             SelectionMode how = MenuCanvas.SelectionHow;
             int focus = MenuGamepadFocusIndex;
             bool hasFocusable = FindMenuGamepadFocusable(items, how, -1, 1) >= 0;
+            bool overflows = IsMenuGamepadContentOverflowing();
             if (!hasFocusable)
             {
                 if (MenuOKButton.IsEnabled)
@@ -1350,6 +1457,8 @@ namespace GnollHackX.Pages.Game
                 hints.Add(new GHGamepadHint(GHGamepadButton.B, "Close", false));
                 if (canFlip)
                     hints.Add(new GHGamepadHint(GHGamepadButton.Menu, "Equipment", false));
+                if (overflows)
+                    AddGamepadScrollHints(hints, true);
                 return;
             }
 
@@ -1388,13 +1497,25 @@ namespace GnollHackX.Pages.Game
                     hints.Add(new GHGamepadHint(GHGamepadButton.A, "Actions", true));
                 if (MenuOKButton.IsEnabled)
                     hints.Add(new GHGamepadHint(GHGamepadButton.X, "OK", false));
-                if (MenuHasSectionHeaders(items))
-                    hints.Add(new GHGamepadHint(GHGamepadButton.RB, "Section", false));
             }
             if (canFlip)
                 hints.Add(new GHGamepadHint(GHGamepadButton.Menu, "Equipment", false));
             if (IsGamepadSpellCastMenuList())
                 hints.Add(new GHGamepadHint(GHGamepadButton.Menu, "Radial", false));
+            bool sections = MenuHasSectionHeaders(items);
+            if (sections)
+                hints.Add(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, "Section"));
+            if (overflows)
+                AddGamepadScrollHints(hints, !sections);
+        }
+
+        /* The right stick, the optional L1/R1 page pair and L2/R2 of a menu or text window taller than its view */
+        private static void AddGamepadScrollHints(List<GHGamepadHint> hints, bool pageHint)
+        {
+            hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.RightStick, "Scroll"));
+            if (pageHint)
+                hints.Add(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, "Page"));
+            hints.Add(GHGamepadHint.Pair(GHGamepadButton.LT, GHGamepadButton.RT, "Top/End"));
         }
 
         /* The Cast menu shown as the list, which Menu turns back into the Spells radial */

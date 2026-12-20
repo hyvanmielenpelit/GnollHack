@@ -3046,7 +3046,8 @@ namespace GnollHackX.Pages.Game
            bar. With the bar shown while the gamepad is the active input outside replays, the strip sits on the
            bar's top edge, over the map's lowest messages, and the row at its bottom. Otherwise the strip keeps its
            XAML margin and the row sits at its bottom. The canvas height follows Hint Size, so none depends on the
-           hints. The margin is set only when it changes by a whole DIP, and it does not affect the bar's bounds. */
+           hints. The margin is set only when it changes by a whole DIP, and it does not affect the bar's bounds. It also
+           updates the text and menu canvases' bottom reserves. */
         private void UpdateGamepadHintStripPosition()
         {
             if (!_gamepadHintDefaultMarginSaved)
@@ -3091,6 +3092,7 @@ namespace GnollHackX.Pages.Game
                 if (!CanvasViewsShutDown)
                     GamepadHintCanvas.InvalidateSurface();
             }
+            UpdateGamepadDialogBottomReserves();
         }
 
         /* The command bar's height and the distance from its bottom to the bottom of RootGrid, which holds the strip;

@@ -19,9 +19,6 @@
                 <StackLayout Grid.Row="0" Spacing="0" HorizontalOptions="Fill" VerticalOptions="Center">
                     <Label x:Name="lblHeader" Text="Settings" FontSize="24" FontAttributes="Bold" FontFamily="Diablo" TextColor="Black"
                         HorizontalOptions="Center" VerticalOptions="Center" Margin="0,10,0,0" />
-                    <Label x:Name="GamepadInfoHintLabel" IsVisible="False"
-                        FontFamily="Underwood" TextColor="Black" FontSize="13"
-                        HorizontalOptions="Center" HorizontalTextAlignment="Center" />
                 </StackLayout>
                 <Grid Grid.Row="1" WidthRequest  ="440" HorizontalOptions  ="Center" VerticalOptions="Fill">
                     <ScrollView x:Name="MainScrollView" HorizontalOptions="Fill" VerticalOptions="Fill" BackgroundColor="Transparent">
@@ -2559,6 +2556,8 @@
                 </Grid>
                 <controls:CustomImageButton Grid.Row="2" x:Name="CloseButton" Margin="0,10,0,10" Text="Close" WidthRequest="280" HeightRequest="60" FontFamily="Diablo" FontSize="20" HorizontalOptions="Center" VerticalOptions="End" BackgroundColor="Transparent" TextColor="White"
                         Clicked="CloseButton_Clicked" />
+                <gnh:GamepadHintCanvasView Grid.Row="2" x:Name="SettingsHintCanvas" IsVisible="False" InputTransparent="True" HeightRequest="60" Margin="0,10,0,10"
+                                           HorizontalOptions="Fill" VerticalOptions="End" PaintSurface="SettingsHintCanvas_PaintSurface" />
             </Grid>
             <Grid x:Name="TextGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
                          Padding="10" BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" IsVisible="False">

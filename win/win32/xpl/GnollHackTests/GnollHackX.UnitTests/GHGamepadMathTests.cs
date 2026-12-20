@@ -4,7 +4,7 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers GHGamepadMath: normalization, the radial deadzone with rescale, the trigger deadzone and
-       hysteresis, and the virtual stick directions, with the timing defaults */
+       hysteresis, and the virtual stick directions, with the timing defaults, and the focus scroll offset */
     public class GHGamepadMathTests
     {
         private static readonly GHGamepadTiming Timing = GHGamepadTiming.Default;
@@ -135,6 +135,42 @@ namespace GnollHackX.UnitTests
             double a = 70.0 * Math.PI / 180.0;
             int mask = GHGamepadMath.UpdateDirectionMask(0, (float)Math.Sin(a), -(float)Math.Cos(a), 1f, Timing);
             Assert.Equal(GHGamepadMath.DirectionRight, mask);
+        }
+
+        /* A view 100 tall over content 300 tall with rows 10 tall: the bottom limit is -200 and the margin is 5 */
+        [Theory]
+        [InlineData(-100f, 100f, 300f, 150f, 160f, false, false, -100f)]   /* a middle row inside the view stays put */
+        [InlineData(0f, 100f, 300f, 150f, 160f, false, false, -65f)]       /* a middle row below the view: least movement */
+        [InlineData(-160f, 100f, 300f, 250f, 260f, false, true, -200f)]    /* the last row reveals the trailing rows */
+        [InlineData(0f, 100f, 300f, 100f, 110f, false, true, -95f)]        /* more trailing text than fits: the row stays at the margin */
+        [InlineData(-30f, 100f, 300f, 40f, 50f, true, false, 0f)]          /* the first row reveals the leading rows */
+        [InlineData(0f, 100f, 300f, 150f, 160f, true, false, -65f)]        /* the first row far below the leading text stays at the margin */
+        [InlineData(0f, 100f, 80f, 60f, 70f, false, true, 0f)]             /* content shorter than the view */
+        [InlineData(0f, 100f, 300f, 120f, 240f, false, true, -120f)]       /* a row taller than the view aligns its top */
+        [InlineData(0f, 100f, 300f, 40f, 50f, true, true, -35f)]           /* a first-and-last row takes the end rule when asked */
+        [InlineData(0f, 100f, 300f, 40f, 50f, false, false, 0f)]           /* the same row without the flags, as on menu open */
+        [InlineData(0f, 100f, 300f, 200f, 260f, false, true, -185f)]       /* a row taller than half the view: margin capped at 25 */
+        public void FocusScrollOffset_KeepsTheRowInViewAndRevealsEnds(float offset, float height, float content,
+            float top0, float bottom0, bool isFirst, bool isLast, float expected)
+        {
+            Assert.Equal(expected, GHGamepadMath.GetFocusScrollOffset(offset, height, content, top0, bottom0, isFirst, isLast), 3);
+        }
+
+        /* A second pass from the result changes nothing for rows up to half the view */
+        [Theory]
+        [InlineData(0f, 100f, 300f, 150f, 160f, false, false)]
+        [InlineData(-160f, 100f, 300f, 250f, 260f, false, true)]
+        [InlineData(0f, 100f, 300f, 100f, 110f, false, true)]
+        [InlineData(-30f, 100f, 300f, 40f, 50f, true, false)]
+        [InlineData(0f, 100f, 300f, 150f, 160f, true, false)]
+        [InlineData(0f, 100f, 300f, 40f, 50f, true, true)]
+        [InlineData(0f, 100f, 300f, 40f, 50f, false, false)]
+        public void FocusScrollOffset_IsIdempotent(float offset, float height, float content, float top0, float bottom0,
+            bool isFirst, bool isLast)
+        {
+            float first = GHGamepadMath.GetFocusScrollOffset(offset, height, content, top0, bottom0, isFirst, isLast);
+            float second = GHGamepadMath.GetFocusScrollOffset(first, height, content, top0, bottom0, isFirst, isLast);
+            Assert.Equal(first, second, 3);
         }
     }
 }

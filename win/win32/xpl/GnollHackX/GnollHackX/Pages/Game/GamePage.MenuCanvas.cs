@@ -1981,7 +1981,9 @@ namespace GnollHackX.Pages.Game
                             if (IsLandscape ? canvaswidth > canvasheight : canvaswidth <= canvasheight)
                                 RefreshMenuRowCounts = false;
                         }
-                        TotalMenuHeight = y - curmenuoffset;
+                        float menuInset = isEquipmentSideShown ? 0f : MenuGamepadBottomReserveDips * scale;
+                        TotalMenuHeight = y - curmenuoffset + menuInset;
+                        MenuGamepadBottomInsetPx = menuInset;
                         if (isEquipmentSideShown)
                             TotalEquipmentMenuHeight = y - curmenuoffset;
                     }
