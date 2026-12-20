@@ -878,9 +878,9 @@ namespace GnollHackX.Pages.Game
            Confirm's aim. For a compass sector, a chevron on the edge of the hero's square, at its corner for a
            diagonal, points at the square in that direction, and with drawLine, the Facing style's while X is held
            with the line switched on, a translucent line runs from the center of the hero's square to the last map
-           square in that direction. The Facing style's Self is a ring on the hero's square, and Up and Down the ring
-           with a double chevron in its middle. mapLeft and mapTop are where map square (0, 0) is on the canvas,
-           moved by the hero's sliding offset. */
+           square in that direction. The Facing style's Self is a ring on the hero's square with a small ring in its
+           middle, and Up and Down the ring with a double chevron in its middle. mapLeft and mapTop are where map
+           square (0, 0) is on the canvas, moved by the hero's sliding offset. */
         private void DrawGamepadFacingMarker(SKCanvas canvas, GHSkiaFontPaint textPaint, int sector, bool drawLine, float mapLeft, float mapTop, float width, float height)
         {
             int ux = _local_ux, uy = _local_uy;
@@ -898,8 +898,9 @@ namespace GnollHackX.Pages.Game
 
             if (!GHGamepadFacing.IsCompass(sector))
             {
-                /* Self: a ring on the hero's square. Up and down: the ring, and a double chevron in the middle of
-                   the square, which the single chevron on the edge for north or south cannot be taken for. */
+                /* Self: a ring on the hero's square, and a small ring in its middle. Up and down: the ring, and a
+                   double chevron in the middle of the square, which the single chevron on the edge for north or south
+                   cannot be taken for. */
                 float ringRadius = tile * 0.42f;
                 float ringStroke = Math.Max(2f, tile * 0.05f);
                 textPaint.StrokeWidth = ringStroke + Math.Max(2f, ringStroke * 0.6f);
@@ -908,15 +909,26 @@ namespace GnollHackX.Pages.Game
                 textPaint.StrokeWidth = ringStroke;
                 textPaint.Color = GamepadFacingPointerColor;
                 canvas.DrawCircle(centerX, centerY, ringRadius, paint);
-                if (sector != GHGamepadFacing.Self)
+                float markStroke = Math.Max(2f, tile * 0.075f);
+                int pass;
+                if (sector == GHGamepadFacing.Self)
+                {
+                    float innerRadius = tile * 0.11f;
+                    for (pass = 0; pass < 2; pass++)
+                    {
+                        textPaint.StrokeWidth = pass == 0 ? markStroke + Math.Max(2f, markStroke * 0.6f) : markStroke;
+                        textPaint.Color = pass == 0 ? GamepadFacingPointerOutlineColor : GamepadFacingPointerColor;
+                        canvas.DrawCircle(centerX, centerY, innerRadius, paint);
+                    }
+                }
+                else
                 {
                     /* Each chevron's tip points the way; the pair is centered on the square */
                     float sign = sector == GHGamepadFacing.Up ? -1f : 1f;
                     float armX = tile * 0.16f;
                     float armY = tile * 0.13f;
                     float gap = tile * 0.16f;
-                    float markStroke = Math.Max(2f, tile * 0.075f);
-                    int pass, k;
+                    int k;
                     for (pass = 0; pass < 2; pass++)
                     {
                         textPaint.StrokeWidth = pass == 0 ? markStroke + Math.Max(2f, markStroke * 0.6f) : markStroke;

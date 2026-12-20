@@ -161,8 +161,9 @@ are unchanged.
 **Control Style.** **Settings, Controller, Control Style** is **Standard**, the layout above and the
 default, or **Facing**, a layout in the manner of console roguelikes such as Shiren the Wanderer: the
 hero faces a direction, and A acts on the square in front. Aim and Confirm belongs to the Standard
-style, and its row is hidden while Facing is chosen. The Facing style changes the unmodified buttons
-and R1; everything it does not name works as in the table above.
+style, and its row is hidden while Facing is chosen. The Facing style changes the unmodified buttons,
+R1, and A, B, X and Y under L1 and under L1 + R1; everything it does not name works as in the table
+above.
 
 | Control | Facing style |
 |---------|--------------|
@@ -176,6 +177,8 @@ and R1; everything it does not name works as in the table above.
 | X held + L1 or L3 | Face **yourself**. L1 is then neither the L1 layer nor a Fire tap |
 | X held + View | Show or hide the **facing line**; off by default, and remembered |
 | Y | **Context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
+| L1 + A, B, X, Y | What the button does alone in the Standard style: the **context command**, **Search** (which first closes an overlay, and interrupts a busy game instead), **Pick up** and **Repeat** |
+| L1 + R1 + A, B, X, Y | What L1 + the button does in the Standard style: the **commands radial**, **Search 20**, **Pick and Stash** and **Wait**. Rest has no button in the Facing style; it is on the Actions radial's Quick Commands page |
 | L1 tap | **Fire** the way the hero faces |
 | Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
 | R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing |
@@ -201,6 +204,7 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
 - **Repeat** repeats the last command in the direction that command had, whatever the hero faces now.
 - **A direction held when X is released** must be let go before it walks: the stick at its center,
   the D-pad by a new press. Releasing R1 walks on at once, by design.
+- **L1 before X** is Pick up. X held first starts the turn hold, and L1 then answers Self.
 - **A is the fight prefix** outside its chat: with a pick-axe or mattock wielded it digs at a wall or
   boulder, and at iron bars it hits them with the wielded weapon, which can break it. Walking into a
   peaceful creature still asks "Really attack?", which is how to attack one on purpose.
@@ -212,9 +216,9 @@ slightly green for a peaceful creature or pet in view, which A chats with, and r
 monster in view, or for any creature in view while the hero is confused or stunned, which A attacks;
 and, while X is held with the line switched on (View while X is held; off by default and
 remembered), a translucent line from the hero to the edge of the map. Facing yourself is a gold ring
-around the hero's square, and facing up or down the same ring with a double chevron in the middle of
-the square, pointing up or down, which the single chevron on the edge for north or south cannot be
-taken for; these three have no tint, no line and no A Talk label. The square itself is never tinted;
+around the hero's square with a small ring in its middle, and facing up or down the same large ring
+with a double chevron in the middle of the square, pointing up or down, which the single chevron on
+the edge for north or south cannot be taken for; these three have no tint, no line and no A Talk label. The square itself is never tinted;
 in ASCII mode the tint is the background behind the creature's letter. With tiles, the chevron, the
 ring and the line slide with the hero's sprite while it moves from one square to the next, as does
 Aim and Confirm's chevron, and the tint stays on the creature's sprite.
@@ -314,10 +318,11 @@ L3/R3 as stick caps, the back grips as paddles, Menu as three lines, View as two
 squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow after a badge means
 **hold** the button. A long hint strip wraps onto two centered lines; with no modifier held,
 the map strip starts its second line at L1. In the Facing style it starts at the X hold hint: the
-first line has A (Attack, or Talk over a peaceful creature or pet), A + B Step, X Repeat, Y, B
-Inventory, L1 Fire and the triggers, and the second the holds X Turn, B Run, R1 Diagonal and L1 More,
-then R3 and Menu. L3 Run and View Inventory are left out there, since B covers both. While X or B is
-held the strip shows that hold's layer.
+first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
+faced), A + B Step, X Repeat, Y, B Inventory, L1 Fire and the triggers, and the second the holds X
+Turn, B Run, R1 Diagonal and L1 More, then R3 and Menu. L3 Run and View Inventory are left out there,
+since B covers both. While X or B is held the strip shows that hold's layer. Holding L1, or L1 and R1,
+shows those layers with the Facing style's commands.
 
 **Hint size.** **Settings, Controller, Hint Size** (100% to 200%) enlarges every hint strip, the
 hint bar below radial menus and their L1/R1 page chips. When a strip runs out of width, the game
