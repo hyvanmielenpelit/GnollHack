@@ -4,7 +4,8 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers GHGamepadMath: normalization, the radial deadzone with rescale, the trigger deadzone and
-       hysteresis, and the virtual stick directions, with the timing defaults, and the focus scroll offset */
+       hysteresis, and the virtual stick directions, with the timing defaults, the focus scroll offset, and the
+       time window */
     public class GHGamepadMathTests
     {
         private static readonly GHGamepadTiming Timing = GHGamepadTiming.Default;
@@ -24,6 +25,29 @@ namespace GnollHackX.UnitTests
             Assert.Equal(1f, GHGamepadMath.GetZoomRatio(-0.1, 1.0));
             Assert.Equal(1f, GHGamepadMath.GetZoomRatio(1.0, 0.0));
             Assert.Equal(1f, GHGamepadMath.GetZoomRatio(1.0, -1.0));
+        }
+
+        [Fact]
+        public void Window_NoStartIsNeverWithin()
+        {
+            Assert.False(GHGamepadMath.IsWithinWindow(0, 0, 100));
+            Assert.False(GHGamepadMath.IsWithinWindow(50, 0, 100));
+        }
+
+        [Fact]
+        public void Window_NoLengthIsNeverWithin()
+        {
+            Assert.False(GHGamepadMath.IsWithinWindow(1000, 1000, 0));
+            Assert.False(GHGamepadMath.IsWithinWindow(1000, 1000, -5));
+        }
+
+        [Fact]
+        public void Window_StartsAtStartAndEndsBeforeEnd()
+        {
+            Assert.False(GHGamepadMath.IsWithinWindow(999, 1000, 100));
+            Assert.True(GHGamepadMath.IsWithinWindow(1000, 1000, 100));
+            Assert.True(GHGamepadMath.IsWithinWindow(1099, 1000, 100));
+            Assert.False(GHGamepadMath.IsWithinWindow(1100, 1000, 100));
         }
 
         [Fact]

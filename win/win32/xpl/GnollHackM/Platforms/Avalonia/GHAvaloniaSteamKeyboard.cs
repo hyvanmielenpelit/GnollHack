@@ -25,6 +25,7 @@ namespace GnollHackM
         private const string LaunchXdgOpen = "xdg-open";
         private const string LaunchSteam = "steam";
         private const string LaunchLauncher = "launcher";
+        private const double GamepadHoldSeconds = 0.5;
 
         private static readonly Lazy<bool> _isAvailable = new Lazy<bool>(DecideAvailability);
         private static readonly Lazy<string> _launchMode = new Lazy<string>(ReadLaunchMode);
@@ -33,6 +34,8 @@ namespace GnollHackM
         public static void Register()
         {
             GHScreenKeyboard.Provider = new GHAvaloniaSteamKeyboard();
+            // WORKAROUND(WA-STEAM-0004): Steam's keyboard confirms on a press that reaches the game after it closes
+            GHScreenKeyboard.GamepadHoldSeconds = GamepadHoldSeconds;
         }
 
         public bool IsAvailable

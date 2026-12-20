@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Threading;
 #if GNH_MAUI
 using GnollHackM;
@@ -328,9 +329,10 @@ namespace GnollHackX
                 _lastStickTicks = 0;
             }
 
-            ProcessEdges(now);
+            bool keyboardHold = IsScreenKeyboardHold(now);
+            ProcessEdges(now, keyboardHold);
             NoteInactiveControllerActivity(now);
-            DeriveButtons(now);
+            DeriveButtons(now, keyboardHold);
             _tracker.Update(now, _events);
 
             bool revealsUi = false;
@@ -352,7 +354,7 @@ namespace GnollHackX
             DeliverSticks(now);
         }
 
-        private static void ProcessEdges(long now)
+        private static void ProcessEdges(long now, bool keyboardHold)
         {
             foreach (Edge edge in _edges)
             {
@@ -364,7 +366,12 @@ namespace GnollHackX
                 if (!_selector.Delivers(edge.ControllerId))
                     continue;
                 if (edge.Down)
-                    _tracker.Down(edge.Button, edge.Timestamp, _events);
+                {
+                    if (keyboardHold)
+                        HoldAfterScreenKeyboard(edge.Button, now);
+                    else
+                        _tracker.Down(edge.Button, edge.Timestamp, _events);
+                }
                 else
                     _tracker.Up(edge.Button, edge.Timestamp, _events);
             }
@@ -404,8 +411,9 @@ namespace GnollHackX
         }
 
         /* LT/RT and the virtual stick directions of the active controller. Right after the controller was added
-           or resynchronized, a derived button that is already past its threshold starts suppressed. */
-        private static void DeriveButtons(long now)
+           or resynchronized, a derived button that is already past its threshold starts suppressed, and within the
+           on-screen keyboard's hold, a derived button that goes down starts suppressed. */
+        private static void DeriveButtons(long now, bool keyboardHold)
         {
             GHGamepadControllerInfo active = _selector.Active;
             ControllerValues v = null;
@@ -432,30 +440,32 @@ namespace GnollHackX
 
             if (active == null || active.Capabilities.HasAnalogTriggers || _leftTriggerDown || _rightTriggerDown)
             {
-                SetDerived(GHGamepadButton.LT, ref _leftTriggerDown, leftTrigger, now, suppress);
-                SetDerived(GHGamepadButton.RT, ref _rightTriggerDown, rightTrigger, now, suppress);
+                SetDerived(GHGamepadButton.LT, ref _leftTriggerDown, leftTrigger, now, suppress, keyboardHold);
+                SetDerived(GHGamepadButton.RT, ref _rightTriggerDown, rightTrigger, now, suppress, keyboardHold);
             }
 
             int left = GHGamepadMath.UpdateDirectionMask(_leftDirections, leftX, leftY, leftMagnitude, _timing);
             int right = GHGamepadMath.UpdateDirectionMask(_rightDirections, rightX, rightY, rightMagnitude, _timing);
-            ApplyDirections(ref _leftDirections, left, GHGamepadButton.LeftStickUp, now, suppress);
-            ApplyDirections(ref _rightDirections, right, GHGamepadButton.RightStickUp, now, suppress);
+            ApplyDirections(ref _leftDirections, left, GHGamepadButton.LeftStickUp, now, suppress, keyboardHold);
+            ApplyDirections(ref _rightDirections, right, GHGamepadButton.RightStickUp, now, suppress, keyboardHold);
         }
 
         /* firstButton is the stick's Up button; Down, Left and Right follow it in the enum */
-        private static void ApplyDirections(ref int current, int next, GHGamepadButton firstButton, long now, bool suppress)
+        private static void ApplyDirections(ref int current, int next, GHGamepadButton firstButton, long now, bool suppress,
+            bool keyboardHold)
         {
             int bit;
             for (bit = 0; bit < 4; bit++)
             {
                 bool was = (current & (1 << bit)) != 0;
                 bool isDown = (next & (1 << bit)) != 0;
-                SetDerived(firstButton + bit, ref was, isDown, now, suppress);
+                SetDerived(firstButton + bit, ref was, isDown, now, suppress, keyboardHold);
             }
             current = next;
         }
 
-        private static void SetDerived(GHGamepadButton button, ref bool state, bool down, long now, bool suppress)
+        private static void SetDerived(GHGamepadButton button, ref bool state, bool down, long now, bool suppress,
+            bool keyboardHold)
         {
             if (down == state)
                 return;
@@ -464,6 +474,8 @@ namespace GnollHackX
             {
                 if (suppress)
                     _tracker.SuppressHeld(button, now);
+                else if (keyboardHold)
+                    HoldAfterScreenKeyboard(button, now);
                 else
                     _tracker.Down(button, now, _events);
             }
@@ -471,6 +483,33 @@ namespace GnollHackX
             {
                 _tracker.Up(button, now, _events);
             }
+        }
+
+        // WORKAROUND(WA-STEAM-0004): Steam's keyboard confirms on a press that reaches the game after it closes
+        /* Within GHScreenKeyboard.GamepadHoldSeconds of the on-screen keyboard closing, a button that goes down is
+           still held from the keyboard */
+        private static bool IsScreenKeyboardHold(long now)
+        {
+            long window = (long)(GHScreenKeyboard.GamepadHoldSeconds * Stopwatch.Frequency);
+            return GHGamepadMath.IsWithinWindow(now, GHScreenKeyboard.ClosedTicks, window);
+        }
+
+        /* A press held silent until released, logged with its delay after the keyboard closed */
+        private static void HoldAfterScreenKeyboard(GHGamepadButton button, long now)
+        {
+            _tracker.SuppressHeld(button, now);
+            long ms = (now - GHScreenKeyboard.ClosedTicks) * 1000 / Stopwatch.Frequency;
+            string line = "GAMEPAD screen keyboard hold: " + button + " down "
+                + ms.ToString(CultureInfo.InvariantCulture) + " ms after the keyboard closed, silent until released";
+            try
+            {
+                Console.Error.WriteLine(line);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+            GHApp.MaybeWriteGHLog(line, true, GHConstants.SentryGnollHackGeneralCategoryName);
         }
 
         private static void ResetDerived()

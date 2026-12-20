@@ -94,6 +94,12 @@ namespace GnollHackX
             return mask;
         }
 
+        /* True from startTicks until windowTicks later; never when startTicks is 0 or windowTicks is not positive */
+        public static bool IsWithinWindow(long nowTicks, long startTicks, long windowTicks)
+        {
+            return startTicks != 0 && windowTicks > 0 && nowTicks >= startTicks && nowTicks - startTicks < windowTicks;
+        }
+
         /* The zoom ratio of dtSeconds at a constant rate that doubles the zoom every doublingSeconds */
         public static float GetZoomRatio(double dtSeconds, double doublingSeconds)
         {

@@ -40,9 +40,18 @@ namespace GnollHackX
     {
         public static IGHScreenKeyboardProvider Provider;
 
+        /* After a keyboard that Show opened closes, a gamepad button that goes down within this many seconds
+           stays silent until released; 0 for none. Set by the platform's provider. */
+        public static double GamepadHoldSeconds;
+
         private static bool _isShown;
+        private static long _closedTicks;
 
         public static bool IsShown { get { return _isShown; } }
+
+        // WORKAROUND(WA-STEAM-0004): Steam's keyboard confirms on a press that reaches the game after it closes
+        /* Stopwatch ticks when a keyboard that Show opened last closed; 0 when none has */
+        public static long ClosedTicks { get { return _closedTicks; } }
 
         public static bool IsAvailable
         {
@@ -92,6 +101,7 @@ namespace GnollHackX
             if (!_isShown)
                 return;
             _isShown = false;
+            _closedTicks = Stopwatch.GetTimestamp();
             try
             {
                 IGHScreenKeyboardProvider provider = Provider;
@@ -107,6 +117,8 @@ namespace GnollHackX
         /* The keyboard was closed by the player (Enter, its own close); no hide request is needed */
         public static void MarkClosed()
         {
+            if (_isShown)
+                _closedTicks = Stopwatch.GetTimestamp();
             _isShown = false;
         }
     }

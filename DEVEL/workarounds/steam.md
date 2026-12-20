@@ -140,3 +140,41 @@ Checks:
 - 2026-11-06 | Steam client 1792618285, Avalonia 12.1.4 | still-needed | Round A spike, Debug build: with `--win-composition=dxgi` (`LowLatencyDxgiSwapChain`) the overlay works on the map, at a steady 37 FPS.
 - 2026-11-06 | Steam client 1792618285, Avalonia 12.1.4 | still-needed | Round A spike: with Avalonia's default (`WinUIComposition`), `GameOverlayRenderer64.dll` is loaded but the overlay never draws.
 - 2026-11-06 | Steam client 1792618285, Avalonia 12.1.4 | still-needed | Round A spike: in every mode the overlay never appears on MainPage, which presents nothing between `ImageCarousel` cross-fades.
+
+## WA-STEAM-0004: Steam's keyboard confirms on a press that reaches the game after the keyboard closes
+
+- Status: active
+- Added: 2026-12-20
+- GnollHack version: 3.63 (463)
+- Component: Steam client, Steam Input
+- Package: Steam client
+- Defective version: Steam client 1792618285 (SteamOS 3.9.5 stable)
+- Platforms: Linux
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-20
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/Gamepad/GHScreenKeyboard.cs` (`GHScreenKeyboard.ClosedTicks`); `win/win32/xpl/GnollHackX/GnollHackX/Gamepad/GHGamepadService.cs` (`GHGamepadService.IsScreenKeyboardHold`); `win/win32/xpl/GnollHackM/Platforms/Avalonia/GHAvaloniaSteamKeyboard.cs` (`GHAvaloniaSteamKeyboard.Register`)
+- Remove when: Steam's keyboard withholds a button it consumed from the virtual pad until that button is released, and Verify removal passes.
+
+**Symptom.** In Gaming Mode, confirming a text prompt with R2 on Steam's keyboard answers the
+prompt, and then the game runs R2's command, Fire by default. Any button that types on the
+keyboard and is still held when it closes reaches the game the same way.
+
+**Cause.** Steam's keyboard consumes the press that types Enter, but the game's virtual pad
+(`28DE:11FF`) then reports the button held, and GnollHack sees a new press after the prompt has
+closed. Whether Steam returns the pad with the button held, or its Enter fires at a lighter
+trigger pull than GnollHack's threshold, is unverified; the log line's delay tells them apart.
+
+**Workaround.** `GHScreenKeyboard` records when a keyboard it opened closes. For
+`GHScreenKeyboard.GamepadHoldSeconds` after that, `GHGamepadService` holds every button that goes
+down silent until it is released, and logs `GAMEPAD screen keyboard hold:` with the delay. Only
+`GHAvaloniaSteamKeyboard.Register` sets the hold, to half a second.
+
+**Verify removal.** Remove the assignment in `GHAvaloniaSteamKeyboard.Register`, package and deploy
+to the Deck. In Gaming Mode, engrave in the dust with fingers, type a word on Steam's keyboard and
+confirm with R2, holding it for about a second. The workaround is still needed if the game then
+asks what to fire, or fires.
+
+Checks:
+- 2026-12-20 | Steam client 1792618285, SteamOS 3.9.5 | still-needed | Reproduced by the user on the Deck before the fix: R2 on Steam's keyboard confirmed a getline and then fired.
