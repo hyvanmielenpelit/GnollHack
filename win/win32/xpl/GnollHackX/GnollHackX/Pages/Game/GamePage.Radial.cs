@@ -104,10 +104,10 @@ namespace GnollHackX.Pages.Game
 
         /* Acts on Pressed, and on Repeat for D-pad Left and Right; every other event is swallowed, except the release
            of the opener of a radial that confirms on it, where a cancelled release leaves the prompt under the radial
-           unanswered. The direction radial answers D-pad Up, D-pad Down and Y directly; elsewhere Y is the definition's
-           item action, and X switches sets in the Actions radial and in a radial with set tabs. Menu closes the radial
-           and returns false, so that the caller opens the game menu; in a Spells radial it shows the same menu as the
-           list instead. */
+           unanswered. The direction radial's D-pad, R1, L1 and Y go to TryHandleGamepadDirectionRadialButton; elsewhere
+           Y is the definition's item action, and X switches sets in the Actions radial and in a radial with set tabs.
+           Menu closes the radial and returns false, so that the caller opens the game menu; in a Spells radial it shows
+           the same menu as the list instead. */
         public bool HandleRadialGamepadButton(GHGamepadButtonEvent e)
         {
             if (!_radialState.IsOpen)
@@ -209,6 +209,9 @@ namespace GnollHackX.Pages.Game
             if (!_radialState.IsOpen)
                 return;
             GHRadialMenuDefinition def = _radialState.Definition;
+            /* The direction radial's R1 locks the stick to the diagonals, as the Facing style's R1 does */
+            _radialState.SetDiagonalLock(IsGamepadDirectionRadial(def) && _gamepadDirectionRadialPad.ShoulderHeld,
+                GHConstants.GamepadDiagonalLockAxisDeadDegrees, GHConstants.GamepadSectorHysteresisDegrees);
             bool owningRight = def != null && def.OwningStick == 1;
             bool useRight = sticks.RightMagnitude > sticks.LeftMagnitude
                 || (sticks.RightMagnitude == sticks.LeftMagnitude && owningRight);

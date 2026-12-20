@@ -852,15 +852,23 @@ namespace GnollHackX
             _textPaint.DrawTextOnCanvas(canvas, text, tx, ty, SKTextAlign.Center);
         }
 
+        /* A selected center item grows the hub by HubCenterGrowth and tints it with the accent, both by its weight */
         private void DrawHub(SKCanvas canvas, GHRadialMenuState state, GHRadialMenuDefinition def, GHRadialGeometry g, bool snap)
         {
             float cx = g.CenterX;
             float cy = g.CenterY;
+            float centerWeight = state.CenterWeight;
+            float hubRadius = g.HubRadius * (1f + (float)GHRadialTuning.HubCenterGrowth * centerWeight);
             _plainFill.Color = _hubBaseFill;
-            canvas.DrawCircle(cx, cy, g.HubRadius, _plainFill);
+            canvas.DrawCircle(cx, cy, hubRadius, _plainFill);
+            if (centerWeight > 0f)
+            {
+                _plainFill.Color = _accent.WithAlpha(ToByte((float)GHRadialTuning.HubCenterTint * centerWeight));
+                canvas.DrawCircle(cx, cy, hubRadius, _plainFill);
+            }
             _plainStroke.Color = _accent;
             _plainStroke.StrokeWidth = (float)(GHRadialTuning.HubBorderDip * g.DipScale);
-            canvas.DrawCircle(cx, cy, g.HubRadius, _plainStroke);
+            canvas.DrawCircle(cx, cy, hubRadius, _plainStroke);
 
             if (state.WedgeOpacity > 0f)
             {
@@ -882,21 +890,26 @@ namespace GnollHackX
 
             GHRadialPage page = state.CurrentPage;
             GHRadialItem item = state.HighlightedItem;
+            GHRadialItem center = state.CenterItem;
             if (_hasPrompt)
                 DrawHubPrompt(canvas, state, def, g, snap);
             else if (def.FixedHubItem != null)
                 DrawHubFixedItem(canvas, g, def.FixedHubItem, GetItemLayout(def.FixedHubItem, page.SlotCount, -1, g), snap);
+            else if (center != null)
+                DrawHubFixedItem(canvas, g, center, GetItemLayout(center, page.SlotCount, -1, g), snap);
             else if (item != null)
                 DrawHubItem(canvas, def, g, item, GetItemLayout(item, page.SlotCount, -1, g), snap);
             else
                 DrawHubIdle(canvas, state, def, g, page, snap);
         }
 
-        /* A direction prompt's hub: the verb and the object centered as a block, and above them the highlighted
-           direction or the idle text, which does not move the block */
+        /* A direction prompt's hub: the verb and the object centered as a block, above them the selected center item,
+           the highlighted direction or the idle text, which does not move the block, and under them a selected center
+           item's picture */
         private void DrawHubPrompt(SKCanvas canvas, GHRadialMenuState state, GHRadialMenuDefinition def, GHRadialGeometry g, bool snap)
         {
-            GHRadialItem item = state.HighlightedItem;
+            GHRadialItem center = state.CenterItem;
+            GHRadialItem item = center != null ? center : state.HighlightedItem;
             string top = item != null ? item.Label : state.IsPointerMode ? def.NoHighlightPointerText : def.NoHighlightStickText;
             float cx = g.CenterX;
             float verbBaseline, objectTop, topCenterY;
@@ -913,18 +926,32 @@ namespace GnollHackX
             _textPaint.Color = SKColors.White;
             DrawCentered(canvas, _promptVerb, cx, verbBaseline, snap);
 
+            float textBottom = objectTop;
+            float descriptionAscent;
+            float descriptionH = LineHeight(DescriptionTypeface, g.HubDescriptionFontSize, out descriptionAscent);
             if (_promptObjectLineCount > 0)
             {
                 int i;
-                float objectAscent;
-                float objectH = LineHeight(DescriptionTypeface, g.HubDescriptionFontSize, out objectAscent);
                 float y = objectTop;
+                _textPaint.Typeface = DescriptionTypeface;
+                _textPaint.TextSize = g.HubDescriptionFontSize;
                 _textPaint.Color = LighterGray;
                 for (i = 0; i < _promptObjectLineCount; i++)
                 {
-                    DrawCentered(canvas, _promptObjectLines[i], cx, y + objectAscent, snap);
-                    y += objectH;
+                    DrawCentered(canvas, _promptObjectLines[i], cx, y + descriptionAscent, snap);
+                    y += descriptionH;
                 }
+                textBottom = y;
+            }
+
+            if (center != null)
+            {
+                /* Centered between the text and the rim, as the top text is above the verb */
+                float gap = g.CenterY + g.HubRadius - textBottom;
+                float iconSize = (float)Math.Min(GHRadialTuning.HubCenterIconOfHub * g.HubRadius, GHRadialTuning.HubCenterIconOfGap * gap);
+                float iconTop = textBottom + (gap - iconSize) / 2;
+                SKRect dest = new SKRect(cx - iconSize / 2, iconTop, cx + iconSize / 2, iconTop + iconSize);
+                DrawIcon(canvas, center, dest, true, false, false);
             }
         }
 
@@ -1969,9 +1996,19 @@ namespace GnollHackX
                         _promptTopSize = Math.Min(_promptTopSize, FitSize(item.Label, LabelTypeface, topBase, topMin, topWidth));
                 }
             }
+            if (def.CenterItems != null)
+            {
+                int c;
+                for (c = 0; c < def.CenterItems.Length; c++)
+                {
+                    GHRadialItem item = def.CenterItems[c];
+                    if (item != null)
+                        _promptTopSize = Math.Min(_promptTopSize, FitSize(item.Label, LabelTypeface, topBase, topMin, topWidth));
+                }
+            }
         }
 
-        /* At the Hint Size, shrinking back toward the 100% size when the bar is wider than the screen */
+        /* At the Hint Size, shrinking toward 80% of the 100% size when the bar is wider than the screen */
         private void BuildHintBar(HintBar bar, GHRadialMenuDefinition def, GHRadialGeometry g, bool switched, string itemHint, string cancelLabel)
         {
             bar.ItemHint = itemHint;
@@ -1979,8 +2016,13 @@ namespace GnollHackX
             bar.ShowsSecondary = def.SwitchSetEnabled;
             MeasureHintBar(bar, def, switched, g.HintBarFontSize);
             float available = g.Width - 2 * (float)(GHRadialTuning.ScreenMarginDip * g.DipScale);
-            if (bar.TotalWidth > available && bar.TotalWidth > 0f && g.HintBarFontSize > g.HintFontSize)
-                MeasureHintBar(bar, def, switched, Math.Max(g.HintFontSize, g.HintBarFontSize * available / bar.TotalWidth));
+            if (bar.TotalWidth > available && bar.TotalWidth > 0f)
+            {
+                float fitted = Math.Max((float)(GHRadialTuning.HintBarMinOfFont * g.HintFontSize),
+                    bar.FontSize * available / bar.TotalWidth);
+                if (fitted < bar.FontSize)
+                    MeasureHintBar(bar, def, switched, fitted);
+            }
         }
 
         /* Confirm, cancel, the item action, the extra hints, the set switch and the group pair, each when it has a label */
@@ -1996,7 +2038,12 @@ namespace GnollHackX
             {
                 int e;
                 for (e = 0; e < def.ExtraHints.Length; e++)
-                    AddHint(bar, new GHGamepadHint(def.ExtraHints[e].Button, null, false), def.ExtraHints[e].Label, def.Style);
+                {
+                    GHGamepadHint extra = def.ExtraHints[e];
+                    string label = extra.Label;
+                    extra.Label = null;
+                    AddHint(bar, extra, label, def.Style);
+                }
             }
             if (def.SwitchSetPageIndex > 0 && bar.ShowsSecondary)
                 AddHint(bar, new GHGamepadHint(def.SecondaryButton, null, false), switched ? def.SecondaryHintOnSwitchedSet : def.SecondaryHint, def.Style);

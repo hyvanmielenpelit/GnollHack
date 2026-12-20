@@ -254,6 +254,7 @@ namespace GnollHackX
         public string BackHint = "Back";
         public GHRadialItem CarriedItem;                /* drawn as a ghost over the highlighted slot */
         public GHRadialItem FixedHubItem;               /* hub shows its Glyph and Label, whatever is highlighted */
+        public GHRadialItem[] CenterItems;              /* choices at the hub, selected by the host with SelectCenter, never by the stick; null for none */
         public int FooterMaxLines = 3;                  /* 0 = no description band */
         public int LabelMaxLines = 1;                   /* slice label lines; the Spells radials set 2 */
         public int HubTitleMaxLines = 1;                /* hub title lines; the Spells radials set 2 */

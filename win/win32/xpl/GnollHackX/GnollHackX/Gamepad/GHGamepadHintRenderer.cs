@@ -95,7 +95,7 @@ namespace GnollHackX
 
         /* Row layout, reused across LayoutRow calls */
         private readonly List<float> _badge1Widths = new List<float>();
-        private readonly List<float> _badge2Widths = new List<float>();     /* 0 without a second badge */
+        private readonly List<float> _badge2Widths = new List<float>();     /* the second badge, and a third with its gap; 0 without a second badge */
         private readonly List<float> _holdWidths = new List<float>();       /* the hold mark with its gap; 0 without Hold */
         private readonly List<float> _entryWidths = new List<float>();
         private readonly List<float> _entryOffsets = new List<float>();     /* from the start of the entry's line */
@@ -189,7 +189,7 @@ namespace GnollHackX
                 false, cx, cy, height, opacity, highlighted);
         }
 
-        /* The badges of one hint: one badge, a pair with a small gap, or the symbol badge; with Hold,
+        /* The badges of one hint: one badge, a pair with a small gap, three with two gaps, or the symbol badge; with Hold,
            followed by the hold mark after the same gap */
         public float MeasureHintBadges(GHGamepadHint hint, GHGamepadStyle style, float height)
         {
@@ -493,6 +493,8 @@ namespace GnollHackX
             {
                 b1 = MeasureBadge(hint.Button, style, height);
                 b2 = hint.HasButton2 ? MeasureBadge(hint.Button2, style, height) : 0f;
+                if (b2 > 0f && hint.HasButton3)
+                    b2 += height * PairGapOfFont / BadgeHeightOfFont + MeasureBadge(hint.Button3, style, height);
             }
         }
 
@@ -506,7 +508,15 @@ namespace GnollHackX
             }
             DrawBadge(canvas, hint.Button, style, left + b1 * 0.5f, centerY, height, opacity, hint.Highlight);
             if (b2 > 0f)
-                DrawBadge(canvas, hint.Button2, style, left + b1 + pairGap + b2 * 0.5f, centerY, height, opacity, hint.Highlight);
+            {
+                float w2 = hint.HasButton3 ? MeasureBadge(hint.Button2, style, height) : b2;
+                DrawBadge(canvas, hint.Button2, style, left + b1 + pairGap + w2 * 0.5f, centerY, height, opacity, hint.Highlight);
+                if (hint.HasButton3)
+                {
+                    float w3 = MeasureBadge(hint.Button3, style, height);
+                    DrawBadge(canvas, hint.Button3, style, left + b1 + pairGap + w2 + pairGap + w3 * 0.5f, centerY, height, opacity, hint.Highlight);
+                }
+            }
         }
 
         /* Badge drawing */

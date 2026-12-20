@@ -147,7 +147,7 @@ namespace GnollHackX
         RightStick,
     }
 
-    /* One hint-strip entry: one or two button badges (or a symbol) and a label. Hold adds an outlined
+    /* One hint-strip entry: one, two or three button badges (or a symbol) and a label. Hold adds an outlined
        up arrow after the badges; Highlight draws the badges and that arrow highlighted, e.g. a held
        modifier. LineBreakBefore starts a hint row's second line at this entry. */
     public struct GHGamepadHint
@@ -157,6 +157,8 @@ namespace GnollHackX
         public bool Hold;
         public bool HasButton2;
         public GHGamepadButton Button2;
+        public bool HasButton3;
+        public GHGamepadButton Button3;
         public GHGamepadHintSymbol Symbol;  /* drawn instead of Button when not None */
         public bool Highlight;
         public bool LineBreakBefore;
@@ -168,6 +170,8 @@ namespace GnollHackX
             Hold = hold;
             HasButton2 = false;
             Button2 = button;
+            HasButton3 = false;
+            Button3 = button;
             Symbol = GHGamepadHintSymbol.None;
             Highlight = false;
             LineBreakBefore = false;
@@ -178,6 +182,15 @@ namespace GnollHackX
             GHGamepadHint hint = new GHGamepadHint(first, label, false);
             hint.HasButton2 = true;
             hint.Button2 = second;
+            return hint;
+        }
+
+        /* Three badges, such as R1 + D-pad Left + D-pad Right */
+        public static GHGamepadHint Triple(GHGamepadButton first, GHGamepadButton second, GHGamepadButton third, string label)
+        {
+            GHGamepadHint hint = Pair(first, second, label);
+            hint.HasButton3 = true;
+            hint.Button3 = third;
             return hint;
         }
 

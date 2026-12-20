@@ -103,12 +103,17 @@ namespace GnollHackX
         public static readonly int HubDescriptionMaxLines = 3;
         public static readonly int HubPromptObjectMaxLines = 3;        /* the object under a direction prompt's verb */
         public static readonly double HubBorderDip = 1.5;
+        public static readonly double HubCenterGrowth = 0.06;       /* of the hub radius, with a center item selected */
+        public static readonly double HubCenterTint = 0.16;         /* the accent's opacity over the hub fill, likewise */
+        public static readonly double HubCenterIconOfHub = 0.6;     /* a selected center item's picture, of the hub radius, */
+        public static readonly double HubCenterIconOfGap = 0.75;    /* and at most this of the gap between the text and the rim */
         public static readonly double PageTitleFont = 0.07;
         public static readonly double PageTitleOffset = 0.12;           /* title baseline above the ring */
         public static readonly double DotsOffset = 0.045;               /* page dots above the ring */
         public static readonly double DotRadius = 0.0125;
         public static readonly double DotSpacing = 0.06;
         public static readonly double HintFont = 0.05;
+        public static readonly double HintBarMinOfFont = 0.8;           /* a bar wider than the screen shrinks to this of HintFont */
         public static readonly double HintOffset = 0.14;                /* hint bar center below the ring */
         public static readonly double ChipOffset = 0.45;                /* L1/R1 chips beyond the ring */
         public static readonly double ChipHitRadius = 0.2;

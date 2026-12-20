@@ -80,19 +80,20 @@ namespace GnollHackX.Pages.Game
         /* Per sector N, NE, E, SE, S, SW, W, NW: the map offset of the square in that direction */
         private static readonly int[] GamepadSectorDx = { 0, 1, 1, 1, 0, -1, -1, -1 };
         private static readonly int[] GamepadSectorDy = { -1, -1, 0, 1, 1, 1, 0, -1 };
-        /* The sector of a held D-pad set by (dy + 1) * 3 + (dx + 1), with +y down; -1 for none */
-        private static readonly int[] GamepadDPadSectors = { 7, 0, 1, 6, -1, 2, 5, 4, 3 };
         /* The GHCommands of Rest, Search 20 and Extended, as GHApp identifies them, in their commands radial order */
         private static readonly int[] GamepadLeadingCommands = { -103, -102, (int)'#' };
         /* The direction radial's slots, in the order of GamepadSectorDirections */
         private static readonly string[] GamepadDirectionRadialLabels = { "North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest" };
         private static readonly string[] GamepadDirectionRadialIcons = { "arrow_up.png", "arrow_upright.png", "arrow_right.png", "arrow_downright.png", "arrow_down.png", "arrow_downleft.png", "arrow_left.png", "arrow_upleft.png" };
+        /* The direction radial's center items, numbered from GHGamepadFacing.Self as the facings are */
+        private static readonly string[] GamepadDirectionRadialCenterLabels = { "Self", "Upwards", "Downwards" };
+        private static readonly string[] GamepadDirectionRadialCenterIcons = { "target-self.png", "target-upwards.png", "target-downwards.png" };
 
         /* Bits of the held D-pad directions */
-        private const int GamepadDPadUpBit = 1;
-        private const int GamepadDPadDownBit = 2;
-        private const int GamepadDPadLeftBit = 4;
-        private const int GamepadDPadRightBit = 8;
+        private const int GamepadDPadUpBit = GHGamepadDPad.UpBit;
+        private const int GamepadDPadDownBit = GHGamepadDPad.DownBit;
+        private const int GamepadDPadLeftBit = GHGamepadDPad.LeftBit;
+        private const int GamepadDPadRightBit = GHGamepadDPad.RightBit;
 
         private readonly GHGamepadMapContext[] _gamepadButtonOwner = new GHGamepadMapContext[(int)GHGamepadButton.Count];
         private GHGamepadMapContext _gamepadContext = GHGamepadMapContext.Inactive;
@@ -112,6 +113,7 @@ namespace GnollHackX.Pages.Game
         private int _gamepadDPadTurnHeld = 0;               /* D-pad directions pressed while X was held without R1 */
         private GHGamepadButton _gamepadDirectionRadialTrigger = GHGamepadButton.Count; /* the held trigger whose command may ask a direction; Count for none */
         private long _gamepadDirectionRadialArmedTicks = 0; /* when it went down */
+        private readonly GHGamepadDirectionRadialPad _gamepadDirectionRadialPad = new GHGamepadDirectionRadialPad(); /* the direction radial's R1 and D-pad; UI thread */
         private string _directionPromptVerb = null;         /* the command asking the shown direction prompt; null for none */
         private string _directionPromptObject = null;       /* the object it uses; null for none */
         private GHGamepadSticks _gamepadLastSticks;         /* as of the last UpdateGamepadSticks */
@@ -600,12 +602,13 @@ namespace GnollHackX.Pages.Game
             if (b < 0 || b >= _gamepadButtonOwner.Length)
                 return false;
 
-            /* Releases end the layers and the held D-pad directions wherever the press went; a shoulder released from an
-               unused chord opens the Quick radial that the first shoulder down picks */
+            /* Releases end the layers, the held D-pad directions, and the direction radial's held R1 and D-pad wherever the
+               press went; a shoulder released from an unused chord opens the Quick radial that the first shoulder down picks */
             if (e.Kind == GHGamepadButtonEventKind.Released)
             {
                 if (e.Button == _gamepadDirectionRadialTrigger)
                     _gamepadDirectionRadialTrigger = GHGamepadButton.Count;
+                _gamepadDirectionRadialPad.NoteReleased(e.Button);
                 /* The Facing style's holds end here too, so that none is left held by a release another context took */
                 if (e.Button == GHGamepadButton.X)
                     EndGamepadTurnHold(e.IsCancelled);
@@ -1470,27 +1473,13 @@ namespace GnollHackX.Pages.Game
 
         private static int GetGamepadDPadBit(GHGamepadButton button)
         {
-            switch (button)
-            {
-                case GHGamepadButton.DPadUp:
-                    return GamepadDPadUpBit;
-                case GHGamepadButton.DPadDown:
-                    return GamepadDPadDownBit;
-                case GHGamepadButton.DPadLeft:
-                    return GamepadDPadLeftBit;
-                case GHGamepadButton.DPadRight:
-                    return GamepadDPadRightBit;
-                default:
-                    return 0;
-            }
+            return GHGamepadDPad.GetBit(button);
         }
 
         /* The compass sector 0-7 of a set of D-pad bits; opposite directions cancel, and -1 is no direction */
         private static int GetGamepadDPadSector(int bits)
         {
-            int dx = ((bits & GamepadDPadRightBit) != 0 ? 1 : 0) - ((bits & GamepadDPadLeftBit) != 0 ? 1 : 0);
-            int dy = ((bits & GamepadDPadDownBit) != 0 ? 1 : 0) - ((bits & GamepadDPadUpBit) != 0 ? 1 : 0);
-            return GamepadDPadSectors[(dy + 1) * 3 + dx + 1];
+            return GHGamepadDPad.GetSector(bits);
         }
 
         private void ClearGamepadDPadWalk()
@@ -2526,9 +2515,11 @@ namespace GnollHackX.Pages.Game
         }
 
         /* trigger is the held trigger, or Count for none. The press of a held trigger belongs to the radial from here on,
-           so that its release reaches the radial, and a stick already pushed selects before that release can arrive. */
+           so that its release reaches the radial, and a stick already pushed selects before that release can arrive. An
+           R1 or a D-pad direction already down does not count in it. */
         private void OpenGamepadDirectionRadial(GHGamepadButton trigger)
         {
+            _gamepadDirectionRadialPad.Reset();
             OpenRadialMenu(BuildGamepadDirectionRadial(trigger));
             if (!IsRadialMenuOpen)
                 return;
@@ -2561,7 +2552,8 @@ namespace GnollHackX.Pages.Game
         }
 
         /* The eight directions at their compass angles; a held trigger confirms on release, and with no trigger A does.
-           The hint bar names the prompt's other answers. */
+           The center items Self, Upwards and Downwards are selected by L1 and R1 + D-pad Up and Down and confirmed like
+           a direction. The hint bar names the prompt's other answers. */
         private GHRadialMenuDefinition BuildGamepadDirectionRadial(GHGamepadButton trigger)
         {
             bool held = trigger != GHGamepadButton.Count;
@@ -2580,8 +2572,23 @@ namespace GnollHackX.Pages.Game
                 items.Add(item);
             }
 
+            GHRadialItem[] centerItems = new GHRadialItem[GamepadDirectionRadialCenterLabels.Length];
+            int c;
+            for (c = 0; c < centerItems.Length; c++)
+            {
+                int key = GamepadFacingKeys[GHGamepadFacing.Self + c];
+                GHRadialItem item = new GHRadialItem();
+                item.Id = "dir:center:" + c.ToString();
+                item.Label = GamepadDirectionRadialCenterLabels[c];
+                item.IconPath = GetGamepadUIIconPath(GamepadDirectionRadialCenterIcons[c]);
+                item.Kind = GHRadialItemKind.Command;
+                item.Tag = (Action)(() => SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), key));
+                centerItems[c] = item;
+            }
+
             GHRadialMenuDefinition def = new GHRadialMenuDefinition();
             def.MenuId = "DIR";
+            def.CenterItems = centerItems;
             def.OwningStick = 0;
             def.Pages.Add(GHRadialSlotAssigner.BuildFixedPage("Direction", 0, items));
             def.Accent = GHRadialAccent.Violet;
@@ -2597,8 +2604,9 @@ namespace GnollHackX.Pages.Game
             def.PromptObject = _directionPromptObject;
             def.ExtraHints = new GHGamepadHint[]
             {
-                new GHGamepadHint(GHGamepadButton.DPadUp, "Upwards", false),
-                new GHGamepadHint(GHGamepadButton.DPadDown, "Downwards", false),
+                GHGamepadHint.Pair(GHGamepadButton.RB, GHGamepadButton.DPadUp, "Up"),
+                GHGamepadHint.Pair(GHGamepadButton.RB, GHGamepadButton.DPadDown, "Down"),
+                GHGamepadHint.Triple(GHGamepadButton.RB, GHGamepadButton.DPadLeft, GHGamepadButton.DPadRight, "Rotate"),
                 new GHGamepadHint(GHGamepadButton.Y, "Self", false),
             };
             def.OnActivate = OnGamepadRadialActivate;
@@ -2607,30 +2615,82 @@ namespace GnollHackX.Pages.Game
             return def;
         }
 
-        /* The direction radial's direct answers to the prompt; false for every other button and event */
+        /* The direction radial's own buttons, decided by _gamepadDirectionRadialPad: the D-pad highlights, L1 and R1 +
+           D-pad Up and Down select a center item, R1 + D-pad Left and Right rotate through the directions and the center
+           items, and Y answers self at once. False for every other button, and for releases, which
+           HandleRadialGamepadButton swallows. */
         private bool TryHandleGamepadDirectionRadialButton(GHGamepadButtonEvent e)
         {
-            if (e.Kind != GHGamepadButtonEventKind.Pressed)
-                return false;
-            int key;
-            switch (e.Button)
+            switch (_gamepadDirectionRadialPad.Handle(e.Button, e.Kind))
             {
-                case GHGamepadButton.DPadUp:
-                    key = (int)'<';
-                    break;
-                case GHGamepadButton.DPadDown:
-                    key = (int)'>';
-                    break;
-                case GHGamepadButton.Y:
-                    key = MapK(nh_keyfunc.NHKF_GETDIR_SELF);
-                    break;
-                default:
+                case GHGamepadDirectionRadialAction.None:
                     return false;
+                case GHGamepadDirectionRadialAction.Highlight:
+                    HighlightGamepadDirectionRadialSector(_gamepadDirectionRadialPad.Sector);
+                    return true;
+                case GHGamepadDirectionRadialAction.StepClockwise:
+                    RotateGamepadDirectionRadial(1);
+                    return true;
+                case GHGamepadDirectionRadialAction.StepCounterClockwise:
+                    RotateGamepadDirectionRadial(-1);
+                    return true;
+                case GHGamepadDirectionRadialAction.SelectSelf:
+                    SelectGamepadDirectionRadialCenter(GHGamepadFacing.Self);
+                    return true;
+                case GHGamepadDirectionRadialAction.SelectUp:
+                    SelectGamepadDirectionRadialCenter(GHGamepadFacing.Up);
+                    return true;
+                case GHGamepadDirectionRadialAction.SelectDown:
+                    SelectGamepadDirectionRadialCenter(GHGamepadFacing.Down);
+                    return true;
+                case GHGamepadDirectionRadialAction.AnswerSelf:
+                    AnswerGamepadDirectionRadial(MapK(nh_keyfunc.NHKF_GETDIR_SELF));
+                    return true;
+                default:
+                    return true;
             }
+        }
+
+        /* Closes the direction radial as confirmed and sends the prompt's answer */
+        private void AnswerGamepadDirectionRadial(int key)
+        {
             DismissRadialMenu(GHRadialCloseReason.Confirmed);
             SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), key);
             AppUtils.PlayButtonClickedSound();
-            return true;
+        }
+
+        /* The direction radial's slot n is sector n (BuildGamepadDirectionRadial) */
+        private void HighlightGamepadDirectionRadialSector(int sector)
+        {
+            if (sector < 0)
+                return;
+            long now = Stopwatch.GetTimestamp();
+            PlayRadialSounds(_radialState.GoToPageAndSlot(_radialState.PageIndex, sector, now), now);
+        }
+
+        /* The radial's place in the Facing style's order: its highlighted sector (slot n is sector n), Self, Up or Down
+           for a center item, or -1 */
+        private int GetGamepadDirectionRadialPosition()
+        {
+            int center = _radialState.CenterIndex;
+            return center >= 0 ? GHGamepadFacing.Self + center : _radialState.HighlightedSlot;
+        }
+
+        /* R1 + D-pad Left and Right: on through the directions and the center items, in the Facing style's order */
+        private void RotateGamepadDirectionRadial(int steps)
+        {
+            int next = GHGamepadDirectionRadialPad.GetRotatedPosition(GetGamepadDirectionRadialPosition(), steps);
+            if (GHGamepadFacing.IsCompass(next))
+                HighlightGamepadDirectionRadialSector(next);
+            else
+                SelectGamepadDirectionRadialCenter(next);
+        }
+
+        /* facing is GHGamepadFacing.Self, Up or Down */
+        private void SelectGamepadDirectionRadialCenter(int facing)
+        {
+            long now = Stopwatch.GetTimestamp();
+            PlayRadialSounds(_radialState.SelectCenter(facing - GHGamepadFacing.Self, now), now);
         }
 
         /* Cancel answers the prompt too, so nothing is left waiting; the reasons from outside leave the ordinary prompt up */
@@ -3007,7 +3067,7 @@ namespace GnollHackX.Pages.Game
                 GHGamepadHint x = a[i];
                 GHGamepadHint y = b[i];
                 if (x.Button != y.Button || x.Hold != y.Hold || x.HasButton2 != y.HasButton2 || x.Button2 != y.Button2
-                    || x.Symbol != y.Symbol || x.Highlight != y.Highlight || x.LineBreakBefore != y.LineBreakBefore
+                    || x.HasButton3 != y.HasButton3 || x.Button3 != y.Button3 || x.Symbol != y.Symbol || x.Highlight != y.Highlight || x.LineBreakBefore != y.LineBreakBefore
                     || !string.Equals(x.Label, y.Label, StringComparison.Ordinal))
                     return false;
             }

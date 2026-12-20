@@ -396,7 +396,9 @@ The radials stay open until an item is chosen or they are closed. The exception 
 radial while its trigger is held, which lasts as long as the trigger.
 
 - **Select** with whichever stick is pushed further, or step with D-pad Left/Right; D-pad
-  Up/Down jump to the top and bottom slots. The center hub describes the highlighted item.
+  Up/Down jump to the top and bottom slots, and with nothing selected Left/Right jump to the
+  right and left ones. The direction radial uses the D-pad its own way (below).
+  The center hub describes the highlighted item.
 - **A** activates it, **B** closes the radial (R3 also closes the Toggles radial), **L1/R1** change page;
   in a Quick radial, the shoulder pressed second to open it closes it.
   **Menu** closes the radial and opens the game menu.
@@ -451,9 +453,23 @@ radial while its trigger is held, which lasts as long as the trigger.
 - **Direction radial** (any direction prompt): violet and see-through,
   with no dimming of the map and slices only 8 % opaque, 16 % when selected, because it is used for
   aiming. The eight directions sit at their compass positions, in place of the map's direction arrows. The hub names the command and what it uses, such as Fire and the quivered stack, with the highlighted direction above them, or Tilt to aim. A prompt that names no command shows Direction instead. Either stick selects.
-  **A** confirms the highlighted direction, **B** cancels the command and
-  **L3** does nothing. **D-pad Up** answers `<`, **D-pad Down** `>` and **Y** self, at once. L3 is not
-  self because aiming hard can click the stick. D-pad Left/Right step the highlight. While a trigger is held through its own
+  **A** confirms the highlighted direction or center choice, **B** cancels the command and
+  **L3** does nothing. The **D-pad** highlights North, South, West or East, two directions held
+  together their diagonal, and opposite directions nothing. Self, Upwards and Downwards are **center
+  choices**: **L1** selects Self, with or without R1, and **R1 + D-pad Up/Down** select Upwards and
+  Downwards. While one is selected no arrow is, the hub shows its word above the command and its picture
+  below, grows a little and takes a light tint, and has no pointer; A or the trigger's release confirms it,
+  and a new stick push or a D-pad direction selects an arrow instead (a stick already pushed must first
+  return to center). **R1 + D-pad Left/Right** step back or forward through North, clockwise to Northwest,
+  Self, Upwards, Downwards and around, starting at East or West when nothing is selected, and repeat while
+  held.
+  While R1 is held, the **stick selects only the four diagonals**, as the Modern style's R1 does: a push
+  within 15 degrees of an axis changes nothing. Only an R1 or L1 pressed while the radial is open counts:
+  one already held when it opened, as with R1 + L2 or L1 + R1 + a trigger, counts once it is pressed again,
+  and their releases do nothing. With a trigger held, up or down therefore needs R1 pressed during the
+  hold; a trigger tap leaves the radial waiting for A. **Y** answers self at once. L3 is not self because
+  aiming hard can click the stick. The hint bar shows R1 + D-pad Up Up, R1 + D-pad Down Down, R1 + D-pad
+  Left/Right Rotate and Y Self. While a trigger is held through its own
   prompt, a stick already pushed when the radial opens counts at once, and **releasing the trigger** confirms the highlighted
   direction; with nothing highlighted, it cancels the command. Losing the window, or touch, the mouse or a key, closes the radial
   and leaves the ordinary prompt up, with its arrows.

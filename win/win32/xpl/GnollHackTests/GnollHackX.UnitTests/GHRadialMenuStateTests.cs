@@ -12,7 +12,9 @@ namespace GnollHackX.UnitTests
        Hero in the L3 page, R1's push-up-is-north, and durations that do not depend on the frame
        rate (60 Hz against 90 Hz ticks). Also the item action, Cancel back to a parent page,
        paging confined to a group, OnCancel, ReplaceDefinition, GoToPageAndSlot, the set switch's
-       enable and return page, and the pointer geometry offset. */
+       enable and return page, and the pointer geometry offset. And center items: selecting one clears the slot
+       highlight, a new stick push or GoToPageAndSlot replaces it, Confirm and the opener's release activate it, its
+       weight eases, and the diagonal lock, which Open turns off. */
     public class GHRadialMenuStateTests
     {
         /* 180,000 ticks per second: a 60 Hz frame is 3000 ticks, a 90 Hz frame 2000 */
@@ -236,11 +238,11 @@ namespace GnollHackX.UnitTests
             Assert.Equal(-1, s.HighlightedSlot);
             Assert.Equal(2, s.GetPageHighlight(0));
             s.Apply(GHRadialInput.StepClockwise, Ms(2));
-            Assert.Equal(0, s.HighlightedSlot);
+            Assert.Equal(3, s.HighlightedSlot);
             s.Apply(GHRadialInput.PrevPage, Ms(3));
             Assert.Equal(2, s.HighlightedSlot);
             s.Apply(GHRadialInput.NextPage, Ms(4));
-            Assert.Equal(0, s.HighlightedSlot);
+            Assert.Equal(3, s.HighlightedSlot);
         }
 
         [Fact]
@@ -300,7 +302,7 @@ namespace GnollHackX.UnitTests
             Assert.False(s.IsOpen);
             Assert.True(s.IsVisible);
             Assert.Equal(GHRadialPhase.Closing, s.Phase);
-            Assert.Equal(new List<string> { "activate:Ctx:0:False", "closed:Confirmed" }, calls);
+            Assert.Equal(new List<string> { "activate:Ctx:2:False", "closed:Confirmed" }, calls);
 
             /* Input after the logical close does nothing */
             Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.Confirm, Ms(203)).Effects);
@@ -1132,7 +1134,7 @@ namespace GnollHackX.UnitTests
             /* The crossfade starts from the page shown before */
             Assert.True(s.PageTransition < 1f);
             Assert.Same(shown, s.PreviousPage);
-            Assert.Equal(0, s.PreviousPageHighlight);
+            Assert.Equal(2, s.PreviousPageHighlight);
             Assert.Equal(0, s.PageDirection);
             s.Tick(Ms(620));
             Assert.True(s.NeedsFrame);
@@ -1289,6 +1291,135 @@ namespace GnollHackX.UnitTests
             Assert.Equal(4, s.HighlightedSlot);
             s.PointerMove(g.CenterX, g.CenterY + offset);
             Assert.Equal(-1, s.HighlightedSlot);
+        }
+
+        /* Eight slots and three center items; activations are recorded by Id */
+        private static GHRadialMenuDefinition CenterDef(List<string> activated)
+        {
+            GHRadialMenuDefinition def = Def(FullPage("Dir", 8, 0));
+            def.CenterItems = new GHRadialItem[]
+            {
+                new GHRadialItem { Id = "c0", Label = "Self" },
+                new GHRadialItem { Id = "c1", Label = "Upwards" },
+                new GHRadialItem { Id = "c2", Label = "Downwards" }
+            };
+            def.OnActivate = item => activated.Add(item.Id);
+            return def;
+        }
+
+        [Fact]
+        public void CenterItem_ClearsTheSlotHighlightAndConfirms()
+        {
+            List<string> activated = new List<string>();
+            GHRadialMenuDefinition def = CenterDef(activated);
+            GHRadialMenuState s = Opened(def, 0);
+            Push(s, 90, 0.9);
+            Assert.Equal(2, s.HighlightedSlot);
+            GHRadialApplyResult r = s.SelectCenter(1, Ms(1));
+            Assert.True(r.Has(GHRadialEffects.HighlightChanged));
+            Assert.Equal(-1, s.HighlightedSlot);
+            Assert.Equal(1, s.CenterIndex);
+            Assert.Same(def.CenterItems[1], s.SelectedItem);
+            r = s.Apply(GHRadialInput.Confirm, Ms(2));
+            Assert.True(r.Has(GHRadialEffects.Activated));
+            Assert.True(r.Has(GHRadialEffects.Closed));
+            Assert.Equal(new List<string> { "c1" }, activated);
+            Assert.False(s.IsOpen);
+        }
+
+        [Fact]
+        public void CenterItem_IsReplacedByANewStickPushOnly()
+        {
+            List<string> activated = new List<string>();
+            GHRadialMenuState s = Opened(CenterDef(activated), 0);
+            Push(s, 0, 0.9);
+            Assert.Equal(0, s.HighlightedSlot);
+            s.SelectCenter(0, Ms(1));
+            Push(s, 0, 0.9);
+            Push(s, 10, 0.9);
+            Assert.Equal(0, s.CenterIndex);
+            Assert.Equal(-1, s.HighlightedSlot);
+            s.UpdateStick(0, 0, 1.0);
+            Push(s, 90, 0.9);
+            Assert.Equal(2, s.HighlightedSlot);
+            Assert.Equal(-1, s.CenterIndex);
+        }
+
+        [Fact]
+        public void CenterItem_IsReplacedByGoToPageAndSlot()
+        {
+            List<string> activated = new List<string>();
+            GHRadialMenuState s = Opened(CenterDef(activated), 0);
+            s.SelectCenter(2, Ms(1));
+            GHRadialApplyResult r = s.GoToPageAndSlot(0, 4, Ms(2));
+            Assert.True(r.Has(GHRadialEffects.HighlightChanged));
+            Assert.Equal(4, s.HighlightedSlot);
+            Assert.Equal(-1, s.CenterIndex);
+            Assert.Null(s.CenterItem);
+        }
+
+        [Fact]
+        public void CenterItem_OpenerReleaseConfirmsIt()
+        {
+            List<string> activated = new List<string>();
+            GHRadialMenuDefinition def = CenterDef(activated);
+            def.ReleaseConfirms = true;
+            def.ConfirmButton = GHGamepadButton.RT;
+            GHRadialMenuState s = Opened(def, 0);
+            s.SelectCenter(0, Ms(1));
+            GHRadialApplyResult r = s.Apply(GHRadialInput.OpenerReleased, Ms(2));
+            Assert.True(r.Has(GHRadialEffects.Activated));
+            Assert.Equal(new List<string> { "c0" }, activated);
+            Assert.False(s.IsOpen);
+        }
+
+        [Fact]
+        public void CenterWeight_EasesInAndOut()
+        {
+            List<string> activated = new List<string>();
+            GHRadialMenuState s = Opened(CenterDef(activated), 0);
+            s.Tick(Ms(200));
+            Assert.Equal(0f, s.CenterWeight);
+            s.SelectCenter(0, Ms(200));
+            s.Tick(Ms(220));
+            Assert.True(s.CenterWeight > 0f && s.CenterWeight < 1f);
+            s.Tick(Ms(320));
+            Assert.Equal(1f, s.CenterWeight);
+            s.GoToPageAndSlot(0, 3, Ms(320));
+            s.Tick(Ms(420));
+            Assert.Equal(0f, s.CenterWeight);
+        }
+
+        [Fact]
+        public void DiagonalLock_StickSelectsOnlyDiagonals()
+        {
+            List<string> activated = new List<string>();
+            GHRadialMenuState s = Opened(CenterDef(activated), 0);
+            s.SetDiagonalLock(true, 15.0, 8.0);
+            Push(s, 0, 0.9);
+            Assert.Equal(-1, s.HighlightedSlot);
+            Push(s, 30, 0.9);
+            Assert.Equal(1, s.HighlightedSlot);
+            s.SetDiagonalLock(false, 15.0, 8.0);
+            Push(s, 0, 0.9);
+            Assert.Equal(0, s.HighlightedSlot);
+        }
+
+        [Fact]
+        public void Open_ClearsCenterAndLock()
+        {
+            List<string> activated = new List<string>();
+            GHRadialMenuDefinition def = CenterDef(activated);
+            GHRadialMenuState s = Opened(def, 0);
+            s.SelectCenter(1, Ms(1));
+            s.SetDiagonalLock(true, 15.0, 8.0);
+            s.Close(GHRadialCloseReason.Cancelled, Ms(2));
+            Assert.True(s.Open(def, Ms(3)));
+            s.UpdateStick(0, 0, 1.0 / 60);
+            Assert.Equal(-1, s.CenterIndex);
+            Push(s, 0, 0.9);
+            Assert.Equal(0, s.HighlightedSlot);
+            Assert.Empty(activated);
         }
     }
 }

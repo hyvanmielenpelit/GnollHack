@@ -7,7 +7,8 @@ namespace GnollHackX.UnitTests
        and center thresholds with magnitude hysteresis, switching only past half a slot plus the
        angular hysteresis, the highlight staying on release, the release freeze, arming by
        recentering or after 250 ms, empty slots clearing, D-pad stepping and jumps, pointer
-       highlighting and page changes. */
+       highlighting and page changes, RequireRecenter waiting for the center with no time limit, and the
+       diagonal-only stick. */
     public class GHRadialSelectorTests
     {
         /* Slow enough that no magnitude change trips the release freeze */
@@ -225,6 +226,22 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void Step_WithoutHighlight_JumpsEastOrWest()
+        {
+            GHRadialItem[] slots = Slots(8, 0, 1, 2, 3, 4, 5, 6, 7);
+            GHRadialSelector cw = Armed();
+            Assert.True(cw.Step(1, slots));
+            Assert.Equal(2, cw.HighlightedSlot);
+            GHRadialSelector ccw = Armed();
+            Assert.True(ccw.Step(-1, slots));
+            Assert.Equal(6, ccw.HighlightedSlot);
+
+            GHRadialSelector onlyNorth = Armed();
+            Assert.True(onlyNorth.Step(1, Slots(8, 0)));
+            Assert.Equal(0, onlyNorth.HighlightedSlot);
+        }
+
+        [Fact]
         public void Step_WithOneItemDoesNotChange()
         {
             GHRadialItem[] slots = Slots(8, 3);
@@ -305,6 +322,51 @@ namespace GnollHackX.UnitTests
             Assert.Equal(-1, s.HighlightedSlot);
             Assert.False(s.IsEngaged);
             Assert.False(s.IsArmed);
+        }
+
+        private static bool PushDiagonal(GHRadialSelector s, double angle, double magnitude, GHRadialItem[] slots)
+        {
+            double a = angle * Math.PI / 180.0;
+            return s.UpdateStick(Math.Sin(a) * magnitude, -Math.Cos(a) * magnitude, SlowDt, slots, true, 15.0, 8.0);
+        }
+
+        [Fact]
+        public void RequireRecenter_IgnoresAHeldStickUntilCentered()
+        {
+            GHRadialItem[] slots = Slots(8);
+            GHRadialSelector s = Armed();
+            Assert.True(Push(s, 0, 0.9, SlowDt, slots));
+            Assert.Equal(0, s.HighlightedSlot);
+            s.SetHighlight(-1);
+            s.RequireRecenter();
+            Assert.False(s.IsArmed);
+            /* Each push lasts a second, longer than ArmingDelay */
+            Assert.False(Push(s, 0, 0.9, SlowDt, slots));
+            Assert.False(Push(s, 0, 0.9, SlowDt, slots));
+            Assert.Equal(-1, s.HighlightedSlot);
+            Push(s, 0, 0.0, SlowDt, slots);
+            Assert.True(s.IsArmed);
+            Assert.True(Push(s, 90, 0.9, SlowDt, slots));
+            Assert.Equal(2, s.HighlightedSlot);
+        }
+
+        [Fact]
+        public void DiagonalOnly_SnapsAndIgnoresPushesNearAnAxis()
+        {
+            GHRadialItem[] slots = Slots(8);
+            GHRadialSelector s = Armed();
+            Assert.False(PushDiagonal(s, 10, 0.9, slots));
+            Assert.Equal(-1, s.HighlightedSlot);
+            Assert.True(PushDiagonal(s, 30, 0.9, slots));
+            Assert.Equal(1, s.HighlightedSlot);
+            Assert.False(PushDiagonal(s, 100, 0.9, slots));
+            Assert.Equal(1, s.HighlightedSlot);
+            Assert.True(PushDiagonal(s, 120, 0.9, slots));
+            Assert.Equal(3, s.HighlightedSlot);
+
+            GHRadialSelector free = Armed();
+            Assert.True(Push(free, 10, 0.9, SlowDt, slots));
+            Assert.Equal(0, free.HighlightedSlot);
         }
     }
 }

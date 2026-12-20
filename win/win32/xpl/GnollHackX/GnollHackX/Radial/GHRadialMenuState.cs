@@ -44,6 +44,8 @@ namespace GnollHackX
        - Tick advances the animation and sets NeedsFrame; at rest NeedsFrame is false.
        - ReplaceDefinition swaps the definition while open, with a page crossfade and no opening
          animation; it may be called from inside OnActivate, OnItemAction and OnCancel.
+       - Center items are chosen by the host and confirmed like a slot; they and the slot highlight
+         exclude each other.
        Knows nothing of controller buttons: the host translates them into GHRadialInput. Free of
        UI types, so that the unit tests compile it. Single-threaded: call it from the UI thread. */
     public sealed class GHRadialMenuState
@@ -88,6 +90,11 @@ namespace GnollHackX
         private float _stickX;
         private float _stickY;
         private int _toggleMask;
+        private int _centerIndex = -1;          /* the selected item of the definition's CenterItems, or -1 */
+        private float _centerWeight;            /* 0..1, eased toward 1 while a center item is selected */
+        private bool _diagonalLock;             /* the stick selects only the four diagonals */
+        private double _lockAxisDeadDegrees;
+        private double _lockHysteresisDegrees;
         private bool _hasHighlightSound;
         private long _lastHighlightSound;
 
@@ -136,6 +143,31 @@ namespace GnollHackX
                 return page == null ? null : page.GetItem(_selector.HighlightedSlot);
             }
         }
+
+        /* The selected center item's index in the definition's CenterItems, or -1 */
+        public int CenterIndex { get { return _centerIndex; } }
+
+        public GHRadialItem CenterItem
+        {
+            get
+            {
+                GHRadialItem[] items = _def == null ? null : _def.CenterItems;
+                return items != null && _centerIndex >= 0 && _centerIndex < items.Length ? items[_centerIndex] : null;
+            }
+        }
+
+        /* What Confirm acts on: the selected center item, else the highlighted slot's item */
+        public GHRadialItem SelectedItem
+        {
+            get
+            {
+                GHRadialItem center = CenterItem;
+                return center != null ? center : HighlightedItem;
+            }
+        }
+
+        /* 0..1 weight of a center selection, eased linearly over HighlightEaseDuration */
+        public float CenterWeight { get { return _centerWeight; } }
 
         public bool IsMenuOpen(string menuId)
         {
@@ -231,6 +263,9 @@ namespace GnollHackX
                 Array.Clear(_weights, 0, _weights.Length);
 
             _selector.Reset(!def.StickArmedAtOpen);
+            _centerIndex = -1;
+            _centerWeight = 0;
+            _diagonalLock = false;
             _previousPage = -1;
             _previousPageObject = null;
             _previousPageHighlight = -1;
@@ -315,7 +350,7 @@ namespace GnollHackX
             case GHRadialInput.OpenerReleased:
             {
                 /* A refused confirm would leave the menu open with its opener already up */
-                GHRadialItem item = HighlightedItem;
+                GHRadialItem item = SelectedItem;
                 if (item == null || !item.IsEnabled)
                 {
                     Close(GHRadialCloseReason.Cancelled, nowTicks);
@@ -389,7 +424,40 @@ namespace GnollHackX
                     _dirty = true;
             }
 
-            return HighlightResult(_selector.UpdateStick(x, y, dtSeconds, CurrentPage.Slots));
+            return HighlightResult(_selector.UpdateStick(x, y, dtSeconds, CurrentPage.Slots, _diagonalLock,
+                _lockAxisDeadDegrees, _lockHysteresisDegrees));
+        }
+
+        /* While on, the stick selects only the four diagonals, as the Facing style's R1 lock: a push within
+           axisDeadDegrees of an axis changes nothing, and a held diagonal holds hysteresisDegrees past its quadrant.
+           Open turns it off. */
+        public void SetDiagonalLock(bool on, double axisDeadDegrees, double hysteresisDegrees)
+        {
+            _diagonalLock = on;
+            _lockAxisDeadDegrees = axisDeadDegrees;
+            _lockHysteresisDegrees = hysteresisDegrees;
+        }
+
+        /* Selects a center item; the slot highlight goes, and the stick selects nothing more until it has returned
+           to center. Reports HighlightChanged when the selection changed. */
+        public GHRadialApplyResult SelectCenter(int index, long nowTicks)
+        {
+            GHRadialApplyResult res = new GHRadialApplyResult();
+            GHRadialItem[] items = _def == null ? null : _def.CenterItems;
+            if (!IsOpen || items == null || index < 0 || index >= items.Length || items[index] == null)
+                return res;
+            bool changed = _centerIndex != index;
+            _centerIndex = index;
+            if (_selector.SetHighlight(-1))
+                changed = true;
+            _selector.RequireRecenter();
+            res.Item = items[index];
+            if (changed)
+            {
+                _dirty = true;
+                res.Effects = GHRadialEffects.HighlightChanged;
+            }
+            return res;
         }
 
         /* Mouse hover in canvas pixels: the ring band highlights, the hub clears, outside keeps */
@@ -451,6 +519,8 @@ namespace GnollHackX
                     return res;
                 }
                 bool changed = _selector.SetHighlight(slot);
+                if (ClearCenterIfSlotHighlighted())
+                    changed = true;
                 res = Confirm(nowTicks);
                 if (changed)
                     res.Effects |= GHRadialEffects.HighlightChanged;
@@ -480,7 +550,10 @@ namespace GnollHackX
                 return res;
             if (page != _pageIndex)
                 return GoToPage(page, nowTicks, true, slot);
-            if (_selector.SetHighlight(ClampSlot(slot, CurrentPage)))
+            bool changed = _selector.SetHighlight(ClampSlot(slot, CurrentPage));
+            if (ClearCenterIfSlotHighlighted())
+                changed = true;
+            if (changed)
             {
                 _dirty = true;
                 res.Effects = GHRadialEffects.HighlightChanged;
@@ -514,6 +587,7 @@ namespace GnollHackX
             _pageChangeStart = nowTicks;
 
             _def = def;
+            _centerIndex = -1;
             _pageIndex = Math.Max(0, Math.Min(def.PageCount - 1, page));
             if (_pageHighlights.Length != def.PageCount)
                 _pageHighlights = new int[def.PageCount];
@@ -610,6 +684,10 @@ namespace GnollHackX
             _wedgeOpacity = MoveToward(_wedgeOpacity, wedgeTarget, step);
             if (_wedgeOpacity != wedgeTarget)
                 animating = true;
+            float centerTarget = _centerIndex >= 0 ? 1f : 0f;
+            _centerWeight = MoveToward(_centerWeight, centerTarget, step);
+            if (_centerWeight != centerTarget)
+                animating = true;
 
             if (IsOpen)
             {
@@ -660,12 +738,14 @@ namespace GnollHackX
             return t * t * (3 - 2 * t);
         }
 
+        /* The selected center item, else the highlighted slot's item; a center item flashes no slot */
         private GHRadialApplyResult Confirm(long nowTicks)
         {
             GHRadialApplyResult res = new GHRadialApplyResult();
             GHRadialPage page = CurrentPage;
-            int slot = _selector.HighlightedSlot;
-            GHRadialItem item = page == null ? null : page.GetItem(slot);
+            GHRadialItem center = CenterItem;
+            int slot = center != null ? -1 : _selector.HighlightedSlot;
+            GHRadialItem item = center != null ? center : page == null ? null : page.GetItem(slot);
             res.Item = item;
             if (item == null || !item.IsEnabled)
             {
@@ -784,6 +864,7 @@ namespace GnollHackX
             _selector.OnPageChanged(CurrentPage.Slots, _pageHighlights[index]);
             if (setSlot)
                 _selector.SetHighlight(ClampSlot(slot, CurrentPage));
+            ClearCenterIfSlotHighlighted();
             SnapHighlightToSelector();
 
             _flashSlot = -1;
@@ -843,9 +924,21 @@ namespace GnollHackX
             return t;
         }
 
+        /* A slot highlight and a center selection never coexist; true when the center selection went */
+        private bool ClearCenterIfSlotHighlighted()
+        {
+            if (_centerIndex < 0 || _selector.HighlightedSlot < 0)
+                return false;
+            _centerIndex = -1;
+            _dirty = true;
+            return true;
+        }
+
         private GHRadialApplyResult HighlightResult(bool changed)
         {
             GHRadialApplyResult res = new GHRadialApplyResult();
+            if (ClearCenterIfSlotHighlighted())
+                changed = true;
             if (changed)
             {
                 _dirty = true;

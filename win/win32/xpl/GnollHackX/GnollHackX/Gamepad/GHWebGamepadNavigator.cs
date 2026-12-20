@@ -1747,8 +1747,8 @@ namespace GnollHackX.Controls
                 GHGamepadHint x = a[i];
                 GHGamepadHint y = b[i];
                 if (x.Button != y.Button || x.Label != y.Label || x.Hold != y.Hold || x.HasButton2 != y.HasButton2
-                    || x.Button2 != y.Button2 || x.Symbol != y.Symbol || x.Highlight != y.Highlight
-                    || x.LineBreakBefore != y.LineBreakBefore)
+                    || x.Button2 != y.Button2 || x.HasButton3 != y.HasButton3 || x.Button3 != y.Button3
+                    || x.Symbol != y.Symbol || x.Highlight != y.Highlight || x.LineBreakBefore != y.LineBreakBefore)
                     return false;
             }
             return true;

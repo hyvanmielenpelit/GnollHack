@@ -12,12 +12,15 @@ namespace GnollHackX
          a released stick cannot select the opposite slot.
        - After Reset with arming, the stick is ignored until it has been centered once or
          ArmingDelay has passed, so drift from clicking the stick to open selects nothing.
+       - After RequireRecenter, it is ignored until it has been centered, however long that takes.
+       - With diagonalOnly, only the four diagonals are selected, as the Facing style's R1 lock does.
        Stick vectors are +X right, +Y down. Free of UI types, so that the unit tests compile it. */
     public sealed class GHRadialSelector
     {
         private int _slot = -1;
         private bool _engaged;
         private bool _armed = true;
+        private bool _recenterOnly;     /* the stick arms only by returning to center, not after ArmingDelay */
         private double _sinceReset;
         private double _lastMagnitude;
         private double _lastAngle;
@@ -33,6 +36,7 @@ namespace GnollHackX
             _slot = -1;
             _engaged = false;
             _armed = !requireArming;
+            _recenterOnly = false;
             _sinceReset = 0;
             _lastMagnitude = 0;
             _lastAngle = 0;
@@ -49,8 +53,25 @@ namespace GnollHackX
             return true;
         }
 
+        /* The stick selects nothing more until it has returned to center, however long that takes */
+        public void RequireRecenter()
+        {
+            _armed = false;
+            _engaged = false;
+            _recenterOnly = true;
+        }
+
         /* Returns true when the highlight changed */
         public bool UpdateStick(double x, double y, double dtSeconds, GHRadialItem[] slots)
+        {
+            return UpdateStick(x, y, dtSeconds, slots, false, 0, 0);
+        }
+
+        /* diagonalOnly: only the four diagonals, as the Facing style's R1 lock; a push within axisDeadDegrees of an
+           axis changes nothing, and a held diagonal holds hysteresisDegrees past its quadrant. Returns true when the
+           highlight changed. */
+        public bool UpdateStick(double x, double y, double dtSeconds, GHRadialItem[] slots, bool diagonalOnly,
+            double axisDeadDegrees, double hysteresisDegrees)
         {
             if (double.IsNaN(x) || double.IsInfinity(x))
                 x = 0;
@@ -70,8 +91,11 @@ namespace GnollHackX
             if (!_armed)
             {
                 _sinceReset += dtSeconds;
-                if (mag < GHRadialTuning.CenterMagnitude || _sinceReset >= GHRadialTuning.ArmingDelay)
+                if (mag < GHRadialTuning.CenterMagnitude || (!_recenterOnly && _sinceReset >= GHRadialTuning.ArmingDelay))
+                {
                     _armed = true;
+                    _recenterOnly = false;
+                }
                 else
                     return false;
             }
@@ -88,6 +112,18 @@ namespace GnollHackX
 
             if (!_engaged || rate < -GHRadialTuning.ReleaseFreezeRate)
                 return false;
+
+            if (diagonalOnly)
+            {
+                int n = slots == null ? 0 : slots.Length;
+                int current = -1;
+                if (_slot >= 0 && n > 0)
+                    current = (int)Math.Round(GHRadialGeometry.SlotCenterDegrees(_slot, n) / 45.0) % 8;
+                int sector = GHGamepadFacing.SnapToDiagonal((float)x, (float)y, current, axisDeadDegrees, hysteresisDegrees);
+                if (sector < 0)
+                    return false;   /* near an axis: the highlight stays */
+                return SelectAtAngle(sector * 45.0, slots, false);
+            }
 
             return SelectAtAngle(_lastAngle, slots, true);
         }
@@ -114,25 +150,17 @@ namespace GnollHackX
         }
 
         /* The next filled slot clockwise (direction 1) or counterclockwise (-1), wrapping. With
-           no highlight, the first filled slot from north in that direction, north included.
-           Returns true when the highlight changed. */
+           no highlight, the filled slot nearest east (1) or west (-1), as D-pad Up and Down jump
+           north and south. Returns true when the highlight changed. */
         public bool Step(int direction, GHRadialItem[] slots)
         {
             int n = slots == null ? 0 : slots.Length;
             if (n == 0)
                 return false;
             direction = direction < 0 ? -1 : 1;
-            int i;
             if (_slot < 0 || _slot >= n)
-            {
-                for (i = 0; i < n; i++)
-                {
-                    int k = GHRadialGeometry.Mod(direction * i, n);
-                    if (slots[k] != null)
-                        return SetHighlight(k);
-                }
-                return false;
-            }
+                return JumpToward(direction > 0 ? GHRadialTuning.East : GHRadialTuning.West, slots);
+            int i;
             for (i = 1; i <= n; i++)
             {
                 int k = GHRadialGeometry.Mod(_slot + direction * i, n);

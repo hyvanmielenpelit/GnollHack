@@ -148,5 +148,17 @@ namespace GnollHackX.UnitTests
             Assert.False(pair.LineBreakBefore);
             Assert.False(new GHGamepadHint(GHGamepadButton.A, "Act", true).LineBreakBefore);
         }
+
+        [Fact]
+        public void HintTriple()
+        {
+            GHGamepadHint triple = GHGamepadHint.Triple(GHGamepadButton.RB, GHGamepadButton.DPadLeft, GHGamepadButton.DPadRight, "Rotate");
+            Assert.True(triple.HasButton2);
+            Assert.True(triple.HasButton3);
+            Assert.Equal(GHGamepadButton.DPadLeft, triple.Button2);
+            Assert.Equal(GHGamepadButton.DPadRight, triple.Button3);
+            Assert.Equal("Rotate", triple.Label);
+            Assert.False(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, "Speed").HasButton3);
+        }
     }
 }
