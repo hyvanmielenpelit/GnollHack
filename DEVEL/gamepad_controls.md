@@ -177,6 +177,9 @@ above.
 | X held + D-pad Up, Down | Face **upward**, face **downward** |
 | X held + L1 or L3 | Face **yourself**. L1 is then neither the L1 layer nor a Fire tap |
 | X held + View | Show or hide the **facing line**; off by default, and remembered |
+| View | Tap: **minimap** on or off |
+| R1 + View | **Alternative zoom** on or off |
+| L1 + View | **Equipment** |
 | Y | As in the Standard style: **Repeat**, **Wait** under L1 and **Rest** under L1 + R1 |
 | L1 + A, B, X | What the button does alone in the Standard style: the **context command**, **Search** (which first closes an overlay, and interrupts a busy game instead) and **Pick up** |
 | L1 + R1 + A, B, X | What L1 + the button does in the Standard style: the **commands radial**, **Search 20** and **Pick and Stash** |
@@ -229,10 +232,12 @@ and, while X is held with the line switched on (View while X is held; off by def
 remembered), a translucent line from the hero to the edge of the map. Facing yourself is a gold ring
 around the hero's square with a small ring in its middle, and facing up or down the same large ring
 with a double chevron in the middle of the square, pointing up or down, which the single chevron on
-the edge for north or south cannot be taken for; these three have no tint, no line and no A Talk label. The square itself is never tinted;
-in ASCII mode the tint is the background behind the creature's letter. With tiles, the chevron, the
-ring and the line slide with the hero's sprite while it moves from one square to the next, as does
-Aim and Confirm's chevron, and the tint stays on the creature's sprite.
+the edge for north or south cannot be taken for; these three have no tint, no line and no A Talk
+label. The square itself is never tinted; in ASCII mode the tint is the background behind the
+creature's letter. The tint breathes, easing from a trace that leaves the creature's own colors
+visible to the full tint and back every 2.4 seconds, in ASCII mode too, and in Aim and Confirm. With
+tiles, the chevron, the ring and the line slide with the hero's sprite while it moves from one square
+to the next, as does Aim and Confirm's chevron, and the tint stays on the creature's sprite.
 
 **`#face` and `#engage`** are the engine commands behind X and A, and extended commands for keyboard
 players too. `#face` asks a direction and turns the hero's sprite to its east or west side without
@@ -336,9 +341,9 @@ squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow aft
 the map strip starts its second line at L1. In the Facing style it starts at the X hold hint: the
 first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
 faced), A + B Step, X Act, Actions or Commands, Y Repeat, B Inventory, L1 Fire and the triggers,
-and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3 and Menu. L3 Run and View
-Inventory are left out there, since B covers both. While X or B is held the strip shows that hold's
-layer. Holding L1, or L1 and R1, shows those layers with the Facing style's commands.
+and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3, View Minimap and Menu. L3
+Run is left out there, since B covers it. While X or B is held the strip shows that hold's layer.
+Holding L1, or L1 and R1, shows those layers with the Facing style's commands.
 
 **Hint size.** **Settings, Controller, Hint Size** (100% to 200%) enlarges every hint strip, the
 hint bar below radial menus and their L1/R1 page chips. When a strip runs out of width, the game

@@ -84,17 +84,36 @@ namespace GnollHackX
         public static readonly SKColorFilter[] TargetingCharmColorFilters = CreateTargetingPulseFilters(
             new SKColor(200, 225, 255), new SKColor(200, 225, 255), new SKColor(0, 30, 70), new SKColor(0, 50, 110));
 
-        /* The gamepad's aimed or faced creature: red when A attacks it, a slight green when A chats with it */
-        public static readonly SKColorFilter GamepadAimHostileColorFilter = SKColorFilter.CreateLighting(new SKColor(255, 150, 130), new SKColor(90, 0, 0));
-        public static readonly SKColorFilter GamepadAimChatColorFilter = SKColorFilter.CreateLighting(new SKColor(200, 255, 200), new SKColor(0, 36, 0));
+        public const int GamepadAimPulseSteps = 16;
+        public const int GamepadAimPulseCycleMs = 2400;
+
+        /* The gamepad's aimed or faced creature: red when A attacks it, a slight green when A chats with it. Each
+           breathes from a trace of the tint, which leaves the creature's own colors visible, to the full tint. */
+        public static readonly SKColorFilter[] GamepadAimHostileColorFilters = CreateLightingPulseFilters(GamepadAimPulseSteps,
+            new SKColor(255, 238, 232), new SKColor(255, 150, 130), new SKColor(18, 0, 0), new SKColor(90, 0, 0));
+        public static readonly SKColorFilter[] GamepadAimChatColorFilters = CreateLightingPulseFilters(GamepadAimPulseSteps,
+            new SKColor(242, 255, 242), new SKColor(200, 255, 200), new SKColor(0, 8, 0), new SKColor(0, 36, 0));
+
+        /* Index into a gamepad aim pulse array: eases from the trace to the full tint and back once per cycle */
+        public static int GetGamepadAimPulseStep(int tickCountMs)
+        {
+            int phase = (tickCountMs & int.MaxValue) % GamepadAimPulseCycleMs;
+            double strength = 0.5 - 0.5 * Math.Cos(2.0 * Math.PI * phase / GamepadAimPulseCycleMs);
+            return (int)Math.Round(strength * (GamepadAimPulseSteps - 1));
+        }
 
         private static SKColorFilter[] CreateTargetingPulseFilters(SKColor mulFrom, SKColor mulTo, SKColor addFrom, SKColor addTo)
         {
-            SKColorFilter[] filters = new SKColorFilter[TargetingPulseSteps];
+            return CreateLightingPulseFilters(TargetingPulseSteps, mulFrom, mulTo, addFrom, addTo);
+        }
+
+        private static SKColorFilter[] CreateLightingPulseFilters(int steps, SKColor mulFrom, SKColor mulTo, SKColor addFrom, SKColor addTo)
+        {
+            SKColorFilter[] filters = new SKColorFilter[steps];
             int i;
-            for (i = 0; i < TargetingPulseSteps; i++)
+            for (i = 0; i < steps; i++)
             {
-                float t = (float)i / (TargetingPulseSteps - 1);
+                float t = (float)i / (steps - 1);
                 filters[i] = SKColorFilter.CreateLighting(LerpColor(mulFrom, mulTo, t), LerpColor(addFrom, addTo, t));
             }
             return filters;

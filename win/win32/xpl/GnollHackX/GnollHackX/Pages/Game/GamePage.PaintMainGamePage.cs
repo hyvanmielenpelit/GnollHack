@@ -651,15 +651,23 @@ namespace GnollHackX.Pages.Game
                         chatTint = false;
                         attackTint = aimSpotted && !aimFriendly;
                     }
-                    if (attackTint)
+                    if (attackTint || chatTint)
                     {
-                        _localGamepadAimMonsterFilter = UIUtils.GamepadAimHostileColorFilter;
-                        _localGamepadAimCellColor = GamepadAimHostileTintColor;
-                    }
-                    else if (chatTint)
-                    {
-                        _localGamepadAimMonsterFilter = UIUtils.GamepadAimChatColorFilter;
-                        _localGamepadAimCellColor = GamepadAimChatTintColor;
+                        /* The tint breathes between a trace and its full strength */
+                        int pulseStep = UIUtils.GetGamepadAimPulseStep(Environment.TickCount);
+                        float pulse = (float)pulseStep / (UIUtils.GamepadAimPulseSteps - 1);
+                        if (attackTint)
+                        {
+                            _localGamepadAimMonsterFilter = UIUtils.GamepadAimHostileColorFilters[pulseStep];
+                            _localGamepadAimCellColor = GamepadAimHostileTintColor.WithAlpha(
+                                (byte)(GamepadAimHostileTintTraceAlpha + (GamepadAimHostileTintColor.Alpha - GamepadAimHostileTintTraceAlpha) * pulse + 0.5f));
+                        }
+                        else
+                        {
+                            _localGamepadAimMonsterFilter = UIUtils.GamepadAimChatColorFilters[pulseStep];
+                            _localGamepadAimCellColor = GamepadAimChatTintColor.WithAlpha(
+                                (byte)(GamepadAimChatTintTraceAlpha + (GamepadAimChatTintColor.Alpha - GamepadAimChatTintTraceAlpha) * pulse + 0.5f));
+                        }
                     }
                 }
             }

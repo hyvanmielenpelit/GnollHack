@@ -870,6 +870,9 @@ namespace GnollHackX.Pages.Game
 
         private static readonly SKColor GamepadAimHostileTintColor = new SKColor(255, 80, 64, 80);
         private static readonly SKColor GamepadAimChatTintColor = new SKColor(80, 220, 100, 64);
+        /* The ASCII tints' alphas at the faint end of their breathing; the colors above are the full end */
+        private const byte GamepadAimHostileTintTraceAlpha = 24;
+        private const byte GamepadAimChatTintTraceAlpha = 18;
         private static readonly SKColor GamepadFacingPointerColor = new SKColor(255, 208, 64, 245);
         private static readonly SKColor GamepadFacingPointerOutlineColor = new SKColor(24, 16, 0, 220);
         private static readonly SKColor GamepadFacingLineColor = new SKColor(255, 208, 64, 96);
