@@ -2055,8 +2055,8 @@ namespace GnollHackX.Pages.Game
             }
             else if (GetLineGrid.IsVisible)
             {
-                /* At a wish this button is "Random": it would spend the wish on a random item, with no confirmation */
-                if (GetLineCancelButton.IsEnabled && GetLineCancelButton.Text != "Random")
+                /* At a wish this button is "Suggest": it would open the suggestion menu instead of letting the game save */
+                if (GetLineCancelButton.IsEnabled && GetLineCancelButton.Text != GetLineSuggestText)
                     GetLineCancelButton_Clicked(null, null);
             }
             else if (YnGrid.IsVisible)

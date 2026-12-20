@@ -16,6 +16,9 @@ namespace GnollHackX.Pages.Game
        buttons. */
     public partial class GamePage
     {
+        /* The Cancel button's label at a wish, where the engine answers Cancel with its suggestion menu */
+        internal const string GetLineSuggestText = "Suggest";
+
         private int _getLineStyle = 0;
         private Regex _getLineRegex = null;
         private string _getLineInitialText = null;
@@ -109,7 +112,7 @@ namespace GnollHackX.Pages.Game
                 case (int)getline_types.GETLINE_WISHING:
                     GetLineEntryText.Placeholder = "Type your wish here";
                     _getLineRegex = new Regex(@"^[A-Za-z0-9_ \(\:\)\+\-\'\’]{0,128}$");
-                    GetLineCancelButton.Text = "Random";
+                    GetLineCancelButton.Text = GetLineSuggestText;
                     GetLineMenuButton.IsVisible = true;
                     break;
                 case (int)getline_types.GETLINE_GENESIS:
@@ -166,8 +169,9 @@ namespace GnollHackX.Pages.Game
 
             if(!PlayingReplay)
             {
-                /* With the controller in use, the on-screen keyboard opens once the entry has been focused */
-                bool openScreenKeyboard = GHScreenKeyboard.IsAvailable;
+                /* With the controller in use, the on-screen keyboard opens once the entry has been focused, except at a
+                   wish, where Suggest is the controller's way to wish and Y opens the keyboard */
+                bool openScreenKeyboard = GHScreenKeyboard.IsAvailable && style != (int)getline_types.GETLINE_WISHING;
                 if(GHApp.AutoFocusOnEntry || openScreenKeyboard)
                 {
 #if GNH_MAUI

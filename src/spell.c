@@ -44,7 +44,6 @@ static boolean dospellmenu(const char *, int, int *, int *);
 static boolean dotradspellmenu(const char*, int, int*);
 static boolean doaltspellmenu(const char*, int, int*, int*);
 static int percent_success(int, boolean);
-static int percent_success_for_type(int, int, boolean);
 static int attribute_value_for_spellbook(int);
 static int spellbook_read_ability(int);
 static const char *spellbook_difficulty_word(int);
@@ -6339,7 +6338,7 @@ percent_success(int spell, boolean limited)
 
 /* success chance the hero would have with a spell of object type 'otyp'
    and level 'spell_level', whether or not it is in the spell list */
-static int
+int
 percent_success_for_type(int otyp, int spell_level, boolean limited)
 {
     /* Intrinsic and learned ability are combined to calculate

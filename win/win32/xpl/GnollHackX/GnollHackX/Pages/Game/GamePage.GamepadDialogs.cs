@@ -493,7 +493,7 @@ namespace GnollHackX.Pages.Game
                         GetLineOkButton_Clicked(null, null);
                     break;
                 case GHGamepadButton.B:
-                    /* Cancel, or Random when wishing */
+                    /* Cancel, or Suggest when wishing */
                     if (isPress && GetLineCancelButton.IsEnabled)
                         GetLineCancelButton_Clicked(null, null);
                     break;
@@ -1365,7 +1365,7 @@ namespace GnollHackX.Pages.Game
                     break;
                 case GHGamepadDialogContext.GetLine:
                     signature = signature * 31 + (GetLineQuestionMarkButton.IsVisible ? 1 : 0)
-                        + (GetLineCancelButton.Text == "Random" ? 2 : 0) + (GHScreenKeyboard.IsAvailable ? 4 : 0);
+                        + (GetLineCancelButton.Text == GetLineSuggestText ? 2 : 0) + (GHScreenKeyboard.IsAvailable ? 4 : 0);
                     break;
                 default:
                     break;
@@ -1405,7 +1405,7 @@ namespace GnollHackX.Pages.Game
                     break;
                 case GHGamepadDialogContext.GetLine:
                     hints.Add(new GHGamepadHint(GHGamepadButton.A, "OK", false));
-                    string cancelLabel = GetLineCancelButton.Text == "Random" ? "Random" : "Cancel";
+                    string cancelLabel = GetLineCancelButton.Text == GetLineSuggestText ? GetLineSuggestText : "Cancel";
                     hints.Add(new GHGamepadHint(GHGamepadButton.B, cancelLabel, false));
                     if (GetLineQuestionMarkButton.IsVisible)
                         hints.Add(new GHGamepadHint(GHGamepadButton.X, "List", false));

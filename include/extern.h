@@ -3817,6 +3817,7 @@ E int dovspell(void);
 E int dosortspell(void);
 E void initialspell(struct obj *);
 E boolean already_learnt_spell_type(int);
+E int percent_success_for_type(int, int, boolean);
 E boolean is_castable_spell_otyp(int);
 E int domix(void);
 E int getspellcooldown(int);
