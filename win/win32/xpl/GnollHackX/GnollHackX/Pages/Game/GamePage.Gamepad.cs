@@ -1035,7 +1035,7 @@ namespace GnollHackX.Pages.Game
                         /* The Facing style's context command, as A alone in the Standard style, which opens the
                            commands radial here */
                         if (facing)
-                            RunGamepadContextCommand(ctx);
+                            RunGamepadContextOrCommands(ctx);
                         else
                             OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
                     }
@@ -1054,7 +1054,7 @@ namespace GnollHackX.Pages.Game
                     else if (_gamepadAimStepper.IsAiming)
                         StepGamepadAim(ctx, now, rightMod || _gamepadRunArmed);
                     else
-                        RunGamepadContextCommand(ctx);
+                        RunGamepadContextOrCommands(ctx);
                     break;
                 case GHGamepadButton.B:
                     if (!pressed)
@@ -1121,8 +1121,7 @@ namespace GnollHackX.Pages.Game
                         if (_gamepadTurnHold.TakeTap())
                         {
                             /* The context action, or the Actions radial on its commands when there is none */
-                            if (RunGamepadContextCommand(ctx) == 0)
-                                OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
+                            RunGamepadContextOrCommands(ctx);
                         }
                         break;
                     }
@@ -1316,8 +1315,8 @@ namespace GnollHackX.Pages.Game
                 SubmitGamepadKeys(GHGamepadMapContext.Normal, now, dir);
         }
 
-        /* A, or Y in the Facing style: none of the core's context buttons does nothing, one runs as its radial pick
-           would, and several open the Actions radial on its context page. Returns how many there are. */
+        /* The core's context buttons: none does nothing here, one runs as its radial pick would, and several open the
+           Actions radial on its context page. Returns how many there are. */
         private int RunGamepadContextCommand(GHGamepadMapContext ctx)
         {
             int command;
@@ -1330,6 +1329,14 @@ namespace GnollHackX.Pages.Game
             else if (count > 1)
                 OpenRadialMenu(BuildGamepadActionsRadial(ctx, false));
             return count;
+        }
+
+        /* The context command, or the Actions radial on its commands when there is none: A in the Standard style,
+           and L1 + A and X's tap in the Facing style */
+        private void RunGamepadContextOrCommands(GHGamepadMapContext ctx)
+        {
+            if (RunGamepadContextCommand(ctx) == 0)
+                OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
         }
 
         /* The core's context buttons and the first one's command; -1 when tryOnly
@@ -3160,8 +3167,8 @@ namespace GnollHackX.Pages.Game
                         if (facing)
                         {
                             /* A, B and X as alone in the Standard style, and Y as under L1 there */
-                            if (_gamepadHintContextCount > 0)
-                                hints.Add(new GHGamepadHint(GHGamepadButton.A, _gamepadHintContextCount == 1 ? "Act" : "Actions", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.A,
+                                _gamepadHintContextCount == 1 ? "Act" : _gamepadHintContextCount > 1 ? "Actions" : "Commands", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.X, "Pick up", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Wait", false));
@@ -3255,8 +3262,9 @@ namespace GnollHackX.Pages.Game
                     {
                         if (aimMode && _gamepadAimStepper.IsAiming)
                             hints.Add(new GHGamepadHint(GHGamepadButton.A, "Move", false));
-                        else if (_gamepadHintContextCount > 0)
-                            hints.Add(new GHGamepadHint(GHGamepadButton.A, _gamepadHintContextCount == 1 ? "Act" : "Actions", false));
+                        else
+                            hints.Add(new GHGamepadHint(GHGamepadButton.A,
+                                _gamepadHintContextCount == 1 ? "Act" : _gamepadHintContextCount > 1 ? "Actions" : "Commands", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.X, "Pick up", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Repeat", false));

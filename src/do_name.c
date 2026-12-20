@@ -2144,6 +2144,14 @@ x_monnam(struct monst *mtmp, int article, const char *adjective, int suppress, b
         name = priestname(mtmp, priestnambuf);
         EHalluc_resistance = save_prop;
         mtmp->mprops[INVISIBILITY] = save_invis;
+        if (do_name && !do_hallu && has_mname(mtmp) && is_mon_u_know_mname(mtmp))
+        {
+            /* A name the hero knows goes first, with no article: "Father Spencer, priest of Anu" */
+            if (!strncmp(name, "the ", 4))
+                name += 4;
+            Sprintf(buf, "%s, %s", MNAME(mtmp), name);
+            return buf;
+        }
         if (article == ARTICLE_NONE && !strncmp(name, "the ", 4))
             name += 4;
         return strcpy(buf, name);

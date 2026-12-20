@@ -107,7 +107,7 @@ Y for Rest, cancels that.
 
 | Control | Alone | L1 held | R1 held | L1 + R1 held |
 |---------|-------|---------|---------|--------------|
-| A | **Context command**: nothing when there is none, runs it when there is exactly one, opens the Actions radial when there are several | Open the **commands radial** | -- | -- |
+| A | **Context command**: runs it when there is exactly one, opens the Actions radial when there are several, and opens it on its commands when there is none | Open the **commands radial** | -- | -- |
 | B | **Search**; first closes an overlay, and interrupts running and other occupations instead | Search 20 times | -- | -- |
 | X | Pick up | Pick and Stash | -- | -- |
 | Y | **Repeat** | Wait | -- | Rest |
