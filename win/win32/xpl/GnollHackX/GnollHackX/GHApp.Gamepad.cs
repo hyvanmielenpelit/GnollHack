@@ -26,9 +26,9 @@ namespace GnollHackX
 
         public static readonly GHGamepadButton[] GamepadGrips = { GHGamepadButton.L4, GHGamepadButton.L5, GHGamepadButton.R4, GHGamepadButton.R5 };
 
-        /* Use Controller, Hide Command Bar, Hint Size, Control Style, Aim and Confirm, Facing Line, Initial Spells to
-           Favorites, New Spells to Favorites, the grips, the trigger commands and the Quick radial slots from the
-           preferences, each missing one at its default */
+        /* Use Controller, Hide Command Bar, Hint Size, Controller Play Style, Aim and Confirm, Facing Line, Initial
+           Spells to Favorites, New Spells to Favorites, the grips, the trigger commands and the Quick radial slots
+           from the preferences, each missing one at its default */
         public static void LoadGamepadSettings()
         {
             GamepadEnabled = Preferences.Get("GamepadEnabled", true);
@@ -363,8 +363,9 @@ namespace GnollHackX
             new ScreenScaleItem("200%", 2.0f),
         };
 
-        /* The Control Style picker's items, in the order of GHGamepadControlStyle */
-        public static readonly List<string> GamepadControlStyleItems = new List<string>() { "Standard", "Facing" };
+        /* The Controller Play Style picker's items, Classic for Standard and Modern for Facing, in the order of
+           GHGamepadControlStyle */
+        public static readonly List<string> GamepadControlStyleItems = new List<string>() { "Classic", "Modern" };
 
         /* The default keys of the engine's "face" and "engage" commands, Alt+( and Alt+), which the Facing control
            style sends through MapCommand */

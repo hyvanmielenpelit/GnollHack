@@ -141,8 +141,9 @@ Healing`), and while R2 is Cast Quick the strip also shows L1 + R2's command.
 **Quick radials.** Holding L1 and pressing R1 opens the gold **Right Quick** radial, and holding R1
 and pressing L1 the gold **Left Quick** radial, when a shoulder is released (see the shoulder
 paragraph above). They run the chosen action at once, with the direction radial if it asks for a
-direction in the Standard style; in the Facing style its prompt gets the facing. Pressing the second shoulder again closes them. Their eight slots are set in **Settings, Quick Radials** (any
-command the bar buttons can hold, or None). The section sits between Controller and Bar Commands,
+direction in the Classic style; in the Modern style its prompt gets the facing. Pressing the second
+shoulder again closes them. Their eight slots are set in **Settings, Quick Radials** (any command the
+bar buttons can hold, or None). The section sits between Controller and Bar Commands,
 after Behavior. The page shows Bar Commands with Use Controller off, without a controller backend, or
 with Hide Command Bar off.
 
@@ -158,14 +159,15 @@ repeat delay. R1 + A, or L3 and then A, runs once. Releasing the stick ends the 
 with the stick centered A is the context button as usual. The D-pad and position and direction prompts
 are unchanged.
 
-**Control Style.** **Settings, Controller, Control Style** is **Facing**, the default, a layout in the
-manner of console roguelikes such as Shiren the Wanderer: the hero faces a direction, and A acts on
-the square in front; or **Standard**, the layout above. Aim and Confirm belongs to the Standard
-style, and its row is hidden while Facing is chosen. The Facing style changes the unmodified buttons,
-R1, and A, B and X under L1 and under L1 + R1; everything it does not name works as in the table
-above.
+**Controller Play Style.** **Settings, Controller, Controller Play Style** is **Modern**, the
+default, a layout in the manner of console roguelikes such as Shiren the Wanderer: the hero faces a
+direction, and A acts on the square in front; or **Classic**, the layout above. Aim and Confirm
+belongs to the Classic style, and its row is hidden while Modern is chosen. The Modern style changes
+the unmodified buttons, R1, and A, B and X under L1 and under L1 + R1; everything it does not name
+works as in the table above. In the code the styles are `GHGamepadControlStyle.Facing` (Modern) and
+`GHGamepadControlStyle.Standard` (Classic), and the setting is stored as `GamepadControlStyle`.
 
-| Control | Facing style |
+| Control | Modern style |
 |---------|--------------|
 | A | **Engage** the faced square: chat with a peaceful creature or pet seen there, otherwise attack it. While the hero is confused, stunned or hallucinating it always attacks |
 | A + B, in either order | **Step in place**: Search, one turn. Held, it keeps passing turns at the walk repeat rate |
@@ -180,11 +182,11 @@ above.
 | View | Tap: **minimap** on or off |
 | R1 + View | **Alternative zoom** on or off |
 | L1 + View | **Equipment** |
-| Y | As in the Standard style: **Repeat**, **Wait** under L1 and **Rest** under L1 + R1 |
-| L1 + A | The **commands radial**, as in the Standard style |
-| L1 + B, X | What the button does alone in the Standard style: **Search** (which first closes an overlay, and interrupts a busy game instead) and **Pick up** |
-| L1 + R1 + A | The Actions radial on its **context page**, as in the Standard style |
-| L1 + R1 + B, X | What L1 + the button does in the Standard style: **Search 20** and **Pick and Stash** |
+| Y | As in the Classic style: **Repeat**, **Wait** under L1 and **Rest** under L1 + R1 |
+| L1 + A | The **commands radial**, as in the Classic style |
+| L1 + B, X | What the button does alone in the Classic style: **Search** (which first closes an overlay, and interrupts a busy game instead) and **Pick up** |
+| L1 + R1 + A | The Actions radial on its **context page**, as in the Classic style |
+| L1 + R1 + B, X | What L1 + the button does in the Classic style: **Search 20** and **Pick and Stash** |
 | L1 tap | **Fire** the way the hero faces |
 | Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
 | R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing |
@@ -225,7 +227,7 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   boulder, and at iron bars it hits them with the wielded weapon, which can break it. To attack a
   peaceful creature on purpose, use Force Fight and then the direction; the game asks "Really attack?".
 
-**The facing marker** is shown in the Facing style while the controller is the active input, on the
+**The facing marker** is shown in the Modern style while the controller is the active input, on the
 map's command level. For a compass direction: a gold chevron on the edge of the hero's square,
 pointing at the faced square; a tint on the creature on the faced square, showing what A does to it:
 slightly green for a peaceful creature or pet in view, which A chats with, and red for a hostile
@@ -290,10 +292,10 @@ has Mark as Favorite (the first empty slot) or Unmark as Favorite, and for a fav
 it each one slot earlier), which replace Move to Top and Move to Bottom and use their arrows. These rows
 carry `MENU_FLAGS_LIST_ONLY`, which no radial shows.
 
-**Direction radial.** In the Facing style no direction radial opens: every direction prompt is
-answered with the facing (see Control Style), unless that answer cannot reach the game, when the
-radial below opens as in the Standard style. When a command asks for a direction with the controller active, the violet
-**Direction** radial opens over the prompt (see [Radials](#radials)). If a trigger's command raised it
+**Direction radial.** In the Modern style no direction radial opens: every direction prompt is
+answered with the facing (see Controller Play Style), unless that answer cannot reach the game, when
+the radial below opens as in the Classic style. When a command asks for a direction with the
+controller active, the violet **Direction** radial opens over the prompt (see [Radials](#radials)). If a trigger's command raised it
 while that trigger is still held, within a second of the press and with no menu or dialog in between,
 releasing the trigger confirms. This covers L2 or R2 alone, L1 + R2, R1 + L2 and L1 + R1 + the trigger. Force Fight on a trigger opens no
 radial, because it is a prefix: press a direction on the left stick or the D-pad next. Any other key,
@@ -328,7 +330,7 @@ the cursor on the hero. In a look prompt, View shows the details: the descriptio
 encyclopedia entry, without asking.
 
 **Choosing a direction** (getdir): the direction radial answers every direction prompt while the
-controller is active in the Standard style; in the Facing style the facing answers it; see
+controller is active in the Classic style; in the Modern style the facing answers it; see
 [Radials](#radials). After touch, the mouse or a key, the prompt's arrows
 return; B cancels, Menu opens the game menu, and the next other press brings back the radial. With
 the Status Screen or More Messages open, B in the radial cancels the command and leaves the overlay
@@ -348,12 +350,12 @@ L1/R1 as shoulder bumpers labeled with the pad's name for them (L1, LB or L), L2
 L3/R3 as stick caps, the back grips as paddles, Menu as three lines, View as two overlapping
 squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow after a badge means
 **hold** the button. A long hint strip wraps onto two centered lines; with no modifier held,
-the map strip starts its second line at L1. In the Facing style it starts at the X hold hint: the
+the map strip starts its second line at L1. In the Modern style it starts at the X hold hint: the
 first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
 faced), A + B Step, X Act, Actions or Commands, Y Repeat, B Inventory, L1 Fire and the triggers,
 and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3, View Minimap and Menu. L3
 Run is left out there, since B covers it. While X or B is held the strip shows that hold's layer.
-Holding L1, or L1 and R1, shows those layers with the Facing style's commands.
+Holding L1, or L1 and R1, shows those layers with the Modern style's commands.
 
 **Hint size.** **Settings, Controller, Hint Size** (100% to 200%) enlarges every hint strip, the
 hint bar below radial menus and their L1/R1 page chips. When a strip runs out of width, the game

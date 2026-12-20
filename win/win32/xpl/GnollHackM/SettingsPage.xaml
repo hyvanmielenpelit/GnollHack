@@ -967,7 +967,7 @@
                                     </Picker>
                                 </Grid>
                                 <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Control Style" x:Name="GamepadControlStyleLabel"
+                                    <Label Text="Controller Play Style" x:Name="GamepadControlStyleLabel"
                                                 FontFamily="Underwood" TextColor="Black"
                                                 FontSize="15"
                                                 VerticalOptions="Center"
