@@ -2,7 +2,7 @@ using Xunit;
 
 namespace GnollHackX.UnitTests
 {
-    /* Covers the Facing control style's logic in GHGamepadFacing.cs: the faced sector, the diagonal lock's sector,
+    /* Covers the Facing control style's logic in GHGamepadFacing.cs: the faced direction, the diagonal lock's sector,
        a hold button's tap, the A + B chord window and the held repeat; times in milliseconds */
     public class GHGamepadFacingTests
     {
@@ -28,8 +28,8 @@ namespace GnollHackX.UnitTests
         public void Facing_StartsSouth()
         {
             GHGamepadFacing f = new GHGamepadFacing();
-            Assert.Equal(4, f.Sector);
-            Assert.Equal(GHGamepadFacing.InitialSector, f.Sector);
+            Assert.Equal(4, f.Direction);
+            Assert.Equal(GHGamepadFacing.InitialDirection, f.Direction);
         }
 
         [Fact]
@@ -37,31 +37,93 @@ namespace GnollHackX.UnitTests
         {
             GHGamepadFacing f = new GHGamepadFacing();
             Assert.True(f.Set(2));
-            Assert.Equal(2, f.Sector);
+            Assert.Equal(2, f.Direction);
             Assert.False(f.Set(2));
             Assert.True(f.Set(7));
-            Assert.Equal(7, f.Sector);
+            Assert.Equal(7, f.Direction);
         }
 
         [Theory]
         [InlineData(-1)]
-        [InlineData(8)]
+        [InlineData(11)]
         [InlineData(100)]
-        public void Set_IgnoresInvalidSectors(int sector)
+        public void Set_IgnoresInvalidDirections(int direction)
         {
             GHGamepadFacing f = new GHGamepadFacing();
             f.Set(6);
-            Assert.False(f.Set(sector));
-            Assert.Equal(6, f.Sector);
+            Assert.False(f.Set(direction));
+            Assert.Equal(6, f.Direction);
+        }
+
+        [Theory]
+        [InlineData(GHGamepadFacing.Self)]
+        [InlineData(GHGamepadFacing.Up)]
+        [InlineData(GHGamepadFacing.Down)]
+        public void Set_AcceptsSelfUpAndDown(int direction)
+        {
+            GHGamepadFacing f = new GHGamepadFacing();
+            Assert.True(f.Set(direction));
+            Assert.Equal(direction, f.Direction);
         }
 
         [Fact]
         public void Reset_FacesSouth()
         {
             GHGamepadFacing f = new GHGamepadFacing();
-            f.Set(0);
+            f.Set(GHGamepadFacing.Up);
             f.Reset();
-            Assert.Equal(4, f.Sector);
+            Assert.Equal(4, f.Direction);
+        }
+
+        [Theory]
+        [InlineData(-1, false)]
+        [InlineData(0, true)]
+        [InlineData(7, true)]
+        [InlineData(8, false)]
+        [InlineData(9, false)]
+        [InlineData(10, false)]
+        [InlineData(11, false)]
+        public void IsCompass_OnlyTheEightSectors(int direction, bool compass)
+        {
+            Assert.Equal(compass, GHGamepadFacing.IsCompass(direction));
+        }
+
+        [Fact]
+        public void Step_ForwardVisitsEveryDirectionInOrder()
+        {
+            int[] expected = { 1, 2, 3, 4, 5, 6, 7, GHGamepadFacing.Self, GHGamepadFacing.Up, GHGamepadFacing.Down, 0 };
+            int direction = 0;
+            int i;
+            for (i = 0; i < expected.Length; i++)
+            {
+                direction = GHGamepadFacing.Step(direction, 1);
+                Assert.Equal(expected[i], direction);
+            }
+        }
+
+        [Fact]
+        public void Step_BackwardWrapsAround()
+        {
+            Assert.Equal(GHGamepadFacing.Down, GHGamepadFacing.Step(0, -1));
+            Assert.Equal(7, GHGamepadFacing.Step(GHGamepadFacing.Self, -1));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(5)]
+        [InlineData(GHGamepadFacing.Up)]
+        public void Step_AFullTurnReturnsTheSameDirection(int direction)
+        {
+            Assert.Equal(direction, GHGamepadFacing.Step(direction, GHGamepadFacing.DirectionCount));
+            Assert.Equal(direction, GHGamepadFacing.Step(direction, -GHGamepadFacing.DirectionCount));
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(11)]
+        public void Step_LeavesANonDirectionUnchanged(int direction)
+        {
+            Assert.Equal(direction, GHGamepadFacing.Step(direction, 1));
         }
 
         [Theory]
@@ -81,7 +143,9 @@ namespace GnollHackX.UnitTests
 
         [Theory]
         [InlineData(-1)]
-        [InlineData(8)]
+        [InlineData(GHGamepadFacing.Self)]
+        [InlineData(GHGamepadFacing.Up)]
+        [InlineData(GHGamepadFacing.Down)]
         public void IsDiagonalAndHorizontalSide_OutsideTheCompass(int sector)
         {
             Assert.False(GHGamepadFacing.IsDiagonal(sector));

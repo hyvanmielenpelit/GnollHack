@@ -26,9 +26,9 @@ namespace GnollHackX
 
         public static readonly GHGamepadButton[] GamepadGrips = { GHGamepadButton.L4, GHGamepadButton.L5, GHGamepadButton.R4, GHGamepadButton.R5 };
 
-        /* Use Controller, Hide Command Bar, Hint Size, Control Style, Aim and Confirm, Initial Spells to Favorites,
-           New Spells to Favorites, the grips, the trigger commands and the Quick radial slots from the preferences,
-           each missing one at its default */
+        /* Use Controller, Hide Command Bar, Hint Size, Control Style, Aim and Confirm, Facing Line, Initial Spells to
+           Favorites, New Spells to Favorites, the grips, the trigger commands and the Quick radial slots from the
+           preferences, each missing one at its default */
         public static void LoadGamepadSettings()
         {
             GamepadEnabled = Preferences.Get("GamepadEnabled", true);
@@ -37,6 +37,7 @@ namespace GnollHackX
             GamepadControlStyle = Preferences.Get("GamepadControlStyle", (int)GHGamepadControlStyle.Standard) == (int)GHGamepadControlStyle.Facing
                 ? GHGamepadControlStyle.Facing : GHGamepadControlStyle.Standard;
             GamepadAimAndConfirm = Preferences.Get("GamepadAimAndConfirm", false);
+            GamepadFacingLine = Preferences.Get("GamepadFacingLine", false);
             SpellFavoritesAutoAdd = Preferences.Get("GamepadSpellHotbarAutoAdd", true);
             SpellFavoritesInitialAdd = Preferences.Get("SpellFavoritesInitialAdd", true);
             MigrateGamepadDefaultCommands();
@@ -53,6 +54,14 @@ namespace GnollHackX
                 SetGamepadTriggerCommand(trigger, Preferences.Get(GamepadTriggerPreferenceKey(trigger), DefaultGamepadTriggerCommand(trigger)));
                 SetGamepadTriggerSecondaryCommand(trigger, Preferences.Get(GamepadTriggerSecondaryPreferenceKey(trigger), DefaultGamepadTriggerSecondaryCommand(trigger)));
             }
+        }
+
+        /* Switches the Facing style's line from the hero on or off, and stores the choice */
+        public static void ToggleGamepadFacingLine()
+        {
+            bool on = !GamepadFacingLine;
+            GamepadFacingLine = on;
+            Preferences.Set("GamepadFacingLine", on);
         }
 
         /* Once: a grip or Quick radial slot still saved at its old default takes the current one; other choices stay */

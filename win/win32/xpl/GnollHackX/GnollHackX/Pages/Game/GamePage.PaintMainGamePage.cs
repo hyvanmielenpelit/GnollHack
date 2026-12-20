@@ -62,10 +62,10 @@ namespace GnollHackX.Pages.Game
            square; paint thread */
         private int _localGamepadAimX = -1;
         private int _localGamepadAimY = -1;
-        /* The gamepad's marker for this frame: the Facing style's faced sector and Aim and Confirm's aimed sector,
-           -1 for none, whether the facing line is drawn, and whether the faced square shows a peaceful creature or
-           pet in view; paint thread */
-        private int _localGamepadFacingSector = -1;
+        /* The gamepad's marker for this frame: the Facing style's faced direction, 0-10, and Aim and Confirm's aimed
+           sector, -1 for none, whether the facing line is drawn, and whether the faced square shows a peaceful
+           creature or pet in view; paint thread */
+        private int _localGamepadFacing = -1;
         private int _localGamepadAimSector = -1;
         private bool _localGamepadFacingLine = false;
         private bool _localGamepadFacedTalk = false;
@@ -610,16 +610,16 @@ namespace GnollHackX.Pages.Game
             /* The gamepad's square next to the hero, if any: Aim and Confirm's aim, else the Facing style's faced
                square; both have a marker */
             int aimSector = Interlocked.CompareExchange(ref _gamepadAimSectorShown, 0, 0);
-            int facingSector = Interlocked.CompareExchange(ref _gamepadFacingSectorShown, 0, 0);
+            int facingSector = Interlocked.CompareExchange(ref _gamepadFacingShown, 0, 0);
             bool aimShown = aimSector >= 0 && aimSector < 8;
             _localGamepadAimSector = aimShown ? aimSector : -1;
-            _localGamepadFacingSector = !aimShown && facingSector >= 0 && facingSector < 8 ? facingSector : -1;
+            _localGamepadFacing = !aimShown && facingSector >= 0 && facingSector < GHGamepadFacing.DirectionCount ? facingSector : -1;
             _localGamepadFacingLine = Interlocked.CompareExchange(ref _gamepadFacingLineShown, 0, 0) != 0;
             _localGamepadFacedTalk = false;
             _localGamepadAimMonsterFilter = null;
             _localGamepadAimCellColor = SKColors.Empty;
             if (!aimShown)
-                aimSector = _localGamepadFacingSector;
+                aimSector = _localGamepadFacing;
             _localGamepadAimX = -1;
             _localGamepadAimY = -1;
             _localGamepadHeroMoveOffsetX = 0f;
@@ -641,7 +641,7 @@ namespace GnollHackX.Pages.Game
                     bool cannotTell = (_local_u_condition_bits & ((1UL << (int)bl_conditions.BL_COND_CONF) | (1UL << (int)bl_conditions.BL_COND_STUN))) != 0;
                     _localGamepadFacedTalk = aimSpotted && aimFriendly;
                     bool attackTint, chatTint;
-                    if (_localGamepadFacingSector >= 0)
+                    if (_localGamepadFacing >= 0)
                     {
                         chatTint = aimSpotted && aimFriendly && !cannotTell;
                         attackTint = aimSpotted && !chatTint;
@@ -1092,7 +1092,7 @@ namespace GnollHackX.Pages.Game
                                         endY = Math.Min(endY, (int)Math.Ceiling(altEndY));
 
                                         bool alternativeLayerDrawing = AlternativeLayerDrawing;
-                                        if (!alternativeLayerDrawing && (_localGamepadAimSector >= 0 || _localGamepadFacingSector >= 0) && GHUtils.isok(_local_ux, _local_uy))
+                                        if (!alternativeLayerDrawing && (_localGamepadAimSector >= 0 || _localGamepadFacing >= 0) && GHUtils.isok(_local_ux, _local_uy))
                                         {
                                             /* The offset the layer loop below gives the hero's own square */
                                             ref MapData heroCell = ref _mapData[_local_ux, _local_uy];
@@ -1628,12 +1628,12 @@ namespace GnollHackX.Pages.Game
 
                         /* The gamepad's pointer, and the Facing style's line, over the map's squares; A's hint reads
                            Talk while the faced square shows a peaceful creature or pet */
-                        int markerSector = _localGamepadFacingSector >= 0 ? _localGamepadFacingSector : _localGamepadAimSector;
+                        int markerSector = _localGamepadFacing >= 0 ? _localGamepadFacing : _localGamepadAimSector;
                         if (markerSector >= 0)
-                            DrawGamepadFacingMarker(canvas, textPaint, markerSector, _localGamepadFacingSector >= 0 && _localGamepadFacingLine,
+                            DrawGamepadFacingMarker(canvas, textPaint, markerSector, _localGamepadFacing >= 0 && _localGamepadFacingLine,
                                 offsetX + usedOffsetX + _localGamepadHeroMoveOffsetX, offsetY + usedOffsetY + mapFontAscent + _localGamepadHeroMoveOffsetY,
                                 width, height);
-                        Interlocked.Exchange(ref _gamepadFacedTalkShown, _localGamepadFacingSector >= 0 && _localGamepadFacedTalk ? 1 : 0);
+                        Interlocked.Exchange(ref _gamepadFacedTalkShown, _localGamepadFacing >= 0 && _localGamepadFacedTalk ? 1 : 0);
                     }
 
                     /* Screen Filter */

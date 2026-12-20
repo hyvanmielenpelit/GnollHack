@@ -104,13 +104,10 @@ namespace GnollHackX.Pages.Game
 
         /* Acts on Pressed, and on Repeat for D-pad Left and Right; every other event is swallowed, except the release
            of the opener of a radial that confirms on it, where a cancelled release leaves the prompt under the radial
-           unanswered. In the Facing control style a trigger released from the direction radial with nothing selected
-           answers a forward command's prompt with the faced direction; for any other command it leaves the prompt
-           unanswered too, and the radial that A confirms then opens on the faced direction, so that such a trigger
-           never acts by itself. The direction radial answers D-pad Up, D-pad Down and Y directly; elsewhere Y is the
-           definition's item action, and X switches sets in the Actions radial and in a radial with set tabs. Menu
-           closes the radial and returns false, so that the caller opens the game menu; in a Spells radial it shows
-           the same menu as the list instead. */
+           unanswered. The direction radial answers D-pad Up, D-pad Down and Y directly; elsewhere Y is the definition's
+           item action, and X switches sets in the Actions radial and in a radial with set tabs. Menu closes the radial
+           and returns false, so that the caller opens the game menu; in a Spells radial it shows the same menu as the
+           list instead. */
         public bool HandleRadialGamepadButton(GHGamepadButtonEvent e)
         {
             if (!_radialState.IsOpen)
@@ -121,17 +118,8 @@ namespace GnollHackX.Pages.Game
             GHGamepadButton opener = GetRadialOpenerButton(def);
             if (def != null && def.ReleaseConfirms && e.Kind == GHGamepadButtonEventKind.Released && e.Button == opener)
             {
-                bool facing = GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing;
-                bool unaimed = facing && IsGamepadDirectionRadial(def) && _radialState.HighlightedItem == null;
-                if (e.IsCancelled || unaimed)
-                {
-                    /* Read before the radial closes: a forward command acts on the faced direction, and any other
-                       waits for A on the radial that reopens */
-                    bool forward = unaimed && !e.IsCancelled && IsGamepadForwardDirectionPrompt();
+                if (e.IsCancelled)
                     DismissRadialMenu(GHRadialCloseReason.Superseded);
-                    if (forward)
-                        SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), GamepadSectorDirections[_gamepadFacing.Sector]);
-                }
                 else
                     ApplyRadialInput(GHRadialInput.OpenerReleased);
                 return true;

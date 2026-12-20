@@ -141,7 +141,7 @@ Healing`), and while R2 is Cast Quick the strip also shows L1 + R2's command.
 **Quick radials.** Holding L1 and pressing R1 opens the gold **Right Quick** radial, and holding R1
 and pressing L1 the gold **Left Quick** radial, when a shoulder is released (see the shoulder
 paragraph above). They run the chosen action at once, with the direction radial if it asks for a
-direction. Pressing the second shoulder again closes them. Their eight slots are set in **Settings, Quick Radials** (any
+direction in the Standard style; in the Facing style its prompt gets the facing. Pressing the second shoulder again closes them. Their eight slots are set in **Settings, Quick Radials** (any
 command the bar buttons can hold, or None). The section sits between Controller and Bar Commands,
 after Behavior. The page shows Bar Commands with Use Controller off, without a controller backend, or
 with Hide Command Bar off.
@@ -169,30 +169,35 @@ and R1; everything it does not name works as in the table above.
 | A | **Engage** the faced square: chat with a peaceful creature or pet seen there, otherwise attack it. While the hero is confused, stunned or hallucinating it always attacks |
 | A + B, in either order | **Step in place**: Search, one turn. Held, it keeps passing turns at the walk repeat rate |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
-| X | Hold with a direction: **turn in place**, at no cost. Tap: **Repeat**, in the direction the repeated command had |
+| X | Hold: **turn in place**, at no cost. Tap: **Repeat**, in the direction the repeated command had |
+| X held + left stick | Face a compass direction |
+| X held + D-pad Left, Right | **Rotate** the facing one place back or forward through north, clockwise to northwest, yourself, up, down, and around; a held button repeats |
+| X held + D-pad Up, Down | Face **upward**, face **downward** |
+| X held + L1 or L3 | Face **yourself**. L1 is then neither the L1 layer nor a Fire tap |
+| X held + View | Show or hide the **facing line**; off by default, and remembered |
 | Y | **Context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
-| L1 tap | **Fire** toward the faced square, with no direction radial |
-| Fire and Kick, from any button or radial | Act on the **faced direction**, with no direction radial unless their trigger is held |
+| L1 tap | **Fire** the way the hero faces |
+| Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
 | R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing |
 | L1 + R1 + D-pad | **Zoom** and the minimap, moved from R1 + D-pad |
 | R1 + A | Nothing |
-| L2, R2 and their secondary commands | Held: tilt and release acts that way, as in the Standard style. Released with nothing selected, Fire and Kick act on the faced direction; for any other command the trigger does not cancel: the radial stays, on the faced direction |
-| Any direction radial that A confirms | Opens with the faced direction selected, so A acts forward and Y is still Self |
 
 A tap is a press released within the long-press time (0.5 s) during which nothing else was done; a
 longer press that did nothing does nothing. A hold ends at its button's release in whatever context
 that arrives, and a hold that a prompt or dialog interrupts is still a hold afterward.
 
-- **The facing** is the direction of the last step, run, attack or direction answer the controller
-  sent, or of the last turn. A move by touch, travel, teleport or knockback leaves it as it was. It
+- **The facing** is one of the eleven answers a direction prompt takes: the eight compass
+  directions, yourself, up and down. It is the direction of the last step, run or attack the
+  controller sent, or of the last turn with X. Yourself, up and down last until the hero next steps,
+  runs, attacks or turns. A move by touch, travel, teleport or knockback leaves it as it was. It
   starts at south in each game.
-- **Fire and Kick act forward**: their direction prompt is answered with the faced direction, from
-  the L1 tap, a tapped trigger or a radial's command alike, because neither has a use for Self. While
-  their trigger is held the direction radial is up and the stick aims another way; released with
-  nothing selected, the trigger acts on the faced direction. The prompt is recognized by the command
-  name `getdir()` gives it.
-- **Every other command's trigger never acts by itself**: a direction comes from a tilt and a
-  release, or from A on the radial, so that a spell or a wand meant for Self is not sent forward.
+- **Every direction prompt is answered with the facing**, from the L1 tap, a trigger, a radial or a
+  menu alike, with no direction radial. The engine decides what the direction means for the command,
+  as it does for a typed answer: a kick at yourself does nothing, and a missile fired upward comes
+  down again. To act another way, turn first. The ordinary prompt and the direction radial appear
+  only when the answer cannot reach the game, or when the controller is not the active input.
+- **A engages only a compass direction**: while the hero faces itself, up or down, A does nothing,
+  and the hint strip shows no A.
 - **Repeat** repeats the last command in the direction that command had, whatever the hero faces now.
 - **A direction held when X is released** must be let go before it walks: the stick at its center,
   the D-pad by a new press. Releasing R1 walks on at once, by design.
@@ -201,14 +206,18 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   peaceful creature still asks "Really attack?", which is how to attack one on purpose.
 
 **The facing marker** is shown in the Facing style while the controller is the active input, on the
-map's command level: a gold chevron on the edge of the hero's square, pointing at the faced square;
-a tint on the creature on the faced square, showing what A does to it: slightly green for a peaceful
-creature or pet in view, which A chats with, and red for a hostile monster in view, or for any
-creature in view while the hero is confused or stunned, which A attacks; and, while X is held, a
-translucent line from the hero to the edge of the map. The square itself is never tinted; in ASCII
-mode the tint is the background behind the creature's letter. With tiles, the chevron and the line
-slide with the hero's sprite while it moves from one square to the next, as does Aim and Confirm's
-chevron, and the tint stays on the creature's sprite.
+map's command level. For a compass direction: a gold chevron on the edge of the hero's square,
+pointing at the faced square; a tint on the creature on the faced square, showing what A does to it:
+slightly green for a peaceful creature or pet in view, which A chats with, and red for a hostile
+monster in view, or for any creature in view while the hero is confused or stunned, which A attacks;
+and, while X is held with the line switched on (View while X is held; off by default and
+remembered), a translucent line from the hero to the edge of the map. Facing yourself is a gold ring
+around the hero's square, and facing up or down the same ring with a double chevron in the middle of
+the square, pointing up or down, which the single chevron on the edge for north or south cannot be
+taken for; these three have no tint, no line and no A Talk label. The square itself is never tinted;
+in ASCII mode the tint is the background behind the creature's letter. With tiles, the chevron, the
+ring and the line slide with the hero's sprite while it moves from one square to the next, as does
+Aim and Confirm's chevron, and the tint stays on the creature's sprite.
 
 **`#face` and `#engage`** are the engine commands behind X and A, and extended commands for keyboard
 players too. `#face` asks a direction and turns the hero's sprite to its east or west side without
@@ -246,7 +255,9 @@ has Mark as Favorite (the first empty slot) or Unmark as Favorite, and for a fav
 it each one slot earlier), which replace Move to Top and Move to Bottom and use their arrows. These rows
 carry `MENU_FLAGS_LIST_ONLY`, which no radial shows.
 
-**Direction radial.** When a command asks for a direction with the controller active, the violet
+**Direction radial.** In the Facing style no direction radial opens: every direction prompt is
+answered with the facing (see Control Style), unless that answer cannot reach the game, when the
+radial below opens as in the Standard style. When a command asks for a direction with the controller active, the violet
 **Direction** radial opens over the prompt (see [Radials](#radials)). If a trigger's command raised it
 while that trigger is still held, within a second of the press and with no menu or dialog in between,
 releasing the trigger confirms. This covers L2 or R2 alone, L1 + R2, R1 + L2 and L1 + R1 + the trigger. Force Fight on a trigger opens no
@@ -282,7 +293,8 @@ the cursor on the hero. In a look prompt, View shows the details: the descriptio
 encyclopedia entry, without asking.
 
 **Choosing a direction** (getdir): the direction radial answers every direction prompt while the
-controller is active; see [Radials](#radials). After touch, the mouse or a key, the prompt's arrows
+controller is active in the Standard style; in the Facing style the facing answers it; see
+[Radials](#radials). After touch, the mouse or a key, the prompt's arrows
 return; B cancels, Menu opens the game menu, and the next other press brings back the radial. With
 the Status Screen or More Messages open, B in the radial cancels the command and leaves the overlay
 open.
@@ -393,7 +405,7 @@ radial while its trigger is held, which lasts as long as the trigger.
   **L3** does nothing. **D-pad Up** answers `<`, **D-pad Down** `>` and **Y** self, at once. L3 is not
   self because aiming hard can click the stick. D-pad Left/Right step the highlight. While a trigger is held through its own
   prompt, a stick already pushed when the radial opens counts at once, and **releasing the trigger** confirms the highlighted
-  direction; with nothing highlighted, it cancels the command, or in the Facing style acts on the faced direction for Fire and Kick and leaves the radial up for any other command. Losing the window, or touch, the mouse or a key, closes the radial
+  direction; with nothing highlighted, it cancels the command. Losing the window, or touch, the mouse or a key, closes the radial
   and leaves the ordinary prompt up, with its arrows.
 
 - **Command radial** (A on a picker of commands in Settings): see Settings above. A stick still

@@ -14,35 +14,63 @@ namespace GnollHackX
     }
 
     /// <summary>
-    /// The direction the hero faces in the Facing control style, as a compass sector, and the sector arithmetic
-    /// the style needs. Free of UI types, so that the unit tests compile it.
+    /// The direction the hero faces in the Facing control style: one of the eight compass sectors, the hero itself,
+    /// up or down, which are the answers a direction prompt takes, and the sector arithmetic the style needs. Free of
+    /// UI types, so that the unit tests compile it.
     /// </summary>
     public sealed class GHGamepadFacing
     {
-        /// <summary>The sector a new game starts with: south.</summary>
-        public const int InitialSector = 4;
+        /// <summary>The hero itself. The compass sectors are 0-7, clockwise from north.</summary>
+        public const int Self = 8;
+        /// <summary>Upward.</summary>
+        public const int Up = 9;
+        /// <summary>Downward.</summary>
+        public const int Down = 10;
+        /// <summary>How many directions there are. Their numbers are the order <see cref="Step"/> goes through.</summary>
+        public const int DirectionCount = 11;
+        /// <summary>The direction a new game starts with: south.</summary>
+        public const int InitialDirection = 4;
 
-        private int _sector = InitialSector;
+        private int _direction = InitialDirection;
 
-        /// <summary>The faced sector, 0-7 clockwise from north.</summary>
-        public int Sector { get { return _sector; } }
+        /// <summary>The faced direction: 0-7 for a compass sector, or Self, Up or Down.</summary>
+        public int Direction { get { return _direction; } }
 
         /// <summary>
-        /// Faces <paramref name="sector"/>. A value outside 0-7 is ignored.
+        /// Faces <paramref name="direction"/>. A value that is no direction is ignored.
         /// </summary>
         /// <returns>True when the facing changed.</returns>
-        public bool Set(int sector)
+        public bool Set(int direction)
         {
-            if (sector < 0 || sector > 7 || sector == _sector)
+            if (direction < 0 || direction >= DirectionCount || direction == _direction)
                 return false;
-            _sector = sector;
+            _direction = direction;
             return true;
         }
 
         /// <summary>Faces south again, as at the start of a game.</summary>
         public void Reset()
         {
-            _sector = InitialSector;
+            _direction = InitialDirection;
+        }
+
+        /// <summary>Whether <paramref name="direction"/> is one of the eight compass sectors.</summary>
+        public static bool IsCompass(int direction)
+        {
+            return direction >= 0 && direction <= 7;
+        }
+
+        /// <summary>
+        /// The direction <paramref name="steps"/> places on from <paramref name="direction"/> in the order north,
+        /// clockwise to northwest, self, up, down, and around; backward for a negative count.
+        /// </summary>
+        /// <returns>The new direction, or <paramref name="direction"/> itself when it is no direction.</returns>
+        public static int Step(int direction, int steps)
+        {
+            if (direction < 0 || direction >= DirectionCount)
+                return direction;
+            int result = (direction + steps) % DirectionCount;
+            return result < 0 ? result + DirectionCount : result;
         }
 
         /// <summary>Whether <paramref name="sector"/> is northeast, southeast, southwest or northwest.</summary>

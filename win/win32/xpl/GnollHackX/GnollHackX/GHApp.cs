@@ -1474,6 +1474,7 @@ namespace GnollHackX
         private static int _gamepadEnabled = 1;
         private static int _gamepadHideCommandBar = 1;
         private static int _gamepadAimAndConfirm = 0;
+        private static int _gamepadFacingLine = 0;
         private static int _gamepadControlStyle = 0;
         private static int _spellFavoritesAutoAdd = 1;
         private static int _spellFavoritesInitialAdd = 1;
@@ -1502,6 +1503,8 @@ namespace GnollHackX
         }
         /* The Aim and Confirm setting: the left stick aims and A moves */
         public static bool GamepadAimAndConfirm { get { return Interlocked.CompareExchange(ref _gamepadAimAndConfirm, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadAimAndConfirm, value ? 1 : 0); } }
+        /* The Facing style's line from the hero while X is held, switched with View */
+        public static bool GamepadFacingLine { get { return Interlocked.CompareExchange(ref _gamepadFacingLine, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadFacingLine, value ? 1 : 0); } }
         /* The Control Style setting: how the controller moves and attacks on the map */
         public static GHGamepadControlStyle GamepadControlStyle
         {

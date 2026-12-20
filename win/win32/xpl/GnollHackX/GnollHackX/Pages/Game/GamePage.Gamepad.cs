@@ -74,6 +74,9 @@ namespace GnollHackX.Pages.Game
         /* Per sector N, NE, E, SE, S, SW, W, NW: the direction key and the getpos 8-tile jump letter */
         private static readonly int[] GamepadSectorDirections = { -8, -9, -6, -3, -2, -1, -4, -7 };
         private static readonly int[] GamepadSectorJumpLetters = { 'K', 'U', 'L', 'N', 'J', 'B', 'H', 'Y' };
+        /* The answer of each facing to a direction prompt, by GHGamepadFacing's numbers: the eight step codes, then
+           self, up and down, as the direction radial answers them */
+        private static readonly int[] GamepadFacingKeys = { -8, -9, -6, -3, -2, -1, -4, -7, MapK(nh_keyfunc.NHKF_GETDIR_SELF), '<', '>' };
         /* Per sector N, NE, E, SE, S, SW, W, NW: the map offset of the square in that direction */
         private static readonly int[] GamepadSectorDx = { 0, 1, 1, 1, 0, -1, -1, -1 };
         private static readonly int[] GamepadSectorDy = { -1, -1, 0, 1, 1, 1, 0, -1 };
@@ -98,6 +101,7 @@ namespace GnollHackX.Pages.Game
         private GHGamepadButton _gamepadFirstShoulder = GHGamepadButton.Count; /* the shoulder that went down while the other was up; Count for none */
         private bool _gamepadShoulderChord = false;         /* both shoulders are down and nothing else was pressed since */
         private bool _gamepadViewWithRightModifier = false; /* R1 was held when View went down */
+        private bool _gamepadViewTogglesLine = false;       /* View went down while X was held: it switched the facing line, and its tap does nothing */
         private bool _gamepadRunArmed = false;              /* L3 was pressed: the next direction runs */
         private int _gamepadDPadHeld = 0;                   /* walking D-pad directions pressed in Normal or Busy */
         private int _gamepadDPadPrevHeld = 0;               /* _gamepadDPadHeld at the previous UpdateGamepadDPadWalk */
@@ -141,10 +145,10 @@ namespace GnollHackX.Pages.Game
         private int _gamepadFaceWantedSide = 0;             /* the sprite side a turn asked for and the engine has not been sent: -1 west, +1 east, 0 none */
         private int _gamepadFaceSentSide = 0;               /* the side the sprite has by the current X hold's #face, or by a step or attack since; 0 for unknown */
         private WeakReference<GHGame> _gamepadFacingGame = null; /* the game the facing belongs to */
-        private int _gamepadHintFacingState = -1;           /* the Facing state the hint strip shows: bits for the style, X held, B held and A's Talk label */
+        private int _gamepadHintFacingState = -1;           /* the Facing state the hint strip shows: bits for the style, X held, B held, A's Talk label, a compass direction faced and the line switched on */
         /* The facing marker for the map paint; read on the paint thread */
-        private int _gamepadFacingSectorShown = -1;         /* the faced sector, -1 for none */
-        private int _gamepadFacingLineShown = 0;            /* X is held: the facing line is drawn */
+        private int _gamepadFacingShown = -1;               /* the faced direction, -1 for none */
+        private int _gamepadFacingLineShown = 0;            /* X is held with the line switched on and a compass direction faced */
         /* Written by the map paint: the faced square shows a peaceful creature or pet in view; read for A's hint only */
         private int _gamepadFacedTalkShown = 0;
         private bool _gamepadLeftStickDisarmed = false;
@@ -289,6 +293,7 @@ namespace GnollHackX.Pages.Game
                 _gamepadFirstShoulder = GHGamepadButton.Count;
                 _gamepadShoulderChord = false;
                 _gamepadViewWithRightModifier = false;
+                _gamepadViewTogglesLine = false;
                 _gamepadRunArmed = false;
                 _gamepadDPadZoomHeld = 0;
                 ClearGamepadDPadWalk();
@@ -325,6 +330,7 @@ namespace GnollHackX.Pages.Game
             _gamepadFirstShoulder = GHGamepadButton.Count;
             _gamepadShoulderChord = false;
             _gamepadViewWithRightModifier = false;
+            _gamepadViewTogglesLine = false;
             _gamepadRunArmed = false;
             _gamepadDPadZoomHeld = 0;
             _gamepadDirectionRadialTrigger = GHGamepadButton.Count;
@@ -414,13 +420,14 @@ namespace GnollHackX.Pages.Game
             }
         }
 
-        /* X held and a direction: the hero faces it at no cost. The east or west part of it is asked of the engine
-           through #face, unless that side is the one this hold already sent; then a turn still waiting is dropped. */
-        private void TurnGamepadFacing(int sector)
+        /* X held and a direction: the hero faces it at no cost. The east or west part of a compass direction is asked
+           of the engine through #face, unless that side is the one this hold already sent; then a turn still waiting
+           is dropped. */
+        private void TurnGamepadFacing(int direction)
         {
             _gamepadTurnHold.NoteUsed();
-            _gamepadFacing.Set(sector);
-            int side = GHGamepadFacing.HorizontalSide(sector);
+            _gamepadFacing.Set(direction);
+            int side = GHGamepadFacing.HorizontalSide(direction);
             if (side != 0)
                 _gamepadFaceWantedSide = side != _gamepadFaceSentSide ? side : 0;
         }
@@ -466,8 +473,10 @@ namespace GnollHackX.Pages.Game
         {
             bool shown = GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing && GHGamepadService.IsActive
                 && (_gamepadContext == GHGamepadMapContext.Normal || _gamepadContext == GHGamepadMapContext.Busy);
-            Interlocked.Exchange(ref _gamepadFacingSectorShown, shown ? _gamepadFacing.Sector : -1);
-            Interlocked.Exchange(ref _gamepadFacingLineShown, shown && _gamepadTurnHold.IsHeld ? 1 : 0);
+            int direction = _gamepadFacing.Direction;
+            Interlocked.Exchange(ref _gamepadFacingShown, shown ? direction : -1);
+            Interlocked.Exchange(ref _gamepadFacingLineShown,
+                shown && _gamepadTurnHold.IsHeld && GHApp.GamepadFacingLine && GHGamepadFacing.IsCompass(direction) ? 1 : 0);
         }
 
         /* Every frame tick in the Facing style: A's action once its wait for B is over, the next turn of a held
@@ -478,13 +487,14 @@ namespace GnollHackX.Pages.Game
             if (_gamepadStepChord.IsDue(now))
             {
                 _gamepadStepChord.Clear();
-                if (commandLevel)
+                if (commandLevel && GHGamepadFacing.IsCompass(_gamepadFacing.Direction))
                 {
-                    /* Engage: the engine chats with a peaceful creature it sees there and attacks anything else */
+                    /* Engage: the engine chats with a peaceful creature it sees there and attacks anything else; A
+                       does nothing while the hero faces itself, up or down */
                     SignalGamepadBusyInput(ctx);
                     SubmitGamepadKeys(GHGamepadMapContext.Normal, now, GHApp.MapCommand(GHApp.GamepadEngageCommand),
-                        GamepadSectorDirections[_gamepadFacing.Sector]);
-                    NoteGamepadFacingStep(_gamepadFacing.Sector);
+                        GamepadFacingKeys[_gamepadFacing.Direction]);
+                    NoteGamepadFacingStep(_gamepadFacing.Direction);
                 }
             }
             if (commandLevel && _gamepadStepRepeat.IsDue(now))
@@ -507,41 +517,15 @@ namespace GnollHackX.Pages.Game
             }
         }
 
-        /* The commands whose direction prompt the Facing style answers with the faced direction, by the name
-           getdir() gives the prompt: neither has a use for Self */
-        private static readonly string[] GamepadForwardCommands = { "Fire", "Kick" };
-
-        /* Whether the direction prompt that is up is a forward command's, in the Facing style with the controller
-           as the active input */
-        private bool IsGamepadForwardDirectionPrompt()
+        /* In the Facing style, with the controller as the active input, every direction prompt is answered with the
+           faced direction, with no radial and no direction arrows. False otherwise, and the prompt is then shown. */
+        private bool TryAnswerGamepadDirectionPromptByFacing()
         {
             if (GHApp.GamepadControlStyle != GHGamepadControlStyle.Facing || !GHGamepadService.IsActive)
                 return false;
-            string command = _directionPromptVerb;
-            if (command == null)
-                return false;
-            int i;
-            for (i = 0; i < GamepadForwardCommands.Length; i++)
-            {
-                if (string.Equals(GamepadForwardCommands[i], command, StringComparison.Ordinal))
-                    return true;
-            }
-            return false;
-        }
-
-        /* A forward command's direction prompt is answered with the faced direction, with no radial and no direction
-           arrows, unless the trigger that ran the command is still held: its radial then opens, the stick aims, and
-           its release answers. False for every other prompt, which is then shown. */
-        private bool TryAnswerGamepadDirectionPromptByFacing()
-        {
-            if (!IsGamepadForwardDirectionPrompt())
-                return false;
-            if (_gamepadDirectionRadialTrigger != GHGamepadButton.Count
-                && Stopwatch.GetTimestamp() - _gamepadDirectionRadialArmedTicks <= GamepadMsToTicks(GHConstants.GamepadDirectionRadialWindowMs))
-                return false;
             _gamepadDirectionPromptHidden = true;
             _gamepadDirectionRadialTrigger = GHGamepadButton.Count;
-            SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), GamepadSectorDirections[_gamepadFacing.Sector]);
+            SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), GamepadFacingKeys[_gamepadFacing.Direction]);
             return true;
         }
 
@@ -912,13 +896,15 @@ namespace GnollHackX.Pages.Game
            for the next direction, and any other command button disarms it, B doing nothing else. With Aim and Confirm,
            the left stick aims and A, or R1 + A to run, moves to the aimed square. In Busy, game input signals the
            game, which the command gate would otherwise hold back unseen.
-           The Facing control style changes the unmodified buttons and R1. The hero faces a direction, which every
-           step, run, attack and direction answer of the controller sets. A engages the faced square after a short
-           wait for B: the engine chats with a peaceful creature it sees there and attacks anything else. A + B, in
-           either order, searches for a turn, and held keeps doing so. X, B and L1 are holds that act as a tap when
-           released within the long-press time with nothing done meanwhile: X held turns in place with the stick or
-           the D-pad at no cost and its tap repeats, B held runs and its tap opens the inventory, and L1's tap fires
-           at the faced square. Y runs the context action, or opens the Actions radial on its commands. R1 held locks
+           The Facing control style changes the unmodified buttons and R1. The hero faces a compass direction, itself,
+           up or down; every step, run and attack of the controller faces its way, and every direction prompt is
+           answered with the facing. A engages a faced compass square after a short wait for B: the engine chats with
+           a peaceful creature it sees there and attacks anything else. A + B, in either order, searches for a turn,
+           and held keeps doing so. X, B and L1 are holds that act as a tap when released within the long-press time
+           with nothing done meanwhile: X held turns in place with the stick at no cost, and its tap repeats; B held
+           runs and its tap opens the inventory; and L1's tap fires the way the hero faces. While X is held, L1 and
+           L3 face the hero itself, the D-pad faces up and down and rotates through every facing, and View switches
+           the facing line. Y runs the context action, or opens the Actions radial on its commands. R1 held locks
            the stick and the D-pad to diagonals, and the D-pad zooms with L1 + R1. R1 + A does nothing. */
         private void HandleNormalGamepadButton(GHGamepadMapContext ctx, GHGamepadButtonEvent e, long now)
         {
@@ -952,6 +938,13 @@ namespace GnollHackX.Pages.Game
             switch (e.Button)
             {
                 case GHGamepadButton.LB:
+                    if (facing && _gamepadTurnHold.IsHeld)
+                    {
+                        /* X held: L1 faces the hero itself, and is neither the L1 layer nor a Fire tap */
+                        if (pressed)
+                            TurnGamepadFacing(GHGamepadFacing.Self);
+                        break;
+                    }
                     if (pressed)
                     {
                         NoteGamepadShoulderPressed(GHGamepadButton.LB, rightMod);
@@ -963,7 +956,7 @@ namespace GnollHackX.Pages.Game
                     else if (facing && e.Kind == GHGamepadButtonEventKind.ShortPressed && _gamepadFireTap.TakeTap())
                     {
                         /* Fire may first ask which item to fire, where a direction key would pick an inventory
-                           letter: its direction prompt, when it comes, is a forward command's */
+                           letter: its direction prompt, when it comes, gets the facing as every prompt does */
                         SignalGamepadBusyInput(ctx);
                         SubmitGamepadKeys(normal, now, GHApp.MapCommand('f'));
                     }
@@ -1127,10 +1120,20 @@ namespace GnollHackX.Pages.Game
                         RunGamepadTriggerCommand(ctx, GHGamepadButton.LT, now);
                     break;
                 case GHGamepadButton.View:
-                    /* A tap acts on release; R1 counts as it was when View went down */
+                    /* A tap acts on release; R1 counts as it was when View went down. With X held in the Facing
+                       style View switches the facing line at its press, and its tap does nothing. */
                     if (pressed)
-                        _gamepadViewWithRightModifier = rightMod;
-                    else if (e.Kind == GHGamepadButtonEventKind.ShortPressed)
+                    {
+                        _gamepadViewTogglesLine = facing && _gamepadTurnHold.IsHeld;
+                        if (_gamepadViewTogglesLine)
+                        {
+                            GHApp.ToggleGamepadFacingLine();
+                            _gamepadHintsDirty = true;
+                        }
+                        else
+                            _gamepadViewWithRightModifier = rightMod;
+                    }
+                    else if (e.Kind == GHGamepadButtonEventKind.ShortPressed && !_gamepadViewTogglesLine)
                     {
                         SignalGamepadBusyInput(ctx);
                         SubmitGamepadKeys(normal, now, GHApp.MapCommand(_gamepadViewWithRightModifier ? ']' : 'i'));
@@ -1150,7 +1153,9 @@ namespace GnollHackX.Pages.Game
                 case GHGamepadButton.L3:
                     if (!pressed)
                         break;
-                    if (rightMod && !mod)
+                    if (facing && _gamepadTurnHold.IsHeld)
+                        TurnGamepadFacing(GHGamepadFacing.Self);
+                    else if (rightMod && !mod)
                         CenterGamepadMapOnHero();
                     else if (!rightMod && !mod)
                         SetGamepadRunArmed(!_gamepadRunArmed);
@@ -1284,9 +1289,9 @@ namespace GnollHackX.Pages.Game
         }
 
         /* The D-pad in Normal and Busy. Pressed with its zoom modifier, R1, or L1 + R1 in the Facing style, it zooms,
-           Up and Down one step here and on through UpdateGamepadDPadZoom while held; Up and Down scroll the message
-           history while it is shown; otherwise its press joins the walking set that UpdateGamepadDPadWalk steps
-           with. */
+           Up and Down one step here and on through UpdateGamepadDPadZoom while held; with X held in the Facing style
+           it turns the hero; Up and Down scroll the message history while it is shown; otherwise its press joins the
+           walking set that UpdateGamepadDPadWalk steps with. */
         private void HandleNormalGamepadDPad(GHGamepadButtonEvent e, bool zoom, long now)
         {
             bool pressed = e.Kind == GHGamepadButtonEventKind.Pressed;
@@ -1306,6 +1311,19 @@ namespace GnollHackX.Pages.Game
                     ToggleZoomMiniButton_Clicked(ToggleZoomMiniButton, EventArgs.Empty);
                 else if (pressed && e.Button == GHGamepadButton.DPadRight)
                     SetZoomNormalInCurrentMode();
+                return;
+            }
+            if (GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing && _gamepadTurnHold.IsHeld)
+            {
+                /* X held: Up and Down face upward and downward, and Left and Right rotate through the facings, on
+                   while held. None joins the walking set. */
+                if (vertical)
+                {
+                    if (pressed)
+                        TurnGamepadFacing(e.Button == GHGamepadButton.DPadUp ? GHGamepadFacing.Up : GHGamepadFacing.Down);
+                }
+                else if (pressed || repeat)
+                    TurnGamepadFacing(GHGamepadFacing.Step(_gamepadFacing.Direction, e.Button == GHGamepadButton.DPadRight ? 1 : -1));
                 return;
             }
             if (vertical && ForceAllMessages && (_gamepadDPadHeld & bit) == 0)
@@ -1388,8 +1406,8 @@ namespace GnollHackX.Pages.Game
            it was part of. A release that leaves a direction held continues after the first repeat delay. An armed
            run sends its prefix with the direction, once per direction. The deflected left stick wins.
            In the Facing style R1 does not stop the D-pad but locks it to diagonals, so that one direction is no
-           direction; the D-pad stops for the zoom with L1 + R1. X held turns the hero instead of stepping, and
-           B held runs like an armed run. */
+           direction; the D-pad stops for the zoom with L1 + R1. X held turns the hero in HandleNormalGamepadDPad
+           instead of stepping, and B held runs like an armed run. */
         private void UpdateGamepadDPadWalk(GHGamepadMapContext ctx, long now)
         {
             GamepadStickDirection d = _gamepadDPadDirection;
@@ -1409,10 +1427,7 @@ namespace GnollHackX.Pages.Game
 
             if (facing && _gamepadTurnHold.IsHeld)
             {
-                /* A press released at once still turns, and no press is owed a step */
-                int turnSector = GetGamepadDPadSector(held | _gamepadDPadOwed);
-                if (turnSector >= 0 && (!diagonalLock || GHGamepadFacing.IsDiagonal(turnSector)))
-                    TurnGamepadFacing(turnSector);
+                /* X held: the D-pad's presses turn in HandleNormalGamepadDPad, and none is owed a step */
                 _gamepadDPadOwed = 0;
                 d.Reset();
                 return;
@@ -2404,8 +2419,7 @@ namespace GnollHackX.Pages.Game
         }
 
         /* The eight directions at their compass angles; a held trigger confirms on release, and with no trigger A does.
-           The hint bar names the prompt's other answers. In the Facing style the radial that A confirms starts on the
-           faced direction; a held trigger's starts on none, so that its release confirms only what the stick chose. */
+           The hint bar names the prompt's other answers. */
         private GHRadialMenuDefinition BuildGamepadDirectionRadial(GHGamepadButton trigger)
         {
             bool held = trigger != GHGamepadButton.Count;
@@ -2414,24 +2428,20 @@ namespace GnollHackX.Pages.Game
             for (sector = 0; sector < GamepadSectorDirections.Length; sector++)
             {
                 int key = GamepadSectorDirections[sector];
-                int itemSector = sector;
                 GHRadialItem item = new GHRadialItem();
                 item.Id = "dir:" + sector.ToString();
                 item.Label = GamepadDirectionRadialLabels[sector];
                 item.IconPath = GetGamepadUIIconPath(GamepadDirectionRadialIcons[sector]);
                 item.Kind = GHRadialItemKind.Command;
                 item.PreferredAngle = sector * 45.0;
-                item.Tag = (Action)(() => AnswerGamepadDirection(key, itemSector));
+                item.Tag = (Action)(() => SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), key));
                 items.Add(item);
             }
 
             GHRadialMenuDefinition def = new GHRadialMenuDefinition();
             def.MenuId = "DIR";
             def.OwningStick = 0;
-            GHRadialPage page = GHRadialSlotAssigner.BuildFixedPage("Direction", 0, items);
-            def.Pages.Add(page);
-            if (!held && GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing)
-                def.InitialHighlightSlot = page.IndexOf("dir:" + _gamepadFacing.Sector.ToString());
+            def.Pages.Add(GHRadialSlotAssigner.BuildFixedPage("Direction", 0, items));
             def.Accent = GHRadialAccent.Violet;
             def.ReleaseConfirms = held;
             def.StickArmedAtOpen = held;
@@ -2453,18 +2463,6 @@ namespace GnollHackX.Pages.Game
             def.OnClosed = OnGamepadDirectionRadialClosed;
             ApplyGamepadRadialGlyphs(def);
             return def;
-        }
-
-        /* A direction radial pick answers the prompt; in the Facing style the hero also faces that way */
-        private void AnswerGamepadDirection(int key, int sector)
-        {
-            SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), key);
-            if (GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing)
-            {
-                /* Whether the asking command turns the sprite is not known, so no side counts as sent */
-                NoteGamepadFacingStep(sector);
-                _gamepadFaceSentSide = 0;
-            }
         }
 
         /* The direction radial's direct answers to the prompt; false for every other button and event */
@@ -2818,12 +2816,13 @@ namespace GnollHackX.Pages.Game
                     _gamepadHintQuickSpellName = quickSpellName;
                     _gamepadHintsDirty = true;
                 }
-                /* The Facing style, its X and B holds, and A's Talk label: a peaceful creature or pet in front of a
-                   hero who is neither confused nor stunned */
+                /* The Facing style, its X and B holds, A's Talk label: a peaceful creature or pet in front of a hero
+                   who is neither confused nor stunned, a compass direction faced, which A engages, and the line */
                 int facingState = 0;
                 if (GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing)
                 {
-                    facingState = 1 + (_gamepadTurnHold.IsHeld ? 2 : 0) + (_gamepadDashHold.IsHeld ? 4 : 0);
+                    facingState = 1 + (_gamepadTurnHold.IsHeld ? 2 : 0) + (_gamepadDashHold.IsHeld ? 4 : 0)
+                        + (GHGamepadFacing.IsCompass(_gamepadFacing.Direction) ? 16 : 0) + (GHApp.GamepadFacingLine ? 32 : 0);
                     if ((ctx == GHGamepadMapContext.Normal || ctx == GHGamepadMapContext.Busy)
                         && Interlocked.CompareExchange(ref _gamepadFacedTalkShown, 0, 0) != 0 && !IsGamepadHeroConfusedOrStunned())
                         facingState += 8;
@@ -3066,8 +3065,13 @@ namespace GnollHackX.Pages.Game
                     {
                         AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.X, null, true));
                         hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.LeftStick, "Turn"));
-                        hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Turn"));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.A, engageLabel, false));
+                        hints.Add(GHGamepadHint.Pair(GHGamepadButton.DPadLeft, GHGamepadButton.DPadRight, "Rotate"));
+                        hints.Add(new GHGamepadHint(GHGamepadButton.DPadUp, "Up", false));
+                        hints.Add(new GHGamepadHint(GHGamepadButton.DPadDown, "Down", false));
+                        hints.Add(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.L3, "Self"));
+                        hints.Add(new GHGamepadHint(GHGamepadButton.View, (_gamepadHintFacingState & 32) != 0 ? "Hide line" : "Show line", false));
+                        if ((_gamepadHintFacingState & 16) != 0)
+                            hints.Add(new GHGamepadHint(GHGamepadButton.A, engageLabel, false));
                     }
                     else if (facing && _gamepadDashHold.IsHeld)
                     {
@@ -3080,8 +3084,9 @@ namespace GnollHackX.Pages.Game
                     else if (facing)
                     {
                         /* The taps and A on the first line, the holds on the second. L3 Run and View Inventory are
-                           left out, since B covers both. */
-                        hints.Add(new GHGamepadHint(GHGamepadButton.A, engageLabel, false));
+                           left out, since B covers both. A engages only a compass direction. */
+                        if ((_gamepadHintFacingState & 16) != 0)
+                            hints.Add(new GHGamepadHint(GHGamepadButton.A, engageLabel, false));
                         hints.Add(GHGamepadHint.Pair(GHGamepadButton.A, GHGamepadButton.B, "Step"));
                         hints.Add(new GHGamepadHint(GHGamepadButton.X, "Repeat", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.Y,
