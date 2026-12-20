@@ -446,6 +446,14 @@ namespace GnollHackX
             set { Interlocked.Exchange(ref _customScreenScale, value <= 0.0f ? 1.0f : value); }
         }
 
+        private static float _menuTextSizeScale = 1.0f;
+        /* The Menu and Text Size setting: 1 to 2, applied on top of CustomScreenScale to menus, text windows and the message window */
+        public static float MenuTextSizeScale
+        {
+            get { return Interlocked.CompareExchange(ref _menuTextSizeScale, 0.0f, 0.0f); }
+            set { Interlocked.Exchange(ref _menuTextSizeScale, value >= 1.0f && value <= 2.0f ? value : 1.0f); }
+        }
+
         private static float _platformScreenScale = 1.0f;
         public static float PlatformScreenScale
         {
@@ -486,6 +494,21 @@ namespace GnollHackX
             new ScreenScaleItem("400%", 4.0f),
             new ScreenScaleItem("450%", 4.5f),
             new ScreenScaleItem("500%", 5.0f),
+        };
+
+        public static readonly List<ScreenScaleItem> MenuTextSizeScaleItems = new List<ScreenScaleItem>()
+        {
+            new ScreenScaleItem("100%", 1.0f),
+            new ScreenScaleItem("110%", 1.1f),
+            new ScreenScaleItem("120%", 1.2f),
+            new ScreenScaleItem("130%", 1.3f),
+            new ScreenScaleItem("140%", 1.4f),
+            new ScreenScaleItem("150%", 1.5f),
+            new ScreenScaleItem("160%", 1.6f),
+            new ScreenScaleItem("170%", 1.7f),
+            new ScreenScaleItem("180%", 1.8f),
+            new ScreenScaleItem("190%", 1.9f),
+            new ScreenScaleItem("200%", 2.0f),
         };
 
         public static ScreenResolutionItem RecommendedScreenResolution = null;

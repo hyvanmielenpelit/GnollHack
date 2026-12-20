@@ -61,6 +61,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Map FPS", ("Max refresh rate of the game map (typically 60 FPS).", "Determines the max refresh rate of the game. This can be used to save battery or to make the game smoother. The default refresh rate varies by device (typically 60 FPS).") },
             { "Screen Resolution", ("Rendering resolution of the game map.", "Determines the rendering resolution of the game map.") },
             { "Screen Scale", ("Scale UI components larger or smaller.", "Custom scale to make UI components larger or smaller than normal.") },
+            { "Menu and Text Size", ("Text size in menus, text windows and messages.", "Makes the text in menus, text windows and the message window larger, on top of **Screen Scale**, without enlarging the rest of the game screen.") },
             { "Windowed Mode", ("Run game in windowed or fullscreen mode.", "Determines if the game runs in windowed or fullscreen mode.") },
             { "Edge to Edge", ("Extend game screen over notches and cutouts.", "Determines whether the game screen extends over notches and similar areas.") },
             { "Avoid Rounded Corners", ("Keep controls clear of rounded screen corners.", "Moves the game's controls inward where the screen's rounded corners would cut them off. Uses the corner size the device reports.") },
@@ -202,7 +203,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Data Consent", ("Manage AI data processing consent.", "Shows whether you have accepted the AI data processing disclosure. Press Reset to revoke your consent; the disclosure will appear again the next time you open Overseer.") },
             { "Use Controller", ("Play with a game controller.", "Play with a game controller or the Steam Deck's built-in controls.\n**Off:** The game ignores the controller, and the keys F2 to F5 act as ordinary keys.") },
             { "Hide Command Bar", ("Hide the command bar while playing with the controller.", "**On:** The command bar and the menus' OK and Cancel buttons are hidden while you play with the controller. Touch, the mouse or a key brings them back.\n**Off:** They stay, the controller hints show above the bar and can cover the lowest messages, and Settings also shows Bar Commands.") },
-            { "Hint Size", ("Size of the controller hints.", "The size of the controller button hints: the strip at the bottom of the game screen, the hints in the Wiki, Overseer and file dialogs, and the hints below radial menus. The rest of the game's text follows Screen Scale.") },
+            { "Hint Size", ("Size of the controller hints.", "The size of the controller button hints: the strip at the bottom of the game screen, the hints in the Wiki, Overseer and file dialogs, and the hints below radial menus. Menus, text windows and messages also follow Menu and Text Size; the rest of the game's text follows Screen Scale.") },
             { "Play Style", ("Modern or Classic: how the controller moves and attacks.", "**Classic:** The left stick moves, and A does what is possible on your square, or opens the commands when nothing is. With L1 and R1 held, A shows what you can do on your square.\n**Modern:** You face the way you last moved, and a marker shows it. A attacks the square in front of you, or talks to a peaceful creature there. Walking toward a creature you can see turns you to face it instead of attacking it; walking toward a peaceful one again moves it out of your way, and your pets swap places with you as usual. A + B steps in place, and holding them keeps passing turns. Holding X and tilting turns you without taking a turn; with X held, the D-pad faces its direction, two buttons together a diagonal, and with R1 also held its Left and Right rotate the facing through the eight directions, yourself, up and down, and its Up and Down face upward and downward; L1 or L3 faces yourself, and View shows or hides a line ahead. Every command that asks for a direction goes the way you face. Holding B and tilting runs, and holding R1 moves, or with X turns, only diagonally. Tapping L1 fires, tapping X does what is possible on your square or opens the commands, tapping B opens the inventory, and Y repeats the last command in the direction it had, with Wait under L1 and Rest under L1 and R1, as in the Classic style. View toggles the minimap, R1 + View the alternative zoom, and L1 + View shows your equipment. With L1 held, A opens the commands, and B and X do what they do alone in the Classic style, such as X picking up; with L1 and R1 held, A shows what you can do on your square, and B and X do what L1 and they do in the Classic style. Aim and Confirm is not used.") },
             { "Aim and Confirm", ("Aim with the left stick, then move with A.", "**On:** Tilting the left stick highlights the square next to you in that direction without moving, in red over a hostile monster. A moves there, and holding A keeps moving. R1 + A, or L3 and then A, runs. With the stick centered, A works as usual, and the D-pad still moves at once.\n**Off:** The left stick moves as soon as you tilt it.") },
             { "Initial Spells to Favorites", ("Starting spells become favorites.", "**On:** A new character's starting spells go to Favorites, which is listed first in the spell menus and is the first tab of the controller's Cast radial.\n**Off:** A new character starts with no favorites; the starting spells are only in Known Spells.\nApplies when a new character is created. A saved game keeps its Favorites.") },
@@ -301,6 +302,7 @@ namespace GnollHackX.Pages.MainScreen
             EngraveQuickEntry.MaxLength = GHConstants.MaxEngraveQuickTextLength;
 
             ScreenScalePicker.ItemsSource = GHApp.ScreenScaleItems;
+            MenuTextSizePicker.ItemsSource = GHApp.MenuTextSizeScaleItems;
             GamepadHintSizePicker.ItemsSource = GHApp.GamepadHintScaleItems;
             GamepadControlStylePicker.ItemsSource = GHApp.GamepadControlStyleItems;
             ScreenResolutionPicker.ItemsSource = GHApp.ScreenResolutionItems;
@@ -651,6 +653,23 @@ namespace GnollHackX.Pages.MainScreen
             return list;
         }
 
+        /* Selects the Menu and Text Size item matching the current setting, else 100% */
+        private void SelectMenuTextSizeItem()
+        {
+            float current = GHApp.MenuTextSizeScale;
+            int index = 0;
+            int i;
+            for (i = 0; i < GHApp.MenuTextSizeScaleItems.Count; i++)
+            {
+                if (Math.Abs(GHApp.MenuTextSizeScaleItems[i].Value - current) < 0.001f)
+                {
+                    index = i;
+                    break;
+                }
+            }
+            MenuTextSizePicker.SelectedIndex = index;
+        }
+
         /* Selects the item with this Map FPS value; the Default item for -1 or a value that is not offered */
         private void SelectMapRefreshRateItem(int mapRefreshSetting)
         {
@@ -747,6 +766,13 @@ namespace GnollHackX.Pages.MainScreen
                 float val = ((ScreenScaleItem)ScreenScalePicker.SelectedItem).Value;
                 GHApp.CustomScreenScale = val;
                 Preferences.Set("CustomScreenScale", val);
+            }
+
+            ScreenScaleItem menuTextSizeItem = MenuTextSizePicker.SelectedItem as ScreenScaleItem;
+            if (menuTextSizeItem != null)
+            {
+                GHApp.MenuTextSizeScale = menuTextSizeItem.Value;
+                Preferences.Set("MenuTextSizeScale", menuTextSizeItem.Value);
             }
 
             if (ScreenResolutionGrid.IsVisible && ScreenResolutionPicker.SelectedIndex >= 0 && ScreenResolutionPicker.SelectedItem != null)
@@ -1974,6 +2000,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                 }
             }
+            SelectMenuTextSizeItem();
 
             if (ScreenResolutionGrid.IsVisible && ScreenResolutionPicker.ItemsSource != null && ScreenResolutionPicker.ItemsSource.Count > 0)
             {

@@ -343,9 +343,11 @@ namespace GnollHackX.Pages.Game
             float statusBarTextMultiplier = UIUtils.CalculateStatusBarFontSizeMultiplier(canvasViewWidth, canvasViewHeight);
             float statusBarTextScale = textscale * statusBarTextMultiplier;
             float statusBarSkiaHeight = UIUtils.CalculateStatusBarSkiaHeight(statusBarTextScale); // GetStatusBarSkiaHeightEx(textscale);
-            float messageTextMultiplier = UIUtils.CalculateMessageFontSizeMultiplier(stdButtonWidth, stdButtonHeight, statusBarSkiaHeight, textscale * GHConstants.WindowMessageFontSize, 
+            float messageBaseTextMultiplier = UIUtils.CalculateMessageFontSizeMultiplier(stdButtonWidth, stdButtonHeight, statusBarSkiaHeight, textscale * GHConstants.WindowMessageFontSize,
                 canvaswidth, canvasheight, canvasViewWidth, canvasViewHeight, usingDesktopButtons, usingSimpleCmdLayout, inverse_canvas_scale, customScale);
+            float messageTextMultiplier = messageBaseTextMultiplier * GHApp.MenuTextSizeScale;
             float messageTextScale = textscale * messageTextMultiplier;
+            float messageBaseTextScale = textscale * messageBaseTextMultiplier;
             int mapRefreshRate = MapRefreshRate;
             double mainCounter2AnimationMultiplier = GetMainCounterIncrementMultiplierForGUIAnimations(mapRefreshRate); /* Many animations using generalcounterdiff used to be benchmarked to 60 FPS */
             if (mainCounter2AnimationMultiplier <= 0.0)
@@ -1668,7 +1670,7 @@ namespace GnollHackX.Pages.Game
                                 markerMapLeft, markerMapTop, width, height);
                             if (_localGamepadAimLabel != null && _localGamepadAimX >= 0)
                                 DrawGamepadAimLabel(canvas, textPaint, _localGamepadAimLabel, _localGamepadAimLabelColor,
-                                    GHConstants.WindowMessageFontSize * messageTextScale, markerMapLeft, markerMapTop, width, height);
+                                    GHConstants.WindowMessageFontSize * messageBaseTextScale, markerMapLeft, markerMapTop, width, height);
                         }
                         Interlocked.Exchange(ref _gamepadFacedTalkShown, _localGamepadFacing >= 0 && _localGamepadFacedTalk ? 1 : 0);
                     }

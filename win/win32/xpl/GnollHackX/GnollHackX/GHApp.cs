@@ -193,6 +193,7 @@ namespace GnollHackX
             RealPlayTime = Preferences.Get("RealPlayTime", 0L);
             DrawWallEnds = Preferences.Get("DrawWallEnds", GHConstants.DefaultDrawWallEnds);
             CustomScreenScale = Preferences.Get("CustomScreenScale", 0.0f); /* Note that preferences have a default of zero but the property return 1.0f */
+            MenuTextSizeScale = Preferences.Get("MenuTextSizeScale", 1.0f);
             AvoidRoundedCorners = Preferences.Get("AvoidRoundedCorners", true);
             SaveFileTracking = Preferences.Get("SaveFileTracking", IsSaveFileTrackingNeeded && !string.IsNullOrEmpty(XlogUserName) && !string.IsNullOrEmpty(XlogPassword));
 

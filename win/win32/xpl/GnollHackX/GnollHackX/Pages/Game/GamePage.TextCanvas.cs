@@ -204,7 +204,7 @@ namespace GnollHackX.Pages.Game
             _textGlyphImageSource.Glyph = window.Glyph;
             _textGlyphImageSource.UseUpperSide = window.UseUpperSide;
 
-            float customScale = GHApp.CustomScreenScale;
+            float customScale = GHApp.CustomScreenScale * GHApp.MenuTextSizeScale;
             TextWindowGlyphImage.WidthRequest = 75 * customScale;
             TextWindowGlyphImage.HeightRequest = 75 * customScale;
             TextWindowGlyphImage.ActiveGlyphImageSource = TextGlyphImage;
@@ -552,7 +552,7 @@ namespace GnollHackX.Pages.Game
             ReadOnlySpan<char> str;
             float canvasUIwidth = (float)TextCanvas.ThreadSafeWidth;
             float scale = canvaswidth / Math.Max(1.0f, canvasUIwidth);
-            float customScale = GHApp.CustomScreenScale;
+            float customScale = GHApp.CustomScreenScale * GHApp.MenuTextSizeScale;
             bool lockTaken = false;
             try
             {

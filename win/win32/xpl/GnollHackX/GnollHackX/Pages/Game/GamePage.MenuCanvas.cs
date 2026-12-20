@@ -322,6 +322,7 @@ namespace GnollHackX.Pages.Game
 
             GHApp.DebugWriteProfilingStopwatchTimeAndStart("ShowMenuCanvas Start");
             float customScale = GHApp.CustomScreenScale;
+            float menuTextScale = customScale * GHApp.MenuTextSizeScale;
             MenuTouchDictionary.Clear();
             lock(_menuScrollLock)
             {
@@ -344,7 +345,7 @@ namespace GnollHackX.Pages.Game
                 MenuHeaderLabel.OutlineWidth = UIUtils.MenuHeaderOutlineWidth(menuinfo.Style);
             }
             MenuHeaderLabel.FontFamily = UIUtils.MenuHeaderFontFamily(menuinfo.Style);
-            MenuHeaderLabel.FontSize = UIUtils.MenuHeaderFontSize(menuinfo.Style) * customScale;
+            MenuHeaderLabel.FontSize = UIUtils.MenuHeaderFontSize(menuinfo.Style) * menuTextScale;
             MenuHeaderLabel.TextColor = UIUtils.MenuHeaderTextColor(menuinfo.Style);
             MenuHeaderLabel.OutlineColor = UIUtils.MenuHeaderOutlineColor(menuinfo.Style);
 
@@ -359,7 +360,7 @@ namespace GnollHackX.Pages.Game
             {
                 MenuSubtitleLabel.Text = menuinfo.Subtitle;
                 MenuSubtitleLabel.FontFamily = UIUtils.MenuSubtitleFontFamily(menuinfo.Style);
-                MenuSubtitleLabel.FontSize = UIUtils.MenuSubtitleFontSize(menuinfo.Style) * customScale;
+                MenuSubtitleLabel.FontSize = UIUtils.MenuSubtitleFontSize(menuinfo.Style) * menuTextScale;
                 MenuSubtitleLabel.UseSpecialSymbols = UIUtils.MenuSubtitleUsesSpecialSymbols(menuinfo.Style);
                 MenuSubtitleLabel.WordWrapSeparator = UIUtils.MenuSubtitleWordWrapSeparator(menuinfo.Style);
                 MenuSubtitleLabel.DisplayWrapSeparator = UIUtils.MenuSubtitleDisplayWrapSeparator(menuinfo.Style);
@@ -596,8 +597,8 @@ namespace GnollHackX.Pages.Game
             _menuGlyphImageSource.Glyph = ghwindow.Glyph;
             _menuGlyphImageSource.UseUpperSide = ghwindow.UseUpperSide;
 
-            MenuWindowGlyphImage.WidthRequest = 75 * customScale;
-            MenuWindowGlyphImage.HeightRequest = 75 * customScale;
+            MenuWindowGlyphImage.WidthRequest = 75 * menuTextScale;
+            MenuWindowGlyphImage.HeightRequest = 75 * menuTextScale;
             MenuWindowGlyphImage.ActiveGlyphImageSource = MenuGlyphImage;
             MenuWindowGlyphImage.VerticalOptions = MenuCanvas.MenuGlyphAtBottom ? LayoutOptions.End : LayoutOptions.Start;
             MenuWindowGlyphImage.IsVisible = IsMenuGlyphVisible;
@@ -1094,7 +1095,8 @@ namespace GnollHackX.Pages.Game
             int selectionIndex = MenuCanvas.SelectionIndex;
             SelectionMode selectionHow = MenuCanvas.SelectionHow;
             float scale = GHApp.DisplayDensity; // (float)Math.Sqrt((double)(canvaswidth * canvasheight / (float)(referenceCanvasView.Width * referenceCanvasView.Height)));
-            float customScale = GHApp.CustomScreenScale;
+            float screenScale = GHApp.CustomScreenScale;
+            float customScale = screenScale * GHApp.MenuTextSizeScale;
             bool screenLogging = GHApp.IsDebugScreenLoggingOn;
             bool isHighFilterQuality = MenuHighFilterQuality;
             bool isHighlightedKeys = MenuHighlightedKeys;
@@ -2003,7 +2005,7 @@ namespace GnollHackX.Pages.Game
                     _menuDebugDashboard.TryRefresh(!menuPanelCollapsed,
                         _localMenuScreenDebugLogs, GHConstants.MenuDashboardLogLines);
                     _menuDebugDashboard.Draw(canvas, _menuDashboardTextPaint,
-                        5f, 5f, canvaswidth - 5f, canvasheight - 5f, scale * customScale);
+                        5f, 5f, canvaswidth - 5f, canvasheight - 5f, scale * screenScale);
 
                     menuDashboardPanelToggleRect = _menuDebugDashboard.PanelToggleRect;
                     menuDashboardLogToggleRect = _menuDebugDashboard.LogToggleRect;

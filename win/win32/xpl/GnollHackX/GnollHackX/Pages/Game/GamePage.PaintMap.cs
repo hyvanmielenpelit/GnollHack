@@ -1006,9 +1006,9 @@ namespace GnollHackX.Pages.Game
         private readonly List<SKRect> _gamepadAimLabelLineBounds = new List<SKRect>();
 
         /* The short name of the gamepad's tinted creature, centered above its square, or below it on the map's top
-           row, in Lato Bold at the message window's size with its black outline. It is wrapped at spaces to 2.5
-           squares wide, a longer word on a line of its own; above the square the lines grow upward from the last,
-           below it downward from the first. mapLeft and mapTop are as for DrawGamepadFacingMarker. */
+           row, in Lato Bold at the message window's size before Menu and Text Size, with its black outline. It is
+           wrapped at spaces to 2.5 squares wide, a longer word on a line of its own; above the square the lines grow
+           upward from the last, below it downward from the first. mapLeft and mapTop are as for DrawGamepadFacingMarker. */
         private void DrawGamepadAimLabel(SKCanvas canvas, GHSkiaFontPaint textPaint, string label, SKColor color, float fontSize,
             float mapLeft, float mapTop, float width, float height)
         {
