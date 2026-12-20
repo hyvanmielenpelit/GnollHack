@@ -172,5 +172,63 @@ namespace GnollHackX.UnitTests
             float second = GHGamepadMath.GetFocusScrollOffset(first, height, content, top0, bottom0, isFirst, isLast);
             Assert.Equal(first, second, 3);
         }
+
+        /* "Strength" 100 wide, one-column scale 0.5 and two-column scale 0.6: touch gets two columns from a usable width
+           of 375 */
+        [Fact]
+        public void StatusScreen_TouchFits_TwoColumnsAtTwoColumnScale()
+        {
+            bool two;
+            Assert.Equal(0.6f, GHGamepadMath.GetStatusScreenTextScale(400f, 100f, 0.5f, 0.6f, false, out two), 4);
+            Assert.True(two);
+        }
+
+        [Fact]
+        public void StatusScreen_TouchTooNarrow_OneColumn()
+        {
+            bool two;
+            Assert.Equal(0.5f, GHGamepadMath.GetStatusScreenTextScale(300f, 100f, 0.5f, 0.6f, false, out two), 4);
+            Assert.False(two);
+        }
+
+        [Fact]
+        public void StatusScreen_ControllerTooNarrow_TwoColumnsShrunk()
+        {
+            bool two;
+            Assert.Equal(300f / 760f, GHGamepadMath.GetStatusScreenTextScale(300f, 100f, 0.5f, 0.6f, true, out two), 4);
+            Assert.True(two);
+        }
+
+        [Fact]
+        public void StatusScreen_ControllerNearThreshold_Capped()
+        {
+            bool two;
+            Assert.Equal(400f / 760f, GHGamepadMath.GetStatusScreenTextScale(400f, 100f, 0.5f, 0.6f, true, out two), 4);
+            Assert.True(two);
+        }
+
+        [Fact]
+        public void StatusScreen_ControllerWide_TwoColumnScale()
+        {
+            bool two;
+            Assert.Equal(0.6f, GHGamepadMath.GetStatusScreenTextScale(1000f, 100f, 0.5f, 0.6f, true, out two), 4);
+            Assert.True(two);
+        }
+
+        [Fact]
+        public void StatusScreen_ControllerTiny_FloorAtTenth()
+        {
+            bool two;
+            Assert.Equal(0.1f, GHGamepadMath.GetStatusScreenTextScale(10f, 100f, 0.5f, 0.6f, true, out two), 4);
+            Assert.True(two);
+        }
+
+        [Fact]
+        public void StatusScreen_ZeroStrengthWidth_TreatedAsOne()
+        {
+            bool two;
+            Assert.Equal(0.6f, GHGamepadMath.GetStatusScreenTextScale(400f, 0f, 0.5f, 0.6f, false, out two), 4);
+            Assert.True(two);
+        }
     }
 }

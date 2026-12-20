@@ -140,6 +140,28 @@ namespace GnollHackX
             return Math.Max(bottomLimit, Math.Min(0f, want));
         }
 
+        /* Status Screen widths in "Strength" widths at the text scale: two columns fit at 6.25; with the controller the
+           right column holds about 24 characters at 7.6 */
+        public const float StatusScreenTwoColumnWidthUnits = 6.25f;
+        public const float StatusScreenControllerWidthUnits = 7.6f;
+
+        /* The Status Screen's text scale and whether its marks take a right column: for touch and the mouse, two
+           columns when they fit at the two-column scale, else one; with the controller, always two, at most at the
+           scale at which the right column holds about 24 characters; never below 0.1 */
+        public static float GetStatusScreenTextScale(float usableWidth, float strengthWidth, float oneColumnScale,
+            float twoColumnScale, bool controllerActive, out bool twoColumns)
+        {
+            if (strengthWidth <= 0f)
+                strengthWidth = 1f;
+            if (!controllerActive)
+            {
+                twoColumns = usableWidth >= strengthWidth * twoColumnScale * StatusScreenTwoColumnWidthUnits;
+                return twoColumns ? twoColumnScale : oneColumnScale;
+            }
+            twoColumns = true;
+            return Math.Max(0.1f, Math.Min(twoColumnScale, usableWidth / (StatusScreenControllerWidthUnits * strengthWidth)));
+        }
+
         public static float Clamp(float value, float minimum, float maximum)
         {
             if (value < minimum)

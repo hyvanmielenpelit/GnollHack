@@ -328,8 +328,11 @@ Quick slot set to Look Far) is an ordinary position prompt: the left stick moves
 right stick pans.
 
 **Map overlays.** While More Messages or the Status Screen (the extended status bar) is open
-(both from the Toggles radial), the right stick and D-pad Up/Down scroll it, B closes it, and the left stick
-still walks.
+(both from the Toggles radial), the right stick scrolls it, D-pad Up/Down also scroll More Messages, B closes
+it, and the left stick still walks. While the controller is the active input, the Status Screen always shows
+its condition, status and buff marks in a second column on the right, at a text size at which that column
+holds about 24 characters, and it returns to its top when the input changes; touch and the mouse keep one
+column in a box too narrow for two.
 
 **Choosing a position** (getpos): the left stick moves the cursor, with 8-square jumps at full
 push, and the right stick pans; in a far look the right stick started, the right stick moves the

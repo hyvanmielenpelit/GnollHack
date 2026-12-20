@@ -763,6 +763,14 @@ namespace GnollHackX.Pages.Game
         {
             _gamepadHintsDirty = true;
             UpdateGamepadHintStrip(_gamepadContext);
+            /* The Status Screen's columns follow the active input; it returns to its top when the input changes */
+            if (ShowExtendedStatusBar)
+            {
+                lock (_statusOffsetLock)
+                {
+                    _statusOffsetY = 0.0f;
+                }
+            }
         }
 
         /* The command gate and the pending slot */
