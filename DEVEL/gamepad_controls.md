@@ -158,9 +158,9 @@ repeat delay. R1 + A, or L3 and then A, runs once. Releasing the stick ends the 
 with the stick centered A is the context button as usual. The D-pad and position and direction prompts
 are unchanged.
 
-**Control Style.** **Settings, Controller, Control Style** is **Standard**, the layout above and the
-default, or **Facing**, a layout in the manner of console roguelikes such as Shiren the Wanderer: the
-hero faces a direction, and A acts on the square in front. Aim and Confirm belongs to the Standard
+**Control Style.** **Settings, Controller, Control Style** is **Facing**, the default, a layout in the
+manner of console roguelikes such as Shiren the Wanderer: the hero faces a direction, and A acts on
+the square in front; or **Standard**, the layout above. Aim and Confirm belongs to the Standard
 style, and its row is hidden while Facing is chosen. The Facing style changes the unmodified buttons,
 R1, and A, B and X under L1 and under L1 + R1; everything it does not name works as in the table
 above.
@@ -241,9 +241,10 @@ to the next, as does Aim and Confirm's chevron, and the tint stays on the creatu
 creature is tinted, its short name, as the game would call it, shows above its square (below it on
 the map's top row), at the message window's size with its black outline, breathing with the tint from
 white to red or green: "jackal", a pet's name, "invisible ogre" for one the hero sees invisible.
-Nothing shows while the hero hallucinates or for a creature the display does not show as itself. The
-name comes from the engine's report and shows only while that report's creature is the one drawn
-there.
+Long names wrap at spaces to 2.5 squares wide, growing upward from the line next to the square, or
+downward below it on the top row; a longer word keeps a line of its own. Nothing shows while the hero
+hallucinates or for a creature the display does not show as itself. The name comes from the engine's
+report and shows only while that report's creature is the one drawn there.
 
 **`#face` and `#engage`** are the engine commands behind X and A, and extended commands for keyboard
 players too. `#face` asks a direction and turns the hero's sprite to its east or west side without

@@ -34,7 +34,7 @@ namespace GnollHackX
             GamepadEnabled = Preferences.Get("GamepadEnabled", true);
             GamepadHideCommandBar = Preferences.Get("GamepadHideCommandBar", true);
             GamepadHintScale = Preferences.Get("GamepadHintScale", 1.0f);
-            GamepadControlStyle = Preferences.Get("GamepadControlStyle", (int)GHGamepadControlStyle.Standard) == (int)GHGamepadControlStyle.Facing
+            GamepadControlStyle = Preferences.Get("GamepadControlStyle", (int)GHGamepadControlStyle.Facing) == (int)GHGamepadControlStyle.Facing
                 ? GHGamepadControlStyle.Facing : GHGamepadControlStyle.Standard;
             GamepadAimAndConfirm = Preferences.Get("GamepadAimAndConfirm", false);
             GamepadFacingLine = Preferences.Get("GamepadFacingLine", false);

@@ -997,35 +997,98 @@ namespace GnollHackX.Pages.Game
             textPaint.StrokeWidth = oldStrokeWidth;
         }
 
+        /* The gamepad label's wrapped lines and their bounds, for the text, size and width they were made for; paint
+           thread */
+        private string _gamepadAimLabelWrappedText = null;
+        private float _gamepadAimLabelWrappedFontSize = 0f;
+        private float _gamepadAimLabelWrappedMaxWidth = 0f;
+        private readonly List<string> _gamepadAimLabelLines = new List<string>();
+        private readonly List<SKRect> _gamepadAimLabelLineBounds = new List<SKRect>();
+
         /* The short name of the gamepad's tinted creature, centered above its square, or below it on the map's top
-           row, in Lato Bold at the message window's size with its black outline. mapLeft and mapTop are as for
-           DrawGamepadFacingMarker. */
+           row, in Lato Bold at the message window's size with its black outline. It is wrapped at spaces to 2.5
+           squares wide, a longer word on a line of its own; above the square the lines grow upward from the last,
+           below it downward from the first. mapLeft and mapTop are as for DrawGamepadFacingMarker. */
         private void DrawGamepadAimLabel(SKCanvas canvas, GHSkiaFontPaint textPaint, string label, SKColor color, float fontSize,
             float mapLeft, float mapTop, float width, float height)
         {
             SKTypeface oldTypeface = textPaint.Typeface;
             float oldTextSize = textPaint.TextSize;
             float oldStrokeWidth = textPaint.StrokeWidth;
-            SKRect bounds = new SKRect();
             textPaint.Typeface = GHApp.LatoBold;
             textPaint.TextSize = fontSize;
-            textPaint.MeasureText(label, ref bounds);
-            float stroke = fontSize / 4.0f;
-            float centerX = mapLeft + width * (_localGamepadAimX + 0.5f);
-            float squareTop = mapTop + height * _localGamepadAimY;
-            float gap = height * 0.04f + stroke / 2;
-            float textX = centerX - bounds.Width / 2 - bounds.Left;
-            float textY = _localGamepadAimY <= 0 ? squareTop + height + gap - bounds.Top : squareTop - gap - bounds.Bottom;
-            textPaint.Style = SKPaintStyle.Stroke;
-            textPaint.StrokeWidth = stroke;
-            textPaint.Color = SKColors.Black;
-            textPaint.DrawTextOnCanvas(canvas, label, textX, textY);
-            textPaint.Style = SKPaintStyle.Fill;
-            textPaint.StrokeWidth = oldStrokeWidth;
-            textPaint.Color = color;
-            textPaint.DrawTextOnCanvas(canvas, label, textX, textY);
+            WrapGamepadAimLabel(textPaint, label, fontSize, 2.5f * width);
+            int lineCount = _gamepadAimLabelLines.Count;
+            if (lineCount > 0)
+            {
+                float stroke = fontSize / 4.0f;
+                float lineHeight = textPaint.FontSpacing;
+                float centerX = mapLeft + width * (_localGamepadAimX + 0.5f);
+                float squareTop = mapTop + height * _localGamepadAimY;
+                float gap = height * 0.04f + stroke / 2;
+                bool below = _localGamepadAimY <= 0;
+                float firstY = below ? squareTop + height + gap - _gamepadAimLabelLineBounds[0].Top
+                    : squareTop - gap - _gamepadAimLabelLineBounds[lineCount - 1].Bottom - (lineCount - 1) * lineHeight;
+                int pass, i;
+                for (pass = 0; pass < 2; pass++)
+                {
+                    if (pass == 0)
+                    {
+                        textPaint.Style = SKPaintStyle.Stroke;
+                        textPaint.StrokeWidth = stroke;
+                        textPaint.Color = SKColors.Black;
+                    }
+                    else
+                    {
+                        textPaint.Style = SKPaintStyle.Fill;
+                        textPaint.StrokeWidth = oldStrokeWidth;
+                        textPaint.Color = color;
+                    }
+                    for (i = 0; i < lineCount; i++)
+                    {
+                        SKRect bounds = _gamepadAimLabelLineBounds[i];
+                        textPaint.DrawTextOnCanvas(canvas, _gamepadAimLabelLines[i], centerX - bounds.Width / 2 - bounds.Left, firstY + i * lineHeight);
+                    }
+                }
+            }
             textPaint.Typeface = oldTypeface;
             textPaint.TextSize = oldTextSize;
+        }
+
+        /* Breaks the label at spaces into lines at most maxWidth wide; a longer word has a line of its own */
+        private void WrapGamepadAimLabel(GHSkiaFontPaint textPaint, string label, float fontSize, float maxWidth)
+        {
+            if (ReferenceEquals(label, _gamepadAimLabelWrappedText) && fontSize == _gamepadAimLabelWrappedFontSize
+                && maxWidth == _gamepadAimLabelWrappedMaxWidth)
+                return;
+            _gamepadAimLabelWrappedText = label;
+            _gamepadAimLabelWrappedFontSize = fontSize;
+            _gamepadAimLabelWrappedMaxWidth = maxWidth;
+            _gamepadAimLabelLines.Clear();
+            _gamepadAimLabelLineBounds.Clear();
+            string[] words = label.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            string line = null;
+            foreach (string word in words)
+            {
+                string candidate = line == null ? word : line + " " + word;
+                if (line != null && textPaint.MeasureText(candidate) > maxWidth)
+                {
+                    AddGamepadAimLabelLine(textPaint, line);
+                    line = word;
+                }
+                else
+                    line = candidate;
+            }
+            if (line != null)
+                AddGamepadAimLabelLine(textPaint, line);
+        }
+
+        private void AddGamepadAimLabelLine(GHSkiaFontPaint textPaint, string line)
+        {
+            SKRect bounds = new SKRect();
+            textPaint.MeasureText(line, ref bounds);
+            _gamepadAimLabelLines.Add(line);
+            _gamepadAimLabelLineBounds.Add(bounds);
         }
 
         /* ASCII mode's tint of the gamepad's square, behind the letter of a creature that A attacks or chats with */

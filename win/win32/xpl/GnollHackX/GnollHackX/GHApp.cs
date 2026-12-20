@@ -1475,7 +1475,7 @@ namespace GnollHackX
         private static int _gamepadHideCommandBar = 1;
         private static int _gamepadAimAndConfirm = 0;
         private static int _gamepadFacingLine = 0;
-        private static int _gamepadControlStyle = 0;
+        private static int _gamepadControlStyle = (int)GHGamepadControlStyle.Facing;
         private static int _spellFavoritesAutoAdd = 1;
         private static int _spellFavoritesInitialAdd = 1;
         private static int _useSingleMoreCommandsPage = 0;
