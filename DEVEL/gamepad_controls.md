@@ -169,6 +169,7 @@ above.
 |---------|--------------|
 | A | **Engage** the faced square: chat with a peaceful creature or pet seen there, otherwise attack it. While the hero is confused, stunned or hallucinating it always attacks |
 | A + B, in either order | **Step in place**: Search, one turn. Held, it keeps passing turns at the walk repeat rate |
+| Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
 | X | Hold: **turn in place**, at no cost. Tap: **Repeat**, in the direction the repeated command had |
 | X held + left stick | Face a compass direction |
@@ -194,6 +195,16 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   controller sent, or of the last turn with X. Yourself, up and down last until the hero next steps,
   runs, attacks or turns. A move by touch, travel, teleport or knockback leaves it as it was. It
   starts at south in each game.
+- **Walking into a creature faces it**: a step or run of the stick or the D-pad toward a creature the
+  hero knows is there sends nothing and turns the hero to face it, at no cost; the stick then walks
+  again once it is let go, and a D-pad direction once it is pressed again. A pet is the exception and
+  swaps places at once. A peaceful creature stops only the first push: the next push toward the same
+  creature, by its `m_id`, goes ahead, and the game displaces it, or asks "Really attack?" for one it
+  cannot displace. Any step, run or A forgets that creature. A hostile monster stops every push, and so
+  does a remembered unseen `I`, so only A attacks them. The engine reports the squares around the hero
+  before each command (see `GUI_CMD_REPORT_NEIGHBOR` below), so the step after any Force Fight, from the
+  controller, touch or a key, goes ahead as in NetHack, and so does every step with an engine library
+  older than this change, and every step while the hero hallucinates.
 - **Every direction prompt is answered with the facing**, from the L1 tap, a trigger, a radial or a
   menu alike, with no direction radial. The engine decides what the direction means for the command,
   as it does for a typed answer: a kick at yourself does nothing, and a missile fired upward comes
@@ -206,8 +217,8 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   the D-pad by a new press. Releasing R1 walks on at once, by design.
 - **L1 before X** is Pick up. X held first starts the turn hold, and L1 then answers Self.
 - **A is the fight prefix** outside its chat: with a pick-axe or mattock wielded it digs at a wall or
-  boulder, and at iron bars it hits them with the wielded weapon, which can break it. Walking into a
-  peaceful creature still asks "Really attack?", which is how to attack one on purpose.
+  boulder, and at iron bars it hits them with the wielded weapon, which can break it. To attack a
+  peaceful creature on purpose, use Force Fight and then the direction; the game asks "Really attack?".
 
 **The facing marker** is shown in the Facing style while the controller is the active input, on the
 map's command level. For a compass direction: a gold chevron on the edge of the hero's square,
@@ -230,6 +241,11 @@ attacks as A does. Their default keys are Alt+( (`M('(')`) and Alt+) (`M(')')`),
 scheme takes as a movement key, and the controller sends them through `GHApp.MapCommand`, so a key
 given to them in Key Bindings is followed. An engine without these commands answers A with an unknown
 command message.
+
+**`GUI_CMD_REPORT_NEIGHBOR`**: before `parse()` reads a command, the engine reports for each direction
+what a plain step would meet, by `domove()`'s own tests, with the creature's `m_id` and a
+hallucination bit: eight calls, N clockwise to NW. GHGame publishes the set with the command wait it
+belongs to, so a prefix's second key or a count's digits have none. It is not recorded in replays.
 
 **A direction that is already typed** answers its prompt at once, for every input source: when the
 direction key is already in the game's input buffer, as a command's continuation key is,

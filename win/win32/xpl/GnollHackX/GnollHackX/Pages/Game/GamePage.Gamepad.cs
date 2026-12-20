@@ -144,6 +144,7 @@ namespace GnollHackX.Pages.Game
         private bool _gamepadDirectionPromptHidden = false; /* a direction prompt is up whose UI was skipped because the facing answers it */
         private int _gamepadFaceWantedSide = 0;             /* the sprite side a turn asked for and the engine has not been sent: -1 west, +1 east, 0 none */
         private int _gamepadFaceSentSide = 0;               /* the side the sprite has by the current X hold's #face, or by a step or attack since; 0 for unknown */
+        private uint _gamepadBumpStopId = 0;                /* the m_id of the peaceful creature the last step stopped at; 0 for none */
         private WeakReference<GHGame> _gamepadFacingGame = null; /* the game the facing belongs to */
         private int _gamepadHintFacingState = -1;           /* the Facing state the hint strip shows: bits for the style, X held, B held, A's Talk label, a compass direction faced and the line switched on */
         /* The facing marker for the map paint; read on the paint thread */
@@ -345,6 +346,7 @@ namespace GnollHackX.Pages.Game
             _gamepadStepRepeat.Stop();
             _gamepadFaceWantedSide = 0;
             _gamepadFaceSentSide = 0;
+            _gamepadBumpStopId = 0;
             if (_gamepadDirectionPromptHidden)
             {
                 /* The facing's answer is dropped with the pending slot: the prompt becomes an ordinary one */
@@ -432,15 +434,54 @@ namespace GnollHackX.Pages.Game
                 _gamepadFaceWantedSide = side != _gamepadFaceSentSide ? side : 0;
         }
 
-        /* A step, run or attack of the controller turns the hero that way. The engine turns the sprite to its side
-           itself, so a turn still waiting to be sent is dropped, and that side counts as sent. */
+        /* A step, run or attack of the controller turns the hero that way, and forgets the creature a step stopped at.
+           The engine turns the sprite to its side itself, so a turn still waiting to be sent is dropped, and that side
+           counts as sent. */
         private void NoteGamepadFacingStep(int sector)
         {
             _gamepadFacing.Set(sector);
             _gamepadFaceWantedSide = 0;
+            _gamepadBumpStopId = 0;
             int side = GHGamepadFacing.HorizontalSide(sector);
             if (side != 0)
                 _gamepadFaceSentSide = side;
+        }
+
+        private enum GamepadStepCheck
+        {
+            Go,
+            Stopped,
+            Retry
+        }
+
+        /* Facing style: a step or run of the controller toward sector, by what the engine reported a plain step
+           there would meet. A creature it would attack or a remembered unseen one stops it, a peaceful creature
+           stops the first push and lets the next through, which displaces it, and a pet never stops it. A stopped
+           hero faces the square at no cost, and the caller waits for the stick or the D-pad to be let go. Retry
+           while the game is busy: the caller sends nothing and tries again on a later frame. The step goes ahead
+           as in NetHack when the engine sends no reports, when the wait has none, such as a prefix's second key,
+           and while the hero hallucinates. */
+        private GamepadStepCheck CheckGamepadFacingStep(int sector)
+        {
+            GHGame game = GHApp.CurrentGHGame;
+            if (GHApp.GamepadControlStyle != GHGamepadControlStyle.Facing || game == null || !game.ReportsNeighbors)
+                return GamepadStepCheck.Go;
+            bool waiting;
+            GHNeighborReport report = game.GetNeighborReport(out waiting);
+            if (!waiting)
+                return GamepadStepCheck.Retry;
+            if (report == null || report.Hallucinating)
+                return GamepadStepCheck.Go;
+            gui_neighbor_kinds kind = report.GetKind(sector);
+            uint id = report.GetMonsterId(sector);
+            if (GHGamepadBump.StepGoesAhead(kind, id, _gamepadBumpStopId))
+                return GamepadStepCheck.Go;
+            /* B held with a direction is a run even when it stops, so its release is no tap */
+            _gamepadDashHold.NoteUsed();
+            _gamepadBumpStopId = GHGamepadBump.IsPeaceful(kind) ? id : 0;
+            TurnGamepadFacing(sector);
+            _gamepadHintsDirty = true;
+            return GamepadStepCheck.Stopped;
         }
 
         /* A + B passes a turn by searching, and keeps passing turns while both stay held */
@@ -464,6 +505,7 @@ namespace GnollHackX.Pages.Game
             _gamepadFacing.Reset();
             _gamepadFaceWantedSide = 0;
             _gamepadFaceSentSide = 0;
+            _gamepadBumpStopId = 0;
             _gamepadFacingGame = game == null ? null : new WeakReference<GHGame>(game);
         }
 
@@ -1431,7 +1473,8 @@ namespace GnollHackX.Pages.Game
            run sends its prefix with the direction, once per direction. The deflected left stick wins.
            In the Facing style R1 does not stop the D-pad but locks it to diagonals, so that one direction is no
            direction; the D-pad stops for the zoom with L1 + R1. X held turns the hero in HandleNormalGamepadDPad
-           instead of stepping, and B held runs like an armed run. */
+           instead of stepping, and B held runs like an armed run. In the Facing style a step toward a creature the
+           hero sees may stop at it instead; see CheckGamepadFacingStep. */
         private void UpdateGamepadDPadWalk(GHGamepadMapContext ctx, long now)
         {
             GamepadStickDirection d = _gamepadDPadDirection;
@@ -1470,6 +1513,19 @@ namespace GnollHackX.Pages.Game
                     paidSector = -1;
                 if (paidSector >= 0)
                 {
+                    GamepadStepCheck paidCheck = CheckGamepadFacingStep(paidSector);
+                    if (paidCheck == GamepadStepCheck.Retry)
+                    {
+                        /* The game is busy: the press stays owed, and the busy game is signaled */
+                        SignalGamepadBusyInput(ctx);
+                        return;
+                    }
+                    if (paidCheck == GamepadStepCheck.Stopped)
+                    {
+                        ClearGamepadDPadWalk();
+                        d.Reset();
+                        return;
+                    }
                     SignalGamepadBusyInput(ctx);
                     if (run)
                     {
@@ -1516,6 +1572,19 @@ namespace GnollHackX.Pages.Game
             bool settled = !d.FirstStep || now - d.SectorSinceTicks >= GamepadMsToTicks(GHConstants.GamepadWalkSettleMs);
             if (!settled || d.RunSent || now < d.NextStepTicks)
                 return;
+            GamepadStepCheck heldCheck = CheckGamepadFacingStep(sector);
+            if (heldCheck == GamepadStepCheck.Retry)
+            {
+                SignalGamepadBusyInput(ctx);
+                return;
+            }
+            if (heldCheck == GamepadStepCheck.Stopped)
+            {
+                /* Stopped at a creature: a direction walks again once it is pressed again */
+                ClearGamepadDPadWalk();
+                d.Reset();
+                return;
+            }
             if (run)
             {
                 /* B held with a direction is a run, not a tap, also while the gate holds the run back */
@@ -1972,6 +2041,19 @@ namespace GnollHackX.Pages.Game
                         break;
                     if (!settled || d.RunSent || now < d.NextStepTicks)
                         break;
+                    GamepadStepCheck stepCheck = CheckGamepadFacingStep(sector);
+                    if (stepCheck == GamepadStepCheck.Retry)
+                    {
+                        SignalGamepadBusyInput(ctx);
+                        break;
+                    }
+                    if (stepCheck == GamepadStepCheck.Stopped)
+                    {
+                        /* Stopped at a creature: the stick walks again once it has been let go */
+                        _gamepadLeftStickDisarmed = true;
+                        d.Reset();
+                        break;
+                    }
                     /* A due step or run that the gate holds back signals the busy game */
                     if (facing ? _gamepadDashHold.IsHeld || _gamepadRunArmed : _gamepadRightModifierHeld || _gamepadRunArmed)
                     {

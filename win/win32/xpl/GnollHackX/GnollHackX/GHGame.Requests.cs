@@ -70,6 +70,7 @@ namespace GnollHackX
             if (serial == 0)
                 serial = 1;
             _keyWaitSerialCounter = serial;
+            TakeNeighborReportForWait(kind, serial);
             Interlocked.Exchange(ref _gamepadInputSignal, 0);
             Interlocked.Exchange(ref _keyWaitState, (serial << 4) | (int)kind);
             return previous;

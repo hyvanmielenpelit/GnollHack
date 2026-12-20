@@ -1,4 +1,7 @@
 using System;
+#if GNH_MAUI
+using GnollHackM;
+#endif
 
 namespace GnollHackX
 {
@@ -128,6 +131,43 @@ namespace GnollHackX
             if (quadrant > 3)
                 quadrant = 3;
             return quadrant * 2 + 1;
+        }
+    }
+
+    /// <summary>
+    /// What a step or run of the controller toward a neighboring square does in the Facing control style. Free of UI
+    /// types, so that the unit tests compile it.
+    /// </summary>
+    public static class GHGamepadBump
+    {
+        /// <summary>
+        /// Whether a step goes ahead, by what the engine reported a plain step there would meet: always for nothing
+        /// and for the hero's pet; for a peaceful creature only when the hero was stopped at that same creature
+        /// before; never for a creature the step would attack or a remembered unseen one, which only A attacks.
+        /// </summary>
+        /// <param name="kind">What a plain step there would meet.</param>
+        /// <param name="monsterId">The creature's m_id, 0 for none.</param>
+        /// <param name="stoppedAtId">The m_id of the peaceful creature the last step stopped at, 0 for none.</param>
+        public static bool StepGoesAhead(gui_neighbor_kinds kind, uint monsterId, uint stoppedAtId)
+        {
+            switch (kind)
+            {
+                case gui_neighbor_kinds.GUI_NEIGHBOR_NONE:
+                case gui_neighbor_kinds.GUI_NEIGHBOR_PET:
+                    return true;
+                case gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_DISPLACE:
+                case gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_ASK:
+                    return monsterId != 0 && monsterId == stoppedAtId;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Whether a step there would meet a peaceful creature.</summary>
+        public static bool IsPeaceful(gui_neighbor_kinds kind)
+        {
+            return kind == gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_DISPLACE
+                || kind == gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_ASK;
         }
     }
 

@@ -1,9 +1,10 @@
+using GnollHackM;
 using Xunit;
 
 namespace GnollHackX.UnitTests
 {
-    /* Covers the Facing control style's logic in GHGamepadFacing.cs: the faced direction, the diagonal lock's sector,
-       a hold button's tap, the A + B chord window and the held repeat; times in milliseconds */
+    /* Covers the Facing control style's logic in GHGamepadFacing.cs: the faced direction, a step at a creature, the
+       diagonal lock's sector, a hold button's tap, the A + B chord window and the held repeat; times in milliseconds */
     public class GHGamepadFacingTests
     {
         private const double AxisDead = 15.0;
@@ -124,6 +125,34 @@ namespace GnollHackX.UnitTests
         public void Step_LeavesANonDirectionUnchanged(int direction)
         {
             Assert.Equal(direction, GHGamepadFacing.Step(direction, 1));
+        }
+
+        [Theory]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_NONE, 0u, 0u, true)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PET, 5u, 0u, true)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_DISPLACE, 5u, 0u, false)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_DISPLACE, 5u, 5u, true)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_DISPLACE, 5u, 6u, false)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_ASK, 5u, 5u, true)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_DISPLACE, 0u, 0u, false)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_ATTACK, 5u, 5u, false)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_REMEMBERED_UNSEEN, 0u, 0u, false)]
+        [InlineData((gui_neighbor_kinds)7, 5u, 5u, false)]
+        public void Bump_StepGoesAhead(gui_neighbor_kinds kind, uint monsterId, uint stoppedAtId, bool expected)
+        {
+            Assert.Equal(expected, GHGamepadBump.StepGoesAhead(kind, monsterId, stoppedAtId));
+        }
+
+        [Theory]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_NONE, false)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PET, false)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_DISPLACE, true)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_ASK, true)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_ATTACK, false)]
+        [InlineData(gui_neighbor_kinds.GUI_NEIGHBOR_REMEMBERED_UNSEEN, false)]
+        public void Bump_IsPeaceful(gui_neighbor_kinds kind, bool expected)
+        {
+            Assert.Equal(expected, GHGamepadBump.IsPeaceful(kind));
         }
 
         [Theory]

@@ -10523,6 +10523,9 @@ parse(void)
     context.move = 1;
     flush_screen(1); /* Flush screen buffer. Put the cursor on the hero. */
     maybe_post_crash_context();
+    /* What a plain step in each direction would meet, for this command's key from the GUI's controller */
+    if (!in_doagain)
+        report_step_neighbors();
 
 #ifdef ALTMETA
     alt_esc = iflags.altmeta; /* readchar() hack */

@@ -1514,6 +1514,7 @@ E boolean test_move(int, int, int, int, int);
 E int wiz_debug_cmd_traveldisplay(void);
 #endif
 E boolean u_rooted(void);
+E void report_step_neighbors(void);
 E void domove(void);
 E boolean overexertion(void);
 E void invocation_message(void);

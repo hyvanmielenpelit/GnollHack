@@ -10,6 +10,8 @@
 /* #define DEBUG */ /* uncomment for debugging */
 
 static void maybe_wail(void);
+static boolean knows_monster_in_way(struct monst *);
+static int step_neighbor_kind(int, int, unsigned *);
 static int moverock(void);
 static int still_chewing(xchar, xchar);
 static void dosinkfall(void);
@@ -1715,6 +1717,62 @@ u_rooted(void)
     return FALSE;
 }
 
+/* The hero knows a monster is on the square it steps to: seen and not disguised as furniture or an object,
+   or sensed */
+static boolean
+knows_monster_in_way(struct monst *mtmp)
+{
+    return (boolean) ((!Blind && mon_visible(mtmp)
+                       && ((M_AP_TYPE(mtmp) != M_AP_FURNITURE && M_AP_TYPE(mtmp) != M_AP_OBJECT)
+                           || Protection_from_shape_changers || (True_seeing && canseemon(mtmp))))
+                      || sensemon(mtmp));
+}
+
+/* What a plain step of the hero onto (x, y) would meet, by the tests domove() makes, and the creature's m_id */
+static int
+step_neighbor_kind(int x, int y, unsigned *m_id_ptr)
+{
+    struct monst *mtmp;
+
+    *m_id_ptr = 0;
+    if (!isok(x, y) || u.uswallow)
+        return GUI_NEIGHBOR_NONE;
+    mtmp = m_at(x, y);
+    if (mtmp && knows_monster_in_way(mtmp))
+    {
+        *m_id_ptr = mtmp->m_id;
+        if (is_safepet(mtmp))
+            return GUI_NEIGHBOR_PET;
+        if (is_displaceable_peaceful(mtmp))
+            return GUI_NEIGHBOR_PEACEFUL_DISPLACE;
+        if (is_peaceful(mtmp))
+            return GUI_NEIGHBOR_PEACEFUL_ASK;
+        return GUI_NEIGHBOR_ATTACK;
+    }
+    if (glyph_is_invisible(levl[x][y].hero_memory_layers.glyph))
+        return GUI_NEIGHBOR_REMEMBERED_UNSEEN;
+    return GUI_NEIGHBOR_NONE;
+}
+
+/* Before a command is read: what a plain step in each direction would meet, as GUI_CMD_REPORT_NEIGHBOR for
+   N, NE, E, SE, S, SW, W and NW, the GUI's controller sectors */
+void
+report_step_neighbors(void)
+{
+    static const schar sector_dx[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
+    static const schar sector_dy[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
+    int sector;
+    unsigned m_id;
+    int kind;
+
+    for (sector = 0; sector < 8; sector++)
+    {
+        kind = step_neighbor_kind(u.ux + sector_dx[sector], u.uy + sector_dy[sector], &m_id);
+        issue_gui_command(GUI_CMD_REPORT_NEIGHBOR, sector | (kind << 3) | (Hallucination ? 0x40 : 0),
+            (int) m_id, (const char *) 0);
+    }
+}
+
 void
 domove(void)
 {
@@ -2063,11 +2121,7 @@ domove_core(void)
             /* Don't attack if you're running, and can see it */
             /* It's fine to displace pets, though */
             /* We should never get here if forcefight */
-            if (context.run && ((!Blind && mon_visible(mtmp)
-                                 && ((M_AP_TYPE(mtmp) != M_AP_FURNITURE
-                                      && M_AP_TYPE(mtmp) != M_AP_OBJECT)
-                                     || Protection_from_shape_changers || (True_seeing && canseemon(mtmp))))
-                                || sensemon(mtmp))) 
+            if (context.run && knows_monster_in_way(mtmp))
             {
                 nomul(0);
                 context.move = 0;
