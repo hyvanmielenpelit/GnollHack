@@ -151,9 +151,9 @@ with Hide Command Bar off.
 | Right Quick | 2-Weapon, Swap, Chat, Throw, Cast, Cast Quick, Zap, Zap Quick |
 | Left Quick | Apply, Drop Items, Drop Types, Pray, Yell, Engrave, Pick-axe, Polearm |
 
-**Aim and Confirm.** With **Settings, Controller, Aim and Confirm** on, the left stick only aims: the
-square next to the hero in that direction gets a mild tint, white, or red over a hostile monster in
-view, and nothing moves. A moves there, and holding A keeps walking at the stick's repeat rate; a new aim waits the first
+**Aim and Confirm.** With **Settings, Controller, Aim and Confirm** on, the left stick only aims: a gold
+chevron on the edge of the hero's square points at the square next to it in that direction, a hostile
+monster in view there is tinted red, and nothing moves. The square itself is never tinted. A moves there, and holding A keeps walking at the stick's repeat rate; a new aim waits the first
 repeat delay. R1 + A, or L3 and then A, runs once. Releasing the stick ends the aim and a held A, and
 with the stick centered A is the context button as usual. The D-pad and position and direction prompts
 are unchanged.
@@ -202,10 +202,13 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
 
 **The facing marker** is shown in the Facing style while the controller is the active input, on the
 map's command level: a gold chevron on the edge of the hero's square, pointing at the faced square;
-a mild red tint on the faced square while a hostile monster in view is on it, and no tint otherwise;
-and, while X is held, a translucent line from the hero to the edge of the map. With tiles, the
-chevron, the tint and the line slide with the hero's sprite while it moves from one square to the
-next, and so does Aim and Confirm's tint.
+a tint on the creature on the faced square, showing what A does to it: slightly green for a peaceful
+creature or pet in view, which A chats with, and red for a hostile monster in view, or for any
+creature in view while the hero is confused or stunned, which A attacks; and, while X is held, a
+translucent line from the hero to the edge of the map. The square itself is never tinted; in ASCII
+mode the tint is the background behind the creature's letter. With tiles, the chevron and the line
+slide with the hero's sprite while it moves from one square to the next, as does Aim and Confirm's
+chevron, and the tint stays on the creature's sprite.
 
 **`#face` and `#engage`** are the engine commands behind X and A, and extended commands for keyboard
 players too. `#face` asks a direction and turns the hero's sprite to its east or west side without

@@ -866,41 +866,26 @@ namespace GnollHackX.Pages.Game
 #endif
                 );
             }
-
-            /* The gamepad's aimed or faced square: the grid's rectangle, moved by the hero's sliding offset */
-            if (mapx == _localGamepadAimX && mapy == _localGamepadAimY)
-            {
-                float aimTx = offsetX + usedOffsetX + _localGamepadHeroMoveOffsetX + width * (float)mapx;
-                float aimTy = offsetY + usedOffsetY + _localGamepadHeroMoveOffsetY + mapFontAscent + height * (float)mapy;
-                ulong monsterFlags = currentLayerInfo.monster_flags;
-                bool spotted = (monsterFlags & (ulong)LayerMonsterFlags.LMFLAGS_CANSPOTMON) != 0;
-                bool friendly = (monsterFlags & (ulong)(LayerMonsterFlags.LMFLAGS_PET | LayerMonsterFlags.LMFLAGS_PEACEFUL)) != 0;
-                bool hostile = spotted && !friendly;
-                if (spotted && friendly)
-                    _localGamepadFacedTalk = true;
-                /* The Facing style's chevron shows the faced square, which is tinted only over a hostile monster */
-                if (hostile || _localGamepadFacingSector < 0)
-                    DrawGamepadAimTint(canvas, textPaint, new SKRect(aimTx, aimTy, aimTx + width, aimTy + height), hostile);
-            }
         }
 
-        private static readonly SKColor GamepadAimTintColor = new SKColor(255, 255, 255, 56);
         private static readonly SKColor GamepadAimHostileTintColor = new SKColor(255, 80, 64, 80);
+        private static readonly SKColor GamepadAimChatTintColor = new SKColor(80, 220, 100, 64);
         private static readonly SKColor GamepadFacingPointerColor = new SKColor(255, 208, 64, 245);
         private static readonly SKColor GamepadFacingPointerOutlineColor = new SKColor(24, 16, 0, 220);
         private static readonly SKColor GamepadFacingLineColor = new SKColor(255, 208, 64, 96);
 
-        /* The Facing control style's marker, drawn once over the map's squares. While X is held, a translucent line
-           runs from the center of the hero's square to the last map square in the faced direction. A chevron on the
-           edge of the hero's square, at its corner for a diagonal, points at the faced square. mapLeft and mapTop are
+        /* The gamepad's marker, drawn once over the map's squares: the Facing style's faced direction, or Aim and
+           Confirm's aim. A chevron on the edge of the hero's square, at its corner for a diagonal, points at the
+           square in the sector's direction. With drawLine, the Facing style's while X is held, a translucent line
+           runs from the center of the hero's square to the last map square in that direction. mapLeft and mapTop are
            where map square (0, 0) is on the canvas, moved by the hero's sliding offset. */
-        private void DrawGamepadFacingMarker(SKCanvas canvas, GHSkiaFontPaint textPaint, float mapLeft, float mapTop, float width, float height)
+        private void DrawGamepadFacingMarker(SKCanvas canvas, GHSkiaFontPaint textPaint, int sector, bool drawLine, float mapLeft, float mapTop, float width, float height)
         {
             int ux = _local_ux, uy = _local_uy;
-            if (!GHUtils.isok(ux, uy) || width <= 0f || height <= 0f)
+            if (!GHUtils.isok(ux, uy) || sector < 0 || sector >= 8 || width <= 0f || height <= 0f)
                 return;
-            int dx = GamepadSectorDx[_localGamepadFacingSector];
-            int dy = GamepadSectorDy[_localGamepadFacingSector];
+            int dx = GamepadSectorDx[sector];
+            int dy = GamepadSectorDy[sector];
             float centerX = mapLeft + width * (ux + 0.5f);
             float centerY = mapTop + height * (uy + 0.5f);
             float tile = Math.Min(width, height);
@@ -911,7 +896,7 @@ namespace GnollHackX.Pages.Game
             textPaint.Style = SKPaintStyle.Stroke;
             paint.StrokeCap = SKStrokeCap.Round;
 
-            if (_localGamepadFacingLine)
+            if (drawLine)
             {
                 int endX = ux, endY = uy;
                 while (GHUtils.isok(endX + dx, endY + dy))
@@ -955,12 +940,11 @@ namespace GnollHackX.Pages.Game
             textPaint.StrokeWidth = oldStrokeWidth;
         }
 
-        /* The gamepad's mild tint over one square, red over a hostile monster in view: Aim and Confirm's aimed
-           square, or the Facing style's faced square while a hostile monster is on it */
-        private void DrawGamepadAimTint(SKCanvas canvas, GHSkiaFontPaint textPaint, SKRect rect, bool hostile)
+        /* ASCII mode's tint of the gamepad's square, behind the letter of a creature that A attacks or chats with */
+        private void DrawGamepadAimTint(SKCanvas canvas, GHSkiaFontPaint textPaint, SKRect rect, SKColor color)
         {
             textPaint.Style = SKPaintStyle.Fill;
-            textPaint.Color = hostile ? GamepadAimHostileTintColor : GamepadAimTintColor;
+            textPaint.Color = color;
             canvas.DrawRect(rect, textPaint.Paint);
         }
 
@@ -1324,7 +1308,17 @@ namespace GnollHackX.Pages.Game
                 }
             }
 
-            if (pointerIsHoveringOnTile && !targetingTinted)
+            /* The creature on the gamepad's aimed or faced square, including one drawn in the shadow layer */
+            bool gamepadAimTinted = false;
+            if (!targetingTinted && _localGamepadAimMonsterFilter != null
+                && (layer_idx == (int)layer_types.LAYER_MONSTER || layer_idx == (int)layer_types.MAX_LAYERS)
+                && mapx == _localGamepadAimX && mapy == _localGamepadAimY)
+            {
+                paint.ColorFilter = _localGamepadAimMonsterFilter;
+                gamepadAimTinted = true;
+            }
+
+            if (pointerIsHoveringOnTile && !targetingTinted && !gamepadAimTinted)
             {
                 if (mapLookMode && layer_idx > (int)layer_types.LAYER_CARPET && layer_idx < (int)layer_types.LAYER_ZAP)
                     paint.ColorFilter = UIUtils.LookHighlightColorFilter;

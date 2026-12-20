@@ -84,6 +84,10 @@ namespace GnollHackX
         public static readonly SKColorFilter[] TargetingCharmColorFilters = CreateTargetingPulseFilters(
             new SKColor(200, 225, 255), new SKColor(200, 225, 255), new SKColor(0, 30, 70), new SKColor(0, 50, 110));
 
+        /* The gamepad's aimed or faced creature: red when A attacks it, a slight green when A chats with it */
+        public static readonly SKColorFilter GamepadAimHostileColorFilter = SKColorFilter.CreateLighting(new SKColor(255, 150, 130), new SKColor(90, 0, 0));
+        public static readonly SKColorFilter GamepadAimChatColorFilter = SKColorFilter.CreateLighting(new SKColor(200, 255, 200), new SKColor(0, 36, 0));
+
         private static SKColorFilter[] CreateTargetingPulseFilters(SKColor mulFrom, SKColor mulTo, SKColor addFrom, SKColor addTo)
         {
             SKColorFilter[] filters = new SKColorFilter[TargetingPulseSteps];

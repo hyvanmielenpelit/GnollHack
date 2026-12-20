@@ -58,17 +58,23 @@ namespace GnollHackX.Pages.Game
         private int _leftButtonsHereWindowRows = GHConstants.DefaultHereWindowSize + 1;
         private int _local_ux = 0;
         private int _local_uy = 0;
-        /* The gamepad's square next to the hero, -1 for none: Aim and Confirm's aim, which is tinted, else the Facing
-           style's faced square, which is tinted over a hostile monster; paint thread */
+        /* The gamepad's square next to the hero, -1 for none: Aim and Confirm's aim, else the Facing style's faced
+           square; paint thread */
         private int _localGamepadAimX = -1;
         private int _localGamepadAimY = -1;
-        /* The Facing style's marker for this frame: the faced sector, -1 for none, whether its line is drawn, and
-           whether the faced square shows a peaceful creature or pet in view; paint thread */
+        /* The gamepad's marker for this frame: the Facing style's faced sector and Aim and Confirm's aimed sector,
+           -1 for none, whether the facing line is drawn, and whether the faced square shows a peaceful creature or
+           pet in view; paint thread */
         private int _localGamepadFacingSector = -1;
+        private int _localGamepadAimSector = -1;
         private bool _localGamepadFacingLine = false;
         private bool _localGamepadFacedTalk = false;
-        /* The hero's sliding offset in this frame, which the gamepad's square and marker follow; zero in ASCII
-           mode, with alternative layer drawing, and while the hero does not move; paint thread */
+        /* The tint of the creature on the gamepad's square, red when A attacks it and green when A chats with it:
+           the sprite's filter, null for none, and in ASCII mode the cell's color, transparent for none; paint thread */
+        private SKColorFilter _localGamepadAimMonsterFilter = null;
+        private SKColor _localGamepadAimCellColor = SKColors.Empty;
+        /* The hero's sliding offset in this frame, which the gamepad's marker follows; zero in ASCII mode, with
+           alternative layer drawing, and while the hero does not move; paint thread */
         private float _localGamepadHeroMoveOffsetX = 0f;
         private float _localGamepadHeroMoveOffsetY = 0f;
         private ulong _local_u_condition_bits = 0;
@@ -602,13 +608,16 @@ namespace GnollHackX.Pages.Game
             }
 
             /* The gamepad's square next to the hero, if any: Aim and Confirm's aim, else the Facing style's faced
-               square, which also has a marker */
+               square; both have a marker */
             int aimSector = Interlocked.CompareExchange(ref _gamepadAimSectorShown, 0, 0);
             int facingSector = Interlocked.CompareExchange(ref _gamepadFacingSectorShown, 0, 0);
             bool aimShown = aimSector >= 0 && aimSector < 8;
+            _localGamepadAimSector = aimShown ? aimSector : -1;
             _localGamepadFacingSector = !aimShown && facingSector >= 0 && facingSector < 8 ? facingSector : -1;
             _localGamepadFacingLine = Interlocked.CompareExchange(ref _gamepadFacingLineShown, 0, 0) != 0;
             _localGamepadFacedTalk = false;
+            _localGamepadAimMonsterFilter = null;
+            _localGamepadAimCellColor = SKColors.Empty;
             if (!aimShown)
                 aimSector = _localGamepadFacingSector;
             _localGamepadAimX = -1;
@@ -623,6 +632,35 @@ namespace GnollHackX.Pages.Game
                 {
                     _localGamepadAimX = aimX;
                     _localGamepadAimY = aimY;
+
+                    /* A chats with a peaceful creature or pet in view, unless the hero is confused or stunned; the
+                       engine marks none as such while the hero hallucinates */
+                    ulong aimMonsterFlags = _mapData[aimX, aimY].Layers.monster_flags;
+                    bool aimSpotted = (aimMonsterFlags & (ulong)LayerMonsterFlags.LMFLAGS_CANSPOTMON) != 0;
+                    bool aimFriendly = (aimMonsterFlags & (ulong)(LayerMonsterFlags.LMFLAGS_PET | LayerMonsterFlags.LMFLAGS_PEACEFUL)) != 0;
+                    bool cannotTell = (_local_u_condition_bits & ((1UL << (int)bl_conditions.BL_COND_CONF) | (1UL << (int)bl_conditions.BL_COND_STUN))) != 0;
+                    _localGamepadFacedTalk = aimSpotted && aimFriendly;
+                    bool attackTint, chatTint;
+                    if (_localGamepadFacingSector >= 0)
+                    {
+                        chatTint = aimSpotted && aimFriendly && !cannotTell;
+                        attackTint = aimSpotted && !chatTint;
+                    }
+                    else
+                    {
+                        chatTint = false;
+                        attackTint = aimSpotted && !aimFriendly;
+                    }
+                    if (attackTint)
+                    {
+                        _localGamepadAimMonsterFilter = UIUtils.GamepadAimHostileColorFilter;
+                        _localGamepadAimCellColor = GamepadAimHostileTintColor;
+                    }
+                    else if (chatTint)
+                    {
+                        _localGamepadAimMonsterFilter = UIUtils.GamepadAimChatColorFilter;
+                        _localGamepadAimCellColor = GamepadAimChatTintColor;
+                    }
                 }
             }
 
@@ -974,19 +1012,12 @@ namespace GnollHackX.Pages.Game
                                     for (int mapy = startY; mapy <= endY; mapy++)
                                     {
                                         ref MapData currentCell = ref _mapData[mapx, mapy];
-                                        if (mapx == _localGamepadAimX && mapy == _localGamepadAimY)
+                                        if (mapx == _localGamepadAimX && mapy == _localGamepadAimY && _localGamepadAimCellColor.Alpha != 0)
                                         {
-                                            /* The gamepad's aimed or faced square; each cell sets its own color below */
+                                            /* The tinted creature on the gamepad's square; each cell sets its own color below */
                                             float aimTx = offsetX + usedOffsetX + width * (float)mapx;
                                             float aimTy = offsetY + usedOffsetY + height * (float)mapy + textPaint.FontMetrics.Ascent;
-                                            ulong aimMonsterFlags = currentCell.Layers.monster_flags;
-                                            bool aimSpotted = (aimMonsterFlags & (ulong)LayerMonsterFlags.LMFLAGS_CANSPOTMON) != 0;
-                                            bool aimFriendly = (aimMonsterFlags & (ulong)(LayerMonsterFlags.LMFLAGS_PET | LayerMonsterFlags.LMFLAGS_PEACEFUL)) != 0;
-                                            bool aimHostile = aimSpotted && !aimFriendly;
-                                            if (aimSpotted && aimFriendly)
-                                                _localGamepadFacedTalk = true;
-                                            if (aimHostile || _localGamepadFacingSector < 0)
-                                                DrawGamepadAimTint(canvas, textPaint, new SKRect(aimTx, aimTy, aimTx + width, aimTy + height), aimHostile);
+                                            DrawGamepadAimTint(canvas, textPaint, new SKRect(aimTx, aimTy, aimTx + width, aimTy + height), _localGamepadAimCellColor);
                                         }
                                         if (targetingAreaShown && (currentCell.Layers.layer_flags & (ulong)LayerFlags.LFLAGS_V_TARGET_AREA) != 0)
                                         {
@@ -1061,7 +1092,7 @@ namespace GnollHackX.Pages.Game
                                         endY = Math.Min(endY, (int)Math.Ceiling(altEndY));
 
                                         bool alternativeLayerDrawing = AlternativeLayerDrawing;
-                                        if (!alternativeLayerDrawing && (_localGamepadAimX >= 0 || _localGamepadFacingSector >= 0) && GHUtils.isok(_local_ux, _local_uy))
+                                        if (!alternativeLayerDrawing && (_localGamepadAimSector >= 0 || _localGamepadFacingSector >= 0) && GHUtils.isok(_local_ux, _local_uy))
                                         {
                                             /* The offset the layer loop below gives the hero's own square */
                                             ref MapData heroCell = ref _mapData[_local_ux, _local_uy];
@@ -1595,11 +1626,13 @@ namespace GnollHackX.Pages.Game
                             textPaint.DrawTextOnCanvas(canvas, str, tx, ty);
                         }
 
-                        /* The Facing style's pointer and line, over the map's squares; A's hint reads Talk while the
-                           faced square shows a peaceful creature or pet */
-                        if (_localGamepadFacingSector >= 0)
-                            DrawGamepadFacingMarker(canvas, textPaint, offsetX + usedOffsetX + _localGamepadHeroMoveOffsetX,
-                                offsetY + usedOffsetY + mapFontAscent + _localGamepadHeroMoveOffsetY, width, height);
+                        /* The gamepad's pointer, and the Facing style's line, over the map's squares; A's hint reads
+                           Talk while the faced square shows a peaceful creature or pet */
+                        int markerSector = _localGamepadFacingSector >= 0 ? _localGamepadFacingSector : _localGamepadAimSector;
+                        if (markerSector >= 0)
+                            DrawGamepadFacingMarker(canvas, textPaint, markerSector, _localGamepadFacingSector >= 0 && _localGamepadFacingLine,
+                                offsetX + usedOffsetX + _localGamepadHeroMoveOffsetX, offsetY + usedOffsetY + mapFontAscent + _localGamepadHeroMoveOffsetY,
+                                width, height);
                         Interlocked.Exchange(ref _gamepadFacedTalkShown, _localGamepadFacingSector >= 0 && _localGamepadFacedTalk ? 1 : 0);
                     }
 
