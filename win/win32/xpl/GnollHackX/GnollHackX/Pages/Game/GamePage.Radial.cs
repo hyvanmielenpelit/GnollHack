@@ -105,8 +105,9 @@ namespace GnollHackX.Pages.Game
         /* Acts on Pressed, and on Repeat for D-pad Left and Right; every other event is swallowed, except the release
            of the opener of a radial that confirms on it, where a cancelled release leaves the prompt under the radial
            unanswered. The direction radial's D-pad, R1, L1 and Y go to TryHandleGamepadDirectionRadialButton; elsewhere
-           Y is the definition's item action, X switches sets in the Actions radial and in a radial with set tabs, and L2
-           and R2 jump to the first and last jump pages in a radial that sets them.
+           Y is the definition's item action, or else goes to its Quick page, X switches sets in a radial with set tabs and
+           returns to the context page in the Actions radial, and L2 and R2 jump to the first and last jump pages in a
+           radial that sets them.
            Menu closes the radial and returns false, so that the caller opens the game menu; in a Spells radial it shows
            the same menu as the list instead. */
         public bool HandleRadialGamepadButton(GHGamepadButtonEvent e)
@@ -150,8 +151,17 @@ namespace GnollHackX.Pages.Game
                 input = GHRadialInput.SwitchSet;
                 break;
             case GHGamepadButton.Y:
-                hasInput = pressed && hasItemAction && def.ItemActionButton == GHGamepadButton.Y;
-                input = GHRadialInput.ItemAction;
+                /* The definition's item action, else its Quick page */
+                if (hasItemAction && def.ItemActionButton == GHGamepadButton.Y)
+                {
+                    hasInput = pressed;
+                    input = GHRadialInput.ItemAction;
+                }
+                else
+                {
+                    hasInput = pressed && def != null && def.QuickPageIndex >= 0 && def.QuickPageButton == GHGamepadButton.Y;
+                    input = GHRadialInput.JumpToQuickPage;
+                }
                 break;
             case GHGamepadButton.LB:
                 /* The shoulder that opened a Quick radial closes it; elsewhere the shoulders page */

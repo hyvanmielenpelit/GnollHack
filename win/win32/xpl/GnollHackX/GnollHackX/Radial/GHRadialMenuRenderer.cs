@@ -1404,8 +1404,10 @@ namespace GnollHackX
                 line2 = def.NoHighlightStickText;
                 size2 = _stickTextSize;
             }
-            bool showSecondary = empty && def.SwitchSetEnabled && def.SwitchSetPageIndex > 0 && !def.IsSwitchedSetPage(pageIndex)
-                && !string.IsNullOrEmpty(def.SecondaryHint);
+            GHGamepadButton promptButton;
+            string promptLabel;
+            bool hasPrompt = GetHubPrompt(def, out promptButton, out promptLabel);
+            bool showSecondary = empty && hasPrompt && !def.IsSwitchedSetPage(pageIndex) && pageIndex != def.QuickPageIndex;
 
             /* The counter ("3/7") on its own line above the page name, when the page has one */
             bool showCounter = page.HasCounter;
@@ -1457,7 +1459,7 @@ namespace GnollHackX
                 float total = _hubSecondaryBadgeWidth + gap + _hubSecondaryLabelWidth;
                 float x = cx - total / 2;
                 float centerY = y + hintH / 2;
-                _badgeRenderer.DrawBadge(canvas, def.SecondaryButton, def.Style, x + _hubSecondaryBadgeWidth / 2, centerY,
+                _badgeRenderer.DrawBadge(canvas, promptButton, def.Style, x + _hubSecondaryBadgeWidth / 2, centerY,
                     BadgeHeight(g), 1f, false);
                 _textPaint.Typeface = LabelTypeface;
                 _textPaint.TextSize = g.HintFontSize;
@@ -1470,7 +1472,7 @@ namespace GnollHackX
                     tx = Snap(tx);
                     ty = Snap(ty);
                 }
-                _textPaint.DrawTextOnCanvas(canvas, def.SecondaryHint, tx, ty, SKTextAlign.Left);
+                _textPaint.DrawTextOnCanvas(canvas, promptLabel, tx, ty, SKTextAlign.Left);
             }
         }
 
@@ -1568,6 +1570,26 @@ namespace GnollHackX
                     x += 2 * spacing + _tabBadgeWidth;
                 }
             }
+        }
+
+        /* The hub prompt on an empty first-set page: the set switch, else the Quick page jump; false for none */
+        private static bool GetHubPrompt(GHRadialMenuDefinition def, out GHGamepadButton button, out string label)
+        {
+            if (def.SwitchSetEnabled && def.SwitchSetPageIndex > 0 && !def.SwitchSetReturnOnly && !string.IsNullOrEmpty(def.SecondaryHint))
+            {
+                button = def.SecondaryButton;
+                label = def.SecondaryHint;
+                return true;
+            }
+            if (def.QuickPageIndex >= 0 && !string.IsNullOrEmpty(def.QuickPageHint))
+            {
+                button = def.QuickPageButton;
+                label = def.QuickPageHint;
+                return true;
+            }
+            button = GHGamepadButton.Count;
+            label = null;
+            return false;
         }
 
         /* The prev and next chips within the definition's paging range */
@@ -1890,8 +1912,18 @@ namespace GnollHackX
             _onWidth = _textPaint.MeasureText(OnText);
             _offWidth = _textPaint.MeasureText(OffText);
 
-            _hubSecondaryBadgeWidth = _badgeRenderer.MeasureBadge(def.SecondaryButton, def.Style, BadgeHeight(g));
-            _hubSecondaryLabelWidth = MeasureLabel(def.SecondaryHint, g.HintFontSize);
+            GHGamepadButton promptButton;
+            string promptLabel;
+            if (GetHubPrompt(def, out promptButton, out promptLabel))
+            {
+                _hubSecondaryBadgeWidth = _badgeRenderer.MeasureBadge(promptButton, def.Style, BadgeHeight(g));
+                _hubSecondaryLabelWidth = MeasureLabel(promptLabel, g.HintFontSize);
+            }
+            else
+            {
+                _hubSecondaryBadgeWidth = 0f;
+                _hubSecondaryLabelWidth = 0f;
+            }
 
             _textPaint.Typeface = BoldTypeface;
             _textPaint.TextSize = SlotBadgeHeight(g) * BadgeTextOfHeight;
@@ -2025,7 +2057,8 @@ namespace GnollHackX
             }
         }
 
-        /* Confirm, cancel, the item action, the extra hints, the set switch and the group pair, each when it has a label */
+        /* Confirm, cancel, the item action, the extra hints, the set switch, the Quick page, the jump pages and the group
+           pair, each when it has a label */
         private void MeasureHintBar(HintBar bar, GHRadialMenuDefinition def, bool switched, float fs)
         {
             bar.Count = 0;
@@ -2047,6 +2080,10 @@ namespace GnollHackX
             }
             if (def.SwitchSetPageIndex > 0 && bar.ShowsSecondary)
                 AddHint(bar, new GHGamepadHint(def.SecondaryButton, null, false), switched ? def.SecondaryHintOnSwitchedSet : def.SecondaryHint, def.Style);
+            if (def.QuickPageIndex >= 0)
+                AddHint(bar, new GHGamepadHint(def.QuickPageButton, null, false), def.QuickPageHint, def.Style);
+            if (def.FirstJumpPageIndex >= 0 || def.LastJumpPageIndex >= 0)
+                AddHint(bar, GHGamepadHint.Pair(def.GroupButton, def.GroupButton2, null), def.JumpPagesHint, def.Style);
             if (def.HasGroups)
                 AddHint(bar, GHGamepadHint.Pair(def.GroupButton, def.GroupButton2, null), def.GroupHint, def.Style);
 

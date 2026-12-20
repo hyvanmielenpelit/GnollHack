@@ -47,7 +47,8 @@ namespace GnollHackX
         OpenerReleased,
         ItemAction,         /* the definition's ItemActionButton: OnItemAction on the highlighted slot */
         JumpToFirstPage,    /* the definition's FirstJumpPageIndex */
-        JumpToLastPage      /* the definition's LastJumpPageIndex */
+        JumpToLastPage,     /* the definition's LastJumpPageIndex */
+        JumpToQuickPage     /* the definition's QuickPageIndex */
     }
 
     /* One piece of a hub line: an optional special symbol image, then its text */
@@ -249,8 +250,13 @@ namespace GnollHackX
         public string[] SetTabIcons;
         public bool SwitchSetEnabled = true;
         public int SwitchSetReturnPageIndex = -1;       /* SwitchSet from the switched set goes here; -1 = page 0 */
+        public bool SwitchSetReturnOnly;                /* SwitchSet only leaves the switched set; on the first set it does nothing */
         public int FirstJumpPageIndex = -1;             /* JumpToFirstPage (L2) goes here; -1 = unused */
         public int LastJumpPageIndex = -1;              /* JumpToLastPage (R2) goes here; -1 = unused */
+        public int QuickPageIndex = -1;                 /* JumpToQuickPage goes here; -1 = unused */
+        public GHGamepadButton QuickPageButton = GHGamepadButton.Y;   /* sends JumpToQuickPage when no item action uses it */
+        public string QuickPageHint;                    /* "Quick": the hint bar, and the hub prompt on an empty first-set page */
+        public string JumpPagesHint;                    /* "First/Last", shown with GroupButton and GroupButton2 (L2, R2); null hides it */
         public GHGamepadButton ItemActionButton = GHGamepadButton.Y;
         public Action<GHRadialItem, int, int> OnItemAction;   /* item (null on an empty slot), page, slot */
         public Func<bool> OnCancel;                     /* true: the host consumed B */

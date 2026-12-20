@@ -14,7 +14,8 @@ namespace GnollHackX.UnitTests
        paging confined to a group, OnCancel, ReplaceDefinition, GoToPageAndSlot, the set switch's
        enable and return page, and the pointer geometry offset. And center items: selecting one clears the slot
        highlight, a new stick push or GoToPageAndSlot replaces it, Confirm and the opener's release activate it, its
-       weight eases, and the diagonal lock, which Open turns off. Also the first and last jump pages. */
+       weight eases, and the diagonal lock, which Open turns off. Also the first and last jump pages, the one-way set
+       switch and the Quick page jump. */
     public class GHRadialMenuStateTests
     {
         /* 180,000 ticks per second: a 60 Hz frame is 3000 ticks, a 90 Hz frame 2000 */
@@ -276,6 +277,43 @@ namespace GnollHackX.UnitTests
             s.Apply(GHRadialInput.JumpToFirstPage, Ms(2));
             Assert.Equal(2, s.PageIndex);
             Assert.Equal(2, s.HighlightedSlot);
+        }
+
+        [Fact]
+        public void SwitchSetReturnOnly_OnlyLeavesTheSwitchedSet()
+        {
+            GHRadialMenuDefinition def = JumpDef();
+            def.SwitchSetReturnOnly = true;
+            GHRadialMenuState s = Opened(def, 0);
+            Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.SwitchSet, Ms(1)).Effects);
+            Assert.Equal(0, s.PageIndex);
+            s.Apply(GHRadialInput.JumpToLastPage, Ms(2));
+            Assert.True(s.Apply(GHRadialInput.SwitchSet, Ms(3)).Has(GHRadialEffects.PageChanged));
+            Assert.Equal(0, s.PageIndex);
+
+            /* Without the flag the set switch still goes both ways */
+            s = Opened(JumpDef(), Ms(10));
+            s.Apply(GHRadialInput.SwitchSet, Ms(11));
+            Assert.Equal(1, s.PageIndex);
+        }
+
+        [Fact]
+        public void JumpToQuickPage_GoesToQuickPage()
+        {
+            GHRadialMenuDefinition def = JumpDef();
+            def.QuickPageIndex = 1;
+            GHRadialMenuState s = Opened(def, 0);
+            Assert.True(s.Apply(GHRadialInput.JumpToQuickPage, Ms(1)).Has(GHRadialEffects.PageChanged));
+            Assert.Equal(1, s.PageIndex);
+            Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.JumpToQuickPage, Ms(2)).Effects);
+            s.Apply(GHRadialInput.JumpToLastPage, Ms(3));
+            Assert.Equal(4, s.PageIndex);
+            s.Apply(GHRadialInput.JumpToQuickPage, Ms(4));
+            Assert.Equal(1, s.PageIndex);
+
+            s = Opened(JumpDef(), Ms(10));
+            Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.JumpToQuickPage, Ms(11)).Effects);
+            Assert.Equal(0, s.PageIndex);
         }
 
         [Fact]

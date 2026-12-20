@@ -377,7 +377,7 @@ namespace GnollHackX
                 if (!_def.SwitchSetEnabled || target <= 0 || target >= PageCount)
                     return res;
                 if (_pageIndex < target)
-                    return GoToPage(target, nowTicks);
+                    return _def.SwitchSetReturnOnly ? res : GoToPage(target, nowTicks);
                 int back = _def.SwitchSetReturnPageIndex;
                 return GoToPage(back >= 0 && back < PageCount ? back : 0, nowTicks);
             }
@@ -385,6 +385,8 @@ namespace GnollHackX
                 return GoToPage(_def.FirstJumpPageIndex, nowTicks);
             case GHRadialInput.JumpToLastPage:
                 return GoToPage(_def.LastJumpPageIndex, nowTicks);
+            case GHRadialInput.JumpToQuickPage:
+                return GoToPage(_def.QuickPageIndex, nowTicks);
             case GHRadialInput.PrevGroup:
                 return GoToPage(FindPrevGroupStart(), nowTicks);
             case GHRadialInput.NextGroup:

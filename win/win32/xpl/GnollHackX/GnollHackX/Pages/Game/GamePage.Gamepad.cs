@@ -2856,15 +2856,17 @@ namespace GnollHackX.Pages.Game
                 {
                     def.SwitchSetPageIndex = def.Pages.Count;
                     def.Pages.AddRange(commandPages);
-                    def.SecondaryHint = "Commands";
                     def.SecondaryHintOnSwitchedSet = "Context";
                     if (openOnCommands)
                         def.InitialPageIndex = def.SwitchSetPageIndex;
-                    /* L2 goes to Commands 1, past the Quick Commands page, and R2 to the last page */
+                    /* X returns to Context, Y goes to Quick Commands, L2 to Commands 1 and R2 to the last page */
                     int quickPages = quickPage.FilledCount > 0 ? 1 : 0;
+                    def.SwitchSetReturnOnly = true;
+                    def.QuickPageIndex = def.SwitchSetPageIndex;
+                    def.QuickPageHint = quickPages > 0 ? "Quick" : "Commands";
                     def.FirstJumpPageIndex = def.SwitchSetPageIndex + (commandPages.Count > quickPages ? quickPages : 0);
                     def.LastJumpPageIndex = def.Pages.Count - 1;
-                    def.ExtraHints = new GHGamepadHint[] { GHGamepadHint.Pair(GHGamepadButton.LT, GHGamepadButton.RT, "First/Last") };
+                    def.JumpPagesHint = "First/Last";
                 }
             }
 
