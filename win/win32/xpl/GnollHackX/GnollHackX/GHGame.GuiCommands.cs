@@ -716,7 +716,7 @@ namespace GnollHackX
                     Interlocked.Exchange(ref _roleMiddleClickCommand, cmd_param2);
                     break;
                 case (int)gui_command_types.GUI_CMD_REPORT_NEIGHBOR:
-                    AddNeighborReport(cmd_param, cmd_param2);
+                    AddNeighborReport(cmd_param, cmd_param2, cmd_str);
                     break;
                 case (int)gui_command_types.GUI_CMD_REPORT_ENGRAVE_QUICK_TEXT:
                     if (!PlayingReplay)

@@ -997,6 +997,37 @@ namespace GnollHackX.Pages.Game
             textPaint.StrokeWidth = oldStrokeWidth;
         }
 
+        /* The short name of the gamepad's tinted creature, centered above its square, or below it on the map's top
+           row, in Lato Bold at the message window's size with its black outline. mapLeft and mapTop are as for
+           DrawGamepadFacingMarker. */
+        private void DrawGamepadAimLabel(SKCanvas canvas, GHSkiaFontPaint textPaint, string label, SKColor color, float fontSize,
+            float mapLeft, float mapTop, float width, float height)
+        {
+            SKTypeface oldTypeface = textPaint.Typeface;
+            float oldTextSize = textPaint.TextSize;
+            float oldStrokeWidth = textPaint.StrokeWidth;
+            SKRect bounds = new SKRect();
+            textPaint.Typeface = GHApp.LatoBold;
+            textPaint.TextSize = fontSize;
+            textPaint.MeasureText(label, ref bounds);
+            float stroke = fontSize / 4.0f;
+            float centerX = mapLeft + width * (_localGamepadAimX + 0.5f);
+            float squareTop = mapTop + height * _localGamepadAimY;
+            float gap = height * 0.04f + stroke / 2;
+            float textX = centerX - bounds.Width / 2 - bounds.Left;
+            float textY = _localGamepadAimY <= 0 ? squareTop + height + gap - bounds.Top : squareTop - gap - bounds.Bottom;
+            textPaint.Style = SKPaintStyle.Stroke;
+            textPaint.StrokeWidth = stroke;
+            textPaint.Color = SKColors.Black;
+            textPaint.DrawTextOnCanvas(canvas, label, textX, textY);
+            textPaint.Style = SKPaintStyle.Fill;
+            textPaint.StrokeWidth = oldStrokeWidth;
+            textPaint.Color = color;
+            textPaint.DrawTextOnCanvas(canvas, label, textX, textY);
+            textPaint.Typeface = oldTypeface;
+            textPaint.TextSize = oldTextSize;
+        }
+
         /* ASCII mode's tint of the gamepad's square, behind the letter of a creature that A attacks or chats with */
         private void DrawGamepadAimTint(SKCanvas canvas, GHSkiaFontPaint textPaint, SKRect rect, SKColor color)
         {

@@ -237,7 +237,13 @@ label. The square itself is never tinted; in ASCII mode the tint is the backgrou
 creature's letter. The tint breathes, easing from a trace that leaves the creature's own colors
 visible to the full tint and back every 2.4 seconds, in ASCII mode too, and in Aim and Confirm. With
 tiles, the chevron, the ring and the line slide with the hero's sprite while it moves from one square
-to the next, as does Aim and Confirm's chevron, and the tint stays on the creature's sprite.
+to the next, as does Aim and Confirm's chevron, and the tint stays on the creature's sprite. While a
+creature is tinted, its short name, as the game would call it, shows above its square (below it on
+the map's top row), at the message window's size with its black outline, breathing with the tint from
+white to red or green: "jackal", a pet's name, "invisible ogre" for one the hero sees invisible.
+Nothing shows while the hero hallucinates or for a creature the display does not show as itself. The
+name comes from the engine's report and shows only while that report's creature is the one drawn
+there.
 
 **`#face` and `#engage`** are the engine commands behind X and A, and extended commands for keyboard
 players too. `#face` asks a direction and turns the hero's sprite to its east or west side without
@@ -248,8 +254,9 @@ given to them in Key Bindings is followed. An engine without these commands answ
 command message.
 
 **`GUI_CMD_REPORT_NEIGHBOR`**: before `parse()` reads a command, the engine reports for each direction
-what a plain step would meet, by `domove()`'s own tests, with the creature's `m_id` and a
-hallucination bit: eight calls, N clockwise to NW. GHGame publishes the set with the command wait it
+what a plain step would meet, by `domove()`'s own tests, with the creature's `m_id`, a hallucination
+bit, and in `cmd_str` its short name by `x_monnam`, empty where the hero would not know it: eight
+calls, N clockwise to NW. GHGame publishes the set with the command wait it
 belongs to, so a prefix's second key or a count's digits have none. It is not recorded in replays.
 
 **A direction that is already typed** answers its prompt at once, for every input source: when the

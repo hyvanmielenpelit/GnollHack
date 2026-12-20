@@ -12,6 +12,7 @@
 static void maybe_wail(void);
 static boolean knows_monster_in_way(struct monst *);
 static int step_neighbor_kind(int, int, unsigned *);
+static const char *step_neighbor_name(int, int);
 static int moverock(void);
 static int still_chewing(xchar, xchar);
 static void dosinkfall(void);
@@ -1754,8 +1755,26 @@ step_neighbor_kind(int x, int y, unsigned *m_id_ptr)
     return GUI_NEIGHBOR_NONE;
 }
 
-/* Before a command is read: what a plain step in each direction would meet, as GUI_CMD_REPORT_NEIGHBOR for
-   N, NE, E, SE, S, SW, W and NW, the GUI's controller sectors */
+/* The short name of the creature a plain step onto (x, y) would meet, as the game calls it, when the display
+   shows that creature as itself; empty while hallucinating, for one the hero does not know of or cannot spot,
+   and where the name would be "it" */
+static const char *
+step_neighbor_name(int x, int y)
+{
+    struct monst *mtmp;
+    const char *name;
+
+    if (Hallucination || u.uswallow || !isok(x, y))
+        return "";
+    mtmp = m_at(x, y);
+    if (!mtmp || !knows_monster_in_way(mtmp) || !canspotmon(mtmp) || !glyph_is_monster(glyph_at(x, y)))
+        return "";
+    name = x_monnam(mtmp, ARTICLE_NONE, (char *) 0, SUPPRESS_SADDLE | SUPPRESS_POLYMORPH, FALSE);
+    return strcmp(name, "it") ? name : "";
+}
+
+/* Before a command is read: what a plain step in each direction would meet, with the creature's short name, as
+   GUI_CMD_REPORT_NEIGHBOR for N, NE, E, SE, S, SW, W and NW, the GUI's controller sectors */
 void
 report_step_neighbors(void)
 {
@@ -1769,7 +1788,7 @@ report_step_neighbors(void)
     {
         kind = step_neighbor_kind(u.ux + sector_dx[sector], u.uy + sector_dy[sector], &m_id);
         issue_gui_command(GUI_CMD_REPORT_NEIGHBOR, sector | (kind << 3) | (Hallucination ? 0x40 : 0),
-            (int) m_id, (const char *) 0);
+            (int) m_id, step_neighbor_name(u.ux + sector_dx[sector], u.uy + sector_dy[sector]));
     }
 }
 

@@ -216,20 +216,22 @@ namespace GnollHackX
            thread. Reports are sent from this round on, so an older engine library never sets the last. */
         private readonly byte[] _neighborKindsStaging = new byte[8];
         private readonly uint[] _neighborIdsStaging = new uint[8];
+        private readonly string[] _neighborNamesStaging = new string[8];
         private GHNeighborReport _neighborReportPending = null;
         private GHNeighborReport _neighborReport = null;
         private int _neighborReportsSeen = 0;
 
         /* Game thread: one GUI_CMD_REPORT_NEIGHBOR; the call for the last direction completes the report */
-        private void AddNeighborReport(int param, int monsterId)
+        private void AddNeighborReport(int param, int monsterId, string name)
         {
             int sector = param & 7;
             _neighborKindsStaging[sector] = (byte)((param >> 3) & 7);
             _neighborIdsStaging[sector] = unchecked((uint)monsterId);
+            _neighborNamesStaging[sector] = name ?? "";
             if (sector == 7)
             {
                 _neighborReportPending = new GHNeighborReport(_neighborKindsStaging, _neighborIdsStaging,
-                    (param & 0x40) != 0, 0);
+                    _neighborNamesStaging, (param & 0x40) != 0, 0);
                 Interlocked.Exchange(ref _neighborReportsSeen, 1);
             }
         }
@@ -257,6 +259,10 @@ namespace GnollHackX
             GHNeighborReport report = Volatile.Read(ref _neighborReport);
             return report != null && report.WaitSerial == GetKeyWaitSerial(state) ? report : null;
         }
+
+        /* Paint thread: the last report published to a command wait, whatever wait the game is in now; null before
+           the first. Its m_ids tell whether a creature it names is still where the map draws it. */
+        public GHNeighborReport LatestNeighborReport { get { return Volatile.Read(ref _neighborReport); } }
 
         public bool GetMapDataBuffer(out MapData[,] mapBuffer, out ObjectData[,] objectBuffer, out ObjectDataItem uBall, out ObjectDataItem uChain, out int ux, out int uy, out ulong u_condition_bits, out ulong u_status_bits, ref ulong[] u_buff_bits,
             out int cursx, out int cursy, out game_cursor_types cursorType, out bool force_paint_at_cursor, out bool show_cursor_on_u, out bool targetingArea, out bool hoverEnabled)
@@ -760,18 +766,21 @@ namespace GnollHackX
     }
 
     /* The engine's report of the eight squares around the hero for one command wait: what a plain step in each
-       direction would meet and the creature's m_id, by sector N, NE, E, SE, S, SW, W, NW. Immutable. */
+       direction would meet, the creature's m_id and its short name, empty where the hero would not know it, by
+       sector N, NE, E, SE, S, SW, W, NW. Immutable. */
     public sealed class GHNeighborReport
     {
         private readonly byte[] _kinds;
         private readonly uint[] _monsterIds;
+        private readonly string[] _names;
         private readonly bool _hallucinating;
         private readonly int _waitSerial;
 
-        public GHNeighborReport(byte[] kinds, uint[] monsterIds, bool hallucinating, int waitSerial)
+        public GHNeighborReport(byte[] kinds, uint[] monsterIds, string[] names, bool hallucinating, int waitSerial)
         {
             _kinds = (byte[])kinds.Clone();
             _monsterIds = (uint[])monsterIds.Clone();
+            _names = (string[])names.Clone();
             _hallucinating = hallucinating;
             _waitSerial = waitSerial;
         }
@@ -780,11 +789,12 @@ namespace GnollHackX
         public int WaitSerial { get { return _waitSerial; } }
         public gui_neighbor_kinds GetKind(int sector) { return (gui_neighbor_kinds)_kinds[sector]; }
         public uint GetMonsterId(int sector) { return _monsterIds[sector]; }
+        public string GetName(int sector) { return _names[sector]; }
 
         /* The same report, belonging to the key wait with this serial */
         public GHNeighborReport ForWait(int waitSerial)
         {
-            return new GHNeighborReport(_kinds, _monsterIds, _hallucinating, waitSerial);
+            return new GHNeighborReport(_kinds, _monsterIds, _names, _hallucinating, waitSerial);
         }
     }
 }
