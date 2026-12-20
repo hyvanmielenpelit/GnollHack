@@ -426,7 +426,8 @@ radial while its trigger is held, which lasts as long as the trigger.
   under the highlighted command's name what it does; Cast Quick's description names the quick spell. The
   Quick radials, the Quick Commands and the command picker in Settings describe their commands the same
   way.
-  **X** switches between the context page and the first commands page; L1/R1 page.
+  **X** switches between the context page and the first commands page; L1/R1 page; **L2** goes to the first
+  Commands page, after the Quick Commands, and **R2** to the last page. The hint bar shows L2 R2 First/Last.
 - **Spells radial** (the Cast menu, from any binding or the command bar, while the controller is the
   active input; after touch, the mouse or a key it shows as the usual list; the table format stays a
   list): two sets of pages, shown as two tabs above the ring, with **X** switching between them.

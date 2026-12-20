@@ -45,7 +45,9 @@ namespace GnollHackX
         JumpNorth,
         JumpSouth,
         OpenerReleased,
-        ItemAction          /* the definition's ItemActionButton: OnItemAction on the highlighted slot */
+        ItemAction,         /* the definition's ItemActionButton: OnItemAction on the highlighted slot */
+        JumpToFirstPage,    /* the definition's FirstJumpPageIndex */
+        JumpToLastPage      /* the definition's LastJumpPageIndex */
     }
 
     /* One piece of a hub line: an optional special symbol image, then its text */
@@ -247,6 +249,8 @@ namespace GnollHackX
         public string[] SetTabIcons;
         public bool SwitchSetEnabled = true;
         public int SwitchSetReturnPageIndex = -1;       /* SwitchSet from the switched set goes here; -1 = page 0 */
+        public int FirstJumpPageIndex = -1;             /* JumpToFirstPage (L2) goes here; -1 = unused */
+        public int LastJumpPageIndex = -1;              /* JumpToLastPage (R2) goes here; -1 = unused */
         public GHGamepadButton ItemActionButton = GHGamepadButton.Y;
         public Action<GHRadialItem, int, int> OnItemAction;   /* item (null on an empty slot), page, slot */
         public Func<bool> OnCancel;                     /* true: the host consumed B */

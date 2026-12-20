@@ -14,7 +14,7 @@ namespace GnollHackX.UnitTests
        paging confined to a group, OnCancel, ReplaceDefinition, GoToPageAndSlot, the set switch's
        enable and return page, and the pointer geometry offset. And center items: selecting one clears the slot
        highlight, a new stick push or GoToPageAndSlot replaces it, Confirm and the opener's release activate it, its
-       weight eases, and the diagonal lock, which Open turns off. */
+       weight eases, and the diagonal lock, which Open turns off. Also the first and last jump pages. */
     public class GHRadialMenuStateTests
     {
         /* 180,000 ticks per second: a 60 Hz frame is 3000 ticks, a 90 Hz frame 2000 */
@@ -215,6 +215,67 @@ namespace GnollHackX.UnitTests
             Assert.Equal(1, s.PageIndex);
             s.Apply(GHRadialInput.PrevGroup, Ms(11));
             Assert.Equal(0, s.PageIndex);
+        }
+
+        private static GHRadialMenuDefinition JumpDef()
+        {
+            GHRadialMenuDefinition def = Def(FullPage("Context", 8, 0), FullPage("Quick Commands", 8, 1),
+                FullPage("Commands 1/3", 8, 1), FullPage("Commands 2/3", 8, 1), FullPage("Commands 3/3", 8, 1));
+            def.SwitchSetPageIndex = 1;
+            def.FirstJumpPageIndex = 2;
+            def.LastJumpPageIndex = 4;
+            return def;
+        }
+
+        [Fact]
+        public void JumpToFirstPage_GoesToFirstJumpPage()
+        {
+            GHRadialMenuState s = Opened(JumpDef(), 0);
+            Assert.True(s.Apply(GHRadialInput.JumpToLastPage, Ms(1)).Has(GHRadialEffects.PageChanged));
+            Assert.Equal(4, s.PageIndex);
+            Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.JumpToLastPage, Ms(2)).Effects);
+            Assert.True(s.Apply(GHRadialInput.JumpToFirstPage, Ms(3)).Has(GHRadialEffects.PageChanged));
+            Assert.Equal(2, s.PageIndex);
+            Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.JumpToFirstPage, Ms(4)).Effects);
+            Assert.Equal(2, s.PageIndex);
+
+            /* Paging and the set switch continue from the jumped-to page */
+            s.Apply(GHRadialInput.PrevPage, Ms(5));
+            Assert.Equal(1, s.PageIndex);
+            s.Apply(GHRadialInput.SwitchSet, Ms(6));
+            Assert.Equal(0, s.PageIndex);
+        }
+
+        [Fact]
+        public void JumpPages_UnusedOrOutOfRange_DoNothing()
+        {
+            GHRadialMenuState s = Opened(Def(FullPage("A", 8, 0), FullPage("B", 8, 1), FullPage("C", 8, 1)), 0);
+            Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.JumpToFirstPage, Ms(1)).Effects);
+            Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.JumpToLastPage, Ms(2)).Effects);
+            Assert.Equal(0, s.PageIndex);
+
+            GHRadialMenuDefinition def = Def(FullPage("A", 8, 0), FullPage("B", 8, 1), FullPage("C", 8, 1));
+            def.LastJumpPageIndex = 9;
+            s = Opened(def, Ms(10));
+            Assert.Equal(GHRadialEffects.None, s.Apply(GHRadialInput.JumpToLastPage, Ms(11)).Effects);
+            Assert.Equal(0, s.PageIndex);
+        }
+
+        [Fact]
+        public void JumpToFirstPage_RestoresRememberedHighlight()
+        {
+            GHRadialMenuDefinition def = JumpDef();
+            def.InitialPageIndex = 2;
+            GHRadialMenuState s = Opened(def, 0);
+            Push(s, 90, 0.9);
+            s.UpdateStick(0, 0, 1.0);
+            Assert.Equal(2, s.HighlightedSlot);
+            s.Apply(GHRadialInput.JumpToLastPage, Ms(1));
+            Assert.Equal(4, s.PageIndex);
+            Assert.Equal(-1, s.HighlightedSlot);
+            s.Apply(GHRadialInput.JumpToFirstPage, Ms(2));
+            Assert.Equal(2, s.PageIndex);
+            Assert.Equal(2, s.HighlightedSlot);
         }
 
         [Fact]

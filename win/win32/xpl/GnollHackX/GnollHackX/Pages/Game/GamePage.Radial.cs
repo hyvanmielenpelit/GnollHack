@@ -105,7 +105,8 @@ namespace GnollHackX.Pages.Game
         /* Acts on Pressed, and on Repeat for D-pad Left and Right; every other event is swallowed, except the release
            of the opener of a radial that confirms on it, where a cancelled release leaves the prompt under the radial
            unanswered. The direction radial's D-pad, R1, L1 and Y go to TryHandleGamepadDirectionRadialButton; elsewhere
-           Y is the definition's item action, and X switches sets in the Actions radial and in a radial with set tabs.
+           Y is the definition's item action, X switches sets in the Actions radial and in a radial with set tabs, and L2
+           and R2 jump to the first and last jump pages in a radial that sets them.
            Menu closes the radial and returns false, so that the caller opens the game menu; in a Spells radial it shows
            the same menu as the list instead. */
         public bool HandleRadialGamepadButton(GHGamepadButtonEvent e)
@@ -163,11 +164,25 @@ namespace GnollHackX.Pages.Game
                 break;
             case GHGamepadButton.L3:
             case GHGamepadButton.R3:
-            case GHGamepadButton.LT:
-            case GHGamepadButton.RT:
                 /* The button that opened the radial closes it */
                 hasInput = pressed && e.Button == opener;
                 input = GHRadialInput.OpenerPressed;
+                break;
+            case GHGamepadButton.LT:
+            case GHGamepadButton.RT:
+                /* The opener closes the radial; otherwise L2 and R2 jump to the definition's first and last jump pages */
+                if (e.Button == opener)
+                {
+                    hasInput = pressed;
+                    input = GHRadialInput.OpenerPressed;
+                }
+                else
+                {
+                    bool first = e.Button == GHGamepadButton.LT;
+                    int jump = def == null ? -1 : first ? def.FirstJumpPageIndex : def.LastJumpPageIndex;
+                    hasInput = pressed && jump >= 0;
+                    input = first ? GHRadialInput.JumpToFirstPage : GHRadialInput.JumpToLastPage;
+                }
                 break;
             case GHGamepadButton.DPadLeft:
                 hasInput = true;

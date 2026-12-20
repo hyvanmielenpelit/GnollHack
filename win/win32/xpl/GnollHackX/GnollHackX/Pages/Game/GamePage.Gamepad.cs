@@ -2860,6 +2860,11 @@ namespace GnollHackX.Pages.Game
                     def.SecondaryHintOnSwitchedSet = "Context";
                     if (openOnCommands)
                         def.InitialPageIndex = def.SwitchSetPageIndex;
+                    /* L2 goes to Commands 1, past the Quick Commands page, and R2 to the last page */
+                    int quickPages = quickPage.FilledCount > 0 ? 1 : 0;
+                    def.FirstJumpPageIndex = def.SwitchSetPageIndex + (commandPages.Count > quickPages ? quickPages : 0);
+                    def.LastJumpPageIndex = def.Pages.Count - 1;
+                    def.ExtraHints = new GHGamepadHint[] { GHGamepadHint.Pair(GHGamepadButton.LT, GHGamepadButton.RT, "First/Last") };
                 }
             }
 
