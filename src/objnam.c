@@ -6010,8 +6010,10 @@ typfnd:
                 otmp->exceptionality = (uchar)exceptionality;
             else if (!is_normally_non_exceptional(otmp))
             {
-                boolean halfchance = !!(objects[otmp->otyp].oc_flags5 & O5_HALF_EXCEPTIONALITY_CHANCE);
-                boolean doublechance = !!(objects[otmp->otyp].oc_flags5 & O5_DOUBLE_EXCEPTIONALITY_CHANCE);
+                uint64_t ocflags5 = get_obj_oc_flags5(otmp);
+                boolean hasdouble = !!(ocflags5 & O5_DOUBLE_EXCEPTIONALITY_CHANCE);
+                boolean halfchance = !hasdouble && !!(ocflags5 & O5_HALF_EXCEPTIONALITY_CHANCE);
+                boolean doublechance = hasdouble && !(ocflags5 & O5_HALF_EXCEPTIONALITY_CHANCE);
                 if (is_weapon(otmp))
                 {
                     if (exceptionality < EXCEPTIONALITY_ELITE)
@@ -6024,7 +6026,7 @@ typfnd:
                 else
                 {
                     if (exceptionality < EXCEPTIONALITY_ELITE)
-                        otmp->exceptionality = (uchar)((doublechance || (!rn2(2) && Luck >= 0)) ? exceptionality : EXCEPTIONALITY_NORMAL);
+                        otmp->exceptionality = (uchar)((doublechance || (!rn2(halfchance ? 4 : 2) && Luck >= 0)) ? exceptionality : EXCEPTIONALITY_NORMAL);
                     else if (exceptionality == EXCEPTIONALITY_ELITE)
                         otmp->exceptionality = (uchar)((!rn2(halfchance ? 8 : doublechance ? 2 : 4) && Luck >= 0) ? exceptionality : EXCEPTIONALITY_NORMAL);
                     else

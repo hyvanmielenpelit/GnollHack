@@ -2160,8 +2160,10 @@ mksobj_with_flags(int otyp, boolean init, boolean artif, int mkobj_type, struct 
         else if (!is_normally_non_exceptional(otmp))
         {
             boolean iswand = otmp->oclass == WAND_CLASS || (otmp->oclass == TOOL_CLASS && is_spelltool(otmp));
-            boolean halfchance = !!(objects[otmp->otyp].oc_flags5 & O5_HALF_EXCEPTIONALITY_CHANCE);
-            boolean doublechance = !!(objects[otmp->otyp].oc_flags5 & O5_DOUBLE_EXCEPTIONALITY_CHANCE);
+            uint64_t ocflags5 = get_obj_oc_flags5(otmp);
+            boolean hasdouble = !!(ocflags5 & O5_DOUBLE_EXCEPTIONALITY_CHANCE);
+            boolean halfchance = !hasdouble && !!(ocflags5 & O5_HALF_EXCEPTIONALITY_CHANCE);
+            boolean doublechance = hasdouble && !(ocflags5 & O5_HALF_EXCEPTIONALITY_CHANCE);
             uchar ownerimpliedexcep = (mkflags & MKOBJ_FLAGS_OWNER_IS_LAWFUL) != 0 && !no_celestial_or_primordial ? EXCEPTIONALITY_CELESTIAL :
                 (mkflags & MKOBJ_FLAGS_OWNER_IS_NEUTRAL) != 0 && !no_celestial_or_primordial ? EXCEPTIONALITY_PRIMORDIAL : (mkflags & MKOBJ_FLAGS_OWNER_IS_CHAOTIC) != 0 ? EXCEPTIONALITY_INFERNAL :
                 (mkflags & MKOBJ_FLAGS_OWNER_IS_NONALIGNED) != 0 ? EXCEPTIONALITY_ELITE : 0;
@@ -2218,7 +2220,7 @@ mksobj_with_flags(int otyp, boolean init, boolean artif, int mkobj_type, struct 
     /* Mythic quality */
     if (can_obj_have_mythic(otmp) && (forcemythic || forcelegendary || (leveldiff >= 3 && mkobj_type <= MKOBJ_RANDOM_PROPERTY_MAX_TYPE)) && otmp->oartifact == 0)
     {
-        boolean doublechance = !!(objects[otmp->otyp].oc_flags4 & O4_DOUBLE_MYTHIC_CHANCE);
+        boolean doublechance = !!(get_obj_oc_flags4(otmp) & O4_DOUBLE_MYTHIC_CHANCE);
         boolean makemythic = FALSE;
         if (In_endgame(&u.uz))
             makemythic = otmp->exceptionality || otmp->oclass == ARMOR_CLASS ? !rn2(doublechance ? 2 : 4) : !rn2(doublechance ? 4 : 8);
