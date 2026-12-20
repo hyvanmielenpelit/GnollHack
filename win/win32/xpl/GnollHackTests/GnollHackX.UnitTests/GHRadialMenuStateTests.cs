@@ -8,8 +8,8 @@ namespace GnollHackX.UnitTests
        group paging, the highlight re-evaluated or restored on page change, ClosesOnActivate,
        logical close before the visual close, callback order, refused confirms, NeedsFrame at
        rest, toggle state changes, pointer input, page dots counted within the current set, the
-       highlight sound throttle, R74's Center on
-       Hero in the L3 page, R1's push-up-is-north, and durations that do not depend on the frame
+       highlight sound throttle, the Toggles radial's Center on
+       Hero and its two pages, R1's push-up-is-north, and durations that do not depend on the frame
        rate (60 Hz against 90 Hz ticks). Also the item action, Cancel back to a parent page,
        paging confined to a group, OnCancel, ReplaceDefinition, GoToPageAndSlot, the set switch's
        enable and return page, and the pointer geometry offset. And center items: selecting one clears the slot
@@ -790,36 +790,57 @@ namespace GnollHackX.UnitTests
             Assert.False(s.TryClaimHighlightSound(Ms(90)));
         }
 
-        [Fact]
-        public void L3Page_CenterOnHeroIsReachedEastAndCloses()
+        private static GHRadialItem TogglesItem(string id, double angle, bool playsOwnSound)
         {
-            List<GHRadialItem> items = new List<GHRadialItem>
+            return new GHRadialItem { Id = id, Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PlaysOwnSound = playsOwnSound, PreferredAngle = angle };
+        }
+
+        /* The Toggles radial's two pages, as BuildGamepadTogglesRadial makes them */
+        private static GHRadialMenuDefinition TogglesDef()
+        {
+            List<GHRadialItem> view = new List<GHRadialItem>
             {
-                new GHRadialItem { Id = "l3:statusbar", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PlaysOwnSound = true, PreferredAngle = GHRadialTuning.ExtendedStatusBarAngle },
-                new GHRadialItem { Id = "l3:autocenter", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PlaysOwnSound = true, PreferredAngle = GHRadialTuning.AutoCenterAngle },
-                new GHRadialItem { Id = "l3:look", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PlaysOwnSound = true, PreferredAngle = GHRadialTuning.LookModeAngle },
-                new GHRadialItem { Id = "l3:messages", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PlaysOwnSound = true, PreferredAngle = GHRadialTuning.MoreMessagesAngle },
-                new GHRadialItem { Id = "l3:ignore", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PlaysOwnSound = true, PreferredAngle = GHRadialTuning.IgnoreStoppingAngle },
-                new GHRadialItem { Id = "l3:autodig", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PlaysOwnSound = true, PreferredAngle = GHRadialTuning.AutoDigAngle },
+                TogglesItem("l3:statusbar", GHRadialTuning.ExtendedStatusBarAngle, false),
+                TogglesItem("l3:autocenter", GHRadialTuning.AutoCenterAngle, true),
+                TogglesItem("l3:maxhp", GHRadialTuning.MaxHitPointsAngle, false),
+                TogglesItem("l3:minimap", GHRadialTuning.MinimapAngle, true),
+                TogglesItem("l3:moremessages", GHRadialTuning.MoreMessagesAngle, false),
+                TogglesItem("l3:altzoom", GHRadialTuning.AlternativeZoomAngle, true),
+                TogglesItem("l3:maxmana", GHRadialTuning.MaxManaAngle, false),
                 new GHRadialItem { Id = "l3:centeronhero", Kind = GHRadialItemKind.Command, ClosesOnActivate = true, PreferredAngle = GHRadialTuning.CenterOnHeroAngle }
             };
+            List<GHRadialItem> moving = new List<GHRadialItem>
+            {
+                TogglesItem("l3:travelmode", GHRadialTuning.TravelModeAngle, true),
+                TogglesItem("l3:lookmode", GHRadialTuning.LookModeAngle, true),
+                TogglesItem("l3:ignorestopping", GHRadialTuning.IgnoreStoppingAngle, true),
+                TogglesItem("l3:autodig", GHRadialTuning.AutoDigAngle, true)
+            };
             GHRadialMenuDefinition def = new GHRadialMenuDefinition();
-            def.MenuId = "L3";
-            def.OwningStick = 0;
+            def.MenuId = "R3";
+            def.OwningStick = 1;
             def.ConfirmHint = "Toggle";
-            def.Pages.Add(GHRadialSlotAssigner.BuildFixedPage("Toggles", 0, items));
+            def.Pages.Add(GHRadialSlotAssigner.BuildFixedPage("View", 0, view));
+            def.Pages.Add(GHRadialSlotAssigner.BuildFixedPage("Map Clicks & Moving", 0, moving));
+            return def;
+        }
+
+        [Fact]
+        public void TogglesView_CenterOnHeroIsReachedNorthwestAndCloses()
+        {
+            GHRadialMenuDefinition def = TogglesDef();
             GHRadialItem activated = null;
             def.OnActivate = item => activated = item;
 
             GHRadialMenuState s = Opened(def, 0);
-            Push(s, 90, 0.9);
+            Push(s, 315, 0.9);
             Assert.Equal("l3:centeronhero", s.HighlightedItem.Id);
             GHRadialApplyResult r = s.Apply(GHRadialInput.Confirm, Ms(1));
             Assert.True(r.Has(GHRadialEffects.Closed));
             Assert.Equal("l3:centeronhero", activated.Id);
             Assert.False(s.IsOpen);
 
-            /* A toggle at its Design C direction keeps the menu open */
+            /* A toggle keeps the menu open and plays its own sound */
             s.Open(def, Ms(10));
             s.UpdateStick(0, 0, 1.0 / 60);
             Push(s, 60, 0.9);
@@ -828,6 +849,27 @@ namespace GnollHackX.UnitTests
             Assert.False(r.Has(GHRadialEffects.Closed));
             Assert.True(r.Item.PlaysOwnSound);
             Assert.True(s.IsOpen);
+        }
+
+        [Fact]
+        public void TogglesRadial_OpensOnViewAndPagesWithoutWrapping()
+        {
+            GHRadialMenuDefinition def = TogglesDef();
+            GHRadialMenuState s = Opened(def, 0);
+            Assert.Equal(0, s.PageIndex);
+            GHRadialApplyResult r = s.Apply(GHRadialInput.NextPage, Ms(1));
+            Assert.True(r.Has(GHRadialEffects.PageChanged));
+            Assert.Equal(1, s.PageIndex);
+            r = s.Apply(GHRadialInput.NextPage, Ms(2));
+            Assert.False(r.Has(GHRadialEffects.PageChanged));
+            Assert.Equal(1, s.PageIndex);
+            s.Apply(GHRadialInput.PrevPage, Ms(3));
+            Assert.Equal(0, s.PageIndex);
+            s.Apply(GHRadialInput.NextPage, Ms(4));
+            s.Apply(GHRadialInput.Cancel, Ms(5));
+            Assert.False(s.IsOpen);
+            s.Open(def, Ms(500));
+            Assert.Equal(0, s.PageIndex);
         }
 
         private sealed class ItemActionCall

@@ -7,8 +7,9 @@ namespace GnollHackX.UnitTests
     /* Covers GHRadialSlotAssigner: the left-side buttons' fixed directions under 8 and 12 slots,
        the context preference order, the stability properties of Design C section 3 (the same set
        gives the same slots, adding or removing an item moves no other), the switch to 12 slots
-       and the overflow page, the Toggles page's eight slots with E and W free (an action item
-       such as R74's Center on Hero takes E), and the More Commands cell-to-slot mapping, dropped
+       and the overflow page, the Toggles page's eight slots with E and W free, the Toggles radial's
+       View page, all eight slots with Center on Hero an action at NW, and its Map Clicks & Moving
+       page on the four cardinal directions, and the More Commands cell-to-slot mapping, dropped
        cells, page order, wizard pages last and the simple layout's page count (R16), and the
        packed commands pages with their names and counters. */
     public class GHRadialSlotAssignerTests
@@ -42,16 +43,17 @@ namespace GnollHackX.UnitTests
             return res;
         }
 
+        /* Six toggles at N, 60, 120, S, 240 and 300 degrees, as the single-page Toggles radial had them */
         private static List<GHRadialItem> Toggles()
         {
             return new List<GHRadialItem>
             {
-                new GHRadialItem { Id = "l3:statusbar", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = GHRadialTuning.ExtendedStatusBarAngle },
-                new GHRadialItem { Id = "l3:autocenter", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = GHRadialTuning.AutoCenterAngle },
-                new GHRadialItem { Id = "l3:look", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = GHRadialTuning.LookModeAngle },
-                new GHRadialItem { Id = "l3:messages", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = GHRadialTuning.MoreMessagesAngle },
-                new GHRadialItem { Id = "l3:ignore", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = GHRadialTuning.IgnoreStoppingAngle },
-                new GHRadialItem { Id = "l3:autodig", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = GHRadialTuning.AutoDigAngle }
+                new GHRadialItem { Id = "l3:statusbar", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = 0.0 },
+                new GHRadialItem { Id = "l3:autocenter", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = 60.0 },
+                new GHRadialItem { Id = "l3:look", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = 120.0 },
+                new GHRadialItem { Id = "l3:messages", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = 180.0 },
+                new GHRadialItem { Id = "l3:ignore", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = 240.0 },
+                new GHRadialItem { Id = "l3:autodig", Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = 300.0 }
             };
         }
 
@@ -253,32 +255,59 @@ namespace GnollHackX.UnitTests
             Assert.Equal("l3:autodig", page.Slots[7].Id);
         }
 
-        [Fact]
-        public void CenterOnHero_TakesTheEmptyEastSlot()
+        private static GHRadialItem ToggleAt(string id, double angle)
         {
-            List<GHRadialItem> items = Toggles();
-            GHRadialItem center = new GHRadialItem
-            {
-                Id = "l3:centeronhero",
-                Kind = GHRadialItemKind.Command,
-                ClosesOnActivate = true,
-                PreferredAngle = GHRadialTuning.CenterOnHeroAngle
-            };
-            items.Add(center);
-            GHRadialPage page = GHRadialSlotAssigner.BuildFixedPage("Toggles", 0, items);
+            return new GHRadialItem { Id = id, Kind = GHRadialItemKind.Toggle, ClosesOnActivate = false, PreferredAngle = angle };
+        }
 
-            /* Eight slots: the toggles stay within 15 degrees of their directions, E is the action */
+        [Fact]
+        public void TogglesViewPage_FillsAllEightSlots()
+        {
+            List<GHRadialItem> items = new List<GHRadialItem>
+            {
+                ToggleAt("l3:statusbar", GHRadialTuning.ExtendedStatusBarAngle),
+                ToggleAt("l3:autocenter", GHRadialTuning.AutoCenterAngle),
+                ToggleAt("l3:maxhp", GHRadialTuning.MaxHitPointsAngle),
+                ToggleAt("l3:minimap", GHRadialTuning.MinimapAngle),
+                ToggleAt("l3:moremessages", GHRadialTuning.MoreMessagesAngle),
+                ToggleAt("l3:altzoom", GHRadialTuning.AlternativeZoomAngle),
+                ToggleAt("l3:maxmana", GHRadialTuning.MaxManaAngle),
+                new GHRadialItem { Id = "l3:centeronhero", Kind = GHRadialItemKind.Command, ClosesOnActivate = true, PreferredAngle = GHRadialTuning.CenterOnHeroAngle }
+            };
+            GHRadialPage page = GHRadialSlotAssigner.BuildFixedPage("View", 0, items);
+
             Assert.Equal(8, page.SlotCount);
-            Assert.Same(center, page.Slots[2]);
-            Assert.Equal("l3:statusbar", page.Slots[0].Id);
-            Assert.Equal("l3:autocenter", page.Slots[1].Id);
-            Assert.Equal("l3:look", page.Slots[3].Id);
-            Assert.Equal("l3:messages", page.Slots[4].Id);
-            Assert.Equal("l3:ignore", page.Slots[5].Id);
-            Assert.Null(page.Slots[6]);
-            Assert.Equal("l3:autodig", page.Slots[7].Id);
-            Assert.Equal(GHRadialItemKind.Command, page.Slots[2].Kind);
-            Assert.True(page.Slots[2].ClosesOnActivate);
+            Assert.Equal(8, page.FilledCount);
+            string[] expected = { "l3:statusbar", "l3:autocenter", "l3:maxhp", "l3:minimap", "l3:moremessages", "l3:altzoom", "l3:maxmana", "l3:centeronhero" };
+            int i;
+            for (i = 0; i < expected.Length; i++)
+                Assert.Equal(expected[i], page.Slots[i].Id);
+            Assert.Equal(GHRadialItemKind.Command, page.Slots[7].Kind);
+            Assert.True(page.Slots[7].ClosesOnActivate);
+        }
+
+        [Fact]
+        public void TogglesMovingPage_TakesTheCardinals()
+        {
+            List<GHRadialItem> items = new List<GHRadialItem>
+            {
+                ToggleAt("l3:travelmode", GHRadialTuning.TravelModeAngle),
+                ToggleAt("l3:lookmode", GHRadialTuning.LookModeAngle),
+                ToggleAt("l3:ignorestopping", GHRadialTuning.IgnoreStoppingAngle),
+                ToggleAt("l3:autodig", GHRadialTuning.AutoDigAngle)
+            };
+            GHRadialPage page = GHRadialSlotAssigner.BuildFixedPage("Map Clicks & Moving", 0, items);
+
+            Assert.Equal(8, page.SlotCount);
+            Assert.Equal(4, page.FilledCount);
+            Assert.Equal("l3:travelmode", page.Slots[0].Id);
+            Assert.Equal("l3:lookmode", page.Slots[2].Id);
+            Assert.Equal("l3:ignorestopping", page.Slots[4].Id);
+            Assert.Equal("l3:autodig", page.Slots[6].Id);
+            Assert.Null(page.Slots[1]);
+            Assert.Null(page.Slots[3]);
+            Assert.Null(page.Slots[5]);
+            Assert.Null(page.Slots[7]);
         }
 
         [Fact]

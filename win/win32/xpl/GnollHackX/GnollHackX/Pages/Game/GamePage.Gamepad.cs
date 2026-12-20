@@ -2392,45 +2392,77 @@ namespace GnollHackX.Pages.Game
             return item;
         }
 
+        /* A one-shot action among the toggles: it runs and closes the radial, with the confirm sound */
+        private static GHRadialItem CreateGamepadActionItem(string id, string label, string description, string icon,
+            double angle, Action action)
+        {
+            GHRadialItem item = new GHRadialItem();
+            item.Id = id;
+            item.Label = label;
+            item.Description = description;
+            item.IconPath = GetGamepadUIIconPath(icon);
+            item.Kind = GHRadialItemKind.Command;
+            item.PreferredAngle = angle;
+            item.ClosesOnActivate = true;
+            item.Tag = action;
+            return item;
+        }
+
         private const string GamepadMaxHitPointsToggleId = "l3:maxhp";
         private const string GamepadMaxManaToggleId = "l3:maxmana";
 
-        /* R3: the eight toggles at fixed directions; R1 + L3 centers on the hero. The orb toggles are
-           disabled when the orbs are not shown, and like an orb tap they are not saved; their icons are
-           drawn orbs (DrawRadialOrbIcon), with the image as a fallback. */
+        /* R3: two pages of items at fixed directions, opening on View; L1/R1 change the page. View has the display
+           toggles and Center on Hero, an action that centers the map as R1 + L3 does and closes the radial; Map
+           Clicks & Moving has the toggles of map clicks and moving. Minimap, Alternative Zoom and Travel Mode run their
+           command bar buttons' handlers. The orb toggles are disabled when the orbs are not shown, and like an orb tap
+           they are not saved; their icons are drawn orbs (DrawRadialOrbIcon), with the image as a fallback. */
         private GHRadialMenuDefinition BuildGamepadTogglesRadial()
         {
             bool orbsShown = ShowOrbs || !ClassicStatusBar;
-            List<GHRadialItem> items = new List<GHRadialItem>(8);
-            items.Add(CreateGamepadToggleItem("l3:statusbar", "Status Screen", "Shows the full status of your character",
+            List<GHRadialItem> view = new List<GHRadialItem>(8);
+            view.Add(CreateGamepadToggleItem("l3:statusbar", "Status Screen", "Shows the full status of your character",
                 "you.png", null, GHRadialTuning.ExtendedStatusBarAngle,
                 () => ShowExtendedStatusBar, ToggleExtendedStatusBar, false, false, true));
-            items.Add(CreateGamepadToggleItem("l3:autocenter", "Auto-Center", "Keeps the map centered on your character",
+            view.Add(CreateGamepadToggleItem("l3:autocenter", "Auto-Center", "Keeps the map centered on your character",
                 "stone-autocenter-off.png", "stone-autocenter-on.png", GHRadialTuning.AutoCenterAngle,
                 () => !MapNoClipMode, ToggleAutoCenterMode, true, false, true));
-            items.Add(CreateGamepadToggleItem("l3:lookmode", "Look Mode", "Map clicks look instead of acting",
-                "stone-look-off.png", "stone-look-on.png", GHRadialTuning.LookModeAngle,
-                () => MapLookMode, () => LookModeButton_Clicked(LookModeButton, EventArgs.Empty), true, false, true));
-            items.Add(CreateGamepadToggleItem("l3:moremessages", "More Messages", "Shows the message history; the right stick scrolls it",
-                "messages.png", null, GHRadialTuning.MoreMessagesAngle,
-                () => ForceAllMessages, () => ToggleMessageNumberButton_Clicked(null, EventArgs.Empty), false, false, true));
-            items.Add(CreateGamepadToggleItem("l3:ignorestopping", "Ignore Stopping", "Traveling is not interrupted by items, doors or engravings",
-                "stone-ignore-off.png", "stone-ignore-on.png", GHRadialTuning.IgnoreStoppingAngle,
-                () => MapIgnoreMode, () => ToggleIgnoreModeButton_BtnClicked(null, EventArgs.Empty), true, false, true));
-            items.Add(CreateGamepadToggleItem("l3:autodig", "Auto-Dig", "Moving digs when you wield a digging tool",
-                "stone-autodig-off.png", "stone-autodig-on.png", GHRadialTuning.AutoDigAngle,
-                () => MapAutoDig, () => ToggleAutoDigButton_BtnClicked(null, EventArgs.Empty), true, false, !PlayingReplay));
-            items.Add(CreateGamepadToggleItem(GamepadMaxHitPointsToggleId, "Max Hit Points", "Shows your maximum hit points in the health orb",
+            view.Add(CreateGamepadToggleItem(GamepadMaxHitPointsToggleId, "Max Hit Points", "Shows your maximum hit points in the health orb",
                 "symbol-spell-healing.png", null, GHRadialTuning.MaxHitPointsAngle,
                 () => ShowMaxHealthInOrb, () => ShowMaxHealthInOrb = !ShowMaxHealthInOrb, false, false, orbsShown));
-            items.Add(CreateGamepadToggleItem(GamepadMaxManaToggleId, "Max Mana", "Shows your maximum mana in the mana orb",
+            view.Add(CreateGamepadToggleItem("l3:minimap", "Minimap", "Shows the entire level",
+                "stone-minimap-off.png", "stone-minimap-on.png", GHRadialTuning.MinimapAngle,
+                () => ZoomMiniMode, () => ToggleZoomMiniButton_Clicked(ToggleZoomMiniButton, EventArgs.Empty), true, false, true));
+            view.Add(CreateGamepadToggleItem("l3:moremessages", "More Messages", "Shows the message history; the right stick scrolls it",
+                "messages.png", null, GHRadialTuning.MoreMessagesAngle,
+                () => ForceAllMessages, () => ToggleMessageNumberButton_Clicked(null, EventArgs.Empty), false, false, true));
+            view.Add(CreateGamepadToggleItem("l3:altzoom", "Alternative Zoom", "Switches the map to the secondary zoom",
+                "stone-altmap-off.png", "stone-altmap-on.png", GHRadialTuning.AlternativeZoomAngle,
+                () => ZoomAlternateMode, () => ToggleZoomAlternateButton_Clicked(ToggleZoomAlternateButton, EventArgs.Empty), true, false, true));
+            view.Add(CreateGamepadToggleItem(GamepadMaxManaToggleId, "Max Mana", "Shows your maximum mana in the mana orb",
                 "symbol-mana.png", null, GHRadialTuning.MaxManaAngle,
                 () => ShowMaxManaInOrb, () => ShowMaxManaInOrb = !ShowMaxManaInOrb, false, false, orbsShown));
+            view.Add(CreateGamepadActionItem("l3:centeronhero", "Center on Hero", "Centers the map on your character",
+                "stone-autocenter-on.png", GHRadialTuning.CenterOnHeroAngle, CenterGamepadMapOnHero));
+
+            List<GHRadialItem> moving = new List<GHRadialItem>(4);
+            moving.Add(CreateGamepadToggleItem("l3:travelmode", "Travel Mode", "Map clicks travel to the square instead of stepping",
+                "stone-travel-off.png", "stone-travel-on.png", GHRadialTuning.TravelModeAngle,
+                () => MapTravelMode, () => ToggleTravelModeButton_Clicked(ToggleTravelModeButton, EventArgs.Empty), true, false, true));
+            moving.Add(CreateGamepadToggleItem("l3:lookmode", "Look Mode", "Map clicks look instead of acting",
+                "stone-look-off.png", "stone-look-on.png", GHRadialTuning.LookModeAngle,
+                () => MapLookMode, () => LookModeButton_Clicked(LookModeButton, EventArgs.Empty), true, false, true));
+            moving.Add(CreateGamepadToggleItem("l3:ignorestopping", "Ignore Stopping", "Traveling is not interrupted by items, doors or engravings",
+                "stone-ignore-off.png", "stone-ignore-on.png", GHRadialTuning.IgnoreStoppingAngle,
+                () => MapIgnoreMode, () => ToggleIgnoreModeButton_BtnClicked(null, EventArgs.Empty), true, false, true));
+            moving.Add(CreateGamepadToggleItem("l3:autodig", "Auto-Dig", "Moving digs when you wield a digging tool",
+                "stone-autodig-off.png", "stone-autodig-on.png", GHRadialTuning.AutoDigAngle,
+                () => MapAutoDig, () => ToggleAutoDigButton_BtnClicked(null, EventArgs.Empty), true, false, !PlayingReplay));
 
             GHRadialMenuDefinition def = new GHRadialMenuDefinition();
             def.MenuId = "R3";
             def.OwningStick = 1;
-            def.Pages.Add(GHRadialSlotAssigner.BuildFixedPage("Toggles", 0, items));
+            def.Pages.Add(GHRadialSlotAssigner.BuildFixedPage("View", 0, view));
+            def.Pages.Add(GHRadialSlotAssigner.BuildFixedPage("Map Clicks & Moving", 0, moving));
             def.ConfirmHint = "Toggle";
             def.CancelHint = "Close";
             def.OnActivate = OnGamepadRadialActivate;

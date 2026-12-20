@@ -402,10 +402,15 @@ radial while its trigger is held, which lasts as long as the trigger.
 - **A** activates it, **B** closes the radial (R3 also closes the Toggles radial), **L1/R1** change page;
   in a Quick radial, the shoulder pressed second to open it closes it.
   **Menu** closes the radial and opens the game menu.
-- **Toggles radial (R3):** More Messages, Status Screen, Auto-Center, Look Mode, Auto-Dig,
-  Ignore Stopping, Max Hit Points and Max Mana (the maximum in the health and mana orbs, as
-  tapping an orb does; unavailable while the orbs are hidden). The two orb toggles show the orbs
-  themselves, with the current and maximum values. Toggling an option leaves the radial open.
+- **Toggles radial (R3):** two pages, opening on the first; L1/R1 change the page. **View**, clockwise
+  from North: Status Screen, Auto-Center, Max Hit Points, Minimap, More Messages, Alternative Zoom, Max
+  Mana and Center on Hero. **Map Clicks & Moving**: Travel Mode North, Look Mode East, Ignore Stopping
+  South and Auto-Dig West. Max Hit Points and Max Mana show the maximum in the health and mana
+  orbs, as tapping an orb does, and are unavailable while the orbs are hidden; their icons are the orbs
+  themselves, with the current and maximum values. Minimap, Alternative Zoom and Travel Mode act as the
+  command bar's buttons do; in the Classic style this is the controller's way to Alternative Zoom.
+  Toggling an option leaves the radial open; Center on Hero centers the map on the hero, as R1 + L3
+  does, and closes it.
 - **Actions radial** (A with several context commands, or L1 + A for the commands pages):
   the context buttons (eight slots per page, overflowing onto further pages), then the **commands pages**.
   The first is the **Quick Commands** page: Rest, Search 20 and Extended, then, Southeast to

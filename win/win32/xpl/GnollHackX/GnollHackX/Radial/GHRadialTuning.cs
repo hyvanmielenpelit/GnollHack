@@ -64,17 +64,22 @@ namespace GnollHackX
         public static readonly double PolearmAngle = 315.0;
         public static readonly double WieldLastAngle = 225.0;
 
-        /* Toggles radial directions; at 8 slots they fill N, NE, E, SE, S, SW, W and NW.
-           CenterOnHeroAngle is used only by the unit tests' Center on Hero action item. */
+        /* Toggles radial directions. At 8 slots, 60, 120, 240 and 300 take NE, SE, SW and NW.
+           Page 1, View: Status Screen N, Auto-Center NE, Max Hit Points E, Minimap SE, More Messages S,
+           Alternative Zoom SW, Max Mana W, Center on Hero NW.
+           Page 2, Map Clicks & Moving: Travel Mode N, Look Mode E, Ignore Stopping S, Auto-Dig W. */
         public static readonly double ExtendedStatusBarAngle = 0.0;
         public static readonly double AutoCenterAngle = 60.0;
-        public static readonly double CenterOnHeroAngle = 90.0;
         public static readonly double MaxHitPointsAngle = 90.0;
-        public static readonly double LookModeAngle = 120.0;
+        public static readonly double MinimapAngle = 120.0;
         public static readonly double MoreMessagesAngle = 180.0;
-        public static readonly double IgnoreStoppingAngle = 240.0;
+        public static readonly double AlternativeZoomAngle = 240.0;
         public static readonly double MaxManaAngle = 270.0;
-        public static readonly double AutoDigAngle = 300.0;
+        public static readonly double CenterOnHeroAngle = 300.0;
+        public static readonly double TravelModeAngle = 0.0;
+        public static readonly double LookModeAngle = 90.0;
+        public static readonly double IgnoreStoppingAngle = 180.0;
+        public static readonly double AutoDigAngle = 270.0;
 
         /* Context items fill these directions first, in this order, then the free slot nearest east */
         public static readonly double[] ContextPreferredAngles = { 90.0, 45.0, 135.0, 0.0, 180.0 };
