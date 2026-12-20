@@ -174,10 +174,11 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Modern) and
 | Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
 | X | Hold: **turn in place**, at no cost. Tap: the **context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
-| X held + left stick | Face a compass direction |
-| X held + D-pad Left, Right | **Rotate** the facing one place back or forward through north, clockwise to northwest, yourself, up, down, and around; a held button repeats |
-| X held + D-pad Up, Down | Face **upward**, face **downward** |
-| X held + L1 or L3 | Face **yourself**. L1 is then neither the L1 layer nor a Fire tap |
+| X held + left stick | Face a compass direction; with R1 also held, only the four diagonals |
+| X held + D-pad | Face the D-pad's **compass direction**, two held together their diagonal; each press faces the directions pressed under X, and a release turns nothing |
+| X held + R1 + D-pad Left, Right | **Rotate** the facing one place back or forward through north, clockwise to northwest, yourself, up, down, and around; a held button repeats |
+| X held + R1 + D-pad Up, Down | Face **upward**, face **downward** |
+| X held + L1 or L3, with or without R1 | Face **yourself**. L1 is then neither the L1 layer nor a Fire tap |
 | X held + View | Show or hide the **facing line**; off by default, and remembered |
 | View | Tap: **minimap** on or off |
 | R1 + View | **Alternative zoom** on or off |

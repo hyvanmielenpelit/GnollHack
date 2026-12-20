@@ -109,6 +109,7 @@ namespace GnollHackX.Pages.Game
         private int _gamepadDPadOwed = 0;                   /* walking D-pad directions pressed since the last D-pad step */
         private int _gamepadDPadZoomHeld = 0;               /* D-pad directions pressed with R1 */
         private long _gamepadDPadZoomSinceTicks = 0;        /* when the last vertical one of them went down */
+        private int _gamepadDPadTurnHeld = 0;               /* D-pad directions pressed while X was held without R1 */
         private GHGamepadButton _gamepadDirectionRadialTrigger = GHGamepadButton.Count; /* the held trigger whose command may ask a direction; Count for none */
         private long _gamepadDirectionRadialArmedTicks = 0; /* when it went down */
         private string _directionPromptVerb = null;         /* the command asking the shown direction prompt; null for none */
@@ -639,6 +640,7 @@ namespace GnollHackX.Pages.Game
                     int dpadBit = GetGamepadDPadBit(e.Button);
                     _gamepadDPadHeld &= ~dpadBit;
                     _gamepadDPadZoomHeld &= ~dpadBit;
+                    _gamepadDPadTurnHeld &= ~dpadBit;
                 }
             }
 
@@ -1395,15 +1397,26 @@ namespace GnollHackX.Pages.Game
             }
             if (GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing && _gamepadTurnHold.IsHeld)
             {
-                /* X held: Up and Down face upward and downward, and Left and Right rotate through the facings, on
-                   while held. None joins the walking set. */
-                if (vertical)
+                /* X held: with R1, Up and Down face upward and downward, and Left and Right rotate through the
+                   facings, on while held; without it, a press faces the compass direction of the D-pad directions
+                   pressed under X, and a release turns nothing. None joins the walking set. */
+                if (_gamepadRightModifierHeld)
                 {
-                    if (pressed)
-                        TurnGamepadFacing(e.Button == GHGamepadButton.DPadUp ? GHGamepadFacing.Up : GHGamepadFacing.Down);
+                    if (vertical)
+                    {
+                        if (pressed)
+                            TurnGamepadFacing(e.Button == GHGamepadButton.DPadUp ? GHGamepadFacing.Up : GHGamepadFacing.Down);
+                    }
+                    else if (pressed || repeat)
+                        TurnGamepadFacing(GHGamepadFacing.Step(_gamepadFacing.Direction, e.Button == GHGamepadButton.DPadRight ? 1 : -1));
                 }
-                else if (pressed || repeat)
-                    TurnGamepadFacing(GHGamepadFacing.Step(_gamepadFacing.Direction, e.Button == GHGamepadButton.DPadRight ? 1 : -1));
+                else if (pressed)
+                {
+                    _gamepadDPadTurnHeld |= bit;
+                    int sector = GetGamepadDPadSector(_gamepadDPadTurnHeld);
+                    if (sector >= 0)
+                        TurnGamepadFacing(sector);
+                }
                 return;
             }
             if (vertical && ForceAllMessages && (_gamepadDPadHeld & bit) == 0)
@@ -1477,6 +1490,7 @@ namespace GnollHackX.Pages.Game
             _gamepadDPadHeld = 0;
             _gamepadDPadPrevHeld = 0;
             _gamepadDPadOwed = 0;
+            _gamepadDPadTurnHeld = 0;
             _gamepadDPadDirection.Reset();
         }
 
@@ -3186,13 +3200,31 @@ namespace GnollHackX.Pages.Game
                     }
                     else if (_gamepadRightModifierHeld && facing)
                     {
-                        AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.RB, null, true));
-                        hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.LeftStick, "Diagonal"));
-                        hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Diagonal"));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.View, "Zoom", false));
-                        AddGamepadTriggerHint(hints, GHGamepadButton.LT, _gamepadHintLTSecondaryCommand, _gamepadHintQuickSpellName);
-                        hints.Add(new GHGamepadHint(GHGamepadButton.L3, "Center", false));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.LB, "Quick, Zoom", false));
+                        if (_gamepadTurnHold.IsHeld)
+                        {
+                            /* X and R1 held: X's layer with R1's diagonal turns, rotation and up and down. L1, L3
+                               and View act under X, not as R1's layer. */
+                            AddGamepadHeldModifierHint(hints, GHGamepadHint.Pair(GHGamepadButton.X, GHGamepadButton.RB, null));
+                            hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.LeftStick, "Diagonal"));
+                            hints.Add(GHGamepadHint.Pair(GHGamepadButton.DPadLeft, GHGamepadButton.DPadRight, "Rotate"));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.DPadUp, "Up", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.DPadDown, "Down", false));
+                            hints.Add(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.L3, "Self"));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.View, (_gamepadHintFacingState & 32) != 0 ? "Hide line" : "Show line", false));
+                            AddGamepadTriggerHint(hints, GHGamepadButton.LT, _gamepadHintLTSecondaryCommand, _gamepadHintQuickSpellName);
+                            if ((_gamepadHintFacingState & 16) != 0)
+                                hints.Add(new GHGamepadHint(GHGamepadButton.A, engageLabel, false));
+                        }
+                        else
+                        {
+                            AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.RB, null, true));
+                            hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.LeftStick, "Diagonal"));
+                            hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Diagonal"));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.View, "Zoom", false));
+                            AddGamepadTriggerHint(hints, GHGamepadButton.LT, _gamepadHintLTSecondaryCommand, _gamepadHintQuickSpellName);
+                            hints.Add(new GHGamepadHint(GHGamepadButton.L3, "Center", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.LB, "Quick, Zoom", false));
+                        }
                     }
                     else if (_gamepadRightModifierHeld)
                     {
@@ -3209,9 +3241,8 @@ namespace GnollHackX.Pages.Game
                     {
                         AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.X, null, true));
                         hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.LeftStick, "Turn"));
-                        hints.Add(GHGamepadHint.Pair(GHGamepadButton.DPadLeft, GHGamepadButton.DPadRight, "Rotate"));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.DPadUp, "Up", false));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.DPadDown, "Down", false));
+                        hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Turn"));
+                        hints.Add(new GHGamepadHint(GHGamepadButton.RB, "Up, Down, Rotate", false));
                         hints.Add(GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.L3, "Self"));
                         hints.Add(new GHGamepadHint(GHGamepadButton.View, (_gamepadHintFacingState & 32) != 0 ? "Hide line" : "Show line", false));
                         if ((_gamepadHintFacingState & 16) != 0)
