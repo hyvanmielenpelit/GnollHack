@@ -176,17 +176,17 @@ Checks:
 - Defective version: .NET 11.0.0 CoreCLR (SDK 11.0.100)
 - Platforms: Android
 - Impact: hang
-- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC, GNOLLHACK-KG, GNOLLHACK-KH, GNOLLHACK-JQ, GNOLLHACK-HX, GNOLLHACK-KZ
+- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC, GNOLLHACK-KG, GNOLLHACK-KH, GNOLLHACK-JQ, GNOLLHACK-HX, GNOLLHACK-KZ, GNOLLHACK-M6
 - Upstream issue: none (report drafted, not filed)
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-12-15
+- Last checked: 2026-12-20
 - Resolve when: GnollHack's Android build uses a .NET runtime whose cross-reference processing no longer scans every weak handle once per dead bridge peer, and Verify fix passes.
 - Related: GNOLLHACK-JR, GNOLLHACK-K5, dotnet/runtime#131370, dotnet/runtime#131952, dotnet/runtime#137546, GNOLLHACK-KY
 
 **Symptom.** An Android thread that enters .NET from Java while a GC-bridge round is running waits
 in libcoreclr, in an untimed `pthread_cond_wait` directly under the JNI entry (`n_onDraw`,
-`n_onDrawFrame`, `n_run`, `n_onOrientationChanged`), until the round finishes. Rounds of tens of seconds produce input or
+`n_onDrawFrame`, `n_run`, `n_onOrientationChanged`, `n_onReceive`), until the round finishes. Rounds of tens of seconds produce input or
 broadcast ANRs. With the SurfaceView map canvas the waiting thread can be the map's GL thread, and
 the UI thread then blocks in `GLSurfaceView$GLThread.onWindowResize` without entering .NET itself
 (GNOLLHACK-KB).
@@ -215,3 +215,4 @@ Checks:
 - 2026-12-09 | .NET 11.0.0 (3.51+451) and .NET 11.0.1 (SDK 11.0.101, workload android 37.2.65) | still-present | Three more field events on a Galaxy A03s (Android 13): GNOLLHACK-KG, GNOLLHACK-KH, and the 2026-12-09 event of GNOLLHACK-JR, each with the UI thread at the bridge wait and the bridge thread in NullBridgeObjectWeakRef. KG's round followed GamePage.RestartGame's forced full collection on the UI thread right after a resume; RestartGame no longer collects on Android. The 11.0.1 libcoreclr has the same loop; dotnet/runtime#131952 is not on release/11.0.
 - 2026-12-13 | .NET 11.0.1 (3.55+455), workload android 37.2.65 | still-present | First field event from an 11.0.1 build: GNOLLHACK-JQ with its GNOLLHACK-HX companion (Galaxy A03s, Android 13). Disassembly of the 11.0.1 libcoreclr puts the UI thread at the untimed bridge wait (vaddr 0x44576c) under `n_onOrientationChanged` and the only running thread in the NullBridgeObjectWeakRef loop (vaddr 0x418908, the 11.0.0 loop shifted by 0x578). The freeze happened in ordinary play with no GnollHack-forced collection on record, lasted at least 10 s and recovered; JNI globals 33,553. Analysis: plans repository, 2026-12-13/sentry_jq_hx_regression.
 - 2026-12-15 | .NET 11.0.1 (3.55+455), workload android 37.2.65 | still-present | GNOLLHACK-KZ (Galaxy A03s, Android 13): input ANR in ordinary play, UI thread in an untimed wait from runtime-generated code (`/memfd:doublemapper`) under `ChoreographerFrameTicker.n_doFrame`, the only running thread at pc 0x394908 in libcoreclr, which is the JQ loop vaddr 0x418908 under a constant 0x84000 offset (inferred from the waiters, not disassembled). Suspected trigger: the nursery collection GnollHack forced on the UI thread 0.125 s after a menu closed. The same morning GNOLLHACK-KY measured GnollHack's own `CollectGarbageAtStart` at 17,670 ms on the UI thread after a style-0 resume. GnollHack no longer forces either on Android. Analyses: plans repository, 2026-12-15/sentry_gnollhack_kz and sentry_gnollhack_ky.
+- 2026-12-20 | .NET 11.0.1 (3.61+461), workload android 37.2.65 | still-present | GNOLLHACK-M6 (Galaxy A31, Android 12, about 6 GB RAM): a 14.9 s UI stall 0.46 s after a resume that restarted the game from its save, reported as a background ANR. The dump, taken inside the stall, has the main thread under `BatteryBroadcastReceiver.n_onReceive` and the map's GL thread under `n_onDrawFrame` at the bridge wait (vaddr 0x44576c), and the only running thread in the NullBridgeObjectWeakRef loop (vaddr 0x4188f4, disassembled); JNI globals 43,781. `RestartGame` forced no collection (the skip breadcrumb is present, the last forced collection was 524 s earlier), so a runtime-started collection hit the scan at the same point in the restart. First event from a phone with more than 4 GB RAM. Analysis: plans repository, 2026-12-20/sentry_gnollhack_m6.
