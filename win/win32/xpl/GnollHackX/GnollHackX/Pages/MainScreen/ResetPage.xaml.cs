@@ -50,6 +50,12 @@ namespace GnollHackX.Pages.MainScreen
             btnImportTestFiles.IsVisible = false;
 #endif
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+            });
         }
 
         private async void btnDeleteFiles_Clicked(object sender, EventArgs e)

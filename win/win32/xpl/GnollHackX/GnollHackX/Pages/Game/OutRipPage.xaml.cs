@@ -53,6 +53,16 @@ namespace GnollHackX.Pages.Game
             _glyphImageSource.Glyph = _window.Glyph;
             PlayerImage.BindingContext = this;
             _playingReplay = gamePage.PlayingReplay;
+            EnableScreenScaling(null);
+        }
+
+        /* The tombstone image's width and height in OutRipPage.xaml */
+        private const double TombstoneSize = 350.0;
+
+        /* The page has no border and does not scroll: the tombstone fits both ways */
+        protected override double GetScreenScaleLimit(double width, double height)
+        {
+            return GHScreenScaleMath.LargestFittingScale(Math.Min(width, height), 0.0, TombstoneSize);
         }
 
         private bool _tapHide = false;

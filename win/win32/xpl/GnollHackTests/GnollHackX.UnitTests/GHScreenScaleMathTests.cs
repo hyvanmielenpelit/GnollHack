@@ -67,6 +67,20 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void FitWidthLimit_FitsBetweenTheBorders()
+        {
+            AssertNear(3.6875, GHScreenScaleMath.FitWidthLimit(1280.0, 100.0, 320.0), Tolerance);
+            AssertNear(1.125, GHScreenScaleMath.FitWidthLimit(400.0, 40.0, 320.0), Tolerance);
+            AssertNear(0.8125, GHScreenScaleMath.FitWidthLimit(300.0, 40.0, 320.0), Tolerance);
+        }
+
+        [Fact]
+        public void FitWidthLimit_NoFitWidthIsUnlimited()
+        {
+            Assert.Equal(double.PositiveInfinity, GHScreenScaleMath.FitWidthLimit(1280.0, 100.0, 0.0));
+        }
+
+        [Fact]
         public void CapScale_KeepsAFittingScale()
         {
             AssertNear(2.0, GHScreenScaleMath.CapScale(2.0, 2.214), Tolerance);

@@ -19,7 +19,7 @@ using Xamarin.Forms;
 namespace GnollHackX.Controls
 #endif
 {
-    public partial class MessagePopupView : ContentView
+    public partial class MessagePopupView : ContentView, IGHScreenScaledView
     {
         /* A link span in the message and what activating it does, by tap or gamepad */
         public sealed class PopupLink
@@ -63,6 +63,14 @@ namespace GnollHackX.Controls
 #endif
             IsVisible = false;
             UpdateDarkMode();
+        }
+
+        /* The scroll area keeps its height, so that a scaled popup still fits the screen; ShowNonBlockingPopup sets the
+           frame's padding */
+        public void ConfigureScreenScaling(GHPageScaler scaler)
+        {
+            scaler.Keep(MessagePopupScrollView, GHScaledParts.Size);
+            scaler.Keep(MessagePopupFrame, GHScaledParts.Padding);
         }
 
         /* Also called on every show, so that a popup created before a Dark Mode change follows it */

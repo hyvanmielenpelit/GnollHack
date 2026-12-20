@@ -26,6 +26,10 @@ namespace GnollHackX.Pages.MainScreen
     {
         private string _fileName;
         private MainPage _mainPage;
+
+        /* Save, Close and Reset, 100 DIP each, 6 DIP apart, in EditorPage.xaml */
+        private const double ButtonRowWidth = 312.0;
+
         public EditorPage(MainPage mainPage, string fileName, string header)
         {
             _mainPage = mainPage;
@@ -47,6 +51,14 @@ namespace GnollHackX.Pages.MainScreen
                 HeaderLabel.TextColor = GHColors.White;
                 TextEditor.TextColor = GHColors.White;
             }
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(HeaderLabel, GHScaledParts.Margin);
+                scaler.Keep(CloseGrid, GHScaledParts.Margin);
+                scaler.Keep(TextEditor, GHScaledParts.Margin);
+                scaler.FitWidth = ButtonRowWidth;
+            });
         }
 
         public void ReadFile()

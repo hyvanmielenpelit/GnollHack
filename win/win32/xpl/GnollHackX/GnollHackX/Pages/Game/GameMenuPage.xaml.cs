@@ -79,7 +79,6 @@ namespace GnollHackX.Pages.Game
             EnableScreenScaling(scaler =>
             {
                 scaler.Skip(bkgView);
-                scaler.Skip(MessagePopup);
                 /* Set by OnSizeAllocated from the background's border */
                 scaler.Keep(lblHeader, GHScaledParts.Margin);
             });

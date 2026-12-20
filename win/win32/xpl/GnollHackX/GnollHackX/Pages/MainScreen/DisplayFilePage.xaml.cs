@@ -82,6 +82,15 @@ namespace GnollHackX.Pages.MainScreen
             if ((GHApp.IsiOS || GHApp.IsWindows) && _isHtml)
                 DisplayWebView.Opacity = 0.0;
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated: the margins from the background's border, the text size to fit the width */
+                scaler.Keep(MainGrid, GHScaledParts.Margin);
+                scaler.Keep(HeaderLabel, GHScaledParts.Margin);
+                scaler.Keep(BottomLayout, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+                scaler.Keep(TextLabel, GHScaledParts.Font | GHScaledParts.Margin);
+            });
         }
 
         private async void CloseButton_Clicked(object sender, EventArgs e)
@@ -309,7 +318,7 @@ namespace GnollHackX.Pages.MainScreen
 
                 if (UseFixedFontSize)
                 {
-                    TextLabel.FontSize = FontSize;
+                    TextLabel.FontSize = FontSize * AppliedScreenScale;
                     TextLabel.Margin = UIUtils.GetMiddleElementMarginWithBorder(bkgView.BorderStyle, width, height);
                 }
                 else

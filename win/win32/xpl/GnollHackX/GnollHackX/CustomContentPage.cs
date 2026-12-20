@@ -223,10 +223,21 @@ namespace GnollHackX
                 OnScreenScaleApplied(scale);
         }
 
-        /* The largest scale at which the page's layout fits width x height */
+        /* The largest scale at which the page's layout fits width x height. By default the scaler's fit width stays
+           between the background's side borders; a page that scrolls vertically needs no height limit. */
         protected virtual double GetScreenScaleLimit(double width, double height)
         {
-            return double.PositiveInfinity;
+            GHPageScaler scaler = _screenScaler;
+            if (scaler == null)
+                return double.PositiveInfinity;
+            double sideMargins = 0.0;
+            BackgroundView background = scaler.Background;
+            if (background != null)
+            {
+                var margin = UIUtils.GetMiddleElementMarginWithBorder(background.BorderStyle, width, height);
+                sideMargins = margin.Left + margin.Right;
+            }
+            return GHScreenScaleMath.FitWidthLimit(width, sideMargins, scaler.FitWidth);
         }
 
         /* Called after the scale changed, for the sizes the page sets itself */

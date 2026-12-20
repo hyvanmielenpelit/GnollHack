@@ -29,6 +29,12 @@ namespace GnollHackX
         All = Size | Margin | Padding | Spacing | Font,
     }
 
+    /* A view with parts of its own that a GHPageScaler leaves alone; asked before the view is recorded */
+    public interface IGHScreenScaledView
+    {
+        void ConfigureScreenScaling(GHPageScaler scaler);
+    }
+
     /* Records the sizes of the views in a page as their 100% values and sets them to those values times a scale.
        A CustomImageButton is sized as one view; its parts fill it. Switches, check boxes and the controls in
        IsOpaqueControl keep their sizes and are not looked into; views added after Record are not scaled. */
@@ -41,6 +47,20 @@ namespace GnollHackX
         private readonly HashSet<Element> _skipped = new HashSet<Element>();
         private readonly Dictionary<Element, GHScaledParts> _kept = new Dictionary<Element, GHScaledParts>();
         private bool _recorded;
+        private double _fitWidth;
+
+        /* The widest fixed WidthRequest recorded, at 100% */
+        public double WidestFixedWidth { get; private set; }
+
+        /* The width at 100% that must fit between the page's side borders: WidestFixedWidth unless set */
+        public double FitWidth
+        {
+            get { return _fitWidth > 0.0 ? _fitWidth : WidestFixedWidth; }
+            set { _fitWidth = value; }
+        }
+
+        /* The page's background, whose border the fit width stays inside; null when it has none */
+        internal BackgroundView Background { get; private set; }
 
         public GHPageScaler()
         {
@@ -89,8 +109,16 @@ namespace GnollHackX
 
         private void RecordElement(Element element)
         {
-            if (element == null || _skipped.Contains(element) || IsOpaqueControl(element))
+            if (element == null)
                 return;
+            BackgroundView background = element as BackgroundView;
+            if (background != null && Background == null)
+                Background = background;
+            if (_skipped.Contains(element) || IsOpaqueControl(element))
+                return;
+            IGHScreenScaledView configured = element as IGHScreenScaledView;
+            if (configured != null)
+                configured.ConfigureScreenScaling(this);
             GHScaledParts kept;
             _kept.TryGetValue(element, out kept);
             GHScaledParts parts = GHScaledParts.All & ~kept;
@@ -120,7 +148,7 @@ namespace GnollHackX
         {
             return element is Switch || element is CheckBox
                 || element is RowImageButton || element is LabeledImageButton || element is SimpleImageButton
-                || element is MessagePopupView || element is FileDialogView;
+                || element is FileDialogView;
         }
 
         private void RecordChildren(Element element)
@@ -141,7 +169,11 @@ namespace GnollHackX
         {
             double width = view.WidthRequest;
             if (IsLength(width))
+            {
+                if (width > WidestFixedWidth)
+                    WidestFixedWidth = width;
                 _setters.Add(s => { double v = width * s; if (view.WidthRequest != v) view.WidthRequest = v; });
+            }
             double height = view.HeightRequest;
             if (IsLength(height))
                 _setters.Add(s => { double v = height * s; if (view.HeightRequest != v) view.HeightRequest = v; });

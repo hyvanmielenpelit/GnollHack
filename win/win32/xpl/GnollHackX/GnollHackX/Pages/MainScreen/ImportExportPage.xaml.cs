@@ -44,6 +44,12 @@ namespace GnollHackX.Pages.MainScreen
                 lblHeader.TextColor = GHColors.White;
             }
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+            });
         }
 
         private async void btnExportSavedGames_Clicked(object sender, EventArgs e)

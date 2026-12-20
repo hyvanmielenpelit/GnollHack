@@ -73,6 +73,13 @@ namespace GnollHackX
             return Math.Max(0.0, (available - fixedExtent) / scaledExtent);
         }
 
+        /* The largest scale at which fitWidth, at 100%, fits a page pageWidth wide less sideMargins; unlimited when the
+           page has no fit width */
+        public static double FitWidthLimit(double pageWidth, double sideMargins, double fitWidth)
+        {
+            return LargestFittingScale(pageWidth - sideMargins, 0.0, fitWidth);
+        }
+
         /* requested, or when it exceeds limit, limit rounded down to CapStep, but not below min(requested, 1) */
         public static double CapScale(double requested, double limit)
         {

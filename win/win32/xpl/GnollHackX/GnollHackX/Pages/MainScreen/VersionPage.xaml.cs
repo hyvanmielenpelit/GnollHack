@@ -365,6 +365,20 @@ namespace GnollHackX.Pages.MainScreen
             CurrentPlayTimeLabel.Text = CurrentPlayHours + " h " + CurrentPlayMinutes + " min " + CurrentPlaySeconds + " s";
             LongTitleLabel.Text = Environment.NewLine + "GnollHack Long Version Identifier:";
             LongLabel.Text = GHApp.GHVersionId;
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated: the margins from the background's border, the text size to fit the width */
+                scaler.Keep(MainGrid, GHScaledParts.Margin);
+                scaler.Keep(HeaderLabel, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+                foreach (View v in VersionInfoGrid.Children)
+                {
+                    if (v is Label)
+                        scaler.Keep(v, GHScaledParts.Font);
+                }
+                scaler.Keep(LongTitleLabel, GHScaledParts.Font);
+                scaler.Keep(LongLabel, GHScaledParts.Font);
+            });
         }
 
 #if WINDOWS || WINDOWS_AVALONIA
@@ -526,7 +540,8 @@ namespace GnollHackX.Pages.MainScreen
 #endif
                     ) - MainGrid.Margin.Left - MainGrid.Margin.Right
                     - MainGrid.Padding.Left - MainGrid.Padding.Right - margins.Left - margins.Right);
-                double newsize = (width >= height ? 13.5 : 14.5) * Math.Min(1.0, target_width / 400);
+                double scale = AppliedScreenScale;
+                double newsize = (width >= height ? 13.5 : 14.5) * scale * Math.Min(1.0, target_width / (400 * scale));
 
                 foreach (View v in VersionInfoGrid.Children)
                 {

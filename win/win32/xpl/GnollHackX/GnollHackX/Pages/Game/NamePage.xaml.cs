@@ -94,9 +94,17 @@ namespace GnollHackX.Pages.Game
             {
                 mainStack.IsEnabled = false;
                 btnOK.IsEnabled = false;
-                btnCancel.IsEnabled = false;                
+                btnCancel.IsEnabled = false;
             }
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Sized by UpdatePremadeNameHint from the Gamepad Hint Size setting */
+                scaler.Skip(GamepadHintCanvas);
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(WhatNameLabel, GHScaledParts.Margin);
+                scaler.FitWidth = NameFitWidth;
+            });
         }
 
         private async void btnOK_Clicked(object sender, EventArgs e)
@@ -237,6 +245,23 @@ namespace GnollHackX.Pages.Game
                 WhatNameLabel.Margin = UIUtils.GetHeaderMarginWithBorderWithBottom(bkgView.BorderStyle, width, height, 30.0);
                 GamepadHintCanvas.Margin = UIUtils.GetFooterMarginWithBorder(bkgView.BorderStyle, width, height);
             }
+        }
+
+        /* The 320 DIP name entry and mainStack's padding, in NamePage.xaml */
+        private const double NameFitWidth = 340.0;
+
+        /* mainStack's scaled content at 100%: its padding, the question, the entry, the two-line rule, the error line,
+           the buttons, the two mode lines and six 6 DIP gaps, rounded up */
+        private const double NameContentHeight = 280.0;
+
+        /* The page does not scroll: mainStack fits between the question's top margin and the hint strip */
+        protected override double GetScreenScaleLimit(double width, double height)
+        {
+            double fixedHeight = UIUtils.GetHeaderMarginWithBorderWithBottom(bkgView.BorderStyle, width, height, 30.0).Top + 30.0
+                + GamepadHintRowHeight * GHApp.GamepadHintScale
+                + UIUtils.GetFooterMarginWithBorder(bkgView.BorderStyle, width, height).Bottom;
+            return Math.Min(base.GetScreenScaleLimit(width, height),
+                GHScreenScaleMath.LargestFittingScale(height, fixedHeight, NameContentHeight));
         }
 
         private async void btnCancel_Clicked(object sender, EventArgs e)

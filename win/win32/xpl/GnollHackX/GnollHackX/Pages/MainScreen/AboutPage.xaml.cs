@@ -45,6 +45,12 @@ namespace GnollHackX.Pages.MainScreen
             }
             btnPerformanceSuite.IsVisible = GHApp.IsFrameTimeProfilerOn;
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+            });
         }
 
         private async void btnCreditsX_Clicked(object sender, EventArgs e)

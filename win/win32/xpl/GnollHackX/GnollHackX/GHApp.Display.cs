@@ -439,11 +439,14 @@ namespace GnollHackX
             Interlocked.Exchange(ref _roundedReconciledRefreshRate, (int)Math.Round(reconciled));
         }
 
+        /* The largest Screen Scale; a larger saved value counts as this */
+        public const float MaximumCustomScreenScale = 2.5f;
+
         private static float _customScreenScale = 1.0f;
         public static float CustomScreenScale
         {
             get { return Interlocked.CompareExchange(ref _customScreenScale, 0.0f, 0.0f); }
-            set { Interlocked.Exchange(ref _customScreenScale, value <= 0.0f ? 1.0f : value); }
+            set { Interlocked.Exchange(ref _customScreenScale, value <= 0.0f ? 1.0f : Math.Min(value, MaximumCustomScreenScale)); }
         }
 
         private static float _menuTextSizeScale = 1.0f;
@@ -488,12 +491,6 @@ namespace GnollHackX
             new ScreenScaleItem("200%", 2.0f),  /* 2f / 1f */
             new ScreenScaleItem("225%", 2.25f),
             new ScreenScaleItem("250%", 2.5f),
-            new ScreenScaleItem("275%", 2.75f),
-            new ScreenScaleItem("300%", 3.0f),
-            new ScreenScaleItem("350%", 3.5f),
-            new ScreenScaleItem("400%", 4.0f),
-            new ScreenScaleItem("450%", 4.5f),
-            new ScreenScaleItem("500%", 5.0f),
         };
 
         public static readonly List<ScreenScaleItem> MenuTextSizeScaleItems = new List<ScreenScaleItem>()
