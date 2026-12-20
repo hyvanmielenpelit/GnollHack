@@ -6,7 +6,7 @@ using GnollHackM;
 namespace GnollHackX
 {
     /// <summary>
-    /// How the controller moves and attacks on the map: the values of Settings, Controller, Controller Play Style,
+    /// How the controller moves and attacks on the map: the values of Settings, Controller, Play Style,
     /// where Standard is shown as Classic and Facing as Modern.
     /// </summary>
     public enum GHGamepadControlStyle

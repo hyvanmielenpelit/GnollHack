@@ -159,12 +159,12 @@ repeat delay. R1 + A, or L3 and then A, runs once. Releasing the stick ends the 
 with the stick centered A is the context button as usual. The D-pad and position and direction prompts
 are unchanged.
 
-**Controller Play Style.** **Settings, Controller, Controller Play Style** is **Modern**, the
-default, a layout in the manner of console roguelikes such as Shiren the Wanderer: the hero faces a
-direction, and A acts on the square in front; or **Classic**, the layout above. Aim and Confirm
-belongs to the Classic style, and its row is hidden while Modern is chosen. The Modern style changes
-the unmodified buttons, R1, and A, B and X under L1 and under L1 + R1; everything it does not name
-works as in the table above. In the code the styles are `GHGamepadControlStyle.Facing` (Modern) and
+**Play Style.** **Settings, Controller, Play Style** is **Modern**, the default, a layout in the
+manner of console roguelikes such as Shiren the Wanderer: the hero faces a direction, and A acts on
+the square in front; or **Classic**, the layout above. Aim and Confirm belongs to the Classic style,
+and its row is hidden while Modern is chosen. The Modern style changes the unmodified buttons, R1,
+and A, B and X under L1 and under L1 + R1; everything it does not name works as in the table above.
+In the code the styles are `GHGamepadControlStyle.Facing` (Modern) and
 `GHGamepadControlStyle.Standard` (Classic), and the setting is stored as `GamepadControlStyle`.
 
 | Control | Modern style |
@@ -293,8 +293,8 @@ it each one slot earlier), which replace Move to Top and Move to Bottom and use 
 carry `MENU_FLAGS_LIST_ONLY`, which no radial shows.
 
 **Direction radial.** In the Modern style no direction radial opens: every direction prompt is
-answered with the facing (see Controller Play Style), unless that answer cannot reach the game, when
-the radial below opens as in the Classic style. When a command asks for a direction with the
+answered with the facing (see Play Style), unless that answer cannot reach the game, when the radial
+below opens as in the Classic style. When a command asks for a direction with the
 controller active, the violet **Direction** radial opens over the prompt (see [Radials](#radials)). If a trigger's command raised it
 while that trigger is still held, within a second of the press and with no menu or dialog in between,
 releasing the trigger confirms. This covers L2 or R2 alone, L1 + R2, R1 + L2 and L1 + R1 + the trigger. Force Fight on a trigger opens no

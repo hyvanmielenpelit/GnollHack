@@ -1505,7 +1505,7 @@ namespace GnollHackX
         public static bool GamepadAimAndConfirm { get { return Interlocked.CompareExchange(ref _gamepadAimAndConfirm, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadAimAndConfirm, value ? 1 : 0); } }
         /* The Facing style's line from the hero while X is held, switched with View */
         public static bool GamepadFacingLine { get { return Interlocked.CompareExchange(ref _gamepadFacingLine, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadFacingLine, value ? 1 : 0); } }
-        /* The Controller Play Style setting: how the controller moves and attacks on the map */
+        /* The Play Style setting: how the controller moves and attacks on the map */
         public static GHGamepadControlStyle GamepadControlStyle
         {
             get { return Interlocked.CompareExchange(ref _gamepadControlStyle, 0, 0) == (int)GHGamepadControlStyle.Facing ? GHGamepadControlStyle.Facing : GHGamepadControlStyle.Standard; }
