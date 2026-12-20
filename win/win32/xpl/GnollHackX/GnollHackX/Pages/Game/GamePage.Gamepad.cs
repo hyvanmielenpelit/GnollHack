@@ -943,12 +943,13 @@ namespace GnollHackX.Pages.Game
            answered with the facing. A engages a faced compass square after a short wait for B: the engine chats with
            a peaceful creature it sees there and attacks anything else. A + B, in either order, searches for a turn,
            and held keeps doing so. X, B and L1 are holds that act as a tap when released within the long-press time
-           with nothing done meanwhile: X held turns in place with the stick at no cost, and its tap repeats; B held
-           runs and its tap opens the inventory; and L1's tap fires the way the hero faces. While X is held, L1 and
-           L3 face the hero itself, the D-pad faces up and down and rotates through every facing, and View switches
-           the facing line. Y runs the context action, or opens the Actions radial on its commands. Under L1, A, B,
-           X and Y do what they do alone in the Standard style, and under L1 + R1 what they do under L1 there. R1
-           held locks the stick and the D-pad to diagonals, and the D-pad zooms with L1 + R1. R1 + A does nothing. */
+           with nothing done meanwhile: X held turns in place with the stick at no cost, and its tap runs the context
+           action, or opens the Actions radial on its commands; B held runs and its tap opens the inventory; and L1's
+           tap fires the way the hero faces. While X is held, L1 and L3 face the hero itself, the D-pad faces up and
+           down and rotates through every facing, and View switches the facing line. Under L1, A, B and X do what
+           they do alone in the Standard style, and under L1 + R1 what they do under L1 there; Y is the Standard
+           style's in every layer. R1 held locks the stick and the D-pad to diagonals, and the D-pad zooms with
+           L1 + R1. R1 + A does nothing. */
         private void HandleNormalGamepadButton(GHGamepadMapContext ctx, GHGamepadButtonEvent e, long now)
         {
             bool pressed = e.Kind == GHGamepadButtonEventKind.Pressed;
@@ -1115,8 +1116,9 @@ namespace GnollHackX.Pages.Game
                     {
                         if (_gamepadTurnHold.TakeTap())
                         {
-                            SignalGamepadBusyInput(ctx);
-                            SubmitGamepadKeys(normal, now, GHApp.MapCommand(GHUtils.Ctrl('a'))); /* Repeat */
+                            /* The context action, or the Actions radial on its commands when there is none */
+                            if (RunGamepadContextCommand(ctx) == 0)
+                                OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
                         }
                         break;
                     }
@@ -1142,20 +1144,9 @@ namespace GnollHackX.Pages.Game
                 case GHGamepadButton.Y:
                     if (!pressed)
                         break;
-                    if (facing && !mod)
-                    {
-                        /* The context action, or the Actions radial on its commands when there is none */
-                        if (RunGamepadContextCommand(ctx) == 0)
-                            OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
-                        break;
-                    }
                     SignalGamepadBusyInput(ctx);
-                    if (mod && rightMod && facing)
-                        SubmitGamepadKeys(normal, now, GHApp.MapCommand('.')); /* Wait */
-                    else if (mod && rightMod)
+                    if (mod && rightMod)
                         SubmitGamepadKeys(normal, now, GetCommandButtonKeySequence(-103)); /* Rest */
-                    else if (mod && facing)
-                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(GHUtils.Ctrl('a'))); /* Repeat */
                     else if (mod)
                         SubmitGamepadKeys(normal, now, GHApp.MapCommand('.'));
                     else
@@ -3125,11 +3116,11 @@ namespace GnollHackX.Pages.Game
                         AddGamepadHeldModifierHint(hints, GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, null));
                         if (facing)
                         {
-                            /* The Standard style's L1 layer */
+                            /* A, B and X as under L1 in the Standard style, and Y as under L1 + R1 there */
                             hints.Add(new GHGamepadHint(GHGamepadButton.A, "Commands", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search 20", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.X, "Stash", false));
-                            hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Wait", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Rest", false));
                             hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Zoom"));
                         }
                         else
@@ -3147,12 +3138,12 @@ namespace GnollHackX.Pages.Game
                         AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.LB, null, true));
                         if (facing)
                         {
-                            /* The Standard style's unmodified face buttons */
+                            /* A, B and X as alone in the Standard style, and Y as under L1 there */
                             if (_gamepadHintContextCount > 0)
                                 hints.Add(new GHGamepadHint(GHGamepadButton.A, _gamepadHintContextCount == 1 ? "Act" : "Actions", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.X, "Pick up", false));
-                            hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Repeat", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Wait", false));
                         }
                         else
                         {
@@ -3214,9 +3205,9 @@ namespace GnollHackX.Pages.Game
                         if ((_gamepadHintFacingState & 16) != 0)
                             hints.Add(new GHGamepadHint(GHGamepadButton.A, engageLabel, false));
                         hints.Add(GHGamepadHint.Pair(GHGamepadButton.A, GHGamepadButton.B, "Step"));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.X, "Repeat", false));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.Y,
+                        hints.Add(new GHGamepadHint(GHGamepadButton.X,
                             _gamepadHintContextCount == 1 ? "Act" : _gamepadHintContextCount > 1 ? "Actions" : "Commands", false));
+                        hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Repeat", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.B, "Inventory", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.LB, "Fire", false));
                         AddGamepadTriggerHint(hints, GHGamepadButton.LT, _gamepadHintLTCommand, _gamepadHintQuickSpellName);

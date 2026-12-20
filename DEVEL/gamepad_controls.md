@@ -162,7 +162,7 @@ are unchanged.
 default, or **Facing**, a layout in the manner of console roguelikes such as Shiren the Wanderer: the
 hero faces a direction, and A acts on the square in front. Aim and Confirm belongs to the Standard
 style, and its row is hidden while Facing is chosen. The Facing style changes the unmodified buttons,
-R1, and A, B, X and Y under L1 and under L1 + R1; everything it does not name works as in the table
+R1, and A, B and X under L1 and under L1 + R1; everything it does not name works as in the table
 above.
 
 | Control | Facing style |
@@ -171,15 +171,15 @@ above.
 | A + B, in either order | **Step in place**: Search, one turn. Held, it keeps passing turns at the walk repeat rate |
 | Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
-| X | Hold: **turn in place**, at no cost. Tap: **Repeat**, in the direction the repeated command had |
+| X | Hold: **turn in place**, at no cost. Tap: the **context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
 | X held + left stick | Face a compass direction |
 | X held + D-pad Left, Right | **Rotate** the facing one place back or forward through north, clockwise to northwest, yourself, up, down, and around; a held button repeats |
 | X held + D-pad Up, Down | Face **upward**, face **downward** |
 | X held + L1 or L3 | Face **yourself**. L1 is then neither the L1 layer nor a Fire tap |
 | X held + View | Show or hide the **facing line**; off by default, and remembered |
-| Y | **Context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
-| L1 + A, B, X, Y | What the button does alone in the Standard style: the **context command**, **Search** (which first closes an overlay, and interrupts a busy game instead), **Pick up** and **Repeat** |
-| L1 + R1 + A, B, X, Y | What L1 + the button does in the Standard style: the **commands radial**, **Search 20**, **Pick and Stash** and **Wait**. Rest has no button in the Facing style; it is on the Actions radial's Quick Commands page |
+| Y | As in the Standard style: **Repeat**, **Wait** under L1 and **Rest** under L1 + R1 |
+| L1 + A, B, X | What the button does alone in the Standard style: the **context command**, **Search** (which first closes an overlay, and interrupts a busy game instead) and **Pick up** |
+| L1 + R1 + A, B, X | What L1 + the button does in the Standard style: the **commands radial**, **Search 20** and **Pick and Stash** |
 | L1 tap | **Fire** the way the hero faces |
 | Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
 | R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing |
@@ -212,7 +212,7 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   only when the answer cannot reach the game, or when the controller is not the active input.
 - **A engages only a compass direction**: while the hero faces itself, up or down, A does nothing,
   and the hint strip shows no A.
-- **Repeat** repeats the last command in the direction that command had, whatever the hero faces now.
+- **Repeat** (Y) repeats the last command in the direction that command had, whatever the hero faces now.
 - **A direction held when X is released** must be let go before it walks: the stick at its center,
   the D-pad by a new press. Releasing R1 walks on at once, by design.
 - **L1 before X** is Pick up. X held first starts the turn hold, and L1 then answers Self.
@@ -335,10 +335,10 @@ squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow aft
 **hold** the button. A long hint strip wraps onto two centered lines; with no modifier held,
 the map strip starts its second line at L1. In the Facing style it starts at the X hold hint: the
 first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
-faced), A + B Step, X Repeat, Y, B Inventory, L1 Fire and the triggers, and the second the holds X
-Turn, B Run, R1 Diagonal and L1 More, then R3 and Menu. L3 Run and View Inventory are left out there,
-since B covers both. While X or B is held the strip shows that hold's layer. Holding L1, or L1 and R1,
-shows those layers with the Facing style's commands.
+faced), A + B Step, X Act, Actions or Commands, Y Repeat, B Inventory, L1 Fire and the triggers,
+and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3 and Menu. L3 Run and View
+Inventory are left out there, since B covers both. While X or B is held the strip shows that hold's
+layer. Holding L1, or L1 and R1, shows those layers with the Facing style's commands.
 
 **Hint size.** **Settings, Controller, Hint Size** (100% to 200%) enlarges every hint strip, the
 hint bar below radial menus and their L1/R1 page chips. When a strip runs out of width, the game
