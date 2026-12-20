@@ -68,7 +68,13 @@ The other pages work the same way, with these additions:
   start and end. The HTML view has only its buttons.
 - **Wiki and other web pages:** the controller moves between the page's links; see
   [In-App Browser (Wiki)](#in-app-browser-wiki).
-- **Name page:** the focus starts on the name field.
+- **Name page:** the focus starts on the name field. Y puts a premade name in the field, Adventurer the first time.
+  L2/R2 step through the premade names (Adventurer, Wanderer, Explorer, Seeker, Wayfarer, Delver, Stranger, Pilgrim,
+  wrapping) and keep the number; L1/R1 lower or raise a number after the name, from none to 99, and repeat when held.
+  Each of them moves the focus to OK, so A then starts the game; no keyboard is needed, in Desktop Mode either. If the
+  field already holds a premade name, the buttons continue from it; any other text is replaced only when one of them
+  is pressed, and an open on-screen keyboard is closed. A hint strip at the bottom of the page, above the border,
+  names these buttons while the controller is in use. A name that already has a save asks Overwrite Existing Character?, as a typed one does.
 
 **Text fields and the Steam keyboard.** On a Steam Deck in Game Mode, A on a text field focuses
 it and opens Steam's on-screen keyboard, placed away from the field; the keyboard's Enter closes
@@ -122,7 +128,7 @@ Y for Rest, cancels that.
 | Right stick | Pan the map | Start a **far look** (see Far look) | | |
 | L3 (also the left trackpad's click) | **Run**: the next direction, on the left stick or the D-pad, runs as the keyboard's `G` prefix does | -- | Center the map on the hero | -- |
 | R3 | Open the Toggles radial | | | |
-| L4, L5, R4, R5 (back grips) | Configurable; defaults Pick-axe, Polearm, Cast Quick, Zap Quick | | | |
+| L4, L5, R4, R5 (back grips) | Configurable; None by default | | | |
 The grips are set in **Settings, Controller**. Their pickers appear only when the controller
 has grips, and they work only with the GnollHack Steam Input layout or another layout that binds
 them to the same keys (see below); with any other layout they do nothing or act as whatever button

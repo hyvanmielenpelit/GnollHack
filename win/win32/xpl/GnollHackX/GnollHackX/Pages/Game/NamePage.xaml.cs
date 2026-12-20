@@ -6,16 +6,19 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using SkiaSharp;
 
 
 #if GNH_MAUI
 using GnollHackX;
+using SkiaSharp.Views.Maui;
 using Microsoft.Maui.Controls.PlatformConfiguration;
 using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
 
 namespace GnollHackM
 #else
 using GnollHackX.Controls;
+using SkiaSharp.Views.Forms;
 using Xamarin.Forms;
 using Xamarin.Forms.PlatformConfiguration;
 using Xamarin.Forms.PlatformConfiguration.iOSSpecific;
@@ -166,6 +169,8 @@ namespace GnollHackX.Pages.Game
         {
             GHApp.BackButtonPressed += BackButtonPressed;
             _gamepadNavigator.Attach();
+            GHGamepadService.StateChanged += GamepadService_StateChanged;
+            UpdatePremadeNameHint();
         }
 
         private void ContentPage_Loaded(object sender, EventArgs e)
@@ -207,6 +212,12 @@ namespace GnollHackX.Pages.Game
         {
             GHApp.BackButtonPressed -= BackButtonPressed;
             _gamepadNavigator.Detach();
+            GHGamepadService.StateChanged -= GamepadService_StateChanged;
+            GamepadHintCanvas.IsVisible = false;
+            GHGamepadHintRenderer hintRenderer = _gamepadHintRenderer;
+            _gamepadHintRenderer = null;
+            if (hintRenderer != null)
+                hintRenderer.Dispose();
             /* Before unfocusing, which only marks the keyboard closed */
             GHScreenKeyboard.Hide();
             eName.Unfocus();
@@ -224,6 +235,7 @@ namespace GnollHackX.Pages.Game
                 _currentPageHeight = height;
 
                 WhatNameLabel.Margin = UIUtils.GetHeaderMarginWithBorderWithBottom(bkgView.BorderStyle, width, height, 30.0);
+                GamepadHintCanvas.Margin = UIUtils.GetFooterMarginWithBorder(bkgView.BorderStyle, width, height);
             }
         }
 
@@ -351,8 +363,20 @@ namespace GnollHackX.Pages.Game
 
         /* Gamepad focus: the name field, OK and Cancel, starting on the field. A on the field opens the on-screen
            keyboard, whose Enter submits through Completed as OK does; B while the field is being edited ends the
-           edit, otherwise it cancels as Escape does. */
+           edit, otherwise it cancels as Escape does. Y, LT/RT and LB/RB put a premade name (GHPremadeNames) in the field
+           and move the focus to OK; a hint strip at the bottom names them while the controller is in use. */
         private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        /* The premade name the controller last put in a name field, for the rest of the app session; UI thread only */
+        private static int _premadeIndex = 0;
+        private static int _premadeNumber = 0;
+
+        private const double GamepadHintRowHeight = 40.0;     /* GamepadHintCanvas's XAML height, at 100% */
+        private const float GamepadHintFontSize = 13f;        /* the hint strip's label size */
+        private const int GamepadHintMinimumCount = 2;        /* hints kept when dropping ones that do not fit */
+        private readonly List<GHGamepadHint> _gamepadHints = new List<GHGamepadHint>();
+        private readonly List<GHGamepadHint> _gamepadPaintHints = new List<GHGamepadHint>();
+        private GHGamepadHintRenderer _gamepadHintRenderer;
 
         private void InitializeGamepadNavigation()
         {
@@ -371,7 +395,132 @@ namespace GnollHackX.Pages.Game
 
         public bool HandleGamepadButton(GHGamepadButtonEvent e)
         {
+            if (HandlePremadeNameButton(e))
+                return true;
             return _gamepadNavigator.HandleButton(e);
+        }
+
+        /* Y puts the current premade name in the field, LT/RT step the name and LB/RB its number; each then focuses OK.
+           False leaves the event to the navigator: the press that reveals the UI, replays and a closing page. */
+        private bool HandlePremadeNameButton(GHGamepadButtonEvent e)
+        {
+            if (e.RevealsUi || _gamePage.PlayingReplay || GHApp.PushingModalPage || GHApp.IsSystemBrowserOpen)
+                return false;
+            if (!btnOK.IsEnabled || !eName.IsEnabled)
+                return false;
+            bool pressed = e.Kind == GHGamepadButtonEventKind.Pressed;
+            int nameDir = 0;
+            int numberDir = 0;
+            bool act;
+            switch (e.Button)
+            {
+                case GHGamepadButton.Y:
+                    act = pressed;
+                    break;
+                case GHGamepadButton.LT:
+                case GHGamepadButton.RT:
+                    act = pressed;
+                    nameDir = e.Button == GHGamepadButton.LT ? -1 : 1;
+                    break;
+                case GHGamepadButton.LB:
+                case GHGamepadButton.RB:
+                    act = pressed || e.Kind == GHGamepadButtonEventKind.Repeat;
+                    numberDir = e.Button == GHGamepadButton.LB ? -1 : 1;
+                    break;
+                default:
+                    return false;
+            }
+            if (act)
+                ApplyPremadeName(nameDir, numberDir);
+            return true;
+        }
+
+        /* Continues from the field when it holds a premade name, otherwise from the remembered one. Hide also clears the
+           keyboard state left set when the on-screen keyboard was closed on its own side. */
+        private void ApplyPremadeName(int nameDir, int numberDir)
+        {
+            if (GHScreenKeyboard.IsShown)
+                GHScreenKeyboard.Hide();
+            int index, number;
+            if (!GHPremadeNames.TryParse(eName.Text, out index, out number))
+            {
+                index = _premadeIndex;
+                number = _premadeNumber;
+            }
+            index = GHPremadeNames.StepIndex(index, nameDir);
+            number = GHPremadeNames.StepNumber(number, numberDir);
+            _premadeIndex = index;
+            _premadeNumber = number;
+            eName.Text = GHPremadeNames.Format(index, number);
+            lblError.Text = "";
+            _gamepadNavigator.Main.Focus.SetFocus(btnOK);
+            _gamepadNavigator.RefreshVisuals();
+        }
+
+        private void GamepadService_StateChanged()
+        {
+            UpdatePremadeNameHint();
+        }
+
+        /* The hint strip names the premade name buttons while the controller is the active input */
+        private void UpdatePremadeNameHint()
+        {
+            if (_gamepadHints.Count == 0)
+                GHPremadeNames.AddHints(_gamepadHints);
+            bool show = GHGamepadService.IsActive && !_gamePage.PlayingReplay;
+            double hintHeight = Math.Round(GamepadHintRowHeight * GHApp.GamepadHintScale);
+            if (GamepadHintCanvas.HeightRequest != hintHeight)
+                GamepadHintCanvas.HeightRequest = hintHeight;
+            if (GamepadHintCanvas.IsVisible != show)
+                GamepadHintCanvas.IsVisible = show;
+            if (show)
+                GamepadHintCanvas.InvalidateSurface();
+        }
+
+        /* One line centered at the bottom, above the border, dropping the last hints while the row needs two lines */
+        private void GamepadHintCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
+        {
+            SKCanvas canvas = e.Surface.Canvas;
+            canvas.Clear(SKColors.Transparent);
+            if (_gamepadHints.Count == 0)
+                return;
+            if (_gamepadHintRenderer == null)
+            {
+                GHGamepadHintRenderer created = new GHGamepadHintRenderer();
+                created.LabelTypeface = GHApp.LatoRegular;
+                created.BoldTypeface = GHApp.LatoBold;
+                _gamepadHintRenderer = created;
+            }
+            GHGamepadHintRenderer renderer = _gamepadHintRenderer;
+            int pixelWidth = e.Info.Width;
+            int pixelHeight = e.Info.Height;
+            double dipWidth = GamepadHintCanvas.Width;
+            float scale;
+            if (dipWidth > 0 && pixelWidth > 0)
+                scale = (float)(pixelWidth / dipWidth);
+            else
+                scale = GHApp.DisplayDensity > 0 ? GHApp.DisplayDensity : 1.0f;
+
+            renderer.UseTextBlobCaching = GHApp.UseTextBlobCaching;
+            float baseFontSize = GamepadHintFontSize * scale;
+            float fontSize = baseFontSize * GHApp.GamepadHintScale;
+            float maxWidth = pixelWidth - 2f * fontSize * GHGamepadHintRenderer.BackingPadOfFont;
+            GHGamepadStyle style = GHGamepadService.Style;
+            _gamepadPaintHints.Clear();
+            _gamepadPaintHints.AddRange(_gamepadHints);
+            renderer.LayoutRow(_gamepadPaintHints, style, fontSize, maxWidth);
+            while (renderer.LineCount > 1 && _gamepadPaintHints.Count > GamepadHintMinimumCount)
+            {
+                _gamepadPaintHints.RemoveAt(_gamepadPaintHints.Count - 1);
+                renderer.LayoutRow(_gamepadPaintHints, style, fontSize, maxWidth);
+            }
+            if (renderer.LineCount > 1)
+                renderer.LayoutRowWithin(_gamepadPaintHints, style, fontSize, baseFontSize, maxWidth, 1);
+            if (renderer.LineCount == 0)
+                return;
+
+            float bottomY = pixelHeight * 0.5f + renderer.RowHeight * 0.5f;
+            renderer.DrawRow(canvas, _gamepadPaintHints, style, pixelWidth * 0.5f, bottomY, 1.0f, true);
         }
 
         public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)

@@ -41,6 +41,7 @@ namespace GnollHackX
             SpellFavoritesAutoAdd = Preferences.Get("GamepadSpellHotbarAutoAdd", true);
             SpellFavoritesInitialAdd = Preferences.Get("SpellFavoritesInitialAdd", true);
             MigrateGamepadDefaultCommands();
+            MigrateGamepadGripDefaultsToNone();
             foreach (GHGamepadButton grip in GamepadGrips)
                 SetGamepadGripCommand(grip, Preferences.Get(GamepadGripPreferenceKey(grip), DefaultGamepadGripCommand(grip)));
             foreach (GHGamepadButton trigger in GamepadTriggers)
@@ -78,6 +79,20 @@ namespace GnollHackX
                 for (slot = 0; slot < GamepadTriggerSlotCount; slot++)
                     RemoveGamepadPreferenceIfEqual(GamepadTriggerSlotPreferenceKey(trigger, slot), OldDefaultGamepadTriggerSlotCommand(trigger, slot));
             }
+            Preferences.Set(migratedKey, true);
+        }
+
+        /* Once: a grip still stored at its earlier default (L4 Pick-axe, L5 Polearm, R4 Cast Quick, R5 Zap Quick) takes the
+           current default, None; other choices stay */
+        private static void MigrateGamepadGripDefaultsToNone()
+        {
+            const string migratedKey = "GamepadGripDefaultsNoneMigrated";
+            if (Preferences.ContainsKey(migratedKey))
+                return;
+            RemoveGamepadPreferenceIfEqual(GamepadGripPreferenceKey(GHGamepadButton.L4), GHUtils.Meta('X'));
+            RemoveGamepadPreferenceIfEqual(GamepadGripPreferenceKey(GHGamepadButton.L5), GHUtils.Meta('P'));
+            RemoveGamepadPreferenceIfEqual(GamepadGripPreferenceKey(GHGamepadButton.R4), GHUtils.Meta(26));
+            RemoveGamepadPreferenceIfEqual(GamepadGripPreferenceKey(GHGamepadButton.R5), GHUtils.Meta(27));
             Preferences.Set(migratedKey, true);
         }
 
@@ -125,22 +140,10 @@ namespace GnollHackX
             return "GamepadGrip" + grip.ToString() + "Command";
         }
 
-        /* L4 Pick-axe, L5 Polearm, R4 Quick Cast, R5 Quick Zap, as SelectableShortcutButton.GHCommand values */
+        /* Every grip runs no command (None) until the player sets one */
         public static int DefaultGamepadGripCommand(GHGamepadButton grip)
         {
-            switch (grip)
-            {
-                case GHGamepadButton.L4:
-                    return GHUtils.Meta('X');
-                case GHGamepadButton.L5:
-                    return GHUtils.Meta('P');
-                case GHGamepadButton.R4:
-                    return GHUtils.Meta(26);
-                case GHGamepadButton.R5:
-                    return GHUtils.Meta(27);
-                default:
-                    return 0;
-            }
+            return 0;
         }
 
         /* The GHCommand bound to a grip; 0 is None */
