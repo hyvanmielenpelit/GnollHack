@@ -13,12 +13,12 @@ namespace GnollHackX.UnitTests
         }
 
         /* The free candidates with the snapshot's defaults. The snapshot is the GNH_MOBILE build, which has no
-           commands on M(';') and M('_') (0xBB, 0xDF), so those two are free besides the fourteen of a build with the
-           desktop tile commands: 0x9F, 0x90, 0xA0-0xA6, 0xA8, 0xA9, 0xBD, 0xC0 and 0xDB. M(':') (0xBA) is not a
+           commands on M(';') and M('_') (0xBB, 0xDF), so those two are free besides the twelve of a build with the
+           desktop tile commands: 0x9F, 0x90, 0xA0-0xA6, 0xBD, 0xC0 and 0xDB. M(':') (0xBA) is not a
            candidate. */
         private static readonly int[] ExpectedFree =
         {
-            0x9F, 0x90, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA8, 0xA9, 0xBB, 0xBD, 0xC0, 0xDB, 0xDF,
+            0x9F, 0x90, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xBB, 0xBD, 0xC0, 0xDB, 0xDF,
         };
 
         private static IEnumerable<GHMovementScheme> AllSchemes()
@@ -136,6 +136,39 @@ namespace GnollHackX.UnitTests
                     Assert.False(t.IsSpecialKeyByte(c));
                     Assert.True(scheme.IsUsableInPlay(c, t.PlaySpecialKeyBytes()));
                 }
+            }
+        }
+
+        /* rhack() takes a byte the movement scheme owns as movement before it looks at the command table. No
+           keyboard key types a Meta control byte (0x80-0x9F), so only buttons send a command that has one, and it
+           must run in every scheme. */
+        [Fact]
+        public void CommandsOnMetaControlBytes_AreUsableInEveryScheme()
+        {
+            foreach (GHMovementScheme scheme in AllSchemes())
+            {
+                ICollection<int> specials = Catalog.CreateDefaultTable(scheme).PlaySpecialKeyBytes();
+                foreach (GHCatalogCommand c in Catalog.Commands)
+                {
+                    if (c.DefaultKey >= 0x80 && c.DefaultKey <= 0x9F)
+                        Assert.True(scheme.IsUsableInPlay(c.DefaultKey, specials), c.Name + " on 0x" + c.DefaultKey.ToString("X2"));
+                }
+            }
+        }
+
+        /* The game controller's Facing style sends these two commands by their default keys */
+        [Theory]
+        [InlineData("face")]
+        [InlineData("engage")]
+        public void GamepadFacingCommands_AreUsableInEveryScheme(string name)
+        {
+            GHCatalogCommand c = Catalog.GetCommand(name);
+            Assert.NotNull(c);
+            Assert.True(c.DefaultKey > 0);
+            foreach (GHMovementScheme scheme in AllSchemes())
+            {
+                ICollection<int> specials = Catalog.CreateDefaultTable(scheme).PlaySpecialKeyBytes();
+                Assert.True(scheme.IsUsableInPlay(c.DefaultKey, specials), name + " on 0x" + c.DefaultKey.ToString("X2"));
             }
         }
 

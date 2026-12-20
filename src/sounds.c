@@ -4688,7 +4688,8 @@ do_chat_whoareyou(struct monst *mtmp)
         {
             if (has_mname(mtmp))
             {
-                Sprintf(ansbuf, "I am %s, %s.", MNAME(mtmp), noit_mon_nam(mtmp));
+                Sprintf(ansbuf, "I am %s, %s.", MNAME(mtmp),
+                    x_monnam(mtmp, ARTICLE_THE, (char *) 0, SUPPRESS_IT | SUPPRESS_SADDLE | SUPPRESS_NAME, FALSE));
             }
             else
             {

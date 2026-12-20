@@ -265,7 +265,12 @@ namespace GnollHackX
             if (_isWarmingUpCallbacks)
                 return 0;
 
-            if (question != null)
+            /* A direction prompt whose answer is already in the input buffer, as a command's continuation key is. A
+               keyboard key waits there unresolved and may resolve to no code, so it gets the prompt. */
+            bool typedAhead = string.IsNullOrEmpty(responses) && !PlayingReplay && _inputBufferLocation >= 0
+                && _inputBuffer[0] != KeyboardKeyPlaceholder;
+
+            if (question != null && !typedAhead)
                 RawPrintEx(question, attr, color, false);
 
             WriteFunctionCallsAndCheckEnd();
@@ -281,6 +286,12 @@ namespace GnollHackX
 
             if (string.IsNullOrEmpty(responses))
             {
+                /* The buffered direction answers at once: no prompt, no key wait, which the UI thread could take
+                   for a direction prompt, and no record, so that a replay shows no prompt either */
+                int typed;
+                if (typedAhead && TakeInputCode(GHKeyWaitKind.Direction, out typed))
+                    return typed;
+
                 GHApp.AddSentryBreadcrumb("YnFunction: ShowDirections Start", GHConstants.SentryGnollHackCallbackCategoryName);
                 if ((ynflags & 1UL) != 0)
                     RequestQueue.Enqueue(new GHRequest(this, GHRequestType.ShowDirections, introline, descriptions)); //TODO: Show keyboard

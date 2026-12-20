@@ -100,11 +100,13 @@ namespace GnollHackX
             Add(d, "droptype", "Drop item types", "Drop Type", it);
             Add(d, "eat", "Eat", "Eat", it);
             Add(d, "effects", "Spell effects", "Effects", mg);
+            Add(d, "engage", "Attack or chat in a direction", "Engage", cb);
             Add(d, "engrave", "Engrave", "Engrave", ia);
             Add(d, "engravequick", "Engrave quick", "Engrave!", ia);
             Add(d, "enhance", "Enhance skills", "Enhance", nf);
             Add(d, "examine", "Examine item", "Examine", it);
             Add(d, "exploremode", "Explore mode", "Explore", gm);
+            Add(d, "face", "Face a direction", "Face", mv);
             Add(d, "fire", "Fire", "Fire", cb);
             Add(d, "force", "Force lock", "Force", ia);
             Add(d, "genocided", "Genocided monsters", "Genocided", nf);

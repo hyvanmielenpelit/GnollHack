@@ -107,7 +107,7 @@ Y for Rest, cancels that.
 
 | Control | Alone | L1 held | R1 held | L1 + R1 held |
 |---------|-------|---------|---------|--------------|
-| A | **Context command**: nothing when there is none, runs it when there is exactly one, opens the Actions radial when there are several | Open the **commands radial** | -- | -- |
+| A | **Context command**: runs it when there is exactly one, opens the Actions radial when there are several, and opens it on its commands when there is none | Open the **commands radial** | -- | -- |
 | B | **Search**; first closes an overlay, and interrupts running and other occupations instead | Search 20 times | -- | -- |
 | X | Pick up | Pick and Stash | -- | -- |
 | Y | **Repeat** | Wait | -- | Rest |
@@ -141,7 +141,7 @@ Healing`), and while R2 is Cast Quick the strip also shows L1 + R2's command.
 **Quick radials.** Holding L1 and pressing R1 opens the gold **Right Quick** radial, and holding R1
 and pressing L1 the gold **Left Quick** radial, when a shoulder is released (see the shoulder
 paragraph above). They run the chosen action at once, with the direction radial if it asks for a
-direction. Pressing the second shoulder again closes them. Their eight slots are set in **Settings, Quick Radials** (any
+direction in the Standard style; in the Facing style its prompt gets the facing. Pressing the second shoulder again closes them. Their eight slots are set in **Settings, Quick Radials** (any
 command the bar buttons can hold, or None). The section sits between Controller and Bar Commands,
 after Behavior. The page shows Bar Commands with Use Controller off, without a controller backend, or
 with Hide Command Bar off.
@@ -151,12 +151,119 @@ with Hide Command Bar off.
 | Right Quick | 2-Weapon, Swap, Chat, Throw, Cast, Cast Quick, Zap, Zap Quick |
 | Left Quick | Apply, Drop Items, Drop Types, Pray, Yell, Engrave, Pick-axe, Polearm |
 
-**Aim and Confirm.** With **Settings, Controller, Aim and Confirm** on, the left stick only aims: the
-square next to the hero in that direction is outlined, red over a hostile monster in view, and nothing
-moves. A moves there, and holding A keeps walking at the stick's repeat rate; a new aim waits the first
+**Aim and Confirm.** With **Settings, Controller, Aim and Confirm** on, the left stick only aims: a gold
+chevron on the edge of the hero's square points at the square next to it in that direction, a hostile
+monster in view there is tinted red, and nothing moves. The square itself is never tinted. A moves there, and holding A keeps walking at the stick's repeat rate; a new aim waits the first
 repeat delay. R1 + A, or L3 and then A, runs once. Releasing the stick ends the aim and a held A, and
 with the stick centered A is the context button as usual. The D-pad and position and direction prompts
 are unchanged.
+
+**Control Style.** **Settings, Controller, Control Style** is **Facing**, the default, a layout in the
+manner of console roguelikes such as Shiren the Wanderer: the hero faces a direction, and A acts on
+the square in front; or **Standard**, the layout above. Aim and Confirm belongs to the Standard
+style, and its row is hidden while Facing is chosen. The Facing style changes the unmodified buttons,
+R1, and A, B and X under L1 and under L1 + R1; everything it does not name works as in the table
+above.
+
+| Control | Facing style |
+|---------|--------------|
+| A | **Engage** the faced square: chat with a peaceful creature or pet seen there, otherwise attack it. While the hero is confused, stunned or hallucinating it always attacks |
+| A + B, in either order | **Step in place**: Search, one turn. Held, it keeps passing turns at the walk repeat rate |
+| Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
+| B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
+| X | Hold: **turn in place**, at no cost. Tap: the **context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
+| X held + left stick | Face a compass direction |
+| X held + D-pad Left, Right | **Rotate** the facing one place back or forward through north, clockwise to northwest, yourself, up, down, and around; a held button repeats |
+| X held + D-pad Up, Down | Face **upward**, face **downward** |
+| X held + L1 or L3 | Face **yourself**. L1 is then neither the L1 layer nor a Fire tap |
+| X held + View | Show or hide the **facing line**; off by default, and remembered |
+| View | Tap: **minimap** on or off |
+| R1 + View | **Alternative zoom** on or off |
+| L1 + View | **Equipment** |
+| Y | As in the Standard style: **Repeat**, **Wait** under L1 and **Rest** under L1 + R1 |
+| L1 + A, B, X | What the button does alone in the Standard style: the **context command**, **Search** (which first closes an overlay, and interrupts a busy game instead) and **Pick up** |
+| L1 + R1 + A, B, X | What L1 + the button does in the Standard style: the **commands radial**, **Search 20** and **Pick and Stash** |
+| L1 tap | **Fire** the way the hero faces |
+| Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
+| R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing |
+| L1 + R1 + D-pad | **Zoom** and the minimap, moved from R1 + D-pad |
+| R1 + A | Nothing |
+
+A tap is a press released within the long-press time (0.5 s) during which nothing else was done; a
+longer press that did nothing does nothing. A hold ends at its button's release in whatever context
+that arrives, and a hold that a prompt or dialog interrupts is still a hold afterward.
+
+- **The facing** is one of the eleven answers a direction prompt takes: the eight compass
+  directions, yourself, up and down. It is the direction of the last step, run or attack the
+  controller sent, or of the last turn with X. Yourself, up and down last until the hero next steps,
+  runs, attacks or turns. A move by touch, travel, teleport or knockback leaves it as it was. It
+  starts at south in each game.
+- **Walking into a creature faces it**: a step or run of the stick or the D-pad toward a creature the
+  hero knows is there sends nothing and turns the hero to face it, at no cost; the stick then walks
+  again once it is let go, and a D-pad direction once it is pressed again. A pet is the exception and
+  swaps places at once. A peaceful creature stops only the first push: the next push toward the same
+  creature, by its `m_id`, goes ahead, and the game displaces it, or asks "Really attack?" for one it
+  cannot displace. Any step, run or A forgets that creature. A hostile monster stops every push, and so
+  does a remembered unseen `I`, so only A attacks them. The engine reports the squares around the hero
+  before each command (see `GUI_CMD_REPORT_NEIGHBOR` below), so the step after any Force Fight, from the
+  controller, touch or a key, goes ahead as in NetHack, and so does every step with an engine library
+  older than this change, and every step while the hero hallucinates.
+- **Every direction prompt is answered with the facing**, from the L1 tap, a trigger, a radial or a
+  menu alike, with no direction radial. The engine decides what the direction means for the command,
+  as it does for a typed answer: a kick at yourself does nothing, and a missile fired upward comes
+  down again. To act another way, turn first. The ordinary prompt and the direction radial appear
+  only when the answer cannot reach the game, or when the controller is not the active input.
+- **A engages only a compass direction**: while the hero faces itself, up or down, A does nothing,
+  and the hint strip shows no A.
+- **Repeat** (Y) repeats the last command in the direction that command had, whatever the hero faces now.
+- **A direction held when X is released** must be let go before it walks: the stick at its center,
+  the D-pad by a new press. Releasing R1 walks on at once, by design.
+- **L1 before X** is Pick up. X held first starts the turn hold, and L1 then answers Self.
+- **A is the fight prefix** outside its chat: with a pick-axe or mattock wielded it digs at a wall or
+  boulder, and at iron bars it hits them with the wielded weapon, which can break it. To attack a
+  peaceful creature on purpose, use Force Fight and then the direction; the game asks "Really attack?".
+
+**The facing marker** is shown in the Facing style while the controller is the active input, on the
+map's command level. For a compass direction: a gold chevron on the edge of the hero's square,
+pointing at the faced square; a tint on the creature on the faced square, showing what A does to it:
+slightly green for a peaceful creature or pet in view, which A chats with, and red for a hostile
+monster in view, or for any creature in view while the hero is confused or stunned, which A attacks;
+and, while X is held with the line switched on (View while X is held; off by default and
+remembered), a translucent line from the hero to the edge of the map. Facing yourself is a gold ring
+around the hero's square with a small ring in its middle, and facing up or down the same large ring
+with a double chevron in the middle of the square, pointing up or down, which the single chevron on
+the edge for north or south cannot be taken for; these three have no tint, no line and no A Talk
+label. The square itself is never tinted; in ASCII mode the tint is the background behind the
+creature's letter. The tint breathes, easing from a trace that leaves the creature's own colors
+visible to the full tint and back every 2.4 seconds, in ASCII mode too, and in Aim and Confirm. With
+tiles, the chevron, the ring and the line slide with the hero's sprite while it moves from one square
+to the next, as does Aim and Confirm's chevron, and the tint stays on the creature's sprite. While a
+creature is tinted, its short name, as the game would call it, shows above its square (below it on
+the map's top row), at the message window's size with its black outline, breathing with the tint from
+white to red or green: "jackal", a pet's name, "invisible ogre" for one the hero sees invisible.
+Long names wrap at spaces to 2.5 squares wide, growing upward from the line next to the square, or
+downward below it on the top row; a longer word keeps a line of its own. Nothing shows while the hero
+hallucinates or for a creature the display does not show as itself. The name comes from the engine's
+report and shows only while that report's creature is the one drawn there.
+
+**`#face` and `#engage`** are the engine commands behind X and A, and extended commands for keyboard
+players too. `#face` asks a direction and turns the hero's sprite to its east or west side without
+taking time; sent by its key it is not stored for Repeat. `#engage` asks a direction and chats or
+attacks as A does. Their default keys are Alt+( (`M('(')`) and Alt+) (`M(')')`), which no movement
+scheme takes as a movement key, and the controller sends them through `GHApp.MapCommand`, so a key
+given to them in Key Bindings is followed. An engine without these commands answers A with an unknown
+command message.
+
+**`GUI_CMD_REPORT_NEIGHBOR`**: before `parse()` reads a command, the engine reports for each direction
+what a plain step would meet, by `domove()`'s own tests, with the creature's `m_id`, a hallucination
+bit, and in `cmd_str` its short name by `x_monnam`, empty where the hero would not know it: eight
+calls, N clockwise to NW. GHGame publishes the set with the command wait it
+belongs to, so a prefix's second key or a count's digits have none. It is not recorded in replays.
+
+**A direction that is already typed** answers its prompt at once, for every input source: when the
+direction key is already in the game's input buffer, as a command's continuation key is,
+`ClientCallback_YnFunction` returns it with no question in the message history, no direction UI, no
+key wait and no record, so a replay shows no prompt either.
 
 **Spells to Favorites.** With **Settings, Adventuring, New Spells to Favorites** on, a spell learned during
 play goes to the first empty slot of the Hotbar, which the Spells radial and the lists call Favorites.
@@ -181,7 +288,9 @@ has Mark as Favorite (the first empty slot) or Unmark as Favorite, and for a fav
 it each one slot earlier), which replace Move to Top and Move to Bottom and use their arrows. These rows
 carry `MENU_FLAGS_LIST_ONLY`, which no radial shows.
 
-**Direction radial.** When a command asks for a direction with the controller active, the violet
+**Direction radial.** In the Facing style no direction radial opens: every direction prompt is
+answered with the facing (see Control Style), unless that answer cannot reach the game, when the
+radial below opens as in the Standard style. When a command asks for a direction with the controller active, the violet
 **Direction** radial opens over the prompt (see [Radials](#radials)). If a trigger's command raised it
 while that trigger is still held, within a second of the press and with no menu or dialog in between,
 releasing the trigger confirms. This covers L2 or R2 alone, L1 + R2, R1 + L2 and L1 + R1 + the trigger. Force Fight on a trigger opens no
@@ -217,7 +326,8 @@ the cursor on the hero. In a look prompt, View shows the details: the descriptio
 encyclopedia entry, without asking.
 
 **Choosing a direction** (getdir): the direction radial answers every direction prompt while the
-controller is active; see [Radials](#radials). After touch, the mouse or a key, the prompt's arrows
+controller is active in the Standard style; in the Facing style the facing answers it; see
+[Radials](#radials). After touch, the mouse or a key, the prompt's arrows
 return; B cancels, Menu opens the game menu, and the next other press brings back the radial. With
 the Status Screen or More Messages open, B in the radial cancels the command and leaves the overlay
 open.
@@ -236,7 +346,12 @@ L1/R1 as shoulder bumpers labeled with the pad's name for them (L1, LB or L), L2
 L3/R3 as stick caps, the back grips as paddles, Menu as three lines, View as two overlapping
 squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow after a badge means
 **hold** the button. A long hint strip wraps onto two centered lines; with no modifier held,
-the map strip starts its second line at L1.
+the map strip starts its second line at L1. In the Facing style it starts at the X hold hint: the
+first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
+faced), A + B Step, X Act, Actions or Commands, Y Repeat, B Inventory, L1 Fire and the triggers,
+and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3, View Minimap and Menu. L3
+Run is left out there, since B covers it. While X or B is held the strip shows that hold's layer.
+Holding L1, or L1 and R1, shows those layers with the Facing style's commands.
 
 **Hint size.** **Settings, Controller, Hint Size** (100% to 200%) enlarges every hint strip, the
 hint bar below radial menus and their L1/R1 page chips. When a strip runs out of width, the game

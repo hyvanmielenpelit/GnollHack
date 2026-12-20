@@ -866,40 +866,237 @@ namespace GnollHackX.Pages.Game
 #endif
                 );
             }
-
-            /* Aim and Confirm's square, on the grid's rectangle */
-            if (mapx == _localGamepadAimX && mapy == _localGamepadAimY)
-            {
-                float aimTx = offsetX + usedOffsetX + width * (float)mapx;
-                float aimTy = offsetY + usedOffsetY + mapFontAscent + height * (float)mapy;
-                ulong monsterFlags = currentLayerInfo.monster_flags;
-                bool hostile = (monsterFlags & (ulong)LayerMonsterFlags.LMFLAGS_CANSPOTMON) != 0
-                    && (monsterFlags & (ulong)(LayerMonsterFlags.LMFLAGS_PET | LayerMonsterFlags.LMFLAGS_PEACEFUL)) == 0;
-                DrawGamepadAimOutline(canvas, textPaint, new SKRect(aimTx, aimTy, aimTx + width, aimTy + height), hostile);
-            }
         }
 
-        private static readonly SKColor GamepadAimStrokeColor = new SKColor(255, 255, 255, 230);
-        private static readonly SKColor GamepadAimFillColor = new SKColor(255, 255, 255, 48);
-        private static readonly SKColor GamepadAimHostileStrokeColor = new SKColor(255, 80, 64, 235);
-        private static readonly SKColor GamepadAimHostileFillColor = new SKColor(255, 80, 64, 48);
+        private static readonly SKColor GamepadAimHostileTintColor = new SKColor(255, 80, 64, 80);
+        private static readonly SKColor GamepadAimChatTintColor = new SKColor(80, 220, 100, 64);
+        /* The ASCII tints' alphas at the faint end of their breathing; the colors above are the full end */
+        private const byte GamepadAimHostileTintTraceAlpha = 24;
+        private const byte GamepadAimChatTintTraceAlpha = 18;
+        private static readonly SKColor GamepadFacingPointerColor = new SKColor(255, 208, 64, 245);
+        private static readonly SKColor GamepadFacingPointerOutlineColor = new SKColor(24, 16, 0, 220);
+        private static readonly SKColor GamepadFacingLineColor = new SKColor(255, 208, 64, 96);
 
-        /* The Aim and Confirm outline on one square, red over a hostile monster in view */
-        private void DrawGamepadAimOutline(SKCanvas canvas, GHSkiaFontPaint textPaint, SKRect rect, bool hostile)
+        /* The gamepad's marker, drawn once over the map's squares: the Facing style's faced direction, or Aim and
+           Confirm's aim. For a compass sector, a chevron on the edge of the hero's square, at its corner for a
+           diagonal, points at the square in that direction, and with drawLine, the Facing style's while X is held
+           with the line switched on, a translucent line runs from the center of the hero's square to the last map
+           square in that direction. The Facing style's Self is a ring on the hero's square with a small ring in its
+           middle, and Up and Down the ring with a double chevron in its middle. mapLeft and mapTop are where map
+           square (0, 0) is on the canvas, moved by the hero's sliding offset. */
+        private void DrawGamepadFacingMarker(SKCanvas canvas, GHSkiaFontPaint textPaint, int sector, bool drawLine, float mapLeft, float mapTop, float width, float height)
         {
+            int ux = _local_ux, uy = _local_uy;
+            if (!GHUtils.isok(ux, uy) || sector < 0 || sector >= GHGamepadFacing.DirectionCount || width <= 0f || height <= 0f)
+                return;
+            float centerX = mapLeft + width * (ux + 0.5f);
+            float centerY = mapTop + height * (uy + 0.5f);
+            float tile = Math.Min(width, height);
+
+            SKPaint paint = textPaint.Paint;
             float oldStrokeWidth = textPaint.StrokeWidth;
-            float stroke = Math.Max(2f, rect.Width * 0.07f);
-            float corner = rect.Width * 0.12f;
-            SKRect inner = new SKRect(rect.Left + stroke / 2, rect.Top + stroke / 2, rect.Right - stroke / 2, rect.Bottom - stroke / 2);
-            textPaint.Style = SKPaintStyle.Fill;
-            textPaint.Color = hostile ? GamepadAimHostileFillColor : GamepadAimFillColor;
-            canvas.DrawRoundRect(inner, corner, corner, textPaint.Paint);
+            SKStrokeCap oldStrokeCap = paint.StrokeCap;
             textPaint.Style = SKPaintStyle.Stroke;
+            paint.StrokeCap = SKStrokeCap.Round;
+
+            if (!GHGamepadFacing.IsCompass(sector))
+            {
+                /* Self: a ring on the hero's square, and a small ring in its middle. Up and down: the ring, and a
+                   double chevron in the middle of the square, which the single chevron on the edge for north or south
+                   cannot be taken for. */
+                float ringRadius = tile * 0.42f;
+                float ringStroke = Math.Max(2f, tile * 0.05f);
+                textPaint.StrokeWidth = ringStroke + Math.Max(2f, ringStroke * 0.6f);
+                textPaint.Color = GamepadFacingPointerOutlineColor;
+                canvas.DrawCircle(centerX, centerY, ringRadius, paint);
+                textPaint.StrokeWidth = ringStroke;
+                textPaint.Color = GamepadFacingPointerColor;
+                canvas.DrawCircle(centerX, centerY, ringRadius, paint);
+                float markStroke = Math.Max(2f, tile * 0.075f);
+                int pass;
+                if (sector == GHGamepadFacing.Self)
+                {
+                    float innerRadius = tile * 0.11f;
+                    for (pass = 0; pass < 2; pass++)
+                    {
+                        textPaint.StrokeWidth = pass == 0 ? markStroke + Math.Max(2f, markStroke * 0.6f) : markStroke;
+                        textPaint.Color = pass == 0 ? GamepadFacingPointerOutlineColor : GamepadFacingPointerColor;
+                        canvas.DrawCircle(centerX, centerY, innerRadius, paint);
+                    }
+                }
+                else
+                {
+                    /* Each chevron's tip points the way; the pair is centered on the square */
+                    float sign = sector == GHGamepadFacing.Up ? -1f : 1f;
+                    float armX = tile * 0.16f;
+                    float armY = tile * 0.13f;
+                    float gap = tile * 0.16f;
+                    int k;
+                    for (pass = 0; pass < 2; pass++)
+                    {
+                        textPaint.StrokeWidth = pass == 0 ? markStroke + Math.Max(2f, markStroke * 0.6f) : markStroke;
+                        textPaint.Color = pass == 0 ? GamepadFacingPointerOutlineColor : GamepadFacingPointerColor;
+                        for (k = 0; k < 2; k++)
+                        {
+                            float chevronTipY = centerY + sign * (k * gap - (gap - armY) * 0.5f);
+                            canvas.DrawLine(centerX - armX, chevronTipY - sign * armY, centerX, chevronTipY, paint);
+                            canvas.DrawLine(centerX, chevronTipY, centerX + armX, chevronTipY - sign * armY, paint);
+                        }
+                    }
+                }
+                paint.StrokeCap = oldStrokeCap;
+                textPaint.Style = SKPaintStyle.Fill;
+                textPaint.StrokeWidth = oldStrokeWidth;
+                return;
+            }
+
+            int dx = GamepadSectorDx[sector];
+            int dy = GamepadSectorDy[sector];
+
+            if (drawLine)
+            {
+                int endX = ux, endY = uy;
+                while (GHUtils.isok(endX + dx, endY + dy))
+                {
+                    endX += dx;
+                    endY += dy;
+                }
+                if (endX != ux || endY != uy)
+                {
+                    textPaint.StrokeWidth = Math.Max(2f, tile * 0.10f);
+                    textPaint.Color = GamepadFacingLineColor;
+                    canvas.DrawLine(centerX, centerY, mapLeft + width * (endX + 0.5f), mapTop + height * (endY + 0.5f), paint);
+                }
+            }
+
+            /* The chevron's tip is a little outside the edge point, and its arms reach back into the hero's square */
+            float edgeX = dx * width * 0.5f;
+            float edgeY = dy * height * 0.5f;
+            float length = (float)Math.Sqrt(edgeX * edgeX + edgeY * edgeY);
+            float nx = edgeX / length;
+            float ny = edgeY / length;
+            float size = tile * 0.25f;
+            float tipX = centerX + edgeX + nx * size * 0.3f;
+            float tipY = centerY + edgeY + ny * size * 0.3f;
+            float backX = tipX - nx * size * 0.75f;
+            float backY = tipY - ny * size * 0.75f;
+            float sideX = -ny * size * 0.6f;
+            float sideY = nx * size * 0.6f;
+            float stroke = Math.Max(2f, size * 0.30f);
+            textPaint.StrokeWidth = stroke + Math.Max(2f, stroke * 0.6f);
+            textPaint.Color = GamepadFacingPointerOutlineColor;
+            canvas.DrawLine(backX + sideX, backY + sideY, tipX, tipY, paint);
+            canvas.DrawLine(tipX, tipY, backX - sideX, backY - sideY, paint);
             textPaint.StrokeWidth = stroke;
-            textPaint.Color = hostile ? GamepadAimHostileStrokeColor : GamepadAimStrokeColor;
-            canvas.DrawRoundRect(inner, corner, corner, textPaint.Paint);
+            textPaint.Color = GamepadFacingPointerColor;
+            canvas.DrawLine(backX + sideX, backY + sideY, tipX, tipY, paint);
+            canvas.DrawLine(tipX, tipY, backX - sideX, backY - sideY, paint);
+
+            paint.StrokeCap = oldStrokeCap;
             textPaint.Style = SKPaintStyle.Fill;
             textPaint.StrokeWidth = oldStrokeWidth;
+        }
+
+        /* The gamepad label's wrapped lines and their bounds, for the text, size and width they were made for; paint
+           thread */
+        private string _gamepadAimLabelWrappedText = null;
+        private float _gamepadAimLabelWrappedFontSize = 0f;
+        private float _gamepadAimLabelWrappedMaxWidth = 0f;
+        private readonly List<string> _gamepadAimLabelLines = new List<string>();
+        private readonly List<SKRect> _gamepadAimLabelLineBounds = new List<SKRect>();
+
+        /* The short name of the gamepad's tinted creature, centered above its square, or below it on the map's top
+           row, in Lato Bold at the message window's size with its black outline. It is wrapped at spaces to 2.5
+           squares wide, a longer word on a line of its own; above the square the lines grow upward from the last,
+           below it downward from the first. mapLeft and mapTop are as for DrawGamepadFacingMarker. */
+        private void DrawGamepadAimLabel(SKCanvas canvas, GHSkiaFontPaint textPaint, string label, SKColor color, float fontSize,
+            float mapLeft, float mapTop, float width, float height)
+        {
+            SKTypeface oldTypeface = textPaint.Typeface;
+            float oldTextSize = textPaint.TextSize;
+            float oldStrokeWidth = textPaint.StrokeWidth;
+            textPaint.Typeface = GHApp.LatoBold;
+            textPaint.TextSize = fontSize;
+            WrapGamepadAimLabel(textPaint, label, fontSize, 2.5f * width);
+            int lineCount = _gamepadAimLabelLines.Count;
+            if (lineCount > 0)
+            {
+                float stroke = fontSize / 4.0f;
+                float lineHeight = textPaint.FontSpacing;
+                float centerX = mapLeft + width * (_localGamepadAimX + 0.5f);
+                float squareTop = mapTop + height * _localGamepadAimY;
+                float gap = height * 0.04f + stroke / 2;
+                bool below = _localGamepadAimY <= 0;
+                float firstY = below ? squareTop + height + gap - _gamepadAimLabelLineBounds[0].Top
+                    : squareTop - gap - _gamepadAimLabelLineBounds[lineCount - 1].Bottom - (lineCount - 1) * lineHeight;
+                int pass, i;
+                for (pass = 0; pass < 2; pass++)
+                {
+                    if (pass == 0)
+                    {
+                        textPaint.Style = SKPaintStyle.Stroke;
+                        textPaint.StrokeWidth = stroke;
+                        textPaint.Color = SKColors.Black;
+                    }
+                    else
+                    {
+                        textPaint.Style = SKPaintStyle.Fill;
+                        textPaint.StrokeWidth = oldStrokeWidth;
+                        textPaint.Color = color;
+                    }
+                    for (i = 0; i < lineCount; i++)
+                    {
+                        SKRect bounds = _gamepadAimLabelLineBounds[i];
+                        textPaint.DrawTextOnCanvas(canvas, _gamepadAimLabelLines[i], centerX - bounds.Width / 2 - bounds.Left, firstY + i * lineHeight);
+                    }
+                }
+            }
+            textPaint.Typeface = oldTypeface;
+            textPaint.TextSize = oldTextSize;
+        }
+
+        /* Breaks the label at spaces into lines at most maxWidth wide; a longer word has a line of its own */
+        private void WrapGamepadAimLabel(GHSkiaFontPaint textPaint, string label, float fontSize, float maxWidth)
+        {
+            if (ReferenceEquals(label, _gamepadAimLabelWrappedText) && fontSize == _gamepadAimLabelWrappedFontSize
+                && maxWidth == _gamepadAimLabelWrappedMaxWidth)
+                return;
+            _gamepadAimLabelWrappedText = label;
+            _gamepadAimLabelWrappedFontSize = fontSize;
+            _gamepadAimLabelWrappedMaxWidth = maxWidth;
+            _gamepadAimLabelLines.Clear();
+            _gamepadAimLabelLineBounds.Clear();
+            string[] words = label.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            string line = null;
+            foreach (string word in words)
+            {
+                string candidate = line == null ? word : line + " " + word;
+                if (line != null && textPaint.MeasureText(candidate) > maxWidth)
+                {
+                    AddGamepadAimLabelLine(textPaint, line);
+                    line = word;
+                }
+                else
+                    line = candidate;
+            }
+            if (line != null)
+                AddGamepadAimLabelLine(textPaint, line);
+        }
+
+        private void AddGamepadAimLabelLine(GHSkiaFontPaint textPaint, string line)
+        {
+            SKRect bounds = new SKRect();
+            textPaint.MeasureText(line, ref bounds);
+            _gamepadAimLabelLines.Add(line);
+            _gamepadAimLabelLineBounds.Add(bounds);
+        }
+
+        /* ASCII mode's tint of the gamepad's square, behind the letter of a creature that A attacks or chats with */
+        private void DrawGamepadAimTint(SKCanvas canvas, GHSkiaFontPaint textPaint, SKRect rect, SKColor color)
+        {
+            textPaint.Style = SKPaintStyle.Fill;
+            textPaint.Color = color;
+            canvas.DrawRect(rect, textPaint.Paint);
         }
 
         /* One square of a targeting area: the fill, and, when shown, the edges whose neighbor is outside the area */
@@ -1262,7 +1459,17 @@ namespace GnollHackX.Pages.Game
                 }
             }
 
-            if (pointerIsHoveringOnTile && !targetingTinted)
+            /* The creature on the gamepad's aimed or faced square, including one drawn in the shadow layer */
+            bool gamepadAimTinted = false;
+            if (!targetingTinted && _localGamepadAimMonsterFilter != null
+                && (layer_idx == (int)layer_types.LAYER_MONSTER || layer_idx == (int)layer_types.MAX_LAYERS)
+                && mapx == _localGamepadAimX && mapy == _localGamepadAimY)
+            {
+                paint.ColorFilter = _localGamepadAimMonsterFilter;
+                gamepadAimTinted = true;
+            }
+
+            if (pointerIsHoveringOnTile && !targetingTinted && !gamepadAimTinted)
             {
                 if (mapLookMode && layer_idx > (int)layer_types.LAYER_CARPET && layer_idx < (int)layer_types.LAYER_ZAP)
                     paint.ColorFilter = UIUtils.LookHighlightColorFilter;

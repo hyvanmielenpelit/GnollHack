@@ -34,7 +34,8 @@ namespace GnollHackX
         {
             if (cmd_id != (int)gui_command_types.GUI_CMD_LOAD_GLYPHS
                 && cmd_id != (int)gui_command_types.GUI_CMD_CALLBACK_WARM_UP_START
-                && cmd_id != (int)gui_command_types.GUI_CMD_CALLBACK_WARM_UP_END)
+                && cmd_id != (int)gui_command_types.GUI_CMD_CALLBACK_WARM_UP_END
+                && cmd_id != (int)gui_command_types.GUI_CMD_REPORT_NEIGHBOR)
             {
                 if (IsRecording)
                 {
@@ -713,6 +714,9 @@ namespace GnollHackX
                 case (int)gui_command_types.GUI_CMD_REPORT_ROLE_CLICK_COMMAND:
                     Interlocked.Exchange(ref _roleRightClickCommand, cmd_param);
                     Interlocked.Exchange(ref _roleMiddleClickCommand, cmd_param2);
+                    break;
+                case (int)gui_command_types.GUI_CMD_REPORT_NEIGHBOR:
+                    AddNeighborReport(cmd_param, cmd_param2, cmd_str);
                     break;
                 case (int)gui_command_types.GUI_CMD_REPORT_ENGRAVE_QUICK_TEXT:
                     if (!PlayingReplay)

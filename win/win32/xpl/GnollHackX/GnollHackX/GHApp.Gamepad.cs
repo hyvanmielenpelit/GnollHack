@@ -26,15 +26,18 @@ namespace GnollHackX
 
         public static readonly GHGamepadButton[] GamepadGrips = { GHGamepadButton.L4, GHGamepadButton.L5, GHGamepadButton.R4, GHGamepadButton.R5 };
 
-        /* Use Controller, Hide Command Bar, Hint Size, Aim and Confirm, Initial Spells to Favorites, New Spells to Favorites,
-           the grips, the trigger commands and the Quick radial slots from the preferences, each missing one at its
-           default */
+        /* Use Controller, Hide Command Bar, Hint Size, Control Style, Aim and Confirm, Facing Line, Initial Spells to
+           Favorites, New Spells to Favorites, the grips, the trigger commands and the Quick radial slots from the
+           preferences, each missing one at its default */
         public static void LoadGamepadSettings()
         {
             GamepadEnabled = Preferences.Get("GamepadEnabled", true);
             GamepadHideCommandBar = Preferences.Get("GamepadHideCommandBar", true);
             GamepadHintScale = Preferences.Get("GamepadHintScale", 1.0f);
+            GamepadControlStyle = Preferences.Get("GamepadControlStyle", (int)GHGamepadControlStyle.Facing) == (int)GHGamepadControlStyle.Facing
+                ? GHGamepadControlStyle.Facing : GHGamepadControlStyle.Standard;
             GamepadAimAndConfirm = Preferences.Get("GamepadAimAndConfirm", false);
+            GamepadFacingLine = Preferences.Get("GamepadFacingLine", false);
             SpellFavoritesAutoAdd = Preferences.Get("GamepadSpellHotbarAutoAdd", true);
             SpellFavoritesInitialAdd = Preferences.Get("SpellFavoritesInitialAdd", true);
             MigrateGamepadDefaultCommands();
@@ -51,6 +54,14 @@ namespace GnollHackX
                 SetGamepadTriggerCommand(trigger, Preferences.Get(GamepadTriggerPreferenceKey(trigger), DefaultGamepadTriggerCommand(trigger)));
                 SetGamepadTriggerSecondaryCommand(trigger, Preferences.Get(GamepadTriggerSecondaryPreferenceKey(trigger), DefaultGamepadTriggerSecondaryCommand(trigger)));
             }
+        }
+
+        /* Switches the Facing style's line from the hero on or off, and stores the choice */
+        public static void ToggleGamepadFacingLine()
+        {
+            bool on = !GamepadFacingLine;
+            GamepadFacingLine = on;
+            Preferences.Set("GamepadFacingLine", on);
         }
 
         /* Once: a grip or Quick radial slot still saved at its old default takes the current one; other choices stay */
@@ -351,5 +362,13 @@ namespace GnollHackX
             new ScreenScaleItem("175%", 1.75f),
             new ScreenScaleItem("200%", 2.0f),
         };
+
+        /* The Control Style picker's items, in the order of GHGamepadControlStyle */
+        public static readonly List<string> GamepadControlStyleItems = new List<string>() { "Standard", "Facing" };
+
+        /* The default keys of the engine's "face" and "engage" commands, Alt+( and Alt+), which the Facing control
+           style sends through MapCommand */
+        public static readonly int GamepadFaceCommand = GHUtils.Meta('(');
+        public static readonly int GamepadEngageCommand = GHUtils.Meta(')');
     }
 }

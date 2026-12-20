@@ -761,6 +761,18 @@ enum gui_command_types {
     GUI_CMD_CALLBACK_WARM_UP_END,
     GUI_CMD_REPORT_HERE_WINDOW_SIZE,
     GUI_CMD_TOGGLE_GETPOS_LOOK_ARROWS,
+    GUI_CMD_REPORT_NEIGHBOR,
+};
+
+/* What a plain step of the hero onto a neighboring square would meet, for GUI_CMD_REPORT_NEIGHBOR */
+enum gui_neighbor_kinds
+{
+    GUI_NEIGHBOR_NONE = 0,              /* nothing the hero knows of */
+    GUI_NEIGHBOR_PET,                   /* a pet it would swap places with */
+    GUI_NEIGHBOR_PEACEFUL_DISPLACE,     /* a peaceful creature it would displace */
+    GUI_NEIGHBOR_PEACEFUL_ASK,          /* a peaceful creature it would ask "Really attack?" about */
+    GUI_NEIGHBOR_ATTACK,                /* a creature it would attack */
+    GUI_NEIGHBOR_REMEMBERED_UNSEEN      /* a remembered unseen monster, 'I' */
 };
 
 enum gui_achievement_types

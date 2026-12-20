@@ -512,7 +512,14 @@ get_killer_name_and_format(struct monst *mtmp, char *buf, int *fmt_ptr)
     else if (is_mon_ispriest(mtmp) || is_mon_isminion(mtmp)) {
         /* m_monnam() suppresses "the" prefix plus "invisible", and
            it overrides the effect of Hallucination on priestname() */
-        Strcat(buf, m_monnam(mtmp));
+        if (has_mname(mtmp) && is_mon_u_know_mname(mtmp))
+        {
+            /* A known name stands first and alone: "killed by Father Spencer, invisible priest of Anu" */
+            Strcpy(buf, x_monnam(mtmp, ARTICLE_NONE, (char *) 0, SUPPRESS_IT | SUPPRESS_HALLUCINATION | SUPPRESS_SADDLE, FALSE));
+            *fmt_ptr = KILLED_BY;
+        }
+        else
+            Strcat(buf, m_monnam(mtmp));
     }
     else {
         if (has_mname(mtmp) && is_mon_u_know_mname(mtmp))
