@@ -76,6 +76,13 @@ namespace GnollHackX.Pages.Game
 
             FrameTimeProfiler.MarkPauseEvent();
             _openedAtFrameId = GHFrameTimeline.LastFrameId;
+            EnableScreenScaling(scaler =>
+            {
+                scaler.Skip(bkgView);
+                scaler.Skip(MessagePopup);
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+            });
         }
 
         public GameMenuPage(GamePage gamePage, bool isLimited) : this(gamePage)
@@ -315,6 +322,7 @@ namespace GnollHackX.Pages.Game
             MainLayout.IsEnabled = true;
             btnDeveloper.IsVisible = GHApp.DeveloperMode;
             btnDevAiSnapshot.IsVisible = GHApp.DebugLogMessages;
+            UpdateScreenScale();
         }
 
         private bool _backPressed = false;
@@ -452,6 +460,16 @@ namespace GnollHackX.Pages.Game
 
                 lblHeader.Margin = UIUtils.GetHeaderMarginWithBorder(bkgView.BorderStyle, width, height);
             }
+        }
+
+        /* The WidthRequest of the main buttons in GameMenuPage.xaml */
+        private const double MainButtonWidth = 320.0;
+
+        /* The main buttons fit between the background's side borders; the list scrolls vertically */
+        protected override double GetScreenScaleLimit(double width, double height)
+        {
+            var margin = UIUtils.GetMiddleElementMarginWithBorder(bkgView.BorderStyle, width, height);
+            return GHScreenScaleMath.LargestFittingScale(width - margin.Left - margin.Right, 0.0, MainButtonWidth);
         }
 
         private async void btnVersion_Clicked(object sender, EventArgs e)

@@ -399,6 +399,8 @@
     <None Remove="..\GnollHackX\GnollHackX\GHPremadeNames.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHScreenCornerGeometry.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHScreenCorners.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHScreenScaleMath.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHPageScaler.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHEditor.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHFloatingText.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHConditionText.cs" />
@@ -840,6 +842,8 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHPremadeNames.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHScreenCornerGeometry.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHScreenCorners.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHScreenScaleMath.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHPageScaler.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHGUIEffect.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHNumberPickItem.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHMenuInfo.cs" />

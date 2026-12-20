@@ -347,6 +347,11 @@ namespace GnollHackX.Controls
             get => (double)customButton.GetValue(Button.FontSizeProperty);
             set { customButton.SetValue(Button.FontSizeProperty, value); }
         }
+        /* The inner button, which holds FontSize */
+        public BindableObject FontSizeOwner
+        {
+            get { return customButton; }
+        }
         public new double WidthRequest
         {
             get { return (double)GetValue(CustomImageButton.WidthRequestProperty); }

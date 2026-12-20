@@ -109,6 +109,16 @@ namespace GnollHackX
             wizardModeGrid.HeightRequest = 40;
             tournamentModeGrid.HeightRequest = 40;
 #endif
+            EnableScreenScaling(scaler =>
+            {
+                /* The start-up logos and the background keep their size */
+                scaler.Skip(FmodLogoImage);
+                scaler.Skip(StartLogoImage);
+                scaler.Skip(carouselView);
+                /* Set by UpdateScreenCornerMargins and UpdateModeDescription */
+                scaler.Keep(UpperButtonGrid, GHScaledParts.Margin);
+                scaler.Keep(modeDescriptionLabel, GHScaledParts.Size);
+            });
 #if GNH_MAUI
 #if WINDOWS
             classicModeSwitch.HandlerChanged += (s, e) =>
@@ -908,20 +918,56 @@ namespace GnollHackX
             UpdateMobileVersionLabel();
             UpdateModeDescription();
             UpdateScreenCornerMargins();
+            UpdateScreenScale();
+        }
+
+        /* The upper button grid's top and right margin, clear of a rounded display corner */
+        private double GetScreenCornerMargin()
+        {
+            GHDisplayCornerInfo cornerInfo;
+            GHScreenCorners.TryGetDisplayCornerInfo(this, out cornerInfo);
+            GHScreenCornerModel cornerModel = GHScreenCorners.BuildModel(cornerInfo, GHApp.AvoidRoundedCorners);
+            return Math.Max(10.0, cornerModel.DiagonalShift(ScreenCornerPosition.TopRight));
         }
 
         /* Keeps the top-right button grid clear of a rounded display corner */
         private void UpdateScreenCornerMargins()
         {
-            GHDisplayCornerInfo cornerInfo;
-            GHScreenCorners.TryGetDisplayCornerInfo(this, out cornerInfo);
-            GHScreenCornerModel cornerModel = GHScreenCorners.BuildModel(cornerInfo, GHApp.AvoidRoundedCorners);
-            double cornerMargin = Math.Max(10.0, cornerModel.DiagonalShift(ScreenCornerPosition.TopRight));
+            double cornerMargin = GetScreenCornerMargin();
 #if GNH_MAUI
             UpperButtonGrid.Margin = new Microsoft.Maui.Thickness(10, cornerMargin, cornerMargin, 5);
 #else
             UpperButtonGrid.Margin = new Thickness(10, cornerMargin, cornerMargin, 5);
 #endif
+        }
+
+        protected override double GetScreenScaleLimit(double width, double height)
+        {
+            return GHScreenScaleMath.MainMenuLimit(width, height, CountVisibleUpperButtons(), GetScreenCornerMargin());
+        }
+
+        private int CountVisibleUpperButtons()
+        {
+            int count = 0;
+            if (ResetButton.IsVisible)
+                count++;
+            if (VaultButton.IsVisible)
+                count++;
+            if (OptionsButton.IsVisible)
+                count++;
+            if (SettingsButton.IsVisible)
+                count++;
+            if (AboutButton.IsVisible)
+                count++;
+            if (ExitButton.IsVisible)
+                count++;
+            return count;
+        }
+
+        protected override void OnScreenScaleApplied(double scale)
+        {
+            if (!string.IsNullOrEmpty(modeDescriptionLabel.Text))
+                modeDescriptionLabel.SizeToText(ModeDescriptionMaxTextWidth * scale);
         }
 
         private async Task<bool> BackButtonPressed(object sender, EventArgs e)
@@ -3235,7 +3281,7 @@ namespace GnollHackX
                 return;
             modeDescriptionLabel.TextColor = view == wizardModeSwitch ? GHColors.LightBlue : GHColors.White;
             modeDescriptionLabel.Text = text;
-            modeDescriptionLabel.SizeToText(ModeDescriptionMaxTextWidth);
+            modeDescriptionLabel.SizeToText(ModeDescriptionMaxTextWidth * AppliedScreenScale);
         }
 
         /* Escape through the special-key handler, which posts the asynchronous closes */
@@ -3490,6 +3536,7 @@ namespace GnollHackX
                 achievementsGained.Sort(CompareAchievements);
                 AchievementGainedLayout.Children.Clear();
 
+                double scale = AppliedScreenScale;
                 foreach (int achievementId in achievementsGained)
                 {
                     var achievement = GHApp.AchievementDefinitions[achievementId];
@@ -3499,23 +3546,23 @@ namespace GnollHackX
                     rib.ImgHighFilterQuality = true;
                     rib.LblText = achievement?.Name ?? "(null, id=" + achievementId + ")";
                     rib.LblTextColor = GHColors.TitleGoldColor; // GHApp.DarkMode ? GHColors.White : GHColors.Black;
-                    rib.LblFontSize = 17;
+                    rib.LblFontSize = 17 * scale;
                     rib.SubLblText = achievement?.Description ?? "(null, id=" + achievementId + ")";
                     rib.SubLblTextColor = GHColors.LightGray;
-                    rib.SubLblFontSize = 14;
+                    rib.SubLblFontSize = 14 * scale;
                     rib.IsSubLblVisible = true;
-                    rib.ImgWidth = 80;
-                    rib.ImgHeight = 80;
-                    rib.GridWidth = 480;
-                    rib.GridHeight = 80;
+                    rib.ImgWidth = 80 * scale;
+                    rib.ImgHeight = 80 * scale;
+                    rib.GridWidth = 480 * scale;
+                    rib.GridHeight = 80 * scale;
 #if GNH_MAUI
-                    rib.MaximumWidthRequest = 480;
+                    rib.MaximumWidthRequest = 480 * scale;
                     rib.GridMargin = new Microsoft.Maui.Thickness(rib.ImgWidth / 15, 0);
-                    rib.MaximumHeightRequest = 80;
+                    rib.MaximumHeightRequest = 80 * scale;
 #else
-                    rib.WidthRequest = 480;
+                    rib.WidthRequest = 480 * scale;
                     rib.GridMargin = new Thickness(rib.ImgWidth / 15, 0);
-                    rib.HeightRequest = 80;
+                    rib.HeightRequest = 80 * scale;
 #endif
                     AchievementGainedLayout.Children.Add(rib);
                 }

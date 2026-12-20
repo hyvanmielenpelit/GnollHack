@@ -49,6 +49,7 @@ namespace GnollHackX
             ApplyiOSEdge2Edge(GHApp.Edge2Edge);
 #endif
 #endif
+            UpdateScreenScale();
         }
 
         protected override void OnSizeAllocated(double width, double height)
@@ -62,6 +63,7 @@ namespace GnollHackX
             ApplyiOSEdge2Edge(GHApp.Edge2Edge);
 #endif
 #endif
+            UpdateScreenScale(width, height);
         }
 
         public void UpdateEdge2Edge()
@@ -179,6 +181,57 @@ namespace GnollHackX
         public void SetDarkMode(bool newDarkMode)
         {
             UIUtils.SetPageThemeAndTransitions(this, newDarkMode);
+        }
+
+        private GHPageScaler _screenScaler;
+
+        /* The Screen Scale the page shows; 1 for a page that does not follow the setting */
+        public double AppliedScreenScale
+        {
+            get { return _screenScaler != null ? _screenScaler.AppliedScale : 1.0; }
+        }
+
+        /* Makes the page follow the Screen Scale setting, taking the sizes of Content's views as they are now as its
+           100% layout. Called once, at the end of the constructor, after the constructor's own size settings; configure
+           names the views the page sizes itself. */
+        protected void EnableScreenScaling(Action<GHPageScaler> configure)
+        {
+            if (_screenScaler != null || Content == null)
+                return;
+            GHPageScaler scaler = new GHPageScaler();
+            configure?.Invoke(scaler);
+            scaler.Record(Content);
+            _screenScaler = scaler;
+            UpdateScreenScale();
+        }
+
+        /* Applies the Screen Scale setting, capped by GetScreenScaleLimit once the page has a size */
+        public void UpdateScreenScale()
+        {
+            UpdateScreenScale(Width, Height);
+        }
+
+        private void UpdateScreenScale(double width, double height)
+        {
+            GHPageScaler scaler = _screenScaler;
+            if (scaler == null)
+                return;
+            double requested = GHScreenScaleMath.PageScale(GHApp.CustomScreenScale);
+            double limit = width > 0 && height > 0 ? GetScreenScaleLimit(width, height) : double.PositiveInfinity;
+            double scale = GHScreenScaleMath.CapScale(requested, limit);
+            if (scaler.Apply(scale))
+                OnScreenScaleApplied(scale);
+        }
+
+        /* The largest scale at which the page's layout fits width x height */
+        protected virtual double GetScreenScaleLimit(double width, double height)
+        {
+            return double.PositiveInfinity;
+        }
+
+        /* Called after the scale changed, for the sizes the page sets itself */
+        protected virtual void OnScreenScaleApplied(double scale)
+        {
         }
     }
 }
