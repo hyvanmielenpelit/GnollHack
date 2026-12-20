@@ -5,7 +5,8 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers GHVidPidList, GHGamepadLaunchEnvironment and GHEvdevDeviceFilter: SDL's VID:PID hint format,
-       the Steam launch and SDL boolean rules, evdev eligibility, the ordered verdict and the capabilities.
+       the Steam launch and SDL boolean rules, evdev eligibility, the ordered verdict and the capabilities,
+       and the Steam keyboard's auto rule.
        The environment is the one measured in GnollHack's Steam launch on a Steam Deck; the ignore list is
        abbreviated, in Steam's format. */
     public class GHEvdevDeviceFilterTests
@@ -464,6 +465,29 @@ namespace GnollHackX.UnitTests
         public void Mode_Parses(string value, GHEvdevMode expected)
         {
             Assert.Equal(expected, GHGamepadLaunchEnvironment.ParseMode(value));
+        }
+
+        [Theory]
+        [InlineData(true, true, "gamescope", "1", true)]
+        [InlineData(true, true, "KDE", "1", true)]      /* the Deck's SteamGamepadUI arm */
+        [InlineData(true, true, "KDE", null, false)]
+        [InlineData(true, true, "KDE", "0", false)]
+        [InlineData(false, true, "gamescope", "1", false)]
+        [InlineData(true, false, "gamescope", null, true)]
+        [InlineData(true, false, " Gamescope ", null, true)]
+        [InlineData(true, false, "KDE", "1", false)]    /* desktop Big Picture on a PC */
+        [InlineData(true, false, null, null, false)]
+        [InlineData(false, false, "gamescope", "1", false)]
+        public void SteamKeyboardAuto_FollowsTheRule(bool steamLaunch, bool isSteamDeck, string desktop, string gamepadUI, bool expected)
+        {
+            Assert.Equal(expected, GHGamepadLaunchEnvironment.IsSteamKeyboardAuto(steamLaunch, isSteamDeck, desktop, gamepadUI));
+        }
+
+        [Fact]
+        public void GameMode_CountsSteamGamepadUIUnlessZero()
+        {
+            Assert.True(GHGamepadLaunchEnvironment.IsGameMode("KDE", "1"));
+            Assert.False(GHGamepadLaunchEnvironment.IsGameMode("KDE", "0"));
         }
     }
 }

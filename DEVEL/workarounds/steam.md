@@ -164,7 +164,8 @@ keyboard and is still held when it closes reaches the game the same way.
 **Cause.** Steam's keyboard consumes the press that types Enter, but the game's virtual pad
 (`28DE:11FF`) then reports the button held, and GnollHack sees a new press after the prompt has
 closed. Whether Steam returns the pad with the button held, or its Enter fires at a lighter
-trigger pull than GnollHack's threshold, is unverified; the log line's delay tells them apart.
+trigger pull than GnollHack's threshold, is unverified. The press arrived 31 ms after the
+keyboard closed, which fits either.
 
 **Workaround.** `GHScreenKeyboard` records when a keyboard it opened closes. For
 `GHScreenKeyboard.GamepadHoldSeconds` after that, `GHGamepadService` holds every button that goes
@@ -178,3 +179,4 @@ asks what to fire, or fires.
 
 Checks:
 - 2026-12-20 | Steam client 1792618285, SteamOS 3.9.5 | still-needed | Reproduced by the user on the Deck before the fix: R2 on Steam's keyboard confirmed a getline and then fired.
+- 2026-12-20 | Steam client 1792618285, SteamOS 3.9.5 | still-needed | Deck checks M1-M2 passed with 3.63.463 in Gaming Mode: the hold caught RT 31 ms after the keyboard closed, nothing fired, and the next R2 fired normally.

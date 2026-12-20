@@ -14,10 +14,11 @@ namespace GnollHackM
 {
     /* Steam's on-screen keyboard for the Avalonia build, opened with a steam://open/keyboard link placed away from
        the field and closed with steam://close/keyboard; the typed text arrives as ordinary key events. Available on
-       Linux on a Steam Deck in Game Mode. GNOLLHACK_STEAM_KEYBOARD: auto (default), on (any Linux session) or off.
-       GNOLLHACK_STEAM_KEYBOARD_LAUNCH: xdg-open (default), steam, or launcher (the window's Avalonia launcher).
-       Programs start without LD_PRELOAD, which carries Steam's overlay library, and are never waited for. Both
-       variables are read once. UI thread only. */
+       Linux when Steam started the game in its gamescope session, or on a Steam Deck in Game Mode.
+       GNOLLHACK_STEAM_KEYBOARD: auto (default), on (any Linux session) or off. GNOLLHACK_STEAM_KEYBOARD_LAUNCH:
+       xdg-open (default), steam, or launcher (the window's Avalonia launcher). Programs start without LD_PRELOAD,
+       which carries Steam's overlay library, and are never waited for. Both variables are read once. UI thread
+       only. */
     internal sealed class GHAvaloniaSteamKeyboard : IGHScreenKeyboardProvider
     {
         private const string OpenUrl = "steam://open/keyboard";
@@ -209,34 +210,36 @@ namespace GnollHackM
             }
         }
 
-        /* Linux only; auto means a Steam Deck in Game Mode. Desktop Mode is left out: the keyboard opens behind
-           full-screen windows there. */
+        /* Linux only; auto is GHGamepadLaunchEnvironment.IsSteamKeyboardAuto. Desktop Mode is left out: the keyboard
+           opens behind full-screen windows there. */
         private static bool DecideAvailability()
         {
             string setting = ReadSetting("GNOLLHACK_STEAM_KEYBOARD", "auto");
             string desktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP");
             string gamepadUI = Environment.GetEnvironmentVariable("SteamGamepadUI");
+            bool isLinux = OperatingSystem.IsLinux();
+            bool isDeck = isLinux && GHApp.IsSteamDeck;
+            GHGamepadLaunchEnvironment env = GHGamepadLaunchEnvironment.Create(Environment.GetEnvironmentVariable, null, isDeck);
             bool available;
-            if (!OperatingSystem.IsLinux())
+            if (!isLinux)
                 available = false;
             else if (setting == "on")
                 available = true;
             else if (setting == "off")
                 available = false;
             else
-                available = GHApp.IsSteamDeck && IsGameMode(desktop, gamepadUI);
+                available = GHGamepadLaunchEnvironment.IsSteamKeyboardAuto(env.SteamLaunch, isDeck, desktop, gamepadUI);
             WriteLog("SCREENKEYBOARD " + (available ? "available" : "not available") + " (GNOLLHACK_STEAM_KEYBOARD=" + setting
                 + ", XDG_CURRENT_DESKTOP=" + (desktop ?? "<unset>") + ", SteamGamepadUI=" + (gamepadUI ?? "<unset>")
-                + ", deck=" + (OperatingSystem.IsLinux() && GHApp.IsSteamDeck ? "yes" : "no") + ")");
+                + ", steamLaunch=" + (env.SteamLaunch ? "yes(" + env.SteamLaunchSource + ")" : "no")
+                + ", deck=" + (isDeck ? "yes" : "no") + ")");
             return available;
         }
 
         /* Steam's Game Mode runs games under gamescope and sets SteamGamepadUI */
         internal static bool IsGameMode(string desktop, string gamepadUI)
         {
-            if (desktop != null && string.Equals(desktop.Trim(), "gamescope", StringComparison.OrdinalIgnoreCase))
-                return true;
-            return !string.IsNullOrWhiteSpace(gamepadUI) && gamepadUI.Trim() != "0";
+            return GHGamepadLaunchEnvironment.IsGameMode(desktop, gamepadUI);
         }
 
         /* xdg-open unless the variable names another known mode */

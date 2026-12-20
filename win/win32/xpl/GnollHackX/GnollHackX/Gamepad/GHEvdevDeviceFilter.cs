@@ -236,6 +236,29 @@ namespace GnollHackX
                 || string.Equals(v, "on", StringComparison.OrdinalIgnoreCase);
         }
 
+        /* XDG_CURRENT_DESKTOP of Steam's gamescope session */
+        public static bool IsGamescopeDesktop(string desktop)
+        {
+            return desktop != null && string.Equals(desktop.Trim(), "gamescope", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /* Steam's Game Mode: the gamescope session, or SteamGamepadUI set and not "0" */
+        public static bool IsGameMode(string desktop, string gamepadUI)
+        {
+            if (IsGamescopeDesktop(desktop))
+                return true;
+            return !string.IsNullOrWhiteSpace(gamepadUI) && gamepadUI.Trim() != "0";
+        }
+
+        /* GNOLLHACK_STEAM_KEYBOARD=auto: a Steam launch in the gamescope session, or on a Steam Deck in Game Mode.
+           Elsewhere SteamGamepadUI alone does not count, since a desktop Big Picture launch may set it. */
+        public static bool IsSteamKeyboardAuto(bool steamLaunch, bool isSteamDeck, string desktop, string gamepadUI)
+        {
+            if (!steamLaunch)
+                return false;
+            return IsGamescopeDesktop(desktop) || (isSteamDeck && IsGameMode(desktop, gamepadUI));
+        }
+
         /* auto when unset or unknown */
         public static GHEvdevMode ParseMode(string value)
         {

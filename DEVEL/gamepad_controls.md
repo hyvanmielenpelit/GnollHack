@@ -78,12 +78,14 @@ The other pages work the same way, with these additions:
   is pressed, and an open on-screen keyboard is closed. A hint strip at the bottom of the page, above the border,
   names these buttons while the controller is in use. A name that already has a save asks Overwrite Existing Character?, as a typed one does.
 
-**Text fields and the Steam keyboard.** On a Steam Deck in Game Mode, A on a text field focuses
-it and opens Steam's on-screen keyboard, placed away from the field; the keyboard's Enter closes
+**Text fields and the Steam keyboard.** When Steam started the game in Game Mode, on a Steam Deck
+or in Steam's gamescope session on another Linux device, A on a text field focuses it and opens Steam's on-screen keyboard, placed away from the field; the keyboard's Enter closes
 it and confirms, and B ends the edit. A getline prompt (wish, engrave, name) opens the keyboard
 as soon as it appears, and Y reopens it. Typing on it keeps controller mode: a key that arrives
-while the keyboard is shown does not end it. In Desktop Mode, or with `GNOLLHACK_STEAM_KEYBOARD=off`,
-A only focuses the field; Steam + X opens the keyboard by hand. `GNOLLHACK_STEAM_KEYBOARD=on`
+while the keyboard is shown does not end it. In Desktop Mode, in a game Steam did not start, or with
+`GNOLLHACK_STEAM_KEYBOARD=off`, A only focuses the field; Steam + X opens the keyboard by hand. The name
+page does not open the keyboard by itself: A on the field opens it, and Y, L2/R2 and L1/R1 fill in a
+premade name without it. `GNOLLHACK_STEAM_KEYBOARD=on`
 allows it on any Linux session, and `GNOLLHACK_STEAM_KEYBOARD_LAUNCH` (`xdg-open`, the default,
 `steam` or `launcher`) picks how the `steam://open/keyboard` link is opened. On Android, A on a
 text field focuses it and opens the Android keyboard, a getline prompt opens it as soon as it
@@ -561,7 +563,7 @@ controller back while it is up. The Steam Deck's right trackpad stays a mouse.
 
 The focus starts on the article's first link; when that is just below the window, the first press
 scrolls it into view. Touch, the mouse or a key inside the page hides the ring; the next controller
-press only shows it again. **Text fields:** A or Y focuses the field and, on a Steam Deck in Game Mode, opens Steam's
+press only shows it again. **Text fields:** A or Y focuses the field and, in Game Mode, as for other text fields, opens Steam's
 keyboard placed away from it; its Enter submits, B ends the edit, and a direction leaves the field.
 A hint strip in the toolbar row shows the controls for the current mode.
 
@@ -762,9 +764,10 @@ A keyboard template produces no virtual pad, so keys behave as they always did.
 | Android | MAUI Android | Always; available once a controller has been seen. Devices with a gamepad source, or a joystick source with an X axis, that are not virtual |
 | iOS | MAUI iOS | Always; available once a controller has been seen. Controllers iOS supports with an extended gamepad profile (clip-on controllers, Xbox, PlayStation, Nintendo, MFi) |
 
-A **Steam launch** is any of `SteamGameId`, `SteamAppId` (non-empty and not `0`),
-`SteamClientLaunch=1`, or `SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD`. Non-Steam shortcuts
-count too: Steam gives them a non-zero `SteamAppId`.
+A **Steam launch** is any of `SteamGameId`, `SteamAppId` (non-empty and not `0`) or
+`SteamClientLaunch=1`. Non-Steam shortcuts count too: Steam gives them a non-zero `SteamAppId`.
+`SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD` is not a Steam launch, but it lets evdev use Steam's
+virtual pads as a Steam launch does.
 
 | Variable | Values | Effect |
 |----------|--------|--------|
@@ -801,6 +804,7 @@ debug logging on also to the app log, at startup and on every hot-plug, with lin
 | `GAMEPAD dev eventN +open ... verdict=accept:steam-virtual ... style=...` | A pad was opened, with its axes, deadzone and glyph style |
 | `GAMEPAD dev eventN ... verdict=skip` | A device was skipped, with the reason; most are filtered through sysfs without being opened |
 | `GAMEPAD keys bridge on (...)` / `off (...)` | Whether the back-grip bridge runs, and its keys |
+| `SCREENKEYBOARD available (...)` / `not available (GNOLLHACK_STEAM_KEYBOARD=..., XDG_CURRENT_DESKTOP=..., SteamGamepadUI=..., steamLaunch=..., deck=...)` | Whether GnollHack opens Steam's keyboard for text fields, and what decided it. Written once, the first time a text field or prompt asks with the controller in use; also in the app log |
 | `GAMEPAD hint: no Steam virtual gamepad (GnollHack's Steam Input layout is not a gamepad layout?)` | A Steam launch with no virtual pad: the layout outputs keyboard and mouse. Select the GnollHack layout or "Gamepad with Mouse Trackpad" |
 | `GAMEPAD hint: only valve-physical device present (Steam Input off?)` | Only the Deck's physical controller is visible. Turn Steam Input on for the game |
 | `GAMEPAD inactive: <cause>` | Controller mode ended, and why: `key <name>`, `key (character)` (a typed character is never named), `pointer move dx,dy`, `pointer press Mouse\|Touch\|Pen` (`Touchpad` too on WinUI) or `Use Controller off`. On Android the cause is `key` or `touch`, and on iOS `key command`, `key press` or `touch` followed by the touch type. Every build writes it, to standard error and as a Sentry breadcrumb, and to the app log with debug logging on |
