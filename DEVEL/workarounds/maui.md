@@ -1619,9 +1619,9 @@ Checks:
 - Package: Microsoft.Maui.Controls
 - Defective version: Microsoft.Maui.Controls 11.0.20
 - Platforms: Windows (MAUI)
-- Upstream issue: none
+- Upstream issue: https://github.com/dotnet/maui/issues/42188
 - Upstream status when added: unreported
-- Upstream status: unreported
+- Upstream status: reported
 - Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/App.xaml.cs` (`App`)
 - Remove when: a MAUI release GnollHack uses updates the line height when the font changes on Windows, and Verify removal passes.
@@ -1645,3 +1645,4 @@ A font size set before the handler is created is not affected.
 
 Checks:
 - 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | Seen on WinUI 3 by the user; cause read in the MAUI source at 11.0.20, and unchanged on main at 3cfb21d362.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | Filed dotnet/maui#42188; repro https://github.com/hyvanmielenpelit/maui-label-lineheight-fontsize. Reproduced on 10.0.120 and 11.0.20; on 9.0.120 the line height is stale too, but the text looks right, because the stacking strategy was MaxHeight before dotnet/maui#31289. The workaround fixes the repro and the popup.
