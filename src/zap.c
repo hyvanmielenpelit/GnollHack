@@ -14670,6 +14670,7 @@ wish_suggest_menu(void)
     add_menu(win, NO_GLYPH, &any, let++, 0, ATR_NONE, NO_COLOR,
              u.uconduct.wishes == 0 ? "No item (keeps your wishless conduct)" : "No item", MENU_UNSELECTED);
 
+#ifdef DEBUG
     if (wizard)
     {
         any = zeroany;
@@ -14682,6 +14683,7 @@ wish_suggest_menu(void)
         add_menu(win, NO_GLYPH, &any, let++, 0, ATR_NONE, NO_COLOR, "Debug: test all suggestion texts",
                  MENU_UNSELECTED);
     }
+#endif
 
     if (!has_subtitle)
         subtitle = (const char *) 0;
