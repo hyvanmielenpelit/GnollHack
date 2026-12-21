@@ -366,8 +366,8 @@ namespace GnollHackX
             new ScreenScaleItem("200%", 2.0f),
         };
 
-        /* The Play Style picker's items, Classic for Standard and Modern for Facing, in the order of GHGamepadControlStyle */
-        public static readonly List<string> GamepadControlStyleItems = new List<string>() { "Classic", "Modern" };
+        /* The Play Style picker's items, Traditional for Standard and Directional for Facing, in the order of GHGamepadControlStyle */
+        public static readonly List<string> GamepadControlStyleItems = new List<string>() { "Traditional", "Directional" };
 
         /* The default keys of the engine's "face" and "engage" commands, Alt+( and Alt+), which the Facing control
            style sends through MapCommand */
