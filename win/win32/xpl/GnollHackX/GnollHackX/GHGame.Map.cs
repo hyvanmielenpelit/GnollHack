@@ -32,6 +32,8 @@ namespace GnollHackX
         private bool _show_cursor_on_u;
         private bool _targetingAreaInBuffer;
         private bool _hoverEnabledInBuffer;
+        /* The engine's description of a cursor square, under _mapDataBufferLock; null when none */
+        private GHCursorDescription _cursorDescription = null;
 
         private int _ux = 0;
         private int _uy = 0;
@@ -245,6 +247,17 @@ namespace GnollHackX
             _neighborReportPending = null;
         }
 
+        /* Game thread: GUI_CMD_REPORT_CURSOR_DESCRIPTION, x in bits 0-7 and y in bits 8-15 of param */
+        private void SetCursorDescription(int param, int flags, string text)
+        {
+            GHCursorDescription description = new GHCursorDescription(param & 0xFF, (param >> 8) & 0xFF, text,
+                (gui_cursor_description_flags)flags);
+            lock (_mapDataBufferLock)
+            {
+                _cursorDescription = description;
+            }
+        }
+
         /* Whether the engine library sends neighbor reports */
         public bool ReportsNeighbors { get { return Interlocked.CompareExchange(ref _neighborReportsSeen, 0, 0) != 0; } }
 
@@ -265,7 +278,8 @@ namespace GnollHackX
         public GHNeighborReport LatestNeighborReport { get { return Volatile.Read(ref _neighborReport); } }
 
         public bool GetMapDataBuffer(out MapData[,] mapBuffer, out ObjectData[,] objectBuffer, out ObjectDataItem uBall, out ObjectDataItem uChain, out int ux, out int uy, out ulong u_condition_bits, out ulong u_status_bits, ref ulong[] u_buff_bits,
-            out int cursx, out int cursy, out game_cursor_types cursorType, out bool force_paint_at_cursor, out bool show_cursor_on_u, out bool targetingArea, out bool hoverEnabled)
+            out int cursx, out int cursy, out game_cursor_types cursorType, out bool force_paint_at_cursor, out bool show_cursor_on_u, out bool targetingArea, out bool hoverEnabled,
+            out GHCursorDescription cursorDescription)
         {
             bool lockTaken = false;
             //lock(_mapDataBufferLock)
@@ -299,6 +313,7 @@ namespace GnollHackX
                         show_cursor_on_u = _show_cursor_on_u;
                         targetingArea = _targetingAreaInBuffer;
                         hoverEnabled = _hoverEnabledInBuffer;
+                        cursorDescription = _cursorDescription;
 
                         _mapDataCurrentIs2 = !_mapDataCurrentIs2;
                         _mapDataCurrent = _mapDataCurrentIs2 ? _mapDataBuffer2 : _mapDataBuffer1;
@@ -324,6 +339,7 @@ namespace GnollHackX
                         show_cursor_on_u = false;
                         targetingArea = false;
                         hoverEnabled = false;
+                        cursorDescription = null;
                         return false;
                     }
                 }
@@ -344,6 +360,7 @@ namespace GnollHackX
                     show_cursor_on_u = false;
                     targetingArea = false;
                     hoverEnabled = false;
+                    cursorDescription = null;
                     return false;
                 }
             }
@@ -753,6 +770,8 @@ namespace GnollHackX
             bool hoverEnabled = (cursor_flags & (int)cursor_flag_types.CURSOR_FLAGS_HOVER_ENABLED) != 0;
             lock (_mapDataBufferLock)
             {
+                if (_cursorType != (game_cursor_types)style)
+                    _cursorDescription = null; /* A new getpos() starts with no description */
                 _cursorType = (game_cursor_types)style;
                 _force_paint_at_cursor = (cursor_flags & (int)cursor_flag_types.CURSOR_FLAGS_FORCE_PAINT) != 0;
                 _show_cursor_on_u = (show_on_u != 0);
@@ -795,6 +814,24 @@ namespace GnollHackX
         public GHNeighborReport ForWait(int waitSerial)
         {
             return new GHNeighborReport(_kinds, _monsterIds, _names, _hallucinating, waitSerial);
+        }
+    }
+
+    /* The engine's autodescribe text for the square under the getpos() cursor, and that square; Text is empty
+       where autodescribe gives none. Immutable. */
+    public sealed class GHCursorDescription
+    {
+        public readonly int X;
+        public readonly int Y;
+        public readonly string Text;
+        public readonly gui_cursor_description_flags Flags;
+
+        public GHCursorDescription(int x, int y, string text, gui_cursor_description_flags flags)
+        {
+            X = x;
+            Y = y;
+            Text = text ?? "";
+            Flags = flags;
         }
     }
 }

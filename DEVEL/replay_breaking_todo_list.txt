@@ -132,3 +132,97 @@ Verify
     repository, 2026-12-01).
   - A replay recorded after the change plays past an inventory menu; one
     recorded before it is refused as incompatible.
+
+==============================================
+RB-0003  int64 argument for issue_gui_command
+
+Target:   4.3.1
+Status:   Open (recorded 2026-12-21)
+
+Now
+  win_issue_gui_command (struct window_procs, include/winprocs.h) takes
+  (int cmd_id, int cmd_param, int cmd_param2, const char *cmd_str). A command
+  that needs more than two integers packs them into bits of one, and has no
+  room for flags or 64-bit values:
+  - GUI_CMD_REPORT_CURSOR_DESCRIPTION (auto_describe in src/do_name.c) sends
+    x | (y << 8) in cmd_param and its GUI_CURSOR_DESCRIPTION_FLAGS_* in
+    cmd_param2; GHGame.SetCursorDescription (GHGame.Map.cs) unpacks them.
+  - GUI_CMD_REPORT_NEIGHBOR (report_step_neighbors in src/hack.c) sends
+    sector | (kind << 3) | (Hallucination ? 0x40 : 0) in cmd_param and the
+    m_id in cmd_param2; GHGame.AddNeighborReport (GHGame.Map.cs) unpacks them.
+
+Change
+  1. Signature: (int cmd_id, int cmd_param, int cmd_param2,
+     int64_t cmd_param64, const char *cmd_str), for flags and 64-bit values.
+     - Both win_issue_gui_command members in include/winprocs.h (the
+       window_procs struct and the chain one, without CARGS) and
+       safe_issue_gui_command.
+     - Every window port's function and prototype: libshare
+       (win/win32/xpl/libshare/libproc.c and libproc.h, gnhapi.c), tty
+       (win/tty/wintty.c, include/wintty.h, include/trampoli.h), curses
+       (win/curses/cursmain.c, include/wincurs.h), Win32 (win/win32/mswproc.c,
+       win/win32/winMS.h), X11 (win/X11/winmap.c, include/winX.h), Qt
+       (include/qt_win.h), Qt4 (win/Qt4/qt4bind.cpp and qt4bind.h), GEM
+       (win/gem/wingem.c, wingem1.c, include/wingem.h), GNOME
+       (win/gnome/gnbind.c and gnbind.h), the chain ports (win/chain/*.c),
+       safe (win/share/safeproc.c), hup (src/windows.c), Amiga
+       (sys/amiga/winfuncs.c, winami.c, winproto.h), Mac (sys/mac/macwin.c),
+       Windows CE (sys/wince/mswproc.c, winMS.h) and the old Android port
+       (sys/android/winandroid.c).
+  2. Call sites: keep issue_gui_command(cmd_id, cmd_param, cmd_param2,
+     cmd_str) as a function-like macro that passes 0 for cmd_param64, so the
+     existing calls in src/ and libshare stay as they are, and add
+     issue_gui_command_ex(cmd_id, cmd_param, cmd_param2, cmd_param64, cmd_str).
+     The helper macros in winprocs.h (issue_simple_gui_command,
+     issue_debuglog*, issue_breadcrumb*, issue_achievement) pass 0.
+     A function-like macro no longer expands in a bare null check such as
+     "if (issue_gui_command)": change those to
+     "if (windowprocs.win_issue_gui_command)" (src/bones.c, end.c, files.c,
+     pline.c, topten.c; options.c's need_issue_gui_command is only a variable
+     name).
+  3. Interop: IssueGuiCommandCallback (callback.h), the callback parameter of
+     RunGnollHack (gnhapi.h, gnhapi.c), gnhapi_issue_gui_command,
+     lib_issue_gui_command and its warm-up and debug log calls (libproc.c),
+     GHDelegates.IssueGuiCommandCallback, GnollHackService.cs (the unmanaged
+     function pointer type <int, int, int, long, IntPtr, void>,
+     NativeIssueGuiCommand and the delegate path) and
+     GHGame.ClientCallback_IssueGuiCommand (GHGame.GuiCommands.cs), as long.
+  4. Recording: RecordFunctionCall(IssueGuiCommand, cmd_id, cmd_param,
+     cmd_param2, cmd_param64, cmd_str) in ClientCallback_IssueGuiCommand, and
+     the replay player (GHApp.Replay.cs, case
+     RecordedFunctionID.IssueGuiCommand, default branch) reads an Int64 after
+     cmd_param2. The GUI_CMD_LOAD_GLYPHS record keeps its own layout in both,
+     so GHReplayFiles' signature scan (record ID 70, then command 2) and
+     GHGame.InsertGlyphTableRecordIfMissing are unaffected.
+  5. Raise ReplayVersionCompatibility (GHConstants.cs) to the version that
+     makes the change.
+  6. First users:
+     - GUI_CMD_REPORT_CURSOR_DESCRIPTION: x in cmd_param, y in cmd_param2,
+       the flags in cmd_param64; SetCursorDescription reads them so.
+     - GUI_CMD_REPORT_NEIGHBOR: the kind and the hallucination flag may move
+       to cmd_param64, leaving the sector in cmd_param.
+
+  Alternative, if replays recorded before the change must keep playing:
+  record the new form under a new RecordedFunctionID and keep reading the old
+  IssueGuiCommand record, with GUI_CMD_LOAD_GLYPHS staying under ID 70. Then
+  step 5 is not needed, but older apps cannot play newer replays. Decide when
+  the change is made, together with RB-0002, which breaks replays anyway.
+
+What it breaks
+  - Replays, with step 4 as written: every IssueGuiCommand record gains a
+    field, and the player reads records field by field, so replays recorded
+    before the change no longer play. That is why step 5 is required.
+  - The C# and C sides of issue_gui_command: the GUI and its engine library
+    must come from the same build, as they always do.
+  - Every window port's build, if one is missed in step 1. Saves are not
+    affected.
+
+Verify
+  - Every window port in step 1 has the new signature (search for
+    issue_gui_command), and the engine builds for Windows, Linux, Android,
+    iOS and macOS, as do the GnollHack and GnollHackW projects in
+    win/win32/vs/GnollHack.sln.
+  - The look cursor's label still shows over the looked square, and the
+    gamepad aim label still names the faced creature.
+  - A replay recorded after the change plays past a look; one recorded
+    before it is refused as incompatible.

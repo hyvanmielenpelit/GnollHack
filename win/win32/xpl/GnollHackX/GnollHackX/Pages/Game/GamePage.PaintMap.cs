@@ -997,39 +997,61 @@ namespace GnollHackX.Pages.Game
             textPaint.StrokeWidth = oldStrokeWidth;
         }
 
-        /* The gamepad label's wrapped lines and their bounds, for the text, size and width they were made for; paint
-           thread */
-        private string _gamepadAimLabelWrappedText = null;
-        private float _gamepadAimLabelWrappedFontSize = 0f;
-        private float _gamepadAimLabelWrappedMaxWidth = 0f;
-        private readonly List<string> _gamepadAimLabelLines = new List<string>();
-        private readonly List<SKRect> _gamepadAimLabelLineBounds = new List<SKRect>();
+        /* A square label's wrapped lines and their bounds, for the text, size, width and line cap they were made
+           for; paint thread */
+        private sealed class MapSquareLabelLayout
+        {
+            public string Text = null;
+            public float FontSize = 0f;
+            public float MaxWidth = 0f;
+            public int MaxLines = 0;
+            public readonly List<string> Lines = new List<string>();
+            public readonly List<SKRect> LineBounds = new List<SKRect>();
+        }
 
-        /* The short name of the gamepad's tinted creature, centered above its square, or below it on the map's top
-           row, in Lato Bold at the message window's size before Menu and Text Size, with its black outline. It is
-           wrapped at spaces to 2.5 squares wide, a longer word on a line of its own; above the square the lines grow
-           upward from the last, below it downward from the first. mapLeft and mapTop are as for DrawGamepadFacingMarker. */
-        private void DrawGamepadAimLabel(SKCanvas canvas, GHSkiaFontPaint textPaint, string label, SKColor color, float fontSize,
-            float mapLeft, float mapTop, float width, float height)
+        private readonly MapSquareLabelLayout _gamepadAimLabelLayout = new MapSquareLabelLayout();
+        private readonly MapSquareLabelLayout _lookLabelLayout = new MapSquareLabelLayout();
+        private const string MapSquareLabelEllipsis = "\u2026";
+
+        /* A label centered above the map square (mapX, mapY), or below it on the map's top row, in Lato Bold at
+           fontSize, with its black outline: the short name of the gamepad's tinted creature, at the message window's
+           size before Menu and Text Size, and the look cursor's description. It is wrapped at spaces to maxWidth, a
+           longer word on a line of its own, and cut to maxLines lines, 0 for no cap; above the square the lines grow
+           upward from the last, below it downward from the first. With keepInsideCanvas it is shifted sideways to
+           stay inside the canvas, and goes below the square where above it would leave the canvas's top. mapLeft and
+           mapTop are as for DrawGamepadFacingMarker. */
+        private void DrawMapSquareLabel(SKCanvas canvas, GHSkiaFontPaint textPaint, MapSquareLabelLayout layout, string label,
+            SKColor color, float fontSize, int mapX, int mapY, float mapLeft, float mapTop, float width, float height,
+            float maxWidth, int maxLines, bool keepInsideCanvas, float canvasWidth)
         {
             SKTypeface oldTypeface = textPaint.Typeface;
             float oldTextSize = textPaint.TextSize;
             float oldStrokeWidth = textPaint.StrokeWidth;
             textPaint.Typeface = GHApp.LatoBold;
             textPaint.TextSize = fontSize;
-            WrapGamepadAimLabel(textPaint, label, fontSize, 2.5f * width);
-            int lineCount = _gamepadAimLabelLines.Count;
+            WrapMapSquareLabel(textPaint, layout, label, fontSize, maxWidth, maxLines);
+            List<string> lines = layout.Lines;
+            List<SKRect> lineBounds = layout.LineBounds;
+            int lineCount = lines.Count;
             if (lineCount > 0)
             {
                 float stroke = fontSize / 4.0f;
                 float lineHeight = textPaint.FontSpacing;
-                float centerX = mapLeft + width * (_localGamepadAimX + 0.5f);
-                float squareTop = mapTop + height * _localGamepadAimY;
+                float centerX = mapLeft + width * (mapX + 0.5f);
+                float squareTop = mapTop + height * mapY;
                 float gap = height * 0.04f + stroke / 2;
-                bool below = _localGamepadAimY <= 0;
-                float firstY = below ? squareTop + height + gap - _gamepadAimLabelLineBounds[0].Top
-                    : squareTop - gap - _gamepadAimLabelLineBounds[lineCount - 1].Bottom - (lineCount - 1) * lineHeight;
+                float aboveFirstY = squareTop - gap - lineBounds[lineCount - 1].Bottom - (lineCount - 1) * lineHeight;
+                bool below = mapY <= 0 || (keepInsideCanvas && aboveFirstY + lineBounds[0].Top < 0);
+                float firstY = below ? squareTop + height + gap - lineBounds[0].Top : aboveFirstY;
                 int pass, i;
+                if (keepInsideCanvas)
+                {
+                    float widest = 0f;
+                    for (i = 0; i < lineCount; i++)
+                        widest = Math.Max(widest, lineBounds[i].Width);
+                    if (widest + 2 * stroke <= canvasWidth)
+                        centerX = Math.Max(stroke + widest / 2, Math.Min(canvasWidth - stroke - widest / 2, centerX));
+                }
                 for (pass = 0; pass < 2; pass++)
                 {
                     if (pass == 0)
@@ -1046,8 +1068,8 @@ namespace GnollHackX.Pages.Game
                     }
                     for (i = 0; i < lineCount; i++)
                     {
-                        SKRect bounds = _gamepadAimLabelLineBounds[i];
-                        textPaint.DrawTextOnCanvas(canvas, _gamepadAimLabelLines[i], centerX - bounds.Width / 2 - bounds.Left, firstY + i * lineHeight);
+                        SKRect bounds = lineBounds[i];
+                        textPaint.DrawTextOnCanvas(canvas, lines[i], centerX - bounds.Width / 2 - bounds.Left, firstY + i * lineHeight);
                     }
                 }
             }
@@ -1055,40 +1077,64 @@ namespace GnollHackX.Pages.Game
             textPaint.TextSize = oldTextSize;
         }
 
-        /* Breaks the label at spaces into lines at most maxWidth wide; a longer word has a line of its own */
-        private void WrapGamepadAimLabel(GHSkiaFontPaint textPaint, string label, float fontSize, float maxWidth)
+        /* Breaks the label at spaces into lines at most maxWidth wide, a longer word on a line of its own; with
+           maxLines above 0, keeps that many, the last ending in an ellipsis when words were cut */
+        private void WrapMapSquareLabel(GHSkiaFontPaint textPaint, MapSquareLabelLayout layout, string label, float fontSize,
+            float maxWidth, int maxLines)
         {
-            if (ReferenceEquals(label, _gamepadAimLabelWrappedText) && fontSize == _gamepadAimLabelWrappedFontSize
-                && maxWidth == _gamepadAimLabelWrappedMaxWidth)
+            if (ReferenceEquals(label, layout.Text) && fontSize == layout.FontSize && maxWidth == layout.MaxWidth
+                && maxLines == layout.MaxLines)
                 return;
-            _gamepadAimLabelWrappedText = label;
-            _gamepadAimLabelWrappedFontSize = fontSize;
-            _gamepadAimLabelWrappedMaxWidth = maxWidth;
-            _gamepadAimLabelLines.Clear();
-            _gamepadAimLabelLineBounds.Clear();
+            layout.Text = label;
+            layout.FontSize = fontSize;
+            layout.MaxWidth = maxWidth;
+            layout.MaxLines = maxLines;
+            layout.Lines.Clear();
+            layout.LineBounds.Clear();
             string[] words = label.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             string line = null;
+            bool cut = false;
             foreach (string word in words)
             {
                 string candidate = line == null ? word : line + " " + word;
                 if (line != null && textPaint.MeasureText(candidate) > maxWidth)
                 {
-                    AddGamepadAimLabelLine(textPaint, line);
+                    if (maxLines > 0 && layout.Lines.Count >= maxLines - 1)
+                    {
+                        cut = true;
+                        break;
+                    }
+                    AddMapSquareLabelLine(textPaint, layout, line);
                     line = word;
                 }
                 else
                     line = candidate;
             }
             if (line != null)
-                AddGamepadAimLabelLine(textPaint, line);
+                AddMapSquareLabelLine(textPaint, layout, cut ? EllipsizeMapSquareLabelLine(textPaint, line, maxWidth) : line);
         }
 
-        private void AddGamepadAimLabelLine(GHSkiaFontPaint textPaint, string line)
+        /* The line with an ellipsis, dropping words from its end until it fits maxWidth; a single word stays */
+        private static string EllipsizeMapSquareLabelLine(GHSkiaFontPaint textPaint, string line, float maxWidth)
+        {
+            string result = line + MapSquareLabelEllipsis;
+            while (textPaint.MeasureText(result) > maxWidth)
+            {
+                int lastSpace = line.LastIndexOf(' ');
+                if (lastSpace <= 0)
+                    break;
+                line = line.Substring(0, lastSpace);
+                result = line + MapSquareLabelEllipsis;
+            }
+            return result;
+        }
+
+        private void AddMapSquareLabelLine(GHSkiaFontPaint textPaint, MapSquareLabelLayout layout, string line)
         {
             SKRect bounds = new SKRect();
             textPaint.MeasureText(line, ref bounds);
-            _gamepadAimLabelLines.Add(line);
-            _gamepadAimLabelLineBounds.Add(bounds);
+            layout.Lines.Add(line);
+            layout.LineBounds.Add(bounds);
         }
 
         /* ASCII mode's tint of the gamepad's square, behind the letter of a creature that A attacks or chats with */

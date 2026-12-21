@@ -321,7 +321,8 @@ L1 held does nothing, and the map does not pan. The look cursor starts on the he
 the pushed direction. In a look started this way the right stick moves the cursor, with the left
 stick's usual steps and 8-square jumps, and the D-pad moves it one square per press; the view follows
 the cursor even with Auto-Center off or in Look Mode, and stays where the look left it. While the
-cursor moves, the message line describes the square under it. A describes the square, View opens its
+cursor moves, the message line describes the square under it, and the same description is drawn above
+the square (below it on the map's top row). A describes the square, View opens its
 encyclopedia entry without asking, and B cancels; each ends the look, which uses no game time.
 Pushing the **left stick** past its engage threshold ends the look as B does and walks the hero in
 that direction, as on the map, once the push has been held for 0.2 seconds

@@ -76,6 +76,11 @@ namespace GnollHackX.Pages.Game
         /* The short name shown above the tinted creature on the gamepad's square, null for none; paint thread */
         private string _localGamepadAimLabel = null;
         private SKColor _localGamepadAimLabelColor = SKColors.White;
+        /* The engine's description of a cursor square, latched with the cursor, and the look cursor's label drawn
+           from it, null for none; paint thread */
+        private GHCursorDescription _localCursorDescription = null;
+        private string _localLookLabel = null;
+        private const int LookLabelMaxLines = 3;
         /* The hero's sliding offset in this frame, which the gamepad's marker follows; zero in ASCII mode, with
            alternative layer drawing, and while the hero does not move; paint thread */
         private float _localGamepadHeroMoveOffsetX = 0f;
@@ -567,11 +572,13 @@ namespace GnollHackX.Pages.Game
             bool targetingArea;
             bool hoverEnabled;
             bool force_paint_at_cursor,show_cursor_on_u;
+            GHCursorDescription cursorDescription;
             MapData[,] mapBuffer;
             ObjectData[,] objectBuffer;
             ObjectDataItem uBall, uChain;
             if (curGame.GetMapDataBuffer(out mapBuffer, out objectBuffer, out uBall, out uChain, out u_x, out u_y, out condition_bits, out status_bits, ref _local_u_buff_bits,
-                out mapCursorX, out mapCursorY, out cursorType, out force_paint_at_cursor, out show_cursor_on_u, out targetingArea, out hoverEnabled))
+                out mapCursorX, out mapCursorY, out cursorType, out force_paint_at_cursor, out show_cursor_on_u, out targetingArea, out hoverEnabled,
+                out cursorDescription))
             {
                 _mapData = mapBuffer;
                 _objectData = objectBuffer;
@@ -583,6 +590,7 @@ namespace GnollHackX.Pages.Game
                 _local_uy = u_y;
                 _localMapCursorX = mapCursorX;
                 _localMapCursorY = mapCursorY;
+                _localCursorDescription = cursorDescription;
                 CursorType = cursorType;
                 _localTargetingArea = targetingArea;
                 _localHoverEnabled = hoverEnabled;
@@ -695,6 +703,14 @@ namespace GnollHackX.Pages.Game
                     }
                 }
             }
+
+            /* The engine's look text, while it describes the look cursor's square */
+            _localLookLabel = null;
+            GHCursorDescription lookDescription = _localCursorDescription;
+            if (lookDescription != null && CursorType == game_cursor_types.CURSOR_STYLE_LOOK_CURSOR
+                && lookDescription.X == _localMapCursorX && lookDescription.Y == _localMapCursorY
+                && lookDescription.Text.Length > 0 && GHUtils.isok(lookDescription.X, lookDescription.Y))
+                _localLookLabel = lookDescription.Text;
 
             lockTaken = false;
             //lock (_floatingTextLock)
@@ -1669,10 +1685,21 @@ namespace GnollHackX.Pages.Game
                             DrawGamepadFacingMarker(canvas, textPaint, markerSector, _localGamepadFacing >= 0 && _localGamepadFacingLine,
                                 markerMapLeft, markerMapTop, width, height);
                             if (_localGamepadAimLabel != null && _localGamepadAimX >= 0)
-                                DrawGamepadAimLabel(canvas, textPaint, _localGamepadAimLabel, _localGamepadAimLabelColor,
-                                    GHConstants.WindowMessageFontSize * messageBaseTextScale, markerMapLeft, markerMapTop, width, height);
+                                DrawMapSquareLabel(canvas, textPaint, _gamepadAimLabelLayout, _localGamepadAimLabel, _localGamepadAimLabelColor,
+                                    GHConstants.WindowMessageFontSize * messageBaseTextScale, _localGamepadAimX, _localGamepadAimY,
+                                    markerMapLeft, markerMapTop, width, height, 2.5f * width, 0, false, canvaswidth);
                         }
                         Interlocked.Exchange(ref _gamepadFacedTalkShown, _localGamepadFacing >= 0 && _localGamepadFacedTalk ? 1 : 0);
+
+                        /* The look cursor's square's description above it */
+                        if (_localLookLabel != null)
+                        {
+                            float lookLabelFontSize = GHConstants.WindowMessageFontSize * messageBaseTextScale;
+                            DrawMapSquareLabel(canvas, textPaint, _lookLabelLayout, _localLookLabel, SKColors.White,
+                                lookLabelFontSize, _localMapCursorX, _localMapCursorY, offsetX + usedOffsetX,
+                                offsetY + usedOffsetY + mapFontAscent, width, height,
+                                Math.Max(4f * width, 14f * lookLabelFontSize), LookLabelMaxLines, true, canvaswidth);
+                        }
                     }
 
                     /* Screen Filter */

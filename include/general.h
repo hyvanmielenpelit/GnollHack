@@ -762,6 +762,7 @@ enum gui_command_types {
     GUI_CMD_REPORT_HERE_WINDOW_SIZE,
     GUI_CMD_TOGGLE_GETPOS_LOOK_ARROWS,
     GUI_CMD_REPORT_NEIGHBOR,
+    GUI_CMD_REPORT_CURSOR_DESCRIPTION,
 };
 
 /* What a plain step of the hero onto a neighboring square would meet, for GUI_CMD_REPORT_NEIGHBOR */
@@ -773,6 +774,14 @@ enum gui_neighbor_kinds
     GUI_NEIGHBOR_PEACEFUL_ASK,          /* a peaceful creature it would ask "Really attack?" about */
     GUI_NEIGHBOR_ATTACK,                /* a creature it would attack */
     GUI_NEIGHBOR_REMEMBERED_UNSEEN      /* a remembered unseen monster, 'I' */
+};
+
+/* Flags of GUI_CMD_REPORT_CURSOR_DESCRIPTION */
+enum gui_cursor_description_flags
+{
+    GUI_CURSOR_DESCRIPTION_FLAGS_NONE           = 0x00,
+    GUI_CURSOR_DESCRIPTION_FLAGS_ILLEGAL        = 0x01, /* getpos() would reject the square */
+    GUI_CURSOR_DESCRIPTION_FLAGS_NO_TRAVEL_PATH = 0x02  /* travel has no path to the square */
 };
 
 enum gui_achievement_types

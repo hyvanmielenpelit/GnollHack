@@ -686,6 +686,11 @@ auto_describe(int cx, int cy)
         boolean is_illegal = (iflags.autodescribe && getpos_getinvalid && (*getpos_getinvalid)(cx, cy));
         boolean has_no_path = (iflags.getloc_travelmode && !is_valid_travelpt(cx, cy));
         int multicolors[5] = { NO_COLOR, NO_COLOR, NO_COLOR, CLR_RED, CLR_ORANGE };
+        /* The GUI draws the description at the square */
+        issue_gui_command(GUI_CMD_REPORT_CURSOR_DESCRIPTION, cx | (cy << 8),
+                          (is_illegal ? GUI_CURSOR_DESCRIPTION_FLAGS_ILLEGAL : 0)
+                              | (has_no_path ? GUI_CURSOR_DESCRIPTION_FLAGS_NO_TRAVEL_PATH : 0),
+                          descbuf);
         pline_multi_ex_flags(ATR_NONE, NO_COLOR, no_multiattrs, multicolors, SUPPRESS_HISTORY | STAY_ON_LINE,
                     "%s%s%s%s%s", 
                     descbuf,
@@ -695,6 +700,11 @@ auto_describe(int cx, int cy)
                     has_no_path ? " (no travel path)" : "");
         curs(WIN_MAP, cx, cy);
         flush_screen(0);
+    }
+    else
+    {
+        issue_gui_command(GUI_CMD_REPORT_CURSOR_DESCRIPTION, cx | (cy << 8),
+                          GUI_CURSOR_DESCRIPTION_FLAGS_NONE, "");
     }
 }
 
@@ -1021,7 +1031,11 @@ getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types curso
                   flags.verbose ? "of features under cursor " : "",
                   iflags.autodescribe ? "on" : "off");
             if (!iflags.autodescribe)
+            {
                 show_goal_msg = TRUE;
+                issue_gui_command(GUI_CMD_REPORT_CURSOR_DESCRIPTION, cx | (cy << 8),
+                                  GUI_CURSOR_DESCRIPTION_FLAGS_NONE, "");
+            }
             msg_given = TRUE;
             goto nxtc;
         } 
