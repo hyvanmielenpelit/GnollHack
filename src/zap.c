@@ -13428,14 +13428,14 @@ wish_suggest_mythic_worth(struct obj *otmp, int64_t apart_mask)
 static int
 wish_suggest_skill_level(int skill)
 {
-    int level;
+    int skill_lvl;
 
     if (skill <= P_NONE || skill >= P_NUM_SKILLS || P_RESTRICTED(skill))
         return P_UNSKILLED;
-    level = (int) P_SKILL_LEVEL(skill);
+    skill_lvl = (int) P_SKILL_LEVEL(skill);
     if (can_advance(skill, FALSE))
-        level++;
-    return max(P_UNSKILLED, min(level, (int) P_MAX_SKILL_LEVEL(skill)));
+        skill_lvl++;
+    return max(P_UNSKILLED, min(skill_lvl, (int) P_MAX_SKILL_LEVEL(skill)));
 }
 
 /* Combat points of a wielded weapon of the type: twice its chance to hit a target of WISH_SUGGEST_TARGET_AC times
@@ -13446,14 +13446,16 @@ static int
 wish_suggest_weapon_combat(int otyp, int ench, int rounds, int *hits_ptr, int *dmg4_ptr)
 {
     const struct objclass *oc = &objects[otyp];
-    int skill = (int) oc->oc_skill, level, to_hit, hits, dmg4, skill_hit, skill_dmg;
+    int skill = (int) oc->oc_skill, skill_lvl, to_hit, hits, dmg4, skill_hit, skill_dmg;
     int str = ACURR(A_STR);
 
-    level = wish_suggest_skill_level(skill);
+    skill_lvl = wish_suggest_skill_level(skill);
     if (skill > P_NONE && skill < P_NUM_SKILLS)
     {
-        skill_hit = weapon_skill_hit_bonus((struct obj *) 0, skill, FALSE, FALSE, 0, level, FALSE, FALSE, FALSE, FALSE);
-        skill_dmg = weapon_skill_dmg_bonus((struct obj *) 0, skill, FALSE, FALSE, 0, level, FALSE, FALSE, FALSE, FALSE);
+        skill_hit = weapon_skill_hit_bonus((struct obj *) 0, skill, FALSE, FALSE, 0, skill_lvl, FALSE, FALSE,
+                                           FALSE, FALSE);
+        skill_dmg = weapon_skill_dmg_bonus((struct obj *) 0, skill, FALSE, FALSE, 0, skill_lvl, FALSE, FALSE,
+                                           FALSE, FALSE);
     }
     else
     {
@@ -13872,24 +13874,24 @@ static int
 wish_suggest_spell_standing(int purpose)
 {
     struct obj *otmp;
-    int standing = WISH_SUGGEST_NO_SPELL_STANDING, i, level;
+    int standing = WISH_SUGGEST_NO_SPELL_STANDING, i, spell_lvl;
 
     for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
     {
         if (spellknow(i) <= 0 || wish_suggest_spell_purpose(spellid(i)) != purpose)
             continue;
-        level = (int) objects[spellid(i)].oc_spell_level;
-        if (level > standing)
-            standing = level;
+        spell_lvl = (int) objects[spellid(i)].oc_spell_level;
+        if (spell_lvl > standing)
+            standing = spell_lvl;
     }
     for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
     {
         if (otmp->oclass != SPBOOK_CLASS || !WISH_SUGGEST_KNOWN(otmp)
             || wish_suggest_spell_purpose(otmp->otyp) != purpose)
             continue;
-        level = (int) objects[otmp->otyp].oc_spell_level;
-        if (level > standing)
-            standing = level;
+        spell_lvl = (int) objects[otmp->otyp].oc_spell_level;
+        if (spell_lvl > standing)
+            standing = spell_lvl;
     }
     return standing;
 }
