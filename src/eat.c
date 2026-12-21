@@ -4783,7 +4783,7 @@ gethungry(void)
     { /* odd turns */
         /* Regeneration uses up food, unless due to an artifact */
         if ((HRegeneration & ~FROM_FORM)
-            || (ERegeneration & ~(W_ARTIFACT_INVOKED | W_WEP)))
+            || (ERegeneration & ~(W_ARTIFACT_INVOKED | W_ARTIFACT_CARRIED | W_CARRIED | W_WEP | W_WEP2)))
             u.uhunger--;
         if (near_capacity() > SLT_ENCUMBER)
             u.uhunger--;
