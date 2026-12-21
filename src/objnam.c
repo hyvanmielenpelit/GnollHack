@@ -2985,6 +2985,26 @@ singular(struct obj *otmp, char *(*func)(struct obj*))
     return nam;
 }
 
+/* Terrain names that take no article, besides those just_an() tests itself */
+static const char *const uncountable_terrain_names[] = {
+    "grass", "grass in dark", "swampy grass",
+    "ground", "ground in dark", "swampy ground",
+    "desert sand", "parquet", "cobblestone"
+};
+
+static boolean
+is_uncountable_terrain_name(const char *str)
+{
+    int i;
+
+    for (i = 0; i < SIZE(uncountable_terrain_names); i++)
+    {
+        if (!strcmpi(str, uncountable_terrain_names[i]))
+            return TRUE;
+    }
+    return FALSE;
+}
+
 /* pick "", "a ", or "an " as article for 'str'; used by an() and doname() */
 static char *
 just_an(char *outbuf, const char *str)
@@ -2997,7 +3017,8 @@ just_an(char *outbuf, const char *str)
         /* single letter; might be used for named fruit */
         Strcpy(outbuf, index("aefhilmnosx", c0) ? "an " : "a ");
     } else if (!strncmpi(str, "the ", 4) || !strcmpi(str, "molten lava")
-               || !strcmpi(str, "iron bars") || !strcmpi(str, "ice")) {
+               || !strcmpi(str, "iron bars") || !strcmpi(str, "ice")
+               || is_uncountable_terrain_name(str)) {
         ; /* no article */
     } else {
         if ((index(vowels, c0) && strncmpi(str, "one-", 4)
