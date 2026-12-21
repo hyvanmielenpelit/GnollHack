@@ -4,7 +4,8 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers the Facing control style's logic in GHGamepadFacing.cs: the faced direction, a step at a creature, the
-       diagonal lock's sector, a hold button's tap, the A + B chord window and the held repeat; times in milliseconds */
+       diagonal lock's condition, sector and arrow fade, a hold button's tap, the A + B chord window and the held
+       repeat; times in milliseconds */
     public class GHGamepadFacingTests
     {
         private const double AxisDead = 15.0;
@@ -241,6 +242,33 @@ namespace GnollHackX.UnitTests
             Assert.Equal(7, Snap(330.0, 1));
             Assert.Equal(-1, Snap(100.0, 1));
             Assert.Equal(3, Snap(120.0, 1));
+        }
+
+        [Theory]
+        [InlineData(GHGamepadControlStyle.Facing, false, false, false)]
+        [InlineData(GHGamepadControlStyle.Facing, false, true, true)]
+        [InlineData(GHGamepadControlStyle.Facing, true, false, false)]
+        [InlineData(GHGamepadControlStyle.Facing, true, true, false)]
+        [InlineData(GHGamepadControlStyle.Standard, false, false, false)]
+        [InlineData(GHGamepadControlStyle.Standard, false, true, false)]
+        [InlineData(GHGamepadControlStyle.Standard, true, false, false)]
+        [InlineData(GHGamepadControlStyle.Standard, true, true, false)]
+        public void DiagonalLock_IsOnWithR1AloneInTheFacingStyle(GHGamepadControlStyle style, bool left, bool right, bool expected)
+        {
+            Assert.Equal(expected, GHGamepadFacing.IsDiagonalLockOn(style, left, right));
+        }
+
+        [Theory]
+        [InlineData(0, 1050, 100, 0f)]          /* hidden */
+        [InlineData(1000, 1000, 100, 0f)]
+        [InlineData(1000, 1050, 100, 0.5f)]
+        [InlineData(1000, 1100, 100, 1f)]
+        [InlineData(1000, 5000, 100, 1f)]
+        [InlineData(1000, 990, 100, 0f)]        /* before the start */
+        [InlineData(1000, 1000, 0, 1f)]         /* no fade */
+        public void DiagonalLockArrowOpacity_FadesIn(long since, long now, long fade, float expected)
+        {
+            Assert.Equal(expected, GHGamepadFacing.DiagonalLockArrowOpacity(since, now, fade));
         }
 
         [Fact]

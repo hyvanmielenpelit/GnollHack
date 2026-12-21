@@ -876,6 +876,8 @@ namespace GnollHackX.Pages.Game
         private static readonly SKColor GamepadFacingPointerColor = new SKColor(255, 208, 64, 245);
         private static readonly SKColor GamepadFacingPointerOutlineColor = new SKColor(24, 16, 0, 220);
         private static readonly SKColor GamepadFacingLineColor = new SKColor(255, 208, 64, 96);
+        private static readonly SKColor GamepadLockArrowColor = new SKColor(248, 248, 248, 245);
+        private const float GamepadLockArrowMinTileSize = 12f;    /* below this the arrows would cover the hero's square */
 
         /* The gamepad's marker, drawn once over the map's squares: the Facing style's faced direction, or Aim and
            Confirm's aim. For a compass sector, a chevron on the edge of the hero's square, at its corner for a
@@ -993,6 +995,49 @@ namespace GnollHackX.Pages.Game
             canvas.DrawLine(tipX, tipY, backX - sideX, backY - sideY, paint);
 
             paint.StrokeCap = oldStrokeCap;
+            textPaint.Style = SKPaintStyle.Fill;
+            textPaint.StrokeWidth = oldStrokeWidth;
+        }
+
+        /* The diagonal lock's arrows: one across each corner of the hero's square, pointing out along the square's own
+           diagonal, except at the corner the hero faces, where the facing marker's chevron is. They show the lock, not
+           whether the squares are free. mapLeft and mapTop are as for DrawGamepadFacingMarker. */
+        private void DrawGamepadDiagonalLockArrows(SKCanvas canvas, GHSkiaFontPaint textPaint, int facedSector, float opacity, float mapLeft, float mapTop, float width, float height)
+        {
+            int ux = _local_ux, uy = _local_uy;
+            float tile = Math.Min(width, height);
+            if (!GHUtils.isok(ux, uy) || opacity <= 0f || tile < GamepadLockArrowMinTileSize)
+                return;
+            float centerX = mapLeft + width * (ux + 0.5f);
+            float centerY = mapTop + height * (uy + 0.5f);
+            float cornerDistance = (float)Math.Sqrt(width * width + height * height) * 0.5f;
+            float length = Math.Max(8f, tile * 0.30f);
+            float outline = Math.Max(2f, tile * 0.045f) / length;
+
+            SKPaint paint = textPaint.Paint;
+            float oldStrokeWidth = textPaint.StrokeWidth;
+            SKStrokeJoin oldStrokeJoin = paint.StrokeJoin;
+            paint.StrokeJoin = SKStrokeJoin.Round;
+            textPaint.StrokeWidth = outline;
+            int sector;
+            for (sector = 1; sector < 8; sector += 2)
+            {
+                if (sector == facedSector)
+                    continue;
+                canvas.Save();
+                canvas.Translate(centerX, centerY);
+                canvas.RotateRadians((float)Math.Atan2(GamepadSectorDy[sector] * height, GamepadSectorDx[sector] * width));
+                canvas.Translate(cornerDistance + 0.42f * length, 0f);
+                canvas.Scale(length);
+                textPaint.Style = SKPaintStyle.Stroke;
+                textPaint.Color = GamepadFacingPointerOutlineColor.WithAlpha((byte)(GamepadFacingPointerOutlineColor.Alpha * opacity + 0.5f));
+                canvas.DrawPath(_gamepadLockArrowPath, paint);
+                textPaint.Style = SKPaintStyle.Fill;
+                textPaint.Color = GamepadLockArrowColor.WithAlpha((byte)(GamepadLockArrowColor.Alpha * opacity + 0.5f));
+                canvas.DrawPath(_gamepadLockArrowPath, paint);
+                canvas.Restore();
+            }
+            paint.StrokeJoin = oldStrokeJoin;
             textPaint.Style = SKPaintStyle.Fill;
             textPaint.StrokeWidth = oldStrokeWidth;
         }
@@ -1217,6 +1262,36 @@ namespace GnollHackX.Pages.Game
             path.MoveTo(0.5f, 0f);
             path.LineTo(1f, 0.9f);
             path.LineTo(0f, 0.9f);
+            path.Close();
+            return path;
+#endif
+        }
+
+        /* One solid arrow of length 1 along +X with its tip at the origin; the diagonal lock's arrows scale and turn it */
+        private static SKPath CreateGamepadLockArrowPath()
+        {
+#if GNH_MAUI && !SKIASHARP_3119
+            using (SKPathBuilder path = new SKPathBuilder())
+            {
+                path.MoveTo(0f, 0f);
+                path.LineTo(-0.57f, 0.42f);
+                path.LineTo(-0.57f, 0.15f);
+                path.LineTo(-1f, 0.15f);
+                path.LineTo(-1f, -0.15f);
+                path.LineTo(-0.57f, -0.15f);
+                path.LineTo(-0.57f, -0.42f);
+                path.Close();
+                return path.Snapshot();
+            }
+#else
+            SKPath path = new SKPath();
+            path.MoveTo(0f, 0f);
+            path.LineTo(-0.57f, 0.42f);
+            path.LineTo(-0.57f, 0.15f);
+            path.LineTo(-1f, 0.15f);
+            path.LineTo(-1f, -0.15f);
+            path.LineTo(-0.57f, -0.15f);
+            path.LineTo(-0.57f, -0.42f);
             path.Close();
             return path;
 #endif
@@ -3078,6 +3153,7 @@ namespace GnollHackX.Pages.Game
         private readonly string[] _attributeStrings = new string[6] { "Strength:", "Dexterity:", "Constitution:", "Intelligence:", "Wisdom:", "Charisma:" };
 
         private static readonly SKPath _warningTrianglePath = CreateWarningTrianglePath();
+        private static readonly SKPath _gamepadLockArrowPath = CreateGamepadLockArrowPath();
 
         private readonly SKColor[] _gridColorArray = new SKColor[21]
         {

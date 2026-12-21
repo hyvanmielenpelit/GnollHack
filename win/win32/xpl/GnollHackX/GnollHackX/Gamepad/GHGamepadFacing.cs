@@ -133,6 +133,30 @@ namespace GnollHackX
                 quadrant = 3;
             return quadrant * 2 + 1;
         }
+
+        /// <summary>
+        /// Whether the diagonal lock is on at the map's command level: R1 held without L1 in the Facing style. With L1
+        /// the D-pad zooms instead.
+        /// </summary>
+        public static bool IsDiagonalLockOn(GHGamepadControlStyle style, bool leftModifierHeld, bool rightModifierHeld)
+        {
+            return style == GHGamepadControlStyle.Facing && rightModifierHeld && !leftModifierHeld;
+        }
+
+        /// <summary>The opacity of the diagonal lock's arrows, which fade in when the lock turns on.</summary>
+        /// <param name="shownSinceTicks">When the arrows appeared, or 0 while they are hidden.</param>
+        /// <param name="nowTicks">The time now, in the same ticks.</param>
+        /// <param name="fadeTicks">How long the fade takes.</param>
+        /// <returns>0 for hidden to 1 for fully shown.</returns>
+        public static float DiagonalLockArrowOpacity(long shownSinceTicks, long nowTicks, long fadeTicks)
+        {
+            if (shownSinceTicks == 0)
+                return 0f;
+            long elapsed = nowTicks - shownSinceTicks;
+            if (elapsed >= fadeTicks)
+                return 1f;
+            return elapsed <= 0 ? 0f : (float)elapsed / fadeTicks;
+        }
     }
 
     /// <summary>

@@ -203,7 +203,7 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | L1 + R1 + B, X | What L1 + the button does in the Traditional style: **Search 20** and **Pick and Stash** |
 | L1 tap | **Fire** the way the hero faces |
 | Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
-| R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing |
+| R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing. Four white arrows around the hero show the lock on the map |
 | L1 + R1 + D-pad | **Zoom** and the minimap, moved from R1 + D-pad |
 | R1 + A | Nothing |
 
@@ -263,6 +263,13 @@ Long names wrap at spaces to 2.5 squares wide, growing upward from the line next
 downward below it on the top row; a longer word keeps a line of its own. Nothing shows while the hero
 hallucinates or for a creature the display does not show as itself. The name comes from the engine's
 report and shows only while that report's creature is the one drawn there.
+
+**The diagonal lock's arrows** are shown with the facing marker while R1 is held without L1, also with X
+held: four white arrows with a dark outline, across the corners of the hero's square and pointing
+outward. The gold chevron takes the place of the arrow at a corner the hero faces. They show that the
+lock is on, not whether a square can be entered, so all four show next to walls and doorways too. They
+fade in over 100 ms, so that R1 with another button does not flash them, and go at once when the lock
+ends. They are hidden while a map square is under 12 pixels wide, where they would cover the hero.
 
 **`#face` and `#engage`** are the engine commands behind X and A, and extended commands for keyboard
 players too. `#face` asks a direction and turns the hero's sprite to its east or west side without

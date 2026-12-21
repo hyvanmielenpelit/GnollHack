@@ -63,11 +63,12 @@ namespace GnollHackX.Pages.Game
         private int _localGamepadAimX = -1;
         private int _localGamepadAimY = -1;
         /* The gamepad's marker for this frame: the Facing style's faced direction, 0-10, and Aim and Confirm's aimed
-           sector, -1 for none, whether the facing line is drawn, and whether the faced square shows a peaceful
-           creature or pet in view; paint thread */
+           sector, -1 for none, whether the facing line is drawn, the opacity of the diagonal lock's arrows, 0 for
+           none, and whether the faced square shows a peaceful creature or pet in view; paint thread */
         private int _localGamepadFacing = -1;
         private int _localGamepadAimSector = -1;
         private bool _localGamepadFacingLine = false;
+        private float _localGamepadLockArrowOpacity = 0f;
         private bool _localGamepadFacedTalk = false;
         /* The tint of the creature on the gamepad's square, red when A attacks it and green when A chats with it:
            the sprite's filter, null for none, and in ASCII mode the cell's color, transparent for none; paint thread */
@@ -628,6 +629,10 @@ namespace GnollHackX.Pages.Game
             _localGamepadAimSector = aimShown ? aimSector : -1;
             _localGamepadFacing = !aimShown && facingSector >= 0 && facingSector < GHGamepadFacing.DirectionCount ? facingSector : -1;
             _localGamepadFacingLine = Interlocked.CompareExchange(ref _gamepadFacingLineShown, 0, 0) != 0;
+            _localGamepadLockArrowOpacity = _localGamepadFacing >= 0
+                ? GHGamepadFacing.DiagonalLockArrowOpacity(Interlocked.Read(ref _gamepadDiagonalLockSince), Stopwatch.GetTimestamp(),
+                    GamepadMsToTicks(GHConstants.GamepadDiagonalLockFadeMs))
+                : 0f;
             _localGamepadFacedTalk = false;
             _localGamepadAimMonsterFilter = null;
             _localGamepadAimCellColor = SKColors.Empty;
@@ -1682,6 +1687,9 @@ namespace GnollHackX.Pages.Game
                         {
                             float markerMapLeft = offsetX + usedOffsetX + _localGamepadHeroMoveOffsetX;
                             float markerMapTop = offsetY + usedOffsetY + mapFontAscent + _localGamepadHeroMoveOffsetY;
+                            if (_localGamepadLockArrowOpacity > 0f)
+                                DrawGamepadDiagonalLockArrows(canvas, textPaint, markerSector, _localGamepadLockArrowOpacity,
+                                    markerMapLeft, markerMapTop, width, height);
                             DrawGamepadFacingMarker(canvas, textPaint, markerSector, _localGamepadFacing >= 0 && _localGamepadFacingLine,
                                 markerMapLeft, markerMapTop, width, height);
                             if (_localGamepadAimLabel != null && _localGamepadAimX >= 0)

@@ -154,6 +154,7 @@ namespace GnollHackX.Pages.Game
         /* The facing marker for the map paint; read on the paint thread */
         private int _gamepadFacingShown = -1;               /* the faced direction, -1 for none */
         private int _gamepadFacingLineShown = 0;            /* X is held with the line switched on and a compass direction faced */
+        private long _gamepadDiagonalLockSince = 0;         /* the Stopwatch time the diagonal lock's arrows appeared, 0 while hidden */
         /* Written by the map paint: the faced square shows a peaceful creature or pet in view; read for A's hint only */
         private int _gamepadFacedTalkShown = 0;
         private bool _gamepadLeftStickDisarmed = false;
@@ -515,8 +516,15 @@ namespace GnollHackX.Pages.Game
             _gamepadFacingGame = game == null ? null : new WeakReference<GHGame>(game);
         }
 
-        /* The facing marker's state for the map paint: shown in the Facing style at the map's command level while the
-           controller is the active input. The context is the one last noted, since this runs before it is resolved. */
+        /* R1's diagonal lock on the left stick and the D-pad, for their steps and turns and for the arrows on the map */
+        private bool IsGamepadDiagonalLockOn
+        {
+            get { return GHGamepadFacing.IsDiagonalLockOn(GHApp.GamepadControlStyle, _gamepadLeftModifierHeld, _gamepadRightModifierHeld); }
+        }
+
+        /* The state of the facing marker and of the diagonal lock's arrows for the map paint: shown in the Facing
+           style at the map's command level while the controller is the active input, the arrows while the lock is on.
+           The context is the one last noted, since this runs before it is resolved. */
         private void UpdateGamepadFacingShown()
         {
             bool shown = GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing && GHGamepadService.IsActive
@@ -525,6 +533,10 @@ namespace GnollHackX.Pages.Game
             Interlocked.Exchange(ref _gamepadFacingShown, shown ? direction : -1);
             Interlocked.Exchange(ref _gamepadFacingLineShown,
                 shown && _gamepadTurnHold.IsHeld && GHApp.GamepadFacingLine && GHGamepadFacing.IsCompass(direction) ? 1 : 0);
+            if (!shown || !IsGamepadDiagonalLockOn)
+                Interlocked.Exchange(ref _gamepadDiagonalLockSince, 0);
+            else if (Interlocked.Read(ref _gamepadDiagonalLockSince) == 0)
+                Interlocked.Exchange(ref _gamepadDiagonalLockSince, Stopwatch.GetTimestamp());
         }
 
         /* Every frame tick in the Facing style: A's action once its wait for B is over, the next turn of a held
@@ -1515,7 +1527,7 @@ namespace GnollHackX.Pages.Game
                 _gamepadDPadOwed = 0;
                 return;
             }
-            bool diagonalLock = facing && _gamepadRightModifierHeld;
+            bool diagonalLock = IsGamepadDiagonalLockOn;
 
             if (facing && _gamepadTurnHold.IsHeld)
             {
@@ -2027,7 +2039,7 @@ namespace GnollHackX.Pages.Game
             bool settled;
             bool facing = GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing;
             /* Facing: R1 alone locks the walking stick to diagonals, where a push along an axis is no direction */
-            bool diagonalLock = facing && family == GamepadFamilyWalk && _gamepadRightModifierHeld && !_gamepadLeftModifierHeld;
+            bool diagonalLock = family == GamepadFamilyWalk && IsGamepadDiagonalLockOn;
             if (family == GamepadFamilyNone
                 || !TrackGamepadStickDirection(d, family, sticks.LeftX, sticks.LeftY, m, now, diagonalLock, out sector, out settled))
             {
