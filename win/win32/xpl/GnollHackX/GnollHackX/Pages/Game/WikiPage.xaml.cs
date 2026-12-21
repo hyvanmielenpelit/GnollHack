@@ -43,6 +43,12 @@ namespace GnollHackX.Pages.Game
         private const float GamepadHintFontSizeDips = 13f;     /* the hint strip's label size */
         private const int GamepadHintMinimumCount = 3;         /* hints kept when dropping ones that do not fit */
         private const double WikiHintRowPaddingDips = 8.0;     /* around the hint line in the toolbar row */
+#if GNH_MAUI && WINDOWS
+        private const double ToolbarRowBaseHeight = 82.0;      /* the toolbar row at 100%, with room for the title */
+#else
+        private const double ToolbarRowBaseHeight = 50.0;      /* the toolbar row at 100%, as in WikiPage.xaml */
+#endif
+        private const double HintStripLeftMargin = 290.0;      /* the hint strip's left margin in WikiPage.xaml, past the buttons */
 
         private readonly GHWebGamepadNavigator _webNavigator;
 #if GNH_AVALONIA || WINDOWS || ANDROID || IOS
@@ -87,7 +93,7 @@ namespace GnollHackX.Pages.Game
                 TitleLabel.Text = title;
                 TitleLabel.IsVisible = true;
             }
-            ButtonRowDefinition.Height = 82;
+            ButtonRowDefinition.Height = ToolbarRowBaseHeight;
             Appearing += (s, e) =>
             {
                 _timer = Microsoft.Maui.Controls.Application.Current.Dispatcher.CreateTimer();
@@ -113,6 +119,18 @@ namespace GnollHackX.Pages.Game
 #if GNH_MAUI && WINDOWS
             TitleLabel.SizeChanged += (s, e) => UpdateGamepadHintRowHeight();
 #endif
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by the constructor, OnScreenScaleApplied and UpdateGamepadHintRowHeight */
+                scaler.KeepRow(ButtonRowDefinition);
+                scaler.RequireFitWidth(HintStripLeftMargin);
+            });
+        }
+
+        protected override void OnScreenScaleApplied(double scale)
+        {
+            ButtonRowDefinition.Height = ToolbarRowBaseHeight * scale;
+            UpdateGamepadHintRowHeight();
         }
 
         /* The bottom of the title, in DIPs from the toolbar row's top; 0 when no title is shown or laid out */

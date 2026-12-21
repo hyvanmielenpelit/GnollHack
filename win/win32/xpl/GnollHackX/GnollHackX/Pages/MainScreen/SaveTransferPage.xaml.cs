@@ -143,7 +143,21 @@ namespace GnollHackX.Pages.MainScreen
             TransferModePicker.SelectedIndex = 0; // Default to Upload
             TransferModePicker.SelectedIndexChanged += TransferModePicker_SelectedIndexChanged;
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(HeaderLabel, GHScaledParts.Margin);
+                scaler.Keep(SavesLayout, GHScaledParts.Margin);
+                scaler.Keep(EmptyLabel, GHScaledParts.Margin);
+                scaler.Keep(BottomLayout, GHScaledParts.Margin);
+                /* The save rows, rebuilt by PopulateSavesList */
+                scaler.Follow(SavesLayout, GHScaledParts.All);
+                scaler.RequireFitWidth(TransferButtonRowWidth);
+            });
         }
+
+        /* Transfer and Close, 200 DIP each and 6 apart, in SaveTransferPage.xaml */
+        private const double TransferButtonRowWidth = 406.0;
 
         private void ContentPage_Appearing(object sender, EventArgs e)
         {
@@ -193,7 +207,7 @@ namespace GnollHackX.Pages.MainScreen
                 HeaderLabel.Margin = UIUtils.GetHeaderMarginWithBorder(bkgView.BorderStyle, width, height);
                 BottomLayout.Margin = UIUtils.GetFooterMarginWithBorder(bkgView.BorderStyle, width, height);
 
-                if (width > height && width - BottomLayout.Margin.Left - BottomLayout.Margin.Right >= 500)
+                if (width > height && width - BottomLayout.Margin.Left - BottomLayout.Margin.Right >= 500 * AppliedScreenScale)
                 {
                     ButtonMainStack.Orientation = StackOrientation.Horizontal;
                 }

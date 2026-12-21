@@ -41,6 +41,15 @@ namespace GnollHackX.Pages.MainScreen
                 EmptyLabel.TextColor = GHColors.White;
             }
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+                scaler.Keep(AchievementLayout, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+                /* The achievement rows, added by ReadAchievementCategory */
+                scaler.Follow(AchievementLayout, GHScaledParts.All);
+            });
         }
 
         private async void Button_Clicked(object sender, EventArgs e)

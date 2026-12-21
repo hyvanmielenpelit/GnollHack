@@ -104,8 +104,20 @@ namespace GnollHackX
         public bool IsZip { get { return _extension == "zip"; } }
         public bool IsFolder { get { return _isFolder; } }
 
-        public double FormattedNameFontSize { get { return _isFolder ? 17.0 : 15.0; } }
-        public double FormattedInfoFontSize { get { return _isFolder && string.IsNullOrWhiteSpace(_filePath) ? 8.0 : 15.0; } }
+        /* Multiplies the row font sizes; set by ReplayPage before it fills its list and when its scale changes */
+        public static double FontScale = 1.0;
+
+        public double FormattedIndexFontSize { get { return 15.0 * FontScale; } }
+        public double FormattedNameFontSize { get { return (_isFolder ? 17.0 : 15.0) * FontScale; } }
+        public double FormattedInfoFontSize { get { return (_isFolder && string.IsNullOrWhiteSpace(_filePath) ? 8.0 : 15.0) * FontScale; } }
+
+        /* Makes bound rows re-read their font sizes after FontScale changed */
+        public void NotifyFontScaleChanged()
+        {
+            NotifyPropertyChanged(nameof(FormattedIndexFontSize));
+            NotifyPropertyChanged(nameof(FormattedNameFontSize));
+            NotifyPropertyChanged(nameof(FormattedInfoFontSize));
+        }
         public bool FormattedInfoVisible { get { return !(_isFolder && string.IsNullOrWhiteSpace(_filePath)); } }
 
         public int NumberOfFiles { get { return _numberOfFiles + _continuationFiles.Count; } }

@@ -80,6 +80,49 @@ namespace GnollHackX.Pages.MainScreen
 
             Appearing += ReplayPage_Appearing;
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(ReplayCollectionView, GHScaledParts.Margin);
+                scaler.Keep(HeaderLabel, GHScaledParts.Margin);
+                scaler.Keep(BottomLayout, GHScaledParts.Margin);
+                /* Set by SetSelectButtonFontSize */
+                scaler.Keep(SelectButton, GHScaledParts.Font);
+                /* The rows' font sizes come from GHRecordedGameFile.FontScale */
+                scaler.Follow(ReplayCollectionView, GHScaledParts.All & ~GHScaledParts.Font);
+                scaler.RequireFitWidth(ButtonPairWidth);
+            });
+            GHRecordedGameFile.FontScale = AppliedScreenScale;
+            SetSelectButtonFontSize(15.0);
+        }
+
+        /* Two 120 DIP buttons 6 apart in ReplayPage.xaml */
+        private const double ButtonPairWidth = 246.0;
+
+        private double _selectButtonFontSize = 15.0;
+
+        /* Sets the Select button's font size at 100%, scaled by the applied Screen Scale */
+        private void SetSelectButtonFontSize(double size)
+        {
+            _selectButtonFontSize = size;
+            SelectButton.FontSize = size * AppliedScreenScale;
+        }
+
+        protected override void OnScreenScaleApplied(double scale)
+        {
+            base.OnScreenScaleApplied(scale);
+            GHRecordedGameFile.FontScale = scale;
+            IEnumerable items = ReplayCollectionView.ItemsSource;
+            if (items != null)
+            {
+                foreach (object item in items)
+                {
+                    GHRecordedGameFile rgf = item as GHRecordedGameFile;
+                    if (rgf != null)
+                        rgf.NotifyFontScaleChanged();
+                }
+            }
+            SetSelectButtonFontSize(_selectButtonFontSize);
         }
 
         private async void ReplayPage_Appearing(object sender, EventArgs e)
@@ -1136,7 +1179,8 @@ namespace GnollHackX.Pages.MainScreen
                 HeaderLabel.Margin = UIUtils.GetHeaderMarginWithBorder(bkgView.BorderStyle, width, height);
                 BottomLayout.Margin = UIUtils.GetFooterMarginWithBorder(bkgView.BorderStyle, width, height);
 
-                if(width > height && width - BottomLayout.Margin.Left - BottomLayout.Margin.Right >= 500)
+                /* 500 is the four buttons in one row at 100% */
+                if(width > height && width - BottomLayout.Margin.Left - BottomLayout.Margin.Right >= 500 * AppliedScreenScale)
                 {
                     ButtonMainStack.Orientation = StackOrientation.Horizontal;
                 }
@@ -1179,13 +1223,13 @@ namespace GnollHackX.Pages.MainScreen
                             {
                                 SelectButton.TextColor = GHColors.LightBlue;
                                 SelectButton.Text = "Open";
-                                SelectButton.FontSize = 15;
+                                SetSelectButtonFontSize(15.0);
                             }
                             else
                             {
                                 SelectButton.TextColor = GHColors.Yellow;
                                 SelectButton.Text = "Download";
-                                SelectButton.FontSize = 13;
+                                SetSelectButtonFontSize(13.0);
                             }
                         }
                         else
@@ -1193,7 +1237,7 @@ namespace GnollHackX.Pages.MainScreen
                             SelectButton.IsEnabled = false;
                             SelectButton.TextColor = GHColors.Gray;
                             SelectButton.Text = "Download";
-                            SelectButton.FontSize = 13;
+                            SetSelectButtonFontSize(13.0);
                         }
                     }
                     else
@@ -1201,7 +1245,7 @@ namespace GnollHackX.Pages.MainScreen
                         SelectButton.IsEnabled = false;
                         SelectButton.TextColor = GHColors.Gray;
                         SelectButton.Text = "Download";
-                        SelectButton.FontSize = 13;
+                        SetSelectButtonFontSize(13.0);
                     }
                 }
                 else if (ReplayCollectionView.SelectionMode == SelectionMode.Multiple)
@@ -1214,20 +1258,20 @@ namespace GnollHackX.Pages.MainScreen
                         {
                             SelectButton.TextColor = GHColors.LightBlue;
                             SelectButton.Text = "Open";
-                            SelectButton.FontSize = 15;
+                            SetSelectButtonFontSize(15.0);
                         }
                         else
                         {
                             SelectButton.TextColor = GHColors.Yellow;
                             SelectButton.Text = "Download";
-                            SelectButton.FontSize = 13;
+                            SetSelectButtonFontSize(13.0);
                         }
                     }
                     else
                     {
 
                         SelectButton.Text = "Download";
-                        SelectButton.FontSize = 13;
+                        SetSelectButtonFontSize(13.0);
                         if (ReplayCollectionView.SelectedItems.Count > 0)
                         {
                             SelectButton.IsEnabled = true;
@@ -1244,7 +1288,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             else
             {
-                SelectButton.FontSize = 15;
+                SetSelectButtonFontSize(15.0);
                 if (ReplayCollectionView.SelectionMode == SelectionMode.Single)
                 {
                     if (ReplayCollectionView.SelectedItem != null)

@@ -62,6 +62,7 @@ namespace GnollHackX.Pages.MainScreen
                 CloseGrid.IsVisible = true;
             }
             InitializeGamepadNavigation();
+            EnableTopScoreScaling();
         }
 
         public TopScorePage()
@@ -81,6 +82,20 @@ namespace GnollHackX.Pages.MainScreen
             ScoresView.IsVisible = false;
             ScoresView.BindingContext = this;
             InitializeGamepadNavigation();
+            EnableTopScoreScaling();
+        }
+
+        /* Screen scaling for both constructors */
+        private void EnableTopScoreScaling()
+        {
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(HeaderLabel, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+                scaler.Keep(ScoresView, GHScaledParts.Margin);
+                scaler.Follow(ScoresView, GHScaledParts.All);
+            });
         }
 
         private async void CloseButton_Clicked(object sender, EventArgs e)
@@ -201,7 +216,8 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        private double AvailableWidth { get { return Width - ScoresView.Margin.Left - ScoresView.Margin.Right; } }
+        /* The list's width at 100%, which the column thresholds below are in */
+        private double AvailableWidth { get { return (Width - ScoresView.Margin.Left - ScoresView.Margin.Right) / AppliedScreenScale; } }
 
         private bool _raceVisible = false;
         public bool IsRaceVisible

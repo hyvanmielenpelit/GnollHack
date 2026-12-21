@@ -37,7 +37,8 @@ namespace GnollHackX
 
     /* Records the sizes of the views in a page as their 100% values and sets them to those values times a scale.
        A CustomImageButton is sized as one view; its parts fill it. Switches, check boxes and the controls in
-       IsOpaqueControl keep their sizes and are not looked into; views added after Record are not scaled. */
+       IsOpaqueControl keep their sizes and are not looked into; views added after Record are scaled only under a
+       followed parent. */
     public sealed class GHPageScaler
     {
         /* The size every platform's font manager gives a control font left unset */
@@ -46,16 +47,35 @@ namespace GnollHackX
         private readonly List<Action<double>> _setters = new List<Action<double>>();
         private readonly HashSet<Element> _skipped = new HashSet<Element>();
         private readonly Dictionary<Element, GHScaledParts> _kept = new Dictionary<Element, GHScaledParts>();
+        /* Every element recorded, so that a view reached twice is recorded once */
+        private readonly HashSet<Element> _recordedElements = new HashSet<Element>();
+        /* Grid rows whose heights the page sets itself */
+        private readonly HashSet<RowDefinition> _keptRows = new HashSet<RowDefinition>();
+        /* The parents whose children are followed, with the parts scaled in those children */
+        private readonly Dictionary<Element, GHScaledParts> _followedParents = new Dictionary<Element, GHScaledParts>();
+        /* A followed child's records, released when it leaves its parent */
+        private readonly Dictionary<Element, ScaledChild> _followedChildren = new Dictionary<Element, ScaledChild>();
+        private readonly List<ScaledChild> _followedChildList = new List<ScaledChild>();
+        /* The followed child being recorded; its setters, elements and skips go to it */
+        private ScaledChild _recordingChild;
         private bool _recorded;
         private double _fitWidth;
+        private double _requiredFitWidth;
+
+        private sealed class ScaledChild
+        {
+            public readonly List<Action<double>> Setters = new List<Action<double>>();
+            public readonly List<Element> Elements = new List<Element>();
+        }
 
         /* The widest fixed WidthRequest recorded, at 100% */
         public double WidestFixedWidth { get; private set; }
 
-        /* The width at 100% that must fit between the page's side borders: WidestFixedWidth unless set */
+        /* The width at 100% that must fit between the page's side borders: the width set, or WidestFixedWidth, and at
+           least every width required with RequireFitWidth */
         public double FitWidth
         {
-            get { return _fitWidth > 0.0 ? _fitWidth : WidestFixedWidth; }
+            get { return Math.Max(_fitWidth > 0.0 ? _fitWidth : WidestFixedWidth, _requiredFitWidth); }
             set { _fitWidth = value; }
         }
 
@@ -73,8 +93,11 @@ namespace GnollHackX
         /* element and the views in it keep their sizes */
         public void Skip(Element element)
         {
-            if (element != null)
-                _skipped.Add(element);
+            if (element == null)
+                return;
+            _skipped.Add(element);
+            if (_recordingChild != null)
+                _recordingChild.Elements.Add(element);
         }
 
         /* The page sets these sizes of element itself */
@@ -93,7 +116,45 @@ namespace GnollHackX
             if (_recorded)
                 return;
             _recorded = true;
-            RecordElement(root);
+            RecordElement(root, GHScaledParts.All);
+        }
+
+        /* Records the children parent has at Record and gets later, such as rows built in code or a list's item views,
+           with the parts allowed; a child that leaves goes back to its 100% sizes and is forgotten */
+        public void Follow(Element parent, GHScaledParts allowed)
+        {
+            if (parent == null || _followedParents.ContainsKey(parent))
+                return;
+            _followedParents[parent] = allowed;
+            parent.ChildAdded += (s, e) => AddFollowedChild(e.Element, allowed);
+            parent.ChildRemoved += (s, e) => ReleaseFollowedChild(e.Element);
+        }
+
+        /* A control's own size property, set to original times the scale; unset (negative or 0) lengths are left */
+        public void Track(double original, Action<double> set)
+        {
+            if (IsLength(original))
+                AddSetter(s => set(original * s));
+        }
+
+        public void Track(Thickness original, Action<Thickness> set)
+        {
+            if (!IsZero(original))
+                AddSetter(s => set(ScaleThickness(original, s)));
+        }
+
+        /* The page sets this grid row's height itself */
+        public void KeepRow(RowDefinition row)
+        {
+            if (row != null)
+                _keptRows.Add(row);
+        }
+
+        /* A width at 100%, such as a row of buttons, that must also fit between the page's side borders */
+        public void RequireFitWidth(double width)
+        {
+            if (width > _requiredFitWidth)
+                _requiredFitWidth = width;
         }
 
         /* Sets every recorded size to its 100% value times scale; false when the views already show scale */
@@ -102,26 +163,85 @@ namespace GnollHackX
             if (GHScreenScaleMath.IsSameScale(scale, AppliedScale))
                 return false;
             AppliedScale = scale;
-            foreach (Action<double> setter in _setters)
-                setter(scale);
+            for (int i = 0; i < _setters.Count; i++)
+                _setters[i](scale);
+            for (int i = 0; i < _followedChildList.Count; i++)
+            {
+                List<Action<double>> setters = _followedChildList[i].Setters;
+                for (int j = 0; j < setters.Count; j++)
+                    setters[j](scale);
+            }
             return true;
         }
 
-        private void RecordElement(Element element)
+        private void AddSetter(Action<double> setter)
+        {
+            if (_recordingChild != null)
+                _recordingChild.Setters.Add(setter);
+            else
+                _setters.Add(setter);
+        }
+
+        private void AddFollowedChild(Element child, GHScaledParts allowed)
+        {
+            if (child == null || _followedChildren.ContainsKey(child) || _recordedElements.Contains(child))
+                return;
+            ScaledChild record = new ScaledChild();
+            _recordingChild = record;
+            try
+            {
+                RecordElement(child, allowed);
+            }
+            finally
+            {
+                _recordingChild = null;
+            }
+            _followedChildren[child] = record;
+            _followedChildList.Add(record);
+            if (!GHScreenScaleMath.IsSameScale(AppliedScale, 1.0))
+            {
+                for (int i = 0; i < record.Setters.Count; i++)
+                    record.Setters[i](AppliedScale);
+            }
+        }
+
+        /* Sets a child that left back to its 100% sizes, so that adding it again records them, and forgets it */
+        private void ReleaseFollowedChild(Element child)
+        {
+            ScaledChild record;
+            if (child == null || !_followedChildren.TryGetValue(child, out record))
+                return;
+            if (!GHScreenScaleMath.IsSameScale(AppliedScale, 1.0))
+            {
+                for (int i = 0; i < record.Setters.Count; i++)
+                    record.Setters[i](1.0);
+            }
+            for (int i = 0; i < record.Elements.Count; i++)
+            {
+                _recordedElements.Remove(record.Elements[i]);
+                _skipped.Remove(record.Elements[i]);
+            }
+            _followedChildren.Remove(child);
+            _followedChildList.Remove(record);
+        }
+
+        private void RecordElement(Element element, GHScaledParts allowed)
         {
             if (element == null)
                 return;
             BackgroundView background = element as BackgroundView;
             if (background != null && Background == null)
                 Background = background;
-            if (_skipped.Contains(element) || IsOpaqueControl(element))
+            if (_skipped.Contains(element) || IsOpaqueControl(element) || !_recordedElements.Add(element))
                 return;
+            if (_recordingChild != null)
+                _recordingChild.Elements.Add(element);
             IGHScreenScaledView configured = element as IGHScreenScaledView;
             if (configured != null)
                 configured.ConfigureScreenScaling(this);
             GHScaledParts kept;
             _kept.TryGetValue(element, out kept);
-            GHScaledParts parts = GHScaledParts.All & ~kept;
+            GHScaledParts parts = allowed & ~kept;
 
             View view = element as View;
             if (view != null)
@@ -140,28 +260,39 @@ namespace GnollHackX
             /* A CustomImageButton's grid, canvas, inner button and focus glow fill it */
             if (element is CustomImageButton)
                 return;
-            RecordChildren(element);
+            RecordChildren(element, allowed);
         }
 
         /* Controls with sizes of their own that this class does not set */
         private static bool IsOpaqueControl(Element element)
         {
-            return element is Switch || element is CheckBox
-                || element is RowImageButton || element is LabeledImageButton || element is SimpleImageButton
-                || element is FileDialogView;
+            return element is Switch || element is CheckBox || element is SimpleImageButton || element is FileDialogView;
         }
 
-        private void RecordChildren(Element element)
+        /* A followed parent's children are recorded as followed children, with its parts */
+        private void RecordChildren(Element element, GHScaledParts allowed)
         {
+            GHScaledParts followedParts = GHScaledParts.All;
+            bool followed = _recordingChild == null && _followedParents.TryGetValue(element, out followedParts);
 #if GNH_MAUI
             Microsoft.Maui.IVisualTreeElement tree = element as Microsoft.Maui.IVisualTreeElement;
             if (tree == null)
                 return;
             foreach (Microsoft.Maui.IVisualTreeElement child in tree.GetVisualChildren())
-                RecordElement(child as Element);
+            {
+                if (followed)
+                    AddFollowedChild(child as Element, followedParts);
+                else
+                    RecordElement(child as Element, allowed);
+            }
 #else
             foreach (Element child in ((IElementController)element).LogicalChildren)
-                RecordElement(child);
+            {
+                if (followed)
+                    AddFollowedChild(child, followedParts);
+                else
+                    RecordElement(child, allowed);
+            }
 #endif
         }
 
@@ -172,15 +303,15 @@ namespace GnollHackX
             {
                 if (width > WidestFixedWidth)
                     WidestFixedWidth = width;
-                _setters.Add(s => { double v = width * s; if (view.WidthRequest != v) view.WidthRequest = v; });
+                AddSetter(s => { double v = width * s; if (view.WidthRequest != v) view.WidthRequest = v; });
             }
             double height = view.HeightRequest;
             if (IsLength(height))
-                _setters.Add(s => { double v = height * s; if (view.HeightRequest != v) view.HeightRequest = v; });
+                AddSetter(s => { double v = height * s; if (view.HeightRequest != v) view.HeightRequest = v; });
 #if GNH_MAUI
             double maxWidth = view.MaximumWidthRequest;
             if (IsLength(maxWidth))
-                _setters.Add(s =>
+                AddSetter(s =>
                 {
                     double v = maxWidth * s;
                     if (view.MaximumWidthRequest != v)
@@ -188,7 +319,7 @@ namespace GnollHackX
                 });
             double maxHeight = view.MaximumHeightRequest;
             if (IsLength(maxHeight))
-                _setters.Add(s =>
+                AddSetter(s =>
                 {
                     double v = maxHeight * s;
                     if (view.MaximumHeightRequest != v)
@@ -200,11 +331,11 @@ namespace GnollHackX
                 return;
             foreach (RowDefinition row in grid.RowDefinitions)
             {
-                if (!row.Height.IsAbsolute)
+                if (!row.Height.IsAbsolute || _keptRows.Contains(row))
                     continue;
                 RowDefinition scaledRow = row;
                 double rowHeight = row.Height.Value;
-                _setters.Add(s =>
+                AddSetter(s =>
                 {
                     GridLength v = new GridLength(rowHeight * s);
                     if (!scaledRow.Height.Equals(v))
@@ -217,7 +348,7 @@ namespace GnollHackX
                     continue;
                 ColumnDefinition scaledColumn = column;
                 double columnWidth = column.Width.Value;
-                _setters.Add(s =>
+                AddSetter(s =>
                 {
                     GridLength v = new GridLength(columnWidth * s);
                     if (!scaledColumn.Width.Equals(v))
@@ -231,7 +362,7 @@ namespace GnollHackX
             Thickness margin = view.Margin;
             if (IsZero(margin))
                 return;
-            _setters.Add(s =>
+            AddSetter(s =>
             {
                 Thickness v = ScaleThickness(margin, s);
                 if (!view.Margin.Equals(v))
@@ -246,7 +377,7 @@ namespace GnollHackX
             {
                 Thickness padding = layout.Padding;
                 if (!IsZero(padding))
-                    _setters.Add(s =>
+                    AddSetter(s =>
                     {
                         Thickness v = ScaleThickness(padding, s);
                         if (!layout.Padding.Equals(v))
@@ -260,7 +391,7 @@ namespace GnollHackX
             {
                 Thickness padding = border.Padding;
                 if (!IsZero(padding))
-                    _setters.Add(s =>
+                    AddSetter(s =>
                     {
                         Thickness v = ScaleThickness(padding, s);
                         if (!border.Padding.Equals(v))
@@ -281,7 +412,7 @@ namespace GnollHackX
             {
                 double spacing = stack.Spacing;
                 if (spacing > 0.0)
-                    _setters.Add(s => { double v = spacing * s; if (stack.Spacing != v) stack.Spacing = v; });
+                    AddSetter(s => { double v = spacing * s; if (stack.Spacing != v) stack.Spacing = v; });
                 return;
             }
             Grid grid = view as Grid;
@@ -289,10 +420,10 @@ namespace GnollHackX
                 return;
             double rowSpacing = grid.RowSpacing;
             if (rowSpacing > 0.0)
-                _setters.Add(s => { double v = rowSpacing * s; if (grid.RowSpacing != v) grid.RowSpacing = v; });
+                AddSetter(s => { double v = rowSpacing * s; if (grid.RowSpacing != v) grid.RowSpacing = v; });
             double columnSpacing = grid.ColumnSpacing;
             if (columnSpacing > 0.0)
-                _setters.Add(s => { double v = columnSpacing * s; if (grid.ColumnSpacing != v) grid.ColumnSpacing = v; });
+                AddSetter(s => { double v = columnSpacing * s; if (grid.ColumnSpacing != v) grid.ColumnSpacing = v; });
         }
 
         private void RecordFont(View view)
@@ -303,7 +434,7 @@ namespace GnollHackX
                 /* A plain bindable property, 12 when unset; the setters also redraw the label */
                 double size = customLabel.FontSize;
                 double outline = customLabel.OutlineWidth;
-                _setters.Add(s =>
+                AddSetter(s =>
                 {
                     double v = GHScreenScaleMath.ScaleFontSize(size, s, UnsetFontSize);
                     if (customLabel.FontSize != v)
@@ -336,7 +467,7 @@ namespace GnollHackX
         {
             double size = target.IsSet(property) ? (double)target.GetValue(property) : 0.0;
             bool unset = !(size > 0.0) || double.IsInfinity(size);
-            _setters.Add(s =>
+            AddSetter(s =>
             {
                 bool isSet = target.IsSet(property);
                 if (unset && !isSet && GHScreenScaleMath.IsSameScale(s, 1.0))

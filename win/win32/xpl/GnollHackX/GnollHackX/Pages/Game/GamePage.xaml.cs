@@ -1430,6 +1430,9 @@ namespace GnollHackX.Pages.Game
             UpdateButtonAndUISizes(false);
         }
 
+        /* The width of LoadingStack, the loading screen's box in GamePage.xaml, at 100% */
+        private const double LoadingStackWidth = 360.0;
+
         private void UpdateButtonAndUISizes(bool keepMenuScroll)
         {
             double width = _currentPageWidth;
@@ -1446,6 +1449,15 @@ namespace GnollHackX.Pages.Game
             float inverseCanvasScale = GHApp.DisplayDensity;
             float customScale = GHApp.CustomScreenScale;
             ButtonGridStats buttonStats = OrderStoneButtons(width, height);
+
+            /* The loading box at the Screen Scale, capped so that it fits the width with 10 DIP on each side */
+            double loadingScale = GHScreenScaleMath.CapScale(customScale, GHScreenScaleMath.LargestFittingScale(width, 20.0, LoadingStackWidth));
+            LoadingStack.WidthRequest = LoadingStackWidth * loadingScale;
+            LoadingStack.HeightRequest = 150 * loadingScale;
+            LoadingStack.Spacing = 6 * loadingScale;
+            LoadingLabel.FontSize = 36 * loadingScale;
+            LoadingDetailsLabel.FontSize = 14 * loadingScale;
+            LoadingProgressBar.Margin = new Thickness(0, 10 * loadingScale);
 
             GameMenuButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, buttonStats.Rows, inverseCanvasScale, customScale);
             ESCButton.SetSideSize(width, height, usingDesktopButtons, usingSimpleCmdLayout, buttonStats.Rows, inverseCanvasScale, customScale);

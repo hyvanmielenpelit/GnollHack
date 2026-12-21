@@ -71,7 +71,11 @@ namespace GnollHackX.Controls
         {
             scaler.Keep(MessagePopupScrollView, GHScaledParts.Size);
             scaler.Keep(MessagePopupFrame, GHScaledParts.Padding);
+            scaler.RequireFitWidth(OkCancelRowWidth);
         }
+
+        /* OK and Cancel, 150 each and 10 apart, inside the 5 DIP margin and 6 DIP padding of MessagePopupView.xaml */
+        private const double OkCancelRowWidth = 332.0;
 
         /* Also called on every show, so that a popup created before a Dark Mode change follows it */
         public void UpdateDarkMode()

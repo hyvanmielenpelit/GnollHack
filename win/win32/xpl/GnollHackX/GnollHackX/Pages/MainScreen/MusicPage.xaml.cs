@@ -38,6 +38,15 @@ namespace GnollHackX.Pages.MainScreen
             GHApp.FmodService.StopAllUISounds();
             GHApp.FmodService.LoadBanks(sound_bank_loading_type.Music);
             GHApp.FmodService.PlayUIMusic(GHConstants.MusicGHSound, GHConstants.MusicEventPath, 0, 0.3f, 1.0f);
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+                scaler.Keep(SoundTrackLayout, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+                /* The sound track rows, added by AddDiscoveredSoundTracks */
+                scaler.Follow(SoundTrackLayout, GHScaledParts.All);
+            });
         }
 
         private class DiscoveredSoundTrackItem

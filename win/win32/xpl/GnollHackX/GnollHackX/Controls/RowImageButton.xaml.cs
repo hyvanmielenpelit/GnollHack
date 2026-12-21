@@ -14,7 +14,7 @@ using Xamarin.Forms.Xaml;
 namespace GnollHackX.Controls
 #endif
 {
-	public partial class RowImageButton : ContentView
+	public partial class RowImageButton : ContentView, IGHScreenScaledView
 	{
         public static readonly BindableProperty LblTextProperty = BindableProperty.Create(nameof(LblText), typeof(string), typeof(RowImageButton), string.Empty);
         public static readonly BindableProperty LblTextColorProperty = BindableProperty.Create(nameof(LblTextColor), typeof(Color), typeof(RowImageButton), GHColors.Black, propertyChanged: OnTextColorChanged);
@@ -280,6 +280,32 @@ namespace GnollHackX.Controls
         {
             get => (Thickness)GetValue(RowImageButton.GridMarginProperty);
             set => SetValue(RowImageButton.GridMarginProperty, value);
+        }
+
+        /* The bound inner sizes follow these properties; the walk scales the inner gaps */
+        public void ConfigureScreenScaling(GHPageScaler scaler)
+        {
+            scaler.Keep(ViewGrid, GHScaledParts.Size | GHScaledParts.Margin);
+            scaler.Keep(ViewImage, GHScaledParts.Size);
+            scaler.Keep(ImgViewLabel, GHScaledParts.Font);
+            scaler.Keep(ViewLabel, GHScaledParts.Font);
+            scaler.Keep(SubViewLabel, GHScaledParts.Font);
+            scaler.Keep(SubViewLabel2, GHScaledParts.Font);
+            scaler.Keep(SubViewLabel3, GHScaledParts.Font);
+            scaler.Keep(SubViewLabel4, GHScaledParts.Font);
+            scaler.Keep(ViewButton, GHScaledParts.Font);
+            scaler.Track(Padding, v => Padding = v);
+            scaler.Track(LblFontSize, v => LblFontSize = v);
+            scaler.Track(SubLblFontSize, v => SubLblFontSize = v);
+            scaler.Track(SubLbl2FontSize, v => SubLbl2FontSize = v);
+            scaler.Track(SubLbl3FontSize, v => SubLbl3FontSize = v);
+            scaler.Track(SubLbl4FontSize, v => SubLbl4FontSize = v);
+            scaler.Track(ImgLblFontSize, v => ImgLblFontSize = v);
+            scaler.Track(ImgWidth, v => ImgWidth = v);
+            scaler.Track(ImgHeight, v => ImgHeight = v);
+            scaler.Track(GridWidth, v => GridWidth = v);
+            scaler.Track(GridHeight, v => GridHeight = v);
+            scaler.Track(GridMargin, v => GridMargin = v);
         }
         public bool ImgHighFilterQuality
         {

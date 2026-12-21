@@ -74,6 +74,9 @@ namespace GnollHackX.Pages.Game
         private object _iosPickerDelegate = null;
 #endif
 
+        /* Retry and Close, 150 DIP each and 20 apart, in the connecting popup's frame in OverseerPage.xaml */
+        private const double RetryRowWidth = 342.0;
+
         /// <param name="snapshotText">The AI snapshot text, or empty for no game context.</param>
         public OverseerPage(string baseOverseerUrl, string snapshotText)
         {
@@ -136,6 +139,12 @@ namespace GnollHackX.Pages.Game
                 //GHApp.FmodService.LoadBanks(sound_bank_loading_type.Music);
                 GHApp.FmodService.PlayUIMusic(GHConstants.OverseerGHSound, GHConstants.OverseerEventPath, GHConstants.IntroBankId, GHConstants.OverseerVolume, 1.0f);
             }
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by WebNavigator_HintsChanged */
+                scaler.KeepRow(HintRowDefinition);
+                scaler.RequireFitWidth(RetryRowWidth);
+            });
         }
 
 #if GNH_AVALONIA

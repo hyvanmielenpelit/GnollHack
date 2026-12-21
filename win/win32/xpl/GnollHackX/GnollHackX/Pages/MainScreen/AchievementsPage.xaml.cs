@@ -52,6 +52,15 @@ namespace GnollHackX.Pages.MainScreen
             //TierTitleLabel.TextColor = GHColors.TitleGoldColor;
             //TierSubNameLabel.TextColor = GHColors.LightYellow;
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+                scaler.Keep(AchievementLayout, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+                /* The category rows, added by ReadAchievements */
+                scaler.Follow(AchievementLayout, GHScaledParts.All);
+            });
         }
         private async void Button_Clicked(object sender, EventArgs e)
         {

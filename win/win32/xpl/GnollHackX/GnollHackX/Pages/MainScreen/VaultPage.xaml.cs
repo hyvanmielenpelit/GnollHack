@@ -202,6 +202,15 @@ namespace GnollHackX.Pages.MainScreen
             rib.VerticalOptions = LayoutOptions.Center;
             AddVaultButton(rib, btnSaveTransfer_Clicked);
             InitializeGamepadNavigation();
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by UpdateVaultGrid from the background's border and the applied scale */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+                scaler.Keep(ViewGrid, GHScaledParts.Size);
+                scaler.Keep(VaultGrid, GHScaledParts.Size);
+                scaler.Follow(VaultGrid, GHScaledParts.All);
+            });
         }
 
         private void AddVaultButton(LabeledImageButton button, EventHandler<EventArgs> clicked)
@@ -334,7 +343,8 @@ namespace GnollHackX.Pages.MainScreen
             {
                 //bool shouldUseFlex = width >= 460 && height >= 600; // && !GHApp.IsWindows;
                 //bool widerWidth = height < 280 + 6 + 24 + 60 + lblHeader.Margin.Top + lblHeader.Margin.Bottom + CloseButton.Margin.Top + CloseButton.Margin.Bottom;
-                double usedWidth = 800; // widerWidth ? 2048 : 720;
+                double scale = AppliedScreenScale;
+                double usedWidth = 800 * scale; // widerWidth ? 2048 : 720;
 #if GNH_MAUI
                 ViewGrid.MaximumWidthRequest = usedWidth;
 #else
@@ -355,21 +365,21 @@ namespace GnollHackX.Pages.MainScreen
                         //    VaultLayout.Children.Clear();
                     }
 
-                    double widthAvailableFull = Math.Max(0, usedWidth - 2 * 10);
-                    int noOfColumnsFull = Math.Max(1, (int)(widthAvailableFull / 180));
+                    double widthAvailableFull = Math.Max(0, usedWidth - 2 * 10 * scale);
+                    int noOfColumnsFull = Math.Max(1, (int)(widthAvailableFull / (180 * scale)));
                     int noOfRowsFull = 1 + (_buttons.Count - 1) / noOfColumnsFull;
 
-                    double widthAvailable = Math.Max(0, Math.Min(width, usedWidth) - 2 * 10);
-                    double heightAvailable = height - 60 - 80;
-                    int noOfColumnsScreen = Math.Max(1, (int)(widthAvailable / 180));
+                    double widthAvailable = Math.Max(0, Math.Min(width, usedWidth) - 2 * 10 * scale);
+                    double heightAvailable = height - (60 + 80) * scale;
+                    int noOfColumnsScreen = Math.Max(1, (int)(widthAvailable / (180 * scale)));
                     int noOfRowsScreen = 1 + (_buttons.Count - 1) / noOfColumnsScreen;
-                    double heightTaken = 160 * noOfRowsScreen;
+                    double heightTaken = 160 * scale * noOfRowsScreen;
 
                     int noOfRows = noOfRowsScreen;
                     int noOfColumns = noOfColumnsScreen;
                     if (heightTaken > heightAvailable)
                     {
-                        int rowsAvailable = (int)heightAvailable / 160;
+                        int rowsAvailable = (int)(heightAvailable / (160 * scale));
                         if (rowsAvailable == 1 && isLandscape) /* Special case scrolling sideways */
                         {
                             noOfRows = 1;
@@ -420,7 +430,7 @@ namespace GnollHackX.Pages.MainScreen
                         Grid.SetRow(button, row);
                         j++;
                     }
-                    VaultGrid.WidthRequest = noOfColumns * 200;
+                    VaultGrid.WidthRequest = noOfColumns * 200 * scale;
 
                     //if (widthAvailable < noOfColumns * 230)
                     //    VaultScrollView.HorizontalScrollBarVisibility = ScrollBarVisibility.Default;

@@ -16,7 +16,7 @@ using Xamarin.Forms.Xaml;
 namespace GnollHackX.Controls
 #endif
 {
-    public partial class LabeledImageButton : ContentView, IThreadSafeView
+    public partial class LabeledImageButton : ContentView, IThreadSafeView, IGHScreenScaledView
     {
         public static readonly BindableProperty LblTextProperty = BindableProperty.Create(nameof(LblText), typeof(string), typeof(LabeledImageButton), string.Empty);
         public static readonly BindableProperty LblFontSizeProperty = BindableProperty.Create(nameof(LblFontSize), typeof(double), typeof(LabeledImageButton), 9.0);
@@ -148,6 +148,20 @@ namespace GnollHackX.Controls
         {
             get => (Thickness)GetValue(LabeledImageButton.GridMarginProperty);
             set => SetValue(LabeledImageButton.GridMarginProperty, value);
+        }
+
+        /* The inner views take their sizes from these properties */
+        public void ConfigureScreenScaling(GHPageScaler scaler)
+        {
+            scaler.Skip(ViewGrid);
+            scaler.Track(Padding, v => Padding = v);
+            scaler.Track(LblFontSize, v => LblFontSize = v);
+            scaler.Track(ShortcutFontSize, v => ShortcutFontSize = v);
+            scaler.Track(ImgWidth, v => ImgWidth = v);
+            scaler.Track(ImgHeight, v => ImgHeight = v);
+            scaler.Track(GridWidth, v => GridWidth = v);
+            scaler.Track(GridHeight, v => GridHeight = v);
+            scaler.Track(GridMargin, v => GridMargin = v);
         }
 
         public int GHCommand
