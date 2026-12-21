@@ -14748,7 +14748,7 @@ wish_suggest(char *buf, int *otyp_ptr)
             if (row == WISH_SUGGEST_ROW_ANY)
             {
                 cat = WISH_SUGGEST_ANY_CATEGORY;
-                Strcpy(qbuf, "Wish for whatever helps you most?");
+                Strcpy(qbuf, "Wish for a helpful item?");
             }
             else
             {
