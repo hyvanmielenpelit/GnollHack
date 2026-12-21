@@ -320,10 +320,12 @@ namespace GnollHackX.Pages.Game
                     res = res.ToLower();
                     break;
                 case (int)getline_types.GETLINE_WISHING:
-                    if (GHApp.EmptyWishIsNothing && (res == "" || res == " "))
-                        res = "nothing";
-                    else
-                        res = res.Replace("’", "'");
+                    if (res == "" || res == " ")
+                    {
+                        ConfirmEmptyWish(res);
+                        return;
+                    }
+                    res = res.Replace("’", "'");
                     break;
                 case (int)getline_types.GETLINE_GENERAL_PREFILLED:
                 case (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED:
@@ -335,10 +337,53 @@ namespace GnollHackX.Pages.Game
                     break;
             }
 
+            SendGetLineOkResponse(res);
+        }
+
+        private void SendGetLineOkResponse(string res)
+        {
             GHApp.AddSentryBreadcrumb("GetLineOkButton (" + GetLineCaption.Text + "): " + res, GHConstants.SentryGnollHackButtonClickCategoryName);
             GHGame curGame = GHApp.CurrentGHGame;
             curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetLine, res));
             HideGetLine();
+        }
+
+        private void EnableGetLineButtons()
+        {
+            GetLineOkButton.IsEnabled = true;
+            GetLineCancelButton.IsEnabled = true;
+            GetLineQuestionMarkButton.IsEnabled = true;
+            GetLineCloseButton.IsEnabled = true;
+        }
+
+        /* An empty wish spends the wish: on no item with Empty Wish is Nothing, otherwise on a random item */
+        private async void ConfirmEmptyWish(string res)
+        {
+            try
+            {
+                await ConfirmEmptyWishAsync(res);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                EnableGetLineButtons();
+            }
+        }
+
+        private async Task ConfirmEmptyWishAsync(string res)
+        {
+            int promptSerial = _getLinePromptSerial;
+            bool isNothing = GHApp.EmptyWishIsNothing;
+            bool accepted = isNothing
+                ? await ShowMessagePopupAsync("Forgo Wish", "Forgo this wish and receive no item?", "Yes", "No")
+                : await ShowMessagePopupAsync("Cancel Wish", "Cancel the wish and receive a random item instead?", "Yes", "No");
+            /* The popup times out after five minutes, and the prompt may have closed meanwhile */
+            if (promptSerial != _getLinePromptSerial || !GetLineGrid.IsVisible)
+                return;
+            if (accepted)
+                SendGetLineOkResponse(isNothing ? "nothing" : res);
+            else
+                EnableGetLineButtons();
         }
 
         private void GetLineQuestionMarkButton_Clicked(object sender, EventArgs e)
