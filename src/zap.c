@@ -14883,20 +14883,10 @@ retry:
         /* write it out to our universal wishtracker file */
         trackwish(bufcpy);
 #endif
-        /* A suggested item's type is identified when granted, and so is a mythic quality it was asked with */
-        if (suggested_otyp != STRANGE_OBJECT)
-        {
-            if (otmp->otyp == suggested_otyp)
-            {
-                discover_object(otmp->otyp, TRUE, FALSE);
-                if (otmp->mythic_prefix || otmp->mythic_suffix)
-                    set_obj_mknown(otmp, TRUE);
-            }
-            else
-            {
-                impossible("Suggested wish for %d produced %d.", suggested_otyp, (int) otmp->otyp);
-            }
-        }
+        /* The text of a suggested wish has to parse back to the type it was composed for. The item is
+           identified no further than one from a typed wish */
+        if (suggested_otyp != STRANGE_OBJECT && otmp->otyp != suggested_otyp)
+            impossible("Suggested wish for %d produced %d.", suggested_otyp, (int) otmp->otyp);
         /* The(aobjnam()) is safe since otmp is unidentified -dlc */
         (void) hold_another_object(otmp, oops_msg,
                                    The(aobjnam(otmp, verb)),
