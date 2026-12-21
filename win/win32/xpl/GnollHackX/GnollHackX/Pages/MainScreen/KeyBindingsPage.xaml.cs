@@ -67,6 +67,7 @@ namespace GnollHackX.Pages.MainScreen
         private const double CommandButtonHeight = 36.0;
         private const double FooterButtonHeight = 44.0;
         private const double DoneButtonMinWidth = 160.0;
+        private const double FooterButtonFontSize = 15.0;      /* Reset's and Close's font in KeyBindingsPage.xaml, at 100% */
         private const double MinCanvasHeight = 120.0;
         /* Between the title and the pickers when they share a row, in addition to the command bar's column spacing */
         private const double TitleInRowGap = 8.0;

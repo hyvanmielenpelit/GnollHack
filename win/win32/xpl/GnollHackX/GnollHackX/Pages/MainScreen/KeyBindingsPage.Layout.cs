@@ -251,16 +251,33 @@ namespace GnollHackX.Pages.MainScreen
 #endif
         }
 
-        /* Reset and Close at their own widths where both fit the width inside the side margins, else each at half of
-           it less the gap between them, which is the footer's column spacing on both sides of its empty middle column */
+        /* Reset and Close at Screen Scale, reduced so that both fit the width inside the side margins at their own
+           widths; at 100%, where they do not fit, each at half of it less the gap between them, which is the footer's
+           column spacing on both sides of its empty middle column */
         private void UpdateFooterButtons()
         {
             double available = _pageWidth - 2 * _contentSide - 2 * FooterGrid.ColumnSpacing;
             if (available <= 0)
                 return;
-            bool fits = _resetButtonWidth + _doneButtonWidth <= available;
-            SetImageButtonWidth(ResetButton, fits ? _resetButtonWidth : Math.Floor(available / 2));
-            SetImageButtonWidth(DoneButton, fits ? _doneButtonWidth : Math.Floor(available / 2));
+            double pairWidth = _resetButtonWidth + _doneButtonWidth;
+            double scale = GHScreenScaleMath.CapScale(GHScreenScaleMath.PageScale(GHApp.CustomScreenScale),
+                GHScreenScaleMath.LargestFittingScale(available, 0.0, pairWidth));
+            bool fits = pairWidth * scale <= available;
+            SetFooterButtonScale(ResetButton, scale);
+            SetFooterButtonScale(DoneButton, scale);
+            SetImageButtonWidth(ResetButton, fits ? _resetButtonWidth * scale : Math.Floor(available / 2));
+            SetImageButtonWidth(DoneButton, fits ? _doneButtonWidth * scale : Math.Floor(available / 2));
+        }
+
+        /* The button's font and height at scale; changes under 0.5 DIP are skipped */
+        private static void SetFooterButtonScale(CustomImageButton button, double scale)
+        {
+            double fontSize = FooterButtonFontSize * scale;
+            if (Math.Abs(button.FontSize - fontSize) >= 0.5)
+                button.FontSize = fontSize;
+            double height = FooterButtonHeight * scale;
+            if (Math.Abs(button.HeightRequest - height) >= 0.5)
+                button.HeightRequest = height;
         }
 
         /* The button's own WidthRequest, which also sizes what it draws; changes under 0.5 DIP are skipped */

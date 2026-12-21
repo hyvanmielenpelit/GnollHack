@@ -455,7 +455,43 @@ namespace GnollHackX.Pages.MainScreen
             SetupSettingLabels(RootLayout);
             _isManualTogglingEnabled = true;
             InitializeGamepadNavigation();
+            /* Last, after SetupSettingLabels and the gamepad rows have read the XAML font sizes */
+            EnableScreenScaling(scaler =>
+            {
+                /* Set by OnSizeAllocated from the background's border */
+                scaler.Keep(lblHeader, GHScaledParts.Margin);
+                scaler.Keep(CloseButton, GHScaledParts.Margin);
+                /* Sized from the Gamepad Hint Size setting */
+                scaler.Skip(SettingsHintCanvas);
+                scaler.Skip(PickerListHintCanvas);
+                /* Sized by the radial's own settings */
+                scaler.Skip(PickerRadialCanvas);
+                /* Set while a message shows */
+                scaler.Keep(PopupFrame, GHScaledParts.Padding);
+                /* Sized by OpenPickerList */
+                scaler.Keep(PickerListScrollView, GHScaledParts.Size);
+                /* The picker list's rows, built when it opens */
+                scaler.Follow(PickerListLayout, GHScaledParts.All);
+                scaler.RequireFitWidth(TextPopupWidth);
+            });
+            ScreenScalePicker.SelectedIndexChanged += ScreenScalePicker_SelectedIndexChanged;
         }
+
+        /* Applies a picked Screen Scale to this page at once; the setting is saved, and the other pages follow, when
+           Settings closes */
+        private void ScreenScalePicker_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (!_isManualTogglingEnabled)
+                return;
+            ScreenScaleItem item = ScreenScalePicker.SelectedItem as ScreenScaleItem;
+            if (item == null)
+                return;
+            GHApp.CustomScreenScale = item.Value;
+            UpdateScreenScale();
+        }
+
+        /* The text popup's 360 DIP OK and Cancel grid with its frame's padding, in SettingsPage.xaml */
+        private const double TextPopupWidth = 400.0;
 
         private void SetupSettingLabels(object container)
         {

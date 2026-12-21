@@ -157,11 +157,12 @@ namespace GnollHackX.Pages.MainScreen
                 _pickerListHintsSubscribed = true;
             }
             RefreshPickerListHints();
-            double rowPitch = PickerListRowHeight + PickerListLayout.Spacing;
+            double scale = AppliedScreenScale;
+            double rowPitch = PickerListRowHeight * scale + PickerListLayout.Spacing;
             /* The frame is centered, so the hint strip's height stays free at both ends */
-            double margin = PickerListVerticalMargin + (showClose ? PickerListCloseButtonHeight : 0.0)
+            double margin = (PickerListVerticalMargin + (showClose ? PickerListCloseButtonHeight : 0.0)) * scale
                 + (PickerListHintCanvas.IsVisible ? 2.0 * PickerListHintCanvas.HeightRequest : 0.0);
-            double available = RootGrid.Height > margin ? RootGrid.Height - margin : PickerListRowHeight;
+            double available = RootGrid.Height > margin ? RootGrid.Height - margin : PickerListRowHeight * scale;
             PickerListScrollView.HeightRequest = Math.Min(available, Math.Min(rows.Count, PickerListMaxVisibleRows) * rowPitch);
             _pickerListLayer.SetInitialFocus(initialRow);
             if (wasOpen)
