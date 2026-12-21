@@ -475,6 +475,24 @@ namespace GnollHackX.Pages.MainScreen
                 scaler.RequireFitWidth(TextPopupWidth);
             });
             ScreenScalePicker.SelectedIndexChanged += ScreenScalePicker_SelectedIndexChanged;
+            GamepadHintSizePicker.SelectedIndexChanged += GamepadHintSizePicker_SelectedIndexChanged;
+        }
+
+        /* Applies a picked Hint Size to this page's hints at once; the setting is saved, and the other pages follow,
+           when Settings closes */
+        private void GamepadHintSizePicker_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (!_isManualTogglingEnabled)
+                return;
+            ScreenScaleItem item = GamepadHintSizePicker.SelectedItem as ScreenScaleItem;
+            if (item == null)
+                return;
+            GHApp.GamepadHintScale = item.Value;
+            RefreshSettingsHintStrip();
+            if (SettingsHintCanvas.IsVisible)
+                SettingsHintCanvas.InvalidateSurface();
+            if (PickerListGrid.IsVisible)
+                RefreshPickerListHints();
         }
 
         /* Applies a picked Screen Scale to this page at once; the setting is saved, and the other pages follow, when
