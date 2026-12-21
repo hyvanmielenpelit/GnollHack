@@ -14763,7 +14763,7 @@ wish_suggest_menu(void)
     if (any_offered)
     {
         any = zeroany;
-        add_menu(win, NO_GLYPH, &any, 0, 0, iflags.menu_headings | ATR_HEADING, NO_COLOR, "Let the Game Choose",
+        add_menu(win, NO_GLYPH, &any, 0, 0, iflags.menu_headings | ATR_HEADING, NO_COLOR, "Generic",
                  MENU_UNSELECTED);
         any.a_int = WISH_SUGGEST_ROW_ANY;
         add_menu(win, NO_GLYPH, &any, let++, 0, ATR_NONE, NO_COLOR, "Whatever helps me most", MENU_UNSELECTED);
