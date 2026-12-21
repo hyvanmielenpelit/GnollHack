@@ -14686,9 +14686,9 @@ wish_suggest_menu(void)
     if (!has_subtitle)
         subtitle = (const char *) 0;
     else if (any_listed || any_offered)
-        subtitle = "Choose a kind of item, and the game picks one for you";
+        subtitle = "Choose a kind of item to be selected for you";
     else
-        subtitle = "Nothing I can suggest would improve on what you have.";
+        subtitle = "No suggestions found that improve on what you have";
     end_menu_ex(win, "What do you wish for?", subtitle);
 
     n = select_menu(win, PICK_ONE, &selected);
