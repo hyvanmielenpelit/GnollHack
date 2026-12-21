@@ -31,6 +31,13 @@ public partial class App : Application
         {
             handler.PlatformView.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
         });
+        // WORKAROUND(WA-MAUI-0040): Label keeps its old line height when its font size changes on Windows
+        /* The platform line height is in pixels, LineHeight times the font size, so a new font needs it set again */
+        Microsoft.Maui.Handlers.LabelHandler.Mapper.AppendToMapping(nameof(ITextStyle.Font), (handler, label) =>
+        {
+            if (label.LineHeight >= 0)
+                handler.UpdateValue(nameof(ILabel.LineHeight));
+        });
 #endif
 #if GNH_AVALONIA
         Avalonia.Controls.Maui.Handlers.PickerHandler.Mapper.AppendToMapping(nameof(IPicker.Title), MapAvaloniaPickerTitleToPlaceholder);

@@ -77,6 +77,39 @@ namespace GnollHackX.Controls
         /* OK and Cancel, 150 each and 10 apart, inside the 5 DIP margin and 6 DIP padding of MessagePopupView.xaml */
         private const double OkCancelRowWidth = 332.0;
 
+        /* The frame's border, on each side */
+        private const double FrameStroke = 1.0;
+
+        /* Scales the popup for a page that sizes its views itself; null on a page that uses EnableScreenScaling */
+        private GHPageScaler _ownScaler = null;
+
+        /* For a page that sizes its views itself: shows the popup at requestedScale, reduced so that it fits
+           width x height, and gives the message the height that is left */
+        public void UpdateScreenScale(double width, double height, double requestedScale)
+        {
+            if (!(width > 0.0) || !(height > 0.0))
+                return;
+            if (_ownScaler == null)
+            {
+                _ownScaler = new GHPageScaler();
+                _ownScaler.Record(this);
+            }
+            Thickness padding = MessagePopupFrame.Padding;
+            double frameWidth = padding.Left + padding.Right + 2.0 * FrameStroke;
+            double frameHeight = padding.Top + padding.Bottom + 2.0 * FrameStroke;
+            double limit = GHScreenScaleMath.MessagePopupLimit(width, height, _ownScaler.FitWidth, frameWidth, frameHeight);
+            double scale = GHScreenScaleMath.CapScale(requestedScale, limit);
+            _ownScaler.Apply(scale);
+            double textHeight = GHScreenScaleMath.MessagePopupTextHeight(height, frameHeight, scale);
+#if GNH_MAUI
+            if (MessagePopupScrollView.MaximumHeightRequest != textHeight)
+                MessagePopupScrollView.MaximumHeightRequest = textHeight;
+#else
+            if (MessagePopupScrollView.HeightRequest != textHeight)
+                MessagePopupScrollView.HeightRequest = textHeight;
+#endif
+        }
+
         /* Also called on every show, so that a popup created before a Dark Mode change follows it */
         public void UpdateDarkMode()
         {

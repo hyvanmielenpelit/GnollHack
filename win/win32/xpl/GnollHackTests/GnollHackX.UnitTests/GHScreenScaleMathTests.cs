@@ -80,6 +80,51 @@ namespace GnollHackX.UnitTests
             Assert.Equal(double.PositiveInfinity, GHScreenScaleMath.FitWidthLimit(1280.0, 100.0, 0.0));
         }
 
+        /* The popup's fit width and its frame's padding and stroke, as MessagePopupView passes them on MAUI */
+        private const double PopupFitWidth = 332.0;
+        private const double PopupFrame = 26.0;
+
+        private static double PopupLimit(double width, double height)
+        {
+            return GHScreenScaleMath.MessagePopupLimit(width, height, PopupFitWidth, PopupFrame, PopupFrame);
+        }
+
+        [Fact]
+        public void MessagePopupLimit_FitsBothDirections()
+        {
+            AssertNear(774.0 / 216.0, PopupLimit(1280.0, 800.0), Tolerance);
+            AssertNear(334.0 / 216.0, PopupLimit(800.0, 360.0), Tolerance);
+            AssertNear(374.0 / 332.0, PopupLimit(400.0, 850.0), Tolerance);
+        }
+
+        [Fact]
+        public void MessagePopupTextHeight_KeepsItsMaximumWhereItFits()
+        {
+            AssertNear(400.0, GHScreenScaleMath.MessagePopupTextHeight(800.0, PopupFrame, 1.0), Tolerance);
+            AssertNear(400.0, GHScreenScaleMath.MessagePopupTextHeight(800.0, PopupFrame, 2.0), Tolerance);
+        }
+
+        [Fact]
+        public void MessagePopupTextHeight_TakesWhatAShortPageLeaves()
+        {
+            AssertNear(184.0, GHScreenScaleMath.MessagePopupTextHeight(360.0, PopupFrame, 1.0), Tolerance);
+            AssertNear(109.0, GHScreenScaleMath.MessagePopupTextHeight(360.0, PopupFrame, 1.5), Tolerance);
+            AssertNear(66.0, GHScreenScaleMath.MessagePopupTextHeight(200.0, PopupFrame, 1.0), Tolerance);
+        }
+
+        /* Whenever the scale was not kept at its floor, the popup is no taller than the page */
+        [Fact]
+        public void MessagePopup_FitsThePageAtTheCappedScale()
+        {
+            for (double height = 250.0; height <= 1500.0; height += 10.0)
+            {
+                double scale = GHScreenScaleMath.CapScale(2.5, PopupLimit(4000.0, height));
+                double total = PopupFrame + GHScreenScaleMath.MessagePopupChromeHeight * scale
+                    + GHScreenScaleMath.MessagePopupTextHeight(height, PopupFrame, scale);
+                Assert.True(total <= height + Tolerance, "At height " + height + " the popup is " + total + " high");
+            }
+        }
+
         [Fact]
         public void CapScale_KeepsAFittingScale()
         {

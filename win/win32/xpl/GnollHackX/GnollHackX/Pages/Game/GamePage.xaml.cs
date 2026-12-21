@@ -1504,6 +1504,8 @@ namespace GnollHackX.Pages.Game
             PopupOkButton.WidthRequest = 170 * customScale;
             PopupOkButton.HeightRequest = 60 * customScale;
 
+            MessagePopup.UpdateScreenScale(width, height, customScale);
+
             GetLineCaption.FontSize = 20 * customScale;
             GetLineEntryText.FontSize = 20 * customScale;
             GetLineEntryText.WidthRequest = 320 * customScale;

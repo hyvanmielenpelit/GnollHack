@@ -1248,3 +1248,37 @@ action name and description.
 Checks:
 - 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Read `LabelHandler.MapText` and `UpdateTextPlainText` at the tag; a Debug trace of the TextBlock's runs on Avalonia Windows showed the clearing with its call stack. No upstream issue found: searched AvaloniaUI/Avalonia.Controls.Maui for FormattedText.
 - 2026-12-19 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | still-needed | Device check M1 (key_bindings_avalonia_list) passed on Avalonia Windows with the workaround; without it the trace showed the runs removed and the line stayed blank.
+
+## WA-AVALONIA-0033: ACM's label keeps its old line height when its font size changes
+
+- Status: active
+- Added: 2026-12-22
+- GnollHack version: 3.64 (464)
+- Component: Avalonia.Controls.Maui
+- Package: Avalonia.Controls.Maui
+- Defective version: Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434
+- Platforms: Linux, macOS, Windows (Avalonia)
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-22
+- Code: `win/win32/xpl/GnollHackM/Platforms/Avalonia/GHAvaloniaHandlerMappings.cs` (`GHAvaloniaHandlerMappings.MapLabelLineHeight`)
+- Remove when: an ACM release that GnollHack uses updates the line height when the font changes, and Verify removal passes.
+- Related: WA-MAUI-0040
+
+**Symptom.** After a label with a `LineHeight` gets a larger `FontSize`, its lines keep the old spacing and can overlap.
+Expected from the source; seen on WinUI 3, whose handler does the same.
+
+**Cause.** ACM's `UpdateLineHeight` sets the TextBlock's `LineHeight`, a length in pixels, to the label's `LineHeight`
+times the current font size, and `LabelHandler.MapFont` does not set it again.
+
+**Workaround.** `MapLabelLineHeight`, appended to the `Font` mapping, updates `LineHeight` for labels that have one.
+
+**Verify removal.** Remove the tagged mapping. Then:
+- Build an Avalonia flavor and start a game in wizard mode with Screen Scale at 100%.
+- From the game menu open Settings, set Screen Scale to 200% and close Settings.
+- Press Ctrl+W and click the red X: the two lines of the Cancel Wish popup must not overlap, and no letter may be
+  cut off at the top.
+
+Checks:
+- 2026-12-22 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Read `LabelHandler.MapFont` and `UpdateLineHeight` at the tag; not seen on a device.

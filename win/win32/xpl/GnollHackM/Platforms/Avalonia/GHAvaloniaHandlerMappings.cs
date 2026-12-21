@@ -6,13 +6,14 @@ using Microsoft.Maui;
 using Microsoft.Maui.Graphics;
 using AcmButtonHandler = Avalonia.Controls.Maui.Handlers.ButtonHandler;
 using AcmEntryHandler = Avalonia.Controls.Maui.Handlers.EntryHandler;
+using AcmLabelHandler = Avalonia.Controls.Maui.Handlers.LabelHandler;
 using AcmPickerHandler = Avalonia.Controls.Maui.Handlers.PickerHandler;
 using AcmScrollViewHandler = Avalonia.Controls.Maui.Handlers.ScrollViewHandler;
 
 namespace GnollHackM
 {
     /* Mappings appended to ACM's handlers: control colors that ACM leaves to the Fluent theme, set as the WinUI build
-       shows them, and scroll bar space that the Avalonia layout, not MAUI's, decides on */
+       shows them, scroll bar space that the Avalonia layout, not MAUI's, decides on, and a label's line height */
     internal static class GHAvaloniaHandlerMappings
     {
         /* Before any handler is created */
@@ -22,6 +23,15 @@ namespace GnollHackM
             AcmPickerHandler.Mapper.AppendToMapping(nameof(ITextStyle.TextColor), MapPickerColors);
             AcmEntryHandler.Mapper.AppendToMapping(nameof(ITextStyle.TextColor), MapEntryFocusedBorder);
             AcmScrollViewHandler.Mapper.AppendToMapping(nameof(IContentView.Content), MapScrollBarSpace);
+            AcmLabelHandler.Mapper.AppendToMapping(nameof(ITextStyle.Font), MapLabelLineHeight);
+        }
+
+        // WORKAROUND(WA-AVALONIA-0033): ACM's label keeps its old line height when its font size changes
+        /* The platform line height is in pixels, LineHeight times the font size, so a new font needs it set again */
+        private static void MapLabelLineHeight(AcmLabelHandler handler, ILabel label)
+        {
+            if (label.LineHeight >= 0)
+                handler.UpdateValue(nameof(ILabel.LineHeight));
         }
 
         private static Avalonia.Media.IBrush ToBrush(Color color)

@@ -39,6 +39,13 @@ namespace GnollHackX
         public const double MainMenuLogoWidth = 125.0;
         public const double MainMenuLogoHeight = 170.0;
 
+        /* MessagePopupView at 100%, in DIP, from MessagePopupView.xaml. What scales above and below the message: the 5 DIP
+           margins, the 6 DIP padding, two 9 DIP gaps, the 50 DIP buttons and a title of two lines at 20, rounded up.
+           The message has room for three lines at 16 and at most the scroll area's own maximum, which does not scale. */
+        public const double MessagePopupChromeHeight = 150.0;
+        public const double MessagePopupMinTextHeight = 66.0;
+        public const double MessagePopupMaxTextHeight = 400.0;
+
         /* The scale a page uses for the Screen Scale setting's value; 0 or less is the default, 100% */
         public static double PageScale(double customScreenScale)
         {
@@ -129,6 +136,23 @@ namespace GnollHackX
                 LargestFittingScale(width, MainMenuLogoX + upperFixedX, MainMenuLogoWidth + MainMenuUpperWidth),
                 LargestFittingScale(anchoredHeight, MainMenuLogoY, MainMenuLogoHeight + anchoredStart));
             return Math.Max(sideBySide, stacked);
+        }
+
+        /* The largest scale at which MessagePopupView, fitWidth wide at 100%, fits width x height with its title, its
+           buttons and three lines of the message. frameWidth and frameHeight are its frame's padding and stroke, which
+           do not scale. */
+        public static double MessagePopupLimit(double width, double height, double fitWidth, double frameWidth, double frameHeight)
+        {
+            return Math.Min(LargestFittingScale(width, frameWidth, fitWidth),
+                LargestFittingScale(height, frameHeight, MessagePopupChromeHeight + MessagePopupMinTextHeight));
+        }
+
+        /* The height of MessagePopupView's scroll area at scale: what height leaves free, up to its maximum, but at least
+           three lines */
+        public static double MessagePopupTextHeight(double height, double frameHeight, double scale)
+        {
+            double free = height - frameHeight - MessagePopupChromeHeight * scale;
+            return Math.Max(MessagePopupMinTextHeight * scale, Math.Min(MessagePopupMaxTextHeight, free));
         }
 
         private static double Min4(double a, double b, double c, double d)
