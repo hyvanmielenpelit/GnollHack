@@ -493,14 +493,14 @@ namespace GnollHackX.Pages.Game
                         GetLineOkButton_Clicked(null, null);
                     break;
                 case GHGamepadButton.B:
-                    /* Cancel, or Suggest when wishing */
-                    if (isPress && GetLineCancelButton.IsEnabled)
-                        GetLineCancelButton_Clicked(null, null);
+                    /* Cancel; at a wish the X, which takes a random item */
+                    if (isPress)
+                        PressGetLineEscape();
                     break;
                 case GHGamepadButton.X:
-                    /* "?" opens the core's list of choices */
-                    if (isPress && GetLineQuestionMarkButton.IsVisible && GetLineQuestionMarkButton.IsEnabled)
-                        GetLineQuestionMarkButton_Clicked(null, null);
+                    /* "?" opens the core's list of choices; at a wish, Suggest */
+                    if (isPress)
+                        PressGetLineHelp();
                     break;
                 case GHGamepadButton.Y:
                     /* Focuses the entry and reopens the on-screen keyboard */
@@ -1405,10 +1405,11 @@ namespace GnollHackX.Pages.Game
                     break;
                 case GHGamepadDialogContext.GetLine:
                     hints.Add(new GHGamepadHint(GHGamepadButton.A, "OK", false));
-                    string cancelLabel = GetLineCancelButton.Text == GetLineSuggestText ? GetLineSuggestText : "Cancel";
-                    hints.Add(new GHGamepadHint(GHGamepadButton.B, cancelLabel, false));
+                    hints.Add(new GHGamepadHint(GHGamepadButton.B, "Cancel", false));
                     if (GetLineQuestionMarkButton.IsVisible)
                         hints.Add(new GHGamepadHint(GHGamepadButton.X, "List", false));
+                    else if (GetLineCancelButton.Text == GetLineSuggestText)
+                        hints.Add(new GHGamepadHint(GHGamepadButton.X, GetLineSuggestText, false));
                     if (GHScreenKeyboard.IsAvailable)
                         hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Keyboard", false));
                     break;

@@ -94,6 +94,7 @@ namespace GnollHackX.Pages.Game
                 btnDeveloper.IsVisible = false;
                 btnVersion.IsVisible = false;
                 btnTips.IsVisible = false;
+                btnSnapshot.IsVisible = false;
                 _isLimited = true;
             }
         }

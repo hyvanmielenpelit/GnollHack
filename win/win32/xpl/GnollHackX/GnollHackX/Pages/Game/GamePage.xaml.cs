@@ -1117,7 +1117,11 @@ namespace GnollHackX.Pages.Game
             }
             else if (GetLineGrid.IsVisible)
             {
-                GetLineCancelButton_Clicked(sender, e);
+                /* At a wish Back is the red X, confirmation included */
+                if (GetLineCloseButton.IsVisible)
+                    await ConfirmGetLineCloseAsync();
+                else
+                    GetLineCancelButton_Clicked(sender, e);
             }
             else if (PopupGrid.IsVisible)
             {

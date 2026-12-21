@@ -181,7 +181,7 @@ namespace GnollHackX.Pages.Game
                 //if (key == 13)
                 //    GetLineOkButton_Clicked(null, null);
                 //else if (key == 27)
-                    GetLineCancelButton_Clicked(null, null);
+                    PressGetLineEscape();
 
                 handled = false;
             }
@@ -480,12 +480,12 @@ namespace GnollHackX.Pages.Game
             {
                 if (key == GHSpecialKey.Enter && GetLineOkButton.IsEnabled)
                     GetLineOkButton_Clicked(null, null);
-                else if (key == GHSpecialKey.Escape && GetLineCancelButton.IsEnabled)
-                    GetLineCancelButton_Clicked(null, null);
+                else if (key == GHSpecialKey.Escape)
+                    PressGetLineEscape();
                 else if (key == GHSpecialKey.Tab && GetLineAutoComplete.IsVisible && GetLineAutoComplete.IsEnabled)
                     GetLineAutoCompleteTapGestureRecognizer_Tapped(null, null);
-                else if (key == GHSpecialKey.F1 && GetLineQuestionMarkButton.IsVisible && GetLineQuestionMarkButton.IsEnabled)
-                    GetLineQuestionMarkButton_Clicked(null, null);
+                else if (key == GHSpecialKey.F1)
+                    PressGetLineHelp();
                 handled = true;
             }
             else if (YnGrid.IsVisible && (key == GHSpecialKey.Escape) && !PlayingReplay)

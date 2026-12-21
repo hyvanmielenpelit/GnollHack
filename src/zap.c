@@ -12589,8 +12589,8 @@ wishcmdassist(int triesleft)
   "modify the item, such as \"uncursed\" or \"rustproof\" or \"+1\".",
   "Most modifiers shown when viewing your inventory can be specified.",
   "",
-  "Cancel this prompt (Suggest, or Escape) to let the game choose an item for you,",
-  "or to take a random item or none instead.",
+  "Enter '?' (Suggest) to let the game choose an item for you, or to take",
+  "a random item or none instead. Cancel this prompt to take a random item.",
   "",
   "You may specify 'nothing' to explicitly decline this wish.",
   0,
@@ -14935,18 +14935,29 @@ makewish(boolean is_wiz_wish, boolean play_sound)
     ignore_onsleep_autosave = TRUE;
 retry:
     Strcpy(promptbuf, "For what do you wish");
+#ifdef GNH_MOBILE
+    /* The GUI has a Suggest button */
     if (iflags.cmdassist && tries > 0)
         Strcat(promptbuf, " (enter 'help' for assistance)");
+#else
+    if (iflags.cmdassist && tries > 0)
+        Strcat(promptbuf, " (? for suggestions, 'help' for assistance)");
+    else
+        Strcat(promptbuf, " (? for suggestions)");
+#endif
     Strcat(promptbuf, "?");
     getlin_ex(GETLINE_WISHING, ATR_NONE, NO_COLOR, promptbuf, buf, (char*)0, (char*)0, (char*)0);
     (void) mungspaces(buf);
     suggested_otyp = STRANGE_OBJECT;
     if (buf[0] == '\033')
     {
+        /* Escape takes a random item */
         buf[0] = '\0';
-        /* A hangup answers Escape to every prompt; it takes a random item */
-        if (!program_state.done_hup
-            && wish_suggest(buf, &suggested_otyp) == WISH_SUGGEST_RETYPE)
+    }
+    else if (!strcmp(buf, "?"))
+    {
+        buf[0] = '\0';
+        if (wish_suggest(buf, &suggested_otyp) == WISH_SUGGEST_RETYPE)
             goto retry;
     }
     else if (!strcmpi(buf, "help"))

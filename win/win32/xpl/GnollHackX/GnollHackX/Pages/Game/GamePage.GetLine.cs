@@ -16,7 +16,7 @@ namespace GnollHackX.Pages.Game
        buttons. */
     public partial class GamePage
     {
-        /* The Cancel button's label at a wish, where the engine answers Cancel with its suggestion menu */
+        /* The Cancel button's label at a wish, where it answers "?" and the engine opens its suggestion menu */
         internal const string GetLineSuggestText = "Suggest";
 
         private int _getLineStyle = 0;
@@ -35,6 +35,7 @@ namespace GnollHackX.Pages.Game
             GetLineCancelButton.IsEnabled = true;
             GetLineQuestionMarkButton.IsEnabled = true;
             GetLineMenuButton.IsEnabled = true;
+            GetLineCloseButton.IsEnabled = true;
 
             Color clr = UIUtils.NHColor2XColor(color, attr, false, false); /* Non-title / white coloring works better here */
             string PlaceHolderText = null;
@@ -64,6 +65,7 @@ namespace GnollHackX.Pages.Game
                 GetLineEntryText.Text = initialText;
             GetLineQuestionMarkButton.IsVisible = false;
             GetLineMenuButton.IsVisible = false;
+            GetLineCloseButton.IsVisible = false;
             GetLineEntryText.IsEnabled = true;
             GetLineEntryText.IsVisible = true;
             GetLineEntryText.Keyboard = Keyboard.Default;
@@ -111,9 +113,10 @@ namespace GnollHackX.Pages.Game
                     break;
                 case (int)getline_types.GETLINE_WISHING:
                     GetLineEntryText.Placeholder = "Type your wish here";
-                    _getLineRegex = new Regex(@"^[A-Za-z0-9_ \(\:\)\+\-\'\’]{0,128}$");
+                    _getLineRegex = new Regex(@"^[A-Za-z0-9_ \(\:\)\+\-\'\’\?]{0,128}$");
                     GetLineCancelButton.Text = GetLineSuggestText;
                     GetLineMenuButton.IsVisible = true;
+                    GetLineCloseButton.IsVisible = true;
                     break;
                 case (int)getline_types.GETLINE_GENESIS:
                 case (int)getline_types.GETLINE_POLYMORPH:
@@ -273,6 +276,7 @@ namespace GnollHackX.Pages.Game
             GetLineOkButton.IsEnabled = false;
             GetLineCancelButton.IsEnabled = false;
             GetLineQuestionMarkButton.IsEnabled = false;
+            GetLineCloseButton.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
 
             string res = GetLineEntryText.Text;
@@ -300,6 +304,7 @@ namespace GnollHackX.Pages.Game
                 GetLineOkButton.IsEnabled = true;
                 GetLineCancelButton.IsEnabled = true;
                 GetLineQuestionMarkButton.IsEnabled = true;
+                GetLineCloseButton.IsEnabled = true;
                 return;
             }
 #if GNH_MAUI
@@ -343,6 +348,7 @@ namespace GnollHackX.Pages.Game
             GetLineOkButton.IsEnabled = false;
             GetLineCancelButton.IsEnabled = false;
             GetLineQuestionMarkButton.IsEnabled = false;
+            GetLineCloseButton.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
 
             string res = "?";
@@ -358,12 +364,90 @@ namespace GnollHackX.Pages.Game
             GetLineOkButton.IsEnabled = false;
             GetLineCancelButton.IsEnabled = false;
             GetLineQuestionMarkButton.IsEnabled = false;
+            GetLineCloseButton.IsEnabled = false;
             AppUtils.PlayButtonClickedSound();
-            
+
+            string res = _getLineStyle == (int)getline_types.GETLINE_WISHING ? "?" : '\x1B'.ToString();
             GHGame curGame = GHApp.CurrentGHGame;
-            curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetLine, '\x1B'.ToString()));
+            curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetLine, res));
 
             HideGetLine();
+        }
+
+        /* Answers Escape; at a wish the engine grants a random item */
+        private void SendGetLineEscape()
+        {
+            GetLineOkButton.IsEnabled = false;
+            GetLineCancelButton.IsEnabled = false;
+            GetLineQuestionMarkButton.IsEnabled = false;
+            GetLineCloseButton.IsEnabled = false;
+            GHGame curGame = GHApp.CurrentGHGame;
+            curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetLine, '\x1B'.ToString()));
+            HideGetLine();
+        }
+
+        /* The red X and Android's Back at a wish: Escape once the player confirms, since both are easy to hit by
+           accident */
+        private async Task ConfirmGetLineCloseAsync()
+        {
+            if (PlayingReplay || !GetLineGrid.IsVisible || !GetLineCloseButton.IsVisible || !GetLineCloseButton.IsEnabled)
+                return;
+            int promptSerial = _getLinePromptSerial;
+            GetLineCloseButton.IsEnabled = false;
+            bool accepted = await ShowMessagePopupAsync("Cancel Wish", "Cancel the wish and receive a random item instead?",
+                "Yes", "No");
+            /* The popup times out after five minutes, and the prompt may have closed meanwhile */
+            if (promptSerial != _getLinePromptSerial || !GetLineGrid.IsVisible)
+                return;
+            if (accepted)
+                SendGetLineEscape();
+            else
+                GetLineCloseButton.IsEnabled = true;
+        }
+
+        private async void GetLineCloseButton_BtnClicked(object sender, EventArgs e)
+        {
+            try
+            {
+                if (PlayingReplay)
+                    return;
+                AppUtils.PlayButtonClickedSound();
+                await ConfirmGetLineCloseAsync();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                GetLineCloseButton.IsEnabled = true;
+            }
+        }
+
+        /* Escape on a keyboard, B on a controller: at a wish a random item without a confirmation, otherwise
+           Cancel */
+        private void PressGetLineEscape()
+        {
+            if (PlayingReplay)
+                return;
+            if (GetLineCloseButton.IsVisible)
+            {
+                if (GetLineCloseButton.IsEnabled)
+                {
+                    AppUtils.PlayButtonClickedSound();
+                    SendGetLineEscape();
+                }
+            }
+            else if (GetLineCancelButton.IsEnabled)
+            {
+                GetLineCancelButton_Clicked(null, null);
+            }
+        }
+
+        /* F1 on a keyboard, X on a controller: "?" where it is shown, Suggest at a wish */
+        private void PressGetLineHelp()
+        {
+            if (GetLineQuestionMarkButton.IsVisible && GetLineQuestionMarkButton.IsEnabled)
+                GetLineQuestionMarkButton_Clicked(null, null);
+            else if (_getLineStyle == (int)getline_types.GETLINE_WISHING && GetLineCancelButton.IsEnabled)
+                GetLineCancelButton_Clicked(null, null);
         }
 
         private void GetLineEntryText_TextChanged(object sender, TextChangedEventArgs e)

@@ -295,8 +295,12 @@
             </gnh:MeasurableGrid>
             <Grid x:Name="GetLineGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
                          Padding="10" BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" IsVisible="False">
-                <controls:SimpleImageButton x:Name="GetLineMenuButton" IsVisible="False" ImgSourcePath="resource://GnollHackX.Assets.UI.wiki.png" WidthRequest="50" HeightRequest="50" 
-                                                   BtnClicked="GetLineMenuButton_BtnClicked" HorizontalOptions="End" VerticalOptions="Start" />
+                <StackLayout Orientation="Horizontal" Spacing="6" HorizontalOptions="End" VerticalOptions="Start">
+                    <controls:SimpleImageButton x:Name="GetLineMenuButton" IsVisible="False" ImgSourcePath="resource://GnollHackX.Assets.UI.more.png" WidthRequest="50" HeightRequest="50"
+                                                       BtnClicked="GetLineMenuButton_BtnClicked" HorizontalOptions="End" VerticalOptions="Start" />
+                    <controls:SimpleImageButton x:Name="GetLineCloseButton" IsVisible="False" ImgSourcePath="resource://GnollHackX.Assets.UI.no.png" WidthRequest="50" HeightRequest="50"
+                                                       BtnClicked="GetLineCloseButton_BtnClicked" HorizontalOptions="End" VerticalOptions="Start" />
+                </StackLayout>
                 <Grid x:Name="GetLineWidthGrid" WidthRequest  ="440" HorizontalOptions  ="Center" VerticalOptions="Start" Margin="0,50,0,10" >
                     <Frame x:Name="GetLineFrame" BackgroundColor="{x:Static gnh:GHColors.SemiTransparentDarkenedFrameBackgroundColor}" BorderColor="Black" CornerRadius="10" HorizontalOptions="Fill" VerticalOptions="Center">
                         <StackLayout x:Name="GetLineLayout" Spacing="6" HorizontalOptions="Fill" VerticalOptions="Center">

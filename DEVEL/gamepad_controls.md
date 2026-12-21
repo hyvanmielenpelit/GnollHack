@@ -81,9 +81,10 @@ The other pages work the same way, with these additions:
 **Text fields and the Steam keyboard.** When Steam started the game in Game Mode, on a Steam Deck
 or in Steam's gamescope session on another Linux device, A on a text field focuses it and opens Steam's on-screen keyboard, placed away from the field; the keyboard's Enter closes
 it and confirms, and B ends the edit. A getline prompt (engrave, name) opens the keyboard
-as soon as it appears, and Y reopens it. A wish prompt does not open it: there B is **Suggest**, which
+as soon as it appears, and Y reopens it. A wish prompt does not open it: there X is **Suggest**, which
 opens a menu of item kinds for the game to choose from, with Type the wish, Random item and No item at
-its end; B in that menu returns to the prompt, and Y opens the keyboard. Typing on it keeps controller mode: a key that arrives
+its end; B in that menu returns to the prompt. B at the prompt cancels the wish, which grants a random
+item, and Y opens the keyboard. Typing on it keeps controller mode: a key that arrives
 while the keyboard is shown does not end it. In Desktop Mode, in a game Steam did not start, or with
 `GNOLLHACK_STEAM_KEYBOARD=off`, A only focuses the field; Steam + X opens the keyboard by hand. The name
 page does not open the keyboard by itself: A on the field opens it, and Y, L2/R2 and L1/R1 fill in a
@@ -499,8 +500,8 @@ menu follow the same rules:
 | Left stick, D-pad | Move the focus; in menus D-pad Left/Right page. Text windows: scroll, and D-pad Left/Right page |
 | Right stick | Scroll |
 | A | Confirm, OK, or select the focused item; hold A on a menu row for its count or actions |
-| B | Cancel, close, back. Wish prompt: Suggest, the menu of item kinds; B in that menu returns to the prompt |
-| X | Menus and the count dialog: OK (accept the selection). getline: the list |
+| B | Cancel, close, back. Wish prompt: cancel, which grants a random item; B in the Suggest menu returns to the prompt |
+| X | Menus and the count dialog: OK (accept the selection). getline: the list; at a wish, Suggest |
 | Y | Menus: All / None (select or unselect every item, in menus that select several). Count dialog: All. getline: reopen the Steam keyboard; at a wish, open it |
 | L1 / R1 | Menus: jump between sections, or page in a menu without section headings. Text windows: page. Count dialog: -10 / +10 |
 | L2 / R2 | Menus: first or last row. Text windows: top or end. Count dialog: -100 / +100 |
