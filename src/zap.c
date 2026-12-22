@@ -57,6 +57,8 @@ static boolean wish_suggest_has_key_prop(int);
 static boolean wish_suggest_melee_type(int);
 static int wish_suggest_enchantment(int);
 static int wish_suggest_spell_chance(int);
+static int wish_suggest_item_quality(int);
+static boolean wish_suggest_judged_by_worth(int);
 static boolean wish_suggest_superior(struct obj *);
 static int wish_suggest_item_state(struct obj *);
 static int wish_suggest_slot_state(int);
@@ -12780,7 +12782,8 @@ enum wish_suggest_needs
     WISH_NEED_NONE = 0,
     WISH_NEED_INSTEAD,             /* Given only in place of an item the hero turns out to own already */
     WISH_NEED_INSTEAD_CASTER,      /* The same, for a hero who relies on spells */
-    WISH_NEED_PLATE,               /* Not a caster, nor a Rogue or Tourist who can have mithril instead */
+    WISH_NEED_PLATE,               /* Not a caster, a Rogue or a Tourist */
+    WISH_NEED_ORCISH_ROGUE,        /* An orcish Rogue, who is given no dwarvish mithril */
     WISH_NEED_WIZARD,              /* The hero is a Wizard */
     WISH_NEED_STRENGTH_MOST,       /* Not a caster, with strength below WISH_SUGGEST_GOOD_STRENGTH */
     WISH_NEED_STRENGTH,            /* Not a caster, with strength below WISH_SUGGEST_ENOUGH_STRENGTH */
@@ -12843,6 +12846,7 @@ static const struct wish_suggest_item wish_suggest_items[] =
     /* Armor */
     { FULL_PLATE_MAIL, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_PLATE },
     { DWARVISH_MITHRIL_COAT, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_NONE },
+    { STUDDED_LEATHER_ARMOR, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_ORCISH_ROGUE },
     { CLOAK_OF_MAGIC_RESISTANCE, WISH_CATEGORY_OTHER_ARMOR, ANTIMAGIC, WISH_NEED_NONE },
     { ROBE_OF_THE_ARCHMAGI, WISH_CATEGORY_OTHER_ARMOR, NO_POWER, WISH_NEED_WIZARD },
     /* The gauntlets come before or after the helm, depending on the hero's strength */
@@ -13202,6 +13206,24 @@ wish_suggest_spell_chance(int otyp)
     return percent_success_for_type(otyp, (int) objects[otyp].oc_spell_level, TRUE);
 }
 
+/* The quality a list item is wished for at. readobjnam() grants exceptional studded leather armor without a roll,
+   because of O5_DOUBLE_EXCEPTIONALITY_CHANCE */
+static int
+wish_suggest_item_quality(int otyp)
+{
+    return (objects[otyp].oc_class == WEAPON_CLASS || otyp == STUDDED_LEATHER_ARMOR) ? WISH_QUALITY_EXCEPTIONAL
+                                                                                     : WISH_QUALITY_NORMAL;
+}
+
+/* Owning armor of the type is not enough, because it is wished for as exceptional: wish_suggest_better_suit()
+   decides */
+static boolean
+wish_suggest_judged_by_worth(int otyp)
+{
+    return (boolean) (objects[otyp].oc_class == ARMOR_CLASS
+                      && wish_suggest_item_quality(otyp) >= WISH_QUALITY_EXCEPTIONAL);
+}
+
 /* A worn object that nothing suggested should replace: an artifact piece of armor or amulet, or armor of better than
    normal quality. An artifact ring or miscellaneous item counts like any other, as there are more places for those */
 static boolean
@@ -13234,7 +13256,7 @@ wish_suggest_item_state(struct obj *otmp)
         return WISH_SLOT_UNKNOWN;
     for (row = 0; row < SIZE(wish_suggest_items); row++)
     {
-        if ((int) wish_suggest_items[row].otyp == otyp)
+        if ((int) wish_suggest_items[row].otyp == otyp && !wish_suggest_judged_by_worth(otyp))
             return WISH_SLOT_KEPT;
     }
     return objects[otyp].oc_magic ? WISH_SLOT_MAGICAL : WISH_SLOT_ORDINARY;
@@ -13306,10 +13328,9 @@ wish_suggest_need_present(int need, boolean giving)
     case WISH_NEED_INSTEAD_CASTER:
         return (boolean) (giving && wish_suggest_caster());
     case WISH_NEED_PLATE:
-        /* The mithril-coat is not for an orc */
-        return (boolean) (!wish_suggest_caster()
-                          && !((Role_if(PM_ROGUE) || Role_if(PM_TOURIST))
-                               && wish_suggest_basic_eligible(DWARVISH_MITHRIL_COAT)));
+        return (boolean) (!wish_suggest_caster() && !Role_if(PM_ROGUE) && !Role_if(PM_TOURIST));
+    case WISH_NEED_ORCISH_ROGUE:
+        return (boolean) (Role_if(PM_ROGUE) && Race_if(PM_ORC));
     case WISH_NEED_WIZARD:
         return (boolean) Role_if(PM_WIZARD);
     case WISH_NEED_STRENGTH_MOST:
@@ -14095,7 +14116,7 @@ wish_suggest_ranged_pick(int *quality_ptr, int *gain_ptr)
 static boolean
 wish_suggest_better_suit(int otyp)
 {
-    struct obj *otmp;
+    struct obj *otmp, odummy;
     int ench = wish_suggest_enchantment(otyp), protection, known, best = 0,
         weight = (int) objects[otyp].oc_weight;
 
@@ -14115,7 +14136,11 @@ wish_suggest_better_suit(int otyp)
         if (protection > best)
             best = protection;
     }
-    protection = (int) objects[otyp].oc_armor_class + (int) objects[otyp].oc_magic_cancellation + ench + ench / 3;
+    wish_suggest_dummy(otyp, &odummy);
+    if (wish_suggest_item_quality(otyp) >= WISH_QUALITY_EXCEPTIONAL)
+        odummy.exceptionality = EXCEPTIONALITY_EXCEPTIONAL;
+    protection = (int) objects[otyp].oc_armor_class + (int) objects[otyp].oc_magic_cancellation + ench + ench / 3
+                 + get_obj_exceptionality_ac_bonus(&odummy) + get_obj_exceptionality_mc_bonus(&odummy);
     if (protection < best + WISH_SUGGEST_MIN_ARMOR_GAIN)
         return FALSE;
     if (uarm)
@@ -14156,10 +14181,12 @@ wish_suggest_row_result(int row, boolean giving)
     if (!wish_suggest_need_present((int) item->need, giving))
         return WISH_ROW_NEED;
     /* A wish for two potions or scrolls gives one or two, so two are enough */
-    if (wish_suggest_count_owned(otyp)
-        >= ((oc->oc_class == POTION_CLASS || oc->oc_class == SCROLL_CLASS) ? WISH_SUGGEST_ENOUGH_STACK : 1))
+    if (!wish_suggest_judged_by_worth(otyp)
+        && wish_suggest_count_owned(otyp)
+            >= ((oc->oc_class == POTION_CLASS || oc->oc_class == SCROLL_CLASS) ? WISH_SUGGEST_ENOUGH_STACK : 1))
         return WISH_ROW_OWNED;
-    if (giving && wish_suggest_one_is_enough(oc->oc_class) && wish_suggest_truly_owned(otyp, invent))
+    if (giving && !wish_suggest_judged_by_worth(otyp) && wish_suggest_one_is_enough(oc->oc_class)
+        && wish_suggest_truly_owned(otyp, invent))
         return WISH_ROW_OWNED;
     if (item->category == WISH_CATEGORY_MAGIC_BAG && wish_suggest_owns_given_bag())
         return WISH_ROW_OWNED;
@@ -14362,13 +14389,10 @@ wish_suggest_pick(int cat, boolean giving, int *quality_ptr)
 
     row = (cat == WISH_CATEGORY_OTHER_ARMOR || cat == WISH_CATEGORY_ACCESSORY) ? wish_suggest_slot_pick(cat, giving)
                                                                                : wish_suggest_list_pick(cat, giving);
-    if (cat == WISH_CATEGORY_MELEE)
-    {
-        if (row < 0)
-            return wish_suggest_weapon_pick(quality_ptr);
-        *quality_ptr = WISH_QUALITY_EXCEPTIONAL;
-    }
-    return (row < 0) ? STRANGE_OBJECT : (int) wish_suggest_items[row].otyp;
+    if (row < 0)
+        return (cat == WISH_CATEGORY_MELEE) ? wish_suggest_weapon_pick(quality_ptr) : STRANGE_OBJECT;
+    *quality_ptr = wish_suggest_item_quality((int) wish_suggest_items[row].otyp);
+    return (int) wish_suggest_items[row].otyp;
 }
 
 /* The category has something to give */
@@ -14539,8 +14563,7 @@ wish_suggest_self_test(void)
         if (wish_suggest_basic_eligible(otyp))
         {
             total++;
-            failures += wish_suggest_test_text(win, otyp, (objects[otyp].oc_class == WEAPON_CLASS)
-                                                              ? WISH_QUALITY_EXCEPTIONAL : WISH_QUALITY_NORMAL);
+            failures += wish_suggest_test_text(win, otyp, wish_suggest_item_quality(otyp));
         }
         else if (objects[otyp].oc_class == SPBOOK_CLASS)
         {
