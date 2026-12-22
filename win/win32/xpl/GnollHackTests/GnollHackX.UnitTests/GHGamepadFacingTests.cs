@@ -5,7 +5,7 @@ namespace GnollHackX.UnitTests
 {
     /* Covers the Facing control style's logic in GHGamepadFacing.cs: the faced direction, a step at a creature, the
        order of the creatures next to the hero, the diagonal lock's condition, sector and arrow fade, a hold button's
-       tap, the A + B chord window and the held repeat; times in milliseconds */
+       tap, and the held repeat; times in milliseconds */
     public class GHGamepadFacingTests
     {
         private const double AxisDead = 15.0;
@@ -424,61 +424,6 @@ namespace GnollHackX.UnitTests
             h.NoteUsed();
             h.Release();
             Assert.False(h.TakeTap());
-        }
-
-        [Fact]
-        public void Chord_PartnerInsideTheWindow()
-        {
-            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
-            Assert.False(c.IsPending);
-            c.Press(1000);
-            Assert.True(c.IsPending);
-            Assert.False(c.IsDue(1069));
-            Assert.True(c.Partner(1069));
-            Assert.False(c.IsPending);
-            Assert.False(c.IsDue(2000));
-        }
-
-        [Fact]
-        public void Chord_PartnerAfterTheWindow()
-        {
-            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
-            c.Press(1000);
-            Assert.False(c.Partner(1070));
-            Assert.True(c.IsPending);
-            Assert.True(c.IsDue(1070));
-        }
-
-        [Fact]
-        public void Chord_DueWithoutAPartner()
-        {
-            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
-            Assert.False(c.IsDue(5000));
-            c.Press(1000);
-            Assert.False(c.IsDue(1000));
-            Assert.True(c.IsDue(1070));
-            c.Clear();
-            Assert.False(c.IsDue(1070));
-            Assert.False(c.Partner(1070));
-        }
-
-        [Fact]
-        public void Chord_IsOlderThan()
-        {
-            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
-            Assert.False(c.IsOlderThan(1000, 350));
-            c.Press(1000);
-            Assert.False(c.IsOlderThan(1349, 350));
-            Assert.True(c.IsOlderThan(1350, 350));
-            c.Clear();
-            Assert.False(c.IsOlderThan(1350, 350));
-        }
-
-        [Fact]
-        public void Chord_PartnerWithoutAPressIsFalse()
-        {
-            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
-            Assert.False(c.Partner(0));
         }
 
         [Fact]

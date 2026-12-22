@@ -182,8 +182,9 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 
 | Control | Directional style |
 |---------|--------------|
-| A | **Engage** the faced square: chat with a peaceful creature or pet seen there, otherwise attack it. While the hero is confused, stunned or hallucinating it always attacks |
-| A + B, in either order | **Wait** one turn. Held, it keeps waiting at the walk repeat rate |
+| A | **Engage** the faced square: chat with a peaceful creature or pet seen there, otherwise attack it. While the hero is confused, stunned or hallucinating it always attacks. It acts at once and does not wait for B, so B + A and B + Y need B first |
+| B held + A | **Wait** one turn. Held, it keeps waiting at the walk repeat rate |
+| B held + Y | **Message history** on or off, as More Messages in the Toggles radial. B alone also closes it, and A and Y then do nothing until B is released |
 | Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
 | X | Hold: **turn in place**, at no cost. Tap: the **context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
@@ -197,11 +198,11 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | View | Tap: **minimap** on or off |
 | R1 + View | **Alternative zoom** on or off |
 | L1 + View | **Equipment** |
-| Y | **Pick up** |
+| Y | **Pick up**, at once |
 | L1 + Y | **Pick and Stash** |
 | L1 + X | **Repeat** |
 | L1 + R1 + X | **Rest** |
-| L1 + R1 + Y | **Wait** one turn, as A + B |
+| L1 + R1 + Y | **Wait** one turn, as B held + A |
 | L1 + A | The **commands radial**, as in the Traditional style |
 | L1 + B | **Search**, as B alone in the Traditional style: it first closes an overlay, and interrupts a busy game instead |
 | L1 + R1 + A | The Actions radial on its **context page**, as in the Traditional style |
@@ -352,7 +353,7 @@ Quick slot set to Look Far) is an ordinary position prompt: the left stick moves
 right stick pans.
 
 **Map overlays.** While More Messages or the Status Screen (the extended status bar) is open
-(both from the Toggles radial), the right stick scrolls it, D-pad Up/Down also scroll More Messages, B closes
+(both from the Toggles radial, and More Messages also with B held + Y in the Directional style), the right stick scrolls it, D-pad Up/Down also scroll More Messages, B closes
 it, and the left stick still walks. While the controller is the active input, the Status Screen always shows
 its condition, status and buff marks in a second column on the right, at a text size at which that column
 holds about 24 characters, and it returns to its top when the input changes; touch and the mouse keep one
@@ -388,7 +389,7 @@ squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow aft
 **hold** the button. A long hint strip wraps onto two centered lines; with no modifier held,
 the map strip starts its second line at L1. In the Directional style it starts at the X hold hint: the
 first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
-faced), A + B Wait, X Act, Actions or Commands, Y Pick up, B Inventory, L1 Fire and the triggers,
+faced), B + A Wait, X Act, Actions or Commands, Y Pick up, B Inventory, L1 Fire and the triggers,
 and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3, View Minimap and Menu. L3
 Run is left out there, since B covers it. While X or B is held the strip shows that hold's layer;
 under X, L1 Next creature shows only while there is a creature next to the hero.

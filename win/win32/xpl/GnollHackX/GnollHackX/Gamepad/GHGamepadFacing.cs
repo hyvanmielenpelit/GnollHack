@@ -307,61 +307,6 @@ namespace GnollHackX
     }
 
     /// <summary>
-    /// A button whose action waits a short window for a partner button, so that the two pressed together mean
-    /// something else. Times are in ticks of any unit. Free of UI types, so that the unit tests compile it.
-    /// </summary>
-    public sealed class GHGamepadChordWindow
-    {
-        private readonly long _windowTicks;
-        private bool _pending;
-        private long _pressedTicks;
-
-        /// <param name="windowTicks">How long the button waits for its partner.</param>
-        public GHGamepadChordWindow(long windowTicks)
-        {
-            _windowTicks = windowTicks;
-        }
-
-        /// <summary>Whether a press is waiting for its partner or for the window to pass.</summary>
-        public bool IsPending { get { return _pending; } }
-
-        /// <summary>The button went down.</summary>
-        public void Press(long now)
-        {
-            _pending = true;
-            _pressedTicks = now;
-        }
-
-        /// <summary>The partner button went down.</summary>
-        /// <returns>True when a press was waiting and its window had not passed; the press is then used up.</returns>
-        public bool Partner(long now)
-        {
-            if (!_pending || now - _pressedTicks >= _windowTicks)
-                return false;
-            _pending = false;
-            return true;
-        }
-
-        /// <summary>Whether the window has passed with no partner. The caller acts and calls <see cref="Clear"/>.</summary>
-        public bool IsDue(long now)
-        {
-            return _pending && now - _pressedTicks >= _windowTicks;
-        }
-
-        /// <summary>Whether a press is waiting that is at least <paramref name="ticks"/> old.</summary>
-        public bool IsOlderThan(long now, long ticks)
-        {
-            return _pending && now - _pressedTicks >= ticks;
-        }
-
-        /// <summary>Drops the waiting press.</summary>
-        public void Clear()
-        {
-            _pending = false;
-        }
-    }
-
-    /// <summary>
     /// The repeat of an action while its buttons stay held: once after the first delay, then at the interval.
     /// Times are in ticks of any unit. Free of UI types, so that the unit tests compile it.
     /// </summary>
