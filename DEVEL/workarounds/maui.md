@@ -63,10 +63,11 @@ Checks:
 - Platforms: iOS
 - Upstream issue: none
 - Upstream status when added: unreported
-- Upstream status: unreported
-- Last checked: 2026-10-23
+- Upstream status: released
+- Fixed upstream in: 11.0.20 (https://github.com/dotnet/maui/pull/40348, title changes only)
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/Platforms/iOS/NotAnimatedButtonHandler.cs` (`NotAnimatedButtonHandler.NotAnimatedUIButton`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, `AddHandler<Button, NotAnimatedButtonHandler>`)
-- Remove when: MAUI's iOS ButtonHandler sets the title without an implicit transition, and Verify removal passes.
+- Remove when: Verify removal passes on the Microsoft.Maui.Controls version GnollHack uses.
 - Related: WA-MAUI-0001
 
 **Symptom.** Button text fades in when it changes, or when the button's parent becomes
@@ -88,6 +89,7 @@ registration. Then:
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | still-needed | No upstream issue; ButtonHandler.iOS.cs unchanged on main since 10.0.120.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | unverified | dotnet/maui#40348 wraps SetTitle in UIView.PerformWithoutAnimation, in Button's UpdateText. It does not cover the fade during layout when a parent becomes visible. Source reading; needs an iOS device test.
 
 ## WA-MAUI-0003: IsOn mapping recolors and re-animates the Liquid Glass UISwitch mid-toggle
 
@@ -100,8 +102,9 @@ Checks:
 - Platforms: iOS
 - Upstream issue: https://github.com/dotnet/maui/issues/34560
 - Upstream status when added: reported
-- Upstream status: reported
-- Last checked: 2026-10-23
+- Upstream status: released
+- Fixed upstream in: 11.0.20 (https://github.com/dotnet/maui/pull/40185)
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/App.xaml.cs` (`App` constructor, SwitchHandler `IsOn` and `TrackColor` mappings)
 - Remove when: A Microsoft.Maui.Controls release fixes dotnet/maui#34560, and Verify removal passes.
 
@@ -125,6 +128,7 @@ keep the native colors.
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | still-needed | Issue open.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | unverified | Issue closed as completed. MAUI now sets the switch colors only when they change, and with Liquid Glass does not paint the track subview while the switch is on. The IsOn mapping still updates TrackColor and calls SetState. Needs an iOS 26 or later device test.
 
 ## WA-MAUI-0004: ControlsModalWrapper does not forward status bar visibility to its page
 
@@ -253,7 +257,7 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-10-23
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/Platforms/iOS/FocusKeepingScrollViewHandler.cs` (`FocusKeepingScrollViewHandler.FocusKeepingScrollView`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, `AddHandler<ScrollView, FocusKeepingScrollViewHandler>`)
 - Remove when: MAUI keeps the focused input visible when a `SafeAreaEdges.All` page shrinks above the keyboard, and Verify removal passes.
 - Related: WA-MAUI-0005
@@ -280,6 +284,7 @@ registration. Then:
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | still-needed | No upstream issue; MauiScrollView.cs unchanged on main since 10.0.120.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | unverified | No upstream issue. dotnet/maui#40271 (11.0.20) clears IsKeyboardAutoScrollHandling when the safe area handles the keyboard, which removes one of the recorded causes. Whether the input now stays visible needs an iOS device test.
 
 ## WA-MAUI-0008: SafeAreaEdges.None does not make iOS pages edge-to-edge
 
@@ -543,7 +548,7 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-10-23
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/ConsistentScrollView.cs` (`ConsistentScrollViewHandler`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, `AddHandler(typeof(ConsistentScrollView), typeof(ConsistentScrollViewHandler))`)
 - Remove when: MAUI's Android ScrollViewHandler measures a Fill-aligned ScrollView to its content like iOS and Windows in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
 
@@ -566,6 +571,7 @@ content.
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | unverified | No upstream issue found.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | GetDesiredSize at 11.0.20 still measures a Fill-aligned ScrollView at the full constraint. dotnet/maui#41582, in candidate/11.0.1xx-sr3, not released, changes this only for a vertical ScrollView in a bottom-aligned Grid without a minimum height.
 
 ## WA-MAUI-0015: ScrollView misbehaves with enabled entries when the Settings page opens on Android
 
@@ -615,7 +621,7 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-10-23
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/Platforms/Android/FrameworkObjectDisposedFilter.cs` (`FrameworkObjectDisposedFilter`); `win/win32/xpl/GnollHackM/Platforms/Android/MainApplication.cs` (`MainApplication` constructor, `UnhandledExceptionRaiser` handler); `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.OnDestroy`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Android `SetBeforeSend` filter)
 - Remove when: No "Handled framework ObjectDisposedException" warnings reach Sentry from a release built with a Microsoft.Maui.Controls version that fixes the teardown, and Verify removal passes.
 
@@ -643,6 +649,7 @@ the four tagged sites, and:
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | unverified | No upstream issue found.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | unverified | Sentry has no "Handled framework ObjectDisposedException" warning in the last 90 days, on any release. The workaround was not disabled.
 
 ## WA-MAUI-0017: Finishing the activity leaves MAUI in an unstable state on Android
 
@@ -731,12 +738,13 @@ Checks:
 - Package: Microsoft.Maui.Controls
 - Defective version: Microsoft.Maui.Controls 9.0.120
 - Platforms: iOS, Windows (MAUI)
-- Upstream issue: https://github.com/dotnet/maui/issues/31315
+- Upstream issue: https://github.com/dotnet/maui/issues/31315, https://github.com/dotnet/maui/issues/39428
 - Upstream status when added: reported
-- Upstream status: reported
-- Last checked: 2026-10-23
+- Upstream status: fixed-unreleased
+- Fixed upstream in: https://github.com/dotnet/maui/pull/41870 (Windows only)
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/Platforms/Windows/App.xaml.cs` (`App` constructor, `UnhandledException` handler); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, iOS `SetBeforeSend` activation filter); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Windows `SetBeforeSend` activation filter); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`KeyboardHook.ShouldHandleKeys`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Platform.cs` (`GHApp.CompleteWindowsResume`)
-- Remove when: dotnet/maui#31315 is fixed in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
+- Remove when: GnollHack uses a Microsoft.Maui.Controls release containing dotnet/maui#41870, and Verify removal passes. The iOS `BeforeSend` filter stays until iOS is fixed too.
 - Related: GNOLLHACK-GK, GNOLLHACK-FA, GNOLLHACK-FB, GNOLLHACK-FD, GNOLLHACK-FP
 
 **Symptom.** Switching apps occasionally throws an InvalidOperationException "Window was
@@ -766,6 +774,7 @@ remove the `UnhandledException` handler and both `BeforeSend` filters, and:
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | still-needed | Issue open.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | dotnet/maui#41870 queues activation events that arrive while another is processed; it is in candidate/11.0.1xx-sr3, not released, and changes MauiWinUIWindow only, so iOS is not covered. Both issues are open. Newest Sentry warnings in the last 90 days are from releases 3.26 and earlier.
 
 ## WA-MAUI-0020: WebViewHandler dereferences a null CoreWebView2 when WebView2 fails to initialize
 
@@ -780,7 +789,7 @@ Checks:
 - Upstream status when added: reported
 - Upstream status: released
 - Fixed upstream in: 10.0.120 (https://github.com/dotnet/maui/pull/38569)
-- Last checked: 2026-10-23
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/DisplayFilePage.xaml.cs` (`DisplayFilePage.ReadFile`, `_pendingHtmlSource`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/DisplayFilePage.xaml.cs` (`DisplayFilePage.DisplayWebView_Loaded`)
 - Remove when: MAUI guards the WebView2 initialization in `MauiWebView.LoadHtml` in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
 
@@ -807,6 +816,7 @@ handler. Then:
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | unverified | Fix released in 10.0.120, which GnollHack uses. Probably obsolete.
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | still-needed | PR 38569 guards only OnCoreWebView2Initialized; MauiWebView.LoadHtml (async void) still awaits EnsureCoreWebView2Async unguarded at 10.0.120, and GnollHack's UnhandledException handler does not mark that exception handled. Source reading, not a device run.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | MauiWebView.LoadHtml still awaits EnsureCoreWebView2Async without a try/catch. candidate/11.0.1xx-sr3 adds a check for a null CoreWebView2 after the await, which does not catch an exception from it. Source reading.
 
 ## WA-MAUI-0021: MauiFont fonts are unreliable on Android and Windows
 
@@ -1004,8 +1014,9 @@ Checks:
 - Platforms: all
 - Upstream issue: https://github.com/dotnet/maui/issues/37748
 - Upstream status when added: unreported
-- Upstream status: reported
-- Last checked: 2026-10-23
+- Upstream status: fixed-unreleased
+- Fixed upstream in: https://github.com/dotnet/maui/pull/41985
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/GnollHackM.csproj` (`PropertyGroup` with `Condition="'$(DesignTimeBuild)' == 'true'"`)
 - Remove when: dotnet/maui#37748 is fixed in a Microsoft.Maui.Controls release GnollHack uses, and Verify removal passes.
 
@@ -1028,6 +1039,7 @@ the workaround.
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | still-needed | Issue open; the Resizetizer targets on main still have no DesignTimeBuild guard.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | dotnet/maui#41985 adds DesignTimeBuild conditions to the Resizetizer targets; it is in candidate/11.0.1xx-sr3, not released. The issue is still open.
 
 ## WA-MAUI-0027: EvaluateJavaScriptAsync wraps scripts in eval, which a Content Security Policy refuses
 
@@ -1087,10 +1099,10 @@ Checks:
 - Platforms: Android, iOS
 - Upstream issue: https://github.com/dotnet/maui/issues/36534
 - Upstream status when added: unknown
-- Upstream status: reported
-- Last checked: 2026-10-23
+- Upstream status: wontfix
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/App.xaml.cs` (`uniformLineHeightHandler`)
-- Remove when: MAUI ships uniform line heights for mixed-font FormattedText (dotnet/maui#36534), GnollHack adopts that release, and Verify removal passes.
+- Remove when: never (upstream declined), unless MAUI later offers a uniform line height for mixed-font FormattedText and Verify removal passes.
 
 **Symptom.** A Label whose FormattedText mixes fonts, such as body text with inline
 monospace code, shows visibly uneven spacing: lines that contain the taller font are
@@ -1099,8 +1111,8 @@ taller than the others.
 **Cause.** CoreText on iOS and StaticLayout on Android size each line from the tallest
 font on it, and MAUI offers no way to set a uniform absolute line height for
 FormattedText. MAUI's own `MapLineHeight` also applies a per-line relative multiplier
-that overrides an absolute height set afterwards. Upstream tracks this as an open
-proposal.
+that overrides an absolute height set afterwards. Upstream declined the proposal: line
+heights are relative multipliers of each font's own metrics by design.
 
 **Workaround.** `uniformLineHeightHandler` post-processes the platform text after MAUI
 sets it: on iOS it sets equal minimum and maximum line heights on every paragraph style,
@@ -1116,6 +1128,7 @@ appended to both the `FormattedText` and the `LineHeight` mappings so that MAUI'
 
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | still-needed | dotnet/maui#36534 is open (proposal/open).
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | dotnet/maui#36534 was closed as not planned on 2026-10-25.
 
 ## WA-MAUI-0029: Shell shows its navigation bar at startup before hiding it for the first page
 
@@ -1385,7 +1398,7 @@ Checks:
 - Upstream issue: https://github.com/dotnet/maui/issues/40928, https://github.com/dotnet/maui/issues/34057
 - Upstream status when added: reported
 - Upstream status: reported
-- Last checked: 2026-12-07
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/MainPage.xaml.cs` (`MainPage.ContentPage_Appearing`)
 - Remove when: GnollHack uses a Microsoft.Maui.Controls release with fixes for both issues, and Verify removal passes.
 - Related: GNOLLHACK-KE, WA-MAUI-0016
@@ -1414,6 +1427,7 @@ with `GHCaughtExceptionPolicy.IsCancellation(ex)`, remove the tag, and build.
 
 Checks:
 - 2026-12-07 | Microsoft.Maui.Controls 11.0.10 | still-needed | Read in MAUI's source at tag 11.0.10. dotnet/maui#40928 and #34057 open; the iOS fix dotnet/maui#40933 is merged into candidate/11.0.1xx-sr3, and dotnet/maui#40457 into candidate/11.0.1xx-sr2.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | The iOS fix dotnet/maui#40933 was reverted in candidate/11.0.1xx-sr3 by dotnet/maui#41232, and dotnet/maui#40457 was reverted by dotnet/maui#40486 before 11.0.20. On Windows, the candidate disconnects the page's handlers before DisposeWindowScope; not released. Both issues are open.
 
 ## WA-MAUI-0036: Editor text over 5000 characters is cut on Android 12 and later
 
@@ -1426,8 +1440,9 @@ Checks:
 - Platforms: Android
 - Upstream issue: https://github.com/dotnet/maui/issues/41599, https://github.com/dotnet/maui/issues/38666
 - Upstream status when added: reported
-- Upstream status: reported
-- Last checked: 2026-12-09
+- Upstream status: fixed-unreleased
+- Fixed upstream in: https://github.com/dotnet/maui/pull/41620
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/App.xaml.cs` (`App` constructor, EditorHandler `IsReadOnly` and `Keyboard` mappings)
 - Remove when: GnollHack uses a Microsoft.Maui.Controls release in which an Android `Editor` keeps text longer than 5000 characters, and Verify removal passes.
 - Related: GNOLLHACK-KN
@@ -1464,6 +1479,7 @@ is cut, restore the statements.
 Checks:
 - 2026-12-09 | Microsoft.Maui.Controls 11.0.20 | still-needed | Reproduced in a scratch app on an Android 14 emulator: without the mappings the app closes with the exception, with them a 10,944-character text is kept. dotnet/maui#38666 is open.
 - 2026-12-09 | Microsoft.Maui.Controls 11.0.20 | still-needed | Filed dotnet/maui#41599 for the 11.0.20 crash, with the reproduction hyvanmielenpelit/MauiAndroidEditorLongTextCrashRepro: on an Android 14 emulator 11.0.10 keeps a 6,000-character text and 11.0.20 crashes. With the workaround the Options editor opens whole in GnollHack on a device.
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | dotnet/maui#41599 closed as fixed; dotnet/maui#38666 is open. dotnet/maui#41620 installs MAUI's length filter before the input type changes; it is in candidate/11.0.1xx-sr3, not released.
 
 ## WA-MAUI-0037: Border is five native elements and a composition clip on Windows
 
@@ -1570,10 +1586,10 @@ Checks:
 - Upstream issue: https://github.com/dotnet/maui/issues/42081
 - Upstream status when added: unreported
 - Upstream status: fixed-unreleased
-- Fixed upstream in: https://github.com/dotnet/maui/pull/41501
-- Last checked: 2026-12-19
+- Fixed upstream in: https://github.com/dotnet/maui/pull/41501, https://github.com/dotnet/maui/pull/42119
+- Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.SyncActionList`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.OpenDropdown`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.CloseDropdown`); `win/win32/xpl/GnollHackX/GnollHackX/Pages/MainScreen/KeyBindingsPage.Layout.cs` (`KeyBindingsPage.ApplyForm`)
-- Remove when: a MAUI release GnollHack uses contains dotnet/maui#41501 (or another fix that keeps the rows of a list under a collapsed ancestor at their real heights on iOS), and Verify removal passes.
+- Remove when: a MAUI release GnollHack uses contains dotnet/maui#42119, the backport of dotnet/maui#41501 (or another fix that keeps the rows of a list under a collapsed ancestor at their real heights on iOS), and Verify removal passes.
 - Related: WA-MAUI-0038
 
 **Symptom.** On an iPhone, the Key Bindings page froze for about half a second while opening, with its
@@ -1609,6 +1625,7 @@ Checks:
 - 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Seen on an iPhone before the workaround: all 252 rows of the hidden list created at zero height in one native layout, about 537 ms (plans: hyvanmielenpelit/GnollHack/2026-12-19/key_bindings_ios_open_layout).
 - 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Upstream: dotnet/maui#41501 (merged to main 2026-12-08) makes LayoutExtensions.MeasureContent skip only locally hidden content, which should fix this; it is not on net11.0 or inflight/11.0.1xx-sr4, and no release contains it. A backport request is drafted (maui_issue_collectionview_hidden_ancestor_v1.md in the plans task above).
 - 2026-12-19 | Microsoft.Maui.Controls 11.0.20 | still-needed | Filed dotnet/maui#42081, asking for #41501 in .NET 11 servicing; repro https://github.com/hyvanmielenpelit/maui-collectionview-hidden-ancestor (iPhone 11, iOS 27.2.1: 300 of 300 rows created while hidden, 911 ms; Pixel 6a: 0 rows).
+- 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | dotnet/maui#42119 backports dotnet/maui#41501 to .NET 11 servicing; it is in candidate/11.0.1xx-sr3, not released. dotnet/maui#42081 is open.
 
 ## WA-MAUI-0040: Label keeps its old line height when its font size changes on Windows
 
