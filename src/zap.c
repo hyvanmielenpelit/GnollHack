@@ -82,7 +82,9 @@ static boolean wish_suggest_better_suit(int);
 static boolean wish_suggest_armor_unfit(int);
 static int wish_suggest_row_result(int);
 static int wish_suggest_list_pick(int);
-static int wish_suggest_priority_pick(void);
+static boolean wish_suggest_weapon_wanted(void);
+static int wish_suggest_weapon_gain_percent(void);
+static int wish_suggest_priority_pick(int *);
 static int wish_suggest_pick(int, int *);
 static boolean wish_suggest_category_has_rival(int);
 static boolean wish_suggest_category_offered(int);
@@ -12649,7 +12651,7 @@ wishcmdassist(int triesleft)
 #define WISH_SUGGEST_LEGENDARY_LEVEL 20       /* Experience level from which a Cyclopean wish adds "legendary" */
 #define WISH_SUGGEST_WAND_RECHARGES 2         /* Most recharges of an attack wand worth charging */
 #define WISH_SUGGEST_ENOUGH_STRENGTH STR18(75) /* Strength from which gauntlets of ogre power add too little */
-#define WISH_SUGGEST_NUM_CATEGORIES 15
+#define WISH_SUGGEST_NUM_CATEGORIES 16
 #define WISH_SUGGEST_ANY_CATEGORY (-1)        /* "Whatever helps me most" */
 
 /* Categories, in menu order */
@@ -12659,15 +12661,16 @@ wishcmdassist(int triesleft)
 #define WISH_CATEGORY_ROBE 3
 #define WISH_CATEGORY_HELMET 4
 #define WISH_CATEGORY_GLOVES 5
-#define WISH_CATEGORY_BOOTS 6
-#define WISH_CATEGORY_SHIELD 7
-#define WISH_CATEGORY_RING 8
-#define WISH_CATEGORY_AMULET 9
-#define WISH_CATEGORY_SPELLBOOK 10
-#define WISH_CATEGORY_WAND 11
-#define WISH_CATEGORY_TOOL 12
-#define WISH_CATEGORY_POTIONS 13
-#define WISH_CATEGORY_SCROLLS 14
+#define WISH_CATEGORY_BRACERS 6
+#define WISH_CATEGORY_BOOTS 7
+#define WISH_CATEGORY_SHIELD 8
+#define WISH_CATEGORY_RING 9
+#define WISH_CATEGORY_AMULET 10
+#define WISH_CATEGORY_SPELLBOOK 11
+#define WISH_CATEGORY_WAND 12
+#define WISH_CATEGORY_TOOL 13
+#define WISH_CATEGORY_POTIONS 14
+#define WISH_CATEGORY_SCROLLS 15
 
 /* Quality a weapon wish asks for; readobjnam() grants each of them without a roll */
 #define WISH_QUALITY_NORMAL 0
@@ -12713,6 +12716,7 @@ static const struct wish_suggest_category wish_suggest_categories[WISH_SUGGEST_N
     { "Robe", "an exquisite robe", "a better robe", ARMOR_CLASS, ((uint64_t) 1 << ARM_ROBE) },
     { "Helmet", "a mighty helmet", "a better helmet", ARMOR_CLASS, ((uint64_t) 1 << ARM_HELM) },
     { "Gloves", "exquisite gloves", "better gloves", ARMOR_CLASS, ((uint64_t) 1 << ARM_GLOVES) },
+    { "Bracers", "exquisite bracers", "better bracers", ARMOR_CLASS, ((uint64_t) 1 << ARM_BRACERS) },
     { "Boots", "exquisite boots", "better boots", ARMOR_CLASS, ((uint64_t) 1 << ARM_BOOTS) },
     { "Shield", "a formidable shield", "a better shield", ARMOR_CLASS, ((uint64_t) 1 << ARM_SHIELD) },
     { "Ring", "a magical ring", "a better ring", RING_CLASS, 0 },
@@ -12811,6 +12815,7 @@ static const struct wish_suggest_item wish_suggest_items[] =
     { ROBE_OF_THE_ARCHMAGI, WISH_CATEGORY_ROBE, NO_POWER, WISH_NEED_WIZARD },
     { HELM_OF_TELEPATHY, WISH_CATEGORY_HELMET, TELEPAT, WISH_NEED_NONE },
     { GAUNTLETS_OF_OGRE_POWER, WISH_CATEGORY_GLOVES, NO_POWER, WISH_NEED_STRENGTH },
+    { BRACERS_OF_REFLECTION, WISH_CATEGORY_BRACERS, REFLECTING, WISH_NEED_NONE },
     { SPEED_BOOTS, WISH_CATEGORY_BOOTS, VERY_FAST, WISH_NEED_NONE },
     { SHIELD_OF_REFLECTION, WISH_CATEGORY_SHIELD, REFLECTING, WISH_NEED_NONE },
     /* Accessories */
@@ -12870,11 +12875,34 @@ static const struct wish_suggest_item wish_suggest_items[] =
     { SCR_CHARGING, WISH_CATEGORY_SCROLLS, NO_POWER, WISH_NEED_CHARGEABLE_WAND },
 };
 
-/* The order in which "Whatever helps me most" tries items */
-static const short wish_suggest_priorities[] =
+/* A place in the order of "Whatever helps me most" */
+struct wish_suggest_priority
 {
-    UNICORN_HORN, SPEED_BOOTS, CLOAK_OF_MAGIC_RESISTANCE, AMULET_OF_LIFE_SAVING, SHIELD_OF_REFLECTION,
-    RIN_FREE_ACTION, BAG_OF_HOLDING, AMULET_OF_REFLECTION, SCR_GENOCIDE, POT_FULL_HEALING,
+    short otyp;           /* A list item, or STRANGE_OBJECT for the weapon of wish_suggest_weapon_pick() */
+    boolean not_fast;     /* Only for a hero who is not fast */
+    uchar weapon_percent; /* Least gain of a weapon over the best one owned; WISH_SUGGEST_MIN_GAIN_PERCENT holds too */
+};
+
+/* The order in which "Whatever helps me most" tries items. Speed boots give a hero of normal speed 67% more moves and
+   a fast one 25% more; a weapon ranks by how its gain compares */
+static const struct wish_suggest_priority wish_suggest_priorities[] =
+{
+    { UNICORN_HORN, FALSE, 0 },
+    { STRANGE_OBJECT, FALSE, 67 },
+    { SPEED_BOOTS, TRUE, 0 },
+    { STRANGE_OBJECT, FALSE, 50 },
+    { CLOAK_OF_MAGIC_RESISTANCE, FALSE, 0 },
+    { SHIELD_OF_REFLECTION, FALSE, 0 },
+    { BRACERS_OF_REFLECTION, FALSE, 0 },
+    { AMULET_OF_REFLECTION, FALSE, 0 },
+    { STRANGE_OBJECT, FALSE, 40 },
+    { AMULET_OF_LIFE_SAVING, FALSE, 0 },
+    { STRANGE_OBJECT, FALSE, 0 },
+    { SPEED_BOOTS, FALSE, 0 },
+    { RIN_FREE_ACTION, FALSE, 0 },
+    { BAG_OF_HOLDING, FALSE, 0 },
+    { SCR_GENOCIDE, FALSE, 0 },
+    { POT_FULL_HEALING, FALSE, 0 },
 };
 
 /* An object of this type with no other state, for the helpers that take an object */
@@ -13735,6 +13763,16 @@ wish_suggest_row_result(int row)
         return wish_suggest_spell_result(otyp);
     if (wish_suggest_slot_blocked(otyp))
         return WISH_ROW_SLOT_BLOCKED;
+    /* An owned amulet of reflection already fills the amulet slot */
+    if (otyp == AMULET_OF_LIFE_SAVING && wish_suggest_count_owned(AMULET_OF_REFLECTION) > 0)
+        return WISH_ROW_SLOT_BLOCKED;
+    /* The shield of reflection comes first for a hero it suits */
+    if (cat == WISH_CATEGORY_BRACERS && !wish_suggest_armor_unfit(WISH_CATEGORY_SHIELD)
+        && !wish_suggest_slot_blocked(SHIELD_OF_REFLECTION))
+        return WISH_ROW_NOT_PERMITTED;
+    /* Worn magical bracers are worth keeping */
+    if (cat == WISH_CATEGORY_BRACERS && uarmb && uarmb->otyp != LEATHER_BRACERS)
+        return WISH_ROW_SLOT_BLOCKED;
     if (cat == WISH_CATEGORY_BODY_ARMOR && !wish_suggest_better_suit(otyp))
         return WISH_ROW_NOT_BETTER;
     return WISH_ROW_OK;
@@ -13765,19 +13803,64 @@ wish_suggest_list_pick(int cat)
     return best;
 }
 
-/* The type "Whatever helps me most" gives, or STRANGE_OBJECT: the first in wish_suggest_priorities that passes */
-static int
-wish_suggest_priority_pick(void)
+/* "Whatever helps me most" may give a weapon: the hero's role fights mainly with melee weapons, and the hero owns
+   none of better than normal quality, mythic or an artifact. So it never gives a second one */
+static boolean
+wish_suggest_weapon_wanted(void)
 {
-    int i, row;
+    struct obj *otmp;
+
+    if (!Role_if(PM_BARBARIAN) && !Role_if(PM_CAVEMAN) && !Role_if(PM_KNIGHT) && !Role_if(PM_SAMURAI)
+        && !Role_if(PM_VALKYRIE))
+        return FALSE;
+    for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
+    {
+        if (wish_suggest_weapon_competes(otmp)
+            && (otmp->exceptionality > EXCEPTIONALITY_NORMAL || otmp->mythic_prefix || otmp->mythic_suffix
+                || otmp->oartifact))
+            return FALSE;
+    }
+    return TRUE;
+}
+
+/* By how many percent the suggested weapon beats the best one the hero owns; 0 when none is suggested */
+static int
+wish_suggest_weapon_gain_percent(void)
+{
+    int quality, otyp = wish_suggest_weapon_pick(&quality), best_value;
+
+    if (otyp == STRANGE_OBJECT)
+        return 0;
+    best_value = max(1, wish_suggest_best_weapon_value());
+    return (wish_suggest_wished_weapon_value(otyp, quality) - best_value) * 100 / best_value;
+}
+
+/* The type "Whatever helps me most" gives and the quality to ask for, or STRANGE_OBJECT: the first in
+   wish_suggest_priorities whose conditions hold and that passes */
+static int
+wish_suggest_priority_pick(int *quality_ptr)
+{
+    int i, row, otyp;
 
     for (i = 0; i < SIZE(wish_suggest_priorities); i++)
     {
+        if (wish_suggest_priorities[i].not_fast && wish_suggest_has_prop(FAST))
+            continue;
+        otyp = (int) wish_suggest_priorities[i].otyp;
+        if (otyp == STRANGE_OBJECT)
+        {
+            if (!wish_suggest_weapon_wanted()
+                || wish_suggest_weapon_gain_percent() < (int) wish_suggest_priorities[i].weapon_percent)
+                continue;
+            otyp = wish_suggest_weapon_pick(quality_ptr);
+            if (otyp != STRANGE_OBJECT)
+                return otyp;
+            continue;
+        }
         for (row = 0; row < SIZE(wish_suggest_items); row++)
         {
-            if (wish_suggest_items[row].otyp == wish_suggest_priorities[i]
-                && wish_suggest_row_result(row) == WISH_ROW_OK)
-                return (int) wish_suggest_priorities[i];
+            if ((int) wish_suggest_items[row].otyp == otyp && wish_suggest_row_result(row) == WISH_ROW_OK)
+                return otyp;
         }
     }
     return STRANGE_OBJECT;
@@ -13792,7 +13875,7 @@ wish_suggest_pick(int cat, int *quality_ptr)
 
     *quality_ptr = WISH_QUALITY_NORMAL;
     if (cat == WISH_SUGGEST_ANY_CATEGORY)
-        return wish_suggest_priority_pick();
+        return wish_suggest_priority_pick(quality_ptr);
 
     row = wish_suggest_list_pick(cat);
     if (cat == WISH_CATEGORY_WEAPON)
