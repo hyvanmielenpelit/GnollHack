@@ -45,36 +45,16 @@ static struct obj *wish_suggest_next_owned(struct obj *);
 static int wish_suggest_count_owned(int);
 static boolean wish_suggest_caster(void);
 static boolean wish_suggest_confers(int, int);
-static boolean wish_suggest_has_prop(int, struct obj *);
-static const struct wish_suggest_prop_value *wish_suggest_prop_entry(int);
-static const struct wish_suggest_prop_family *wish_suggest_prop_family(int, int *);
-static int wish_suggest_prop_gain(int, struct obj *);
-static boolean wish_suggest_prop_held(int, struct obj *);
-static int wish_suggest_power(int, int);
-static boolean wish_suggest_power_applies(int, int);
-static boolean wish_suggest_harmful(int);
-static int wish_suggest_weapon_kind(int);
+static boolean wish_suggest_has_prop(int);
+static boolean wish_suggest_has_key_prop(int);
+static boolean wish_suggest_melee_type(int);
 static int wish_suggest_enchantment(int);
 static int wish_suggest_spell_chance(int);
-static int wish_suggest_bonus_points(int64_t, boolean);
-static boolean wish_suggest_too_heavy(int, struct obj *);
-static boolean wish_suggest_archer(void);
-static int wish_suggest_mythic_power_worth(int, int64_t, int, struct obj *);
-static int wish_suggest_mythic_worth(struct obj *, struct obj *);
-static int wish_suggest_skill_level(int);
-static int wish_suggest_weapon_to_hit(int, int);
-static int wish_suggest_weapon_permitted(int);
-static int wish_suggest_target_ac(void);
-static int wish_suggest_weapon_combat(int, int, int, int *, int *);
-static int wish_suggest_value(int, int, int, int, int, struct obj *);
-static int wish_suggest_obj_value(struct obj *);
-static int wish_suggest_required_gain(int);
-static boolean wish_suggest_competes(struct obj *, char, uint64_t);
-static struct obj *wish_suggest_rival(int, int *);
 static struct obj *wish_suggest_worn_in_slot(int);
 static boolean wish_suggest_superior(struct obj *);
 static boolean wish_suggest_slot_blocked(int);
-static int wish_suggest_need_percent(int);
+static boolean wish_suggest_ray_safe(int);
+static boolean wish_suggest_need_present(int);
 static boolean wish_suggest_alignment_school(int);
 static int wish_suggest_spell_purpose(int);
 static boolean wish_suggest_knows_spell(int);
@@ -84,30 +64,32 @@ static boolean wish_suggest_rare_book(int);
 static int wish_suggest_spell_result(int);
 static boolean wish_suggest_basic_eligible(int, int);
 static boolean wish_suggest_weapon_competes(struct obj *);
-static struct obj *wish_suggest_weapon_rival(int *);
 static boolean wish_suggest_wielded_blocks(struct obj *);
-static boolean wish_suggest_weapons_hidden(int);
+static boolean wish_suggest_weapons_hidden(void);
 static boolean wish_suggest_weapon_quality_ok(int, int);
-static int wish_suggest_weapon_required_gain(int);
-static int wish_suggest_weapon_quality(struct obj *);
-static int wish_suggest_weapon_row_result(int, int, struct obj *, int, int *);
-static int wish_suggest_weapon_compare(int, int, int, int);
-static int wish_suggest_wielded_skill(void);
-static boolean wish_suggest_weapon_choice(int, int *, struct obj **, int *, int *);
-static int wish_suggest_weapon_pick(int, int *);
-static boolean wish_suggest_category_has_rival(int);
-static int wish_suggest_list_row(int, int);
-static int wish_suggest_key_bonus(int, struct obj *);
-static int wish_suggest_row_result(int, int *);
-static int wish_suggest_row_order(int);
-static int wish_suggest_best_rows(int, int *, int *);
+static int wish_suggest_skill_level(int);
+static int wish_suggest_weapon_to_hit(int, int);
+static int wish_suggest_weapon_candidate(int);
+static int wish_suggest_target_ac(void);
+static int wish_suggest_weapon_combat(int, int, int);
+static int wish_suggest_weapon_value(int, int, int, int, int);
+static int wish_suggest_wished_weapon_value(int, int);
+static int wish_suggest_best_weapon_value(void);
+static int wish_suggest_weapon_value_needed(void);
+static int wish_suggest_weapon_pick(int *);
+static boolean wish_suggest_competes(struct obj *, char, uint64_t);
+static boolean wish_suggest_better_suit(int);
+static boolean wish_suggest_armor_unfit(int);
+static int wish_suggest_row_result(int);
+static int wish_suggest_list_pick(int);
 static int wish_suggest_priority_pick(void);
-static int wish_suggest_pick(int, boolean, int *);
+static int wish_suggest_pick(int, int *);
+static boolean wish_suggest_category_has_rival(int);
 static boolean wish_suggest_category_offered(int);
 static void wish_suggest_text(int, int, char *);
 static char *wish_suggest_tenths(int, char *);
-static void wish_suggest_list_weapons(winid, int);
 static void wish_suggest_list_scores(void);
+static int wish_suggest_test_text(winid, int, int);
 static void wish_suggest_self_test(void);
 static int wish_suggest_menu(void);
 static int wish_suggest(char *, int *);
@@ -12656,36 +12638,36 @@ wishcmdassist(int triesleft)
 #define WISH_SUGGEST_NO_SPELL_STANDING (-10)  /* Standing of a hero who has nothing for a purpose */
 #define WISH_SUGGEST_STACK_SIZE 2             /* Count asked for when the type stacks */
 #define WISH_SUGGEST_ENOUGH_STACK 2           /* Owned potions or scrolls of a type that make more no improvement */
-#define WISH_SUGGEST_MIN_GAIN 3               /* Least value a suggestion adds to what it replaces */
-#define WISH_SUGGEST_MIN_GAIN_PERCENT 30      /* The same, as a share of the value of what it replaces */
+#define WISH_SUGGEST_MIN_GAIN 1               /* Least value a weapon adds to the best one owned */
+#define WISH_SUGGEST_MIN_GAIN_PERCENT 30      /* The same, as a share of the value of the best one owned */
 #define WISH_SUGGEST_HARDEST_TARGET_AC (-10)  /* Hardest armor class a weapon's hit chance is judged against */
 #define WISH_SUGGEST_TARGET_AC_STEP 5         /* Step toward AC 0 when no weapon hits the harder target enough */
 #define WISH_SUGGEST_MIN_TARGET_HITS 5        /* Hits in 20 the best weapon needs against a target */
 #define WISH_SUGGEST_WEAPON_SCALE 10          /* Weapon values are counted in tenths */
-#define WISH_SUGGEST_NEAR_TIE_PERCENT 10      /* A weapon this close to the best value counts as a near tie */
+#define WISH_SUGGEST_EXTRA_WORTH 4            /* What a special attack or mythic quality adds to a weapon */
+#define WISH_SUGGEST_MIN_ARMOR_GAIN 4         /* Least armor class and magic cancellation body armor adds */
+#define WISH_SUGGEST_LEGENDARY_LEVEL 20       /* Experience level from which a Cyclopean wish adds "legendary" */
 #define WISH_SUGGEST_WAND_RECHARGES 2         /* Most recharges of an attack wand worth charging */
 #define WISH_SUGGEST_ENOUGH_STRENGTH STR18(75) /* Strength from which gauntlets of ogre power add too little */
-#define WISH_SUGGEST_FAMILY_SIZE 5            /* Most members of a property family */
-#define WISH_SUGGEST_NUM_CATEGORIES 16
+#define WISH_SUGGEST_NUM_CATEGORIES 15
 #define WISH_SUGGEST_ANY_CATEGORY (-1)        /* "Whatever helps me most" */
 
 /* Categories, in menu order */
-#define WISH_CATEGORY_ONE_HANDED 0
-#define WISH_CATEGORY_TWO_HANDED 1
-#define WISH_CATEGORY_BODY_ARMOR 2
-#define WISH_CATEGORY_CLOAK 3
-#define WISH_CATEGORY_ROBE 4
-#define WISH_CATEGORY_HELMET 5
-#define WISH_CATEGORY_GLOVES 6
-#define WISH_CATEGORY_BOOTS 7
-#define WISH_CATEGORY_SHIELD 8
-#define WISH_CATEGORY_RING 9
-#define WISH_CATEGORY_AMULET 10
-#define WISH_CATEGORY_SPELLBOOK 11
-#define WISH_CATEGORY_WAND 12
-#define WISH_CATEGORY_TOOL 13
-#define WISH_CATEGORY_POTIONS 14
-#define WISH_CATEGORY_SCROLLS 15
+#define WISH_CATEGORY_WEAPON 0
+#define WISH_CATEGORY_BODY_ARMOR 1
+#define WISH_CATEGORY_CLOAK 2
+#define WISH_CATEGORY_ROBE 3
+#define WISH_CATEGORY_HELMET 4
+#define WISH_CATEGORY_GLOVES 5
+#define WISH_CATEGORY_BOOTS 6
+#define WISH_CATEGORY_SHIELD 7
+#define WISH_CATEGORY_RING 8
+#define WISH_CATEGORY_AMULET 9
+#define WISH_CATEGORY_SPELLBOOK 10
+#define WISH_CATEGORY_WAND 11
+#define WISH_CATEGORY_TOOL 12
+#define WISH_CATEGORY_POTIONS 13
+#define WISH_CATEGORY_SCROLLS 14
 
 /* Quality a weapon wish asks for; readobjnam() grants each of them without a roll */
 #define WISH_QUALITY_NORMAL 0
@@ -12721,27 +12703,25 @@ struct wish_suggest_category
     const char *better_phrase; /* Used in the confirmation when the hero owns an item to compare with; may be null */
     char oclass;
     uint64_t subtype_mask;     /* Bits (1 << oc_subtyp) accepted; 0 accepts the whole class */
-    uchar weapon_kind;         /* 0 none, 1 one-handed, 2 two-handed */
 };
 
 static const struct wish_suggest_category wish_suggest_categories[WISH_SUGGEST_NUM_CATEGORIES] =
 {
-    { "One-handed weapon", "a powerful one-handed weapon", "a better one-handed weapon", WEAPON_CLASS, 0, 1 },
-    { "Two-handed weapon", "a powerful two-handed weapon", "a better two-handed weapon", WEAPON_CLASS, 0, 2 },
-    { "Body armor", "formidable body armor", "better body armor", ARMOR_CLASS, ((uint64_t) 1 << ARM_SUIT), 0 },
-    { "Cloak", "an exquisite cloak", "a better cloak", ARMOR_CLASS, ((uint64_t) 1 << ARM_CLOAK), 0 },
-    { "Robe", "an exquisite robe", "a better robe", ARMOR_CLASS, ((uint64_t) 1 << ARM_ROBE), 0 },
-    { "Helmet", "a mighty helmet", "a better helmet", ARMOR_CLASS, ((uint64_t) 1 << ARM_HELM), 0 },
-    { "Gloves", "exquisite gloves", "better gloves", ARMOR_CLASS, ((uint64_t) 1 << ARM_GLOVES), 0 },
-    { "Boots", "exquisite boots", "better boots", ARMOR_CLASS, ((uint64_t) 1 << ARM_BOOTS), 0 },
-    { "Shield", "a formidable shield", "a better shield", ARMOR_CLASS, ((uint64_t) 1 << ARM_SHIELD), 0 },
-    { "Ring", "a magical ring", "a better ring", RING_CLASS, 0, 0 },
-    { "Amulet", "a magical amulet", "a better amulet", AMULET_CLASS, 0, 0 },
-    { "Spellbook", "a powerful spellbook", (const char *) 0, SPBOOK_CLASS, 0, 0 },
-    { "Wand", "a powerful wand", (const char *) 0, WAND_CLASS, 0, 0 },
-    { "Tool", "a useful tool", (const char *) 0, TOOL_CLASS, 0, 0 },
-    { "Potions", "powerful potions", (const char *) 0, POTION_CLASS, 0, 0 },
-    { "Scrolls", "powerful scrolls", (const char *) 0, SCROLL_CLASS, 0, 0 },
+    { "Weapon", "a powerful weapon", "a better weapon", WEAPON_CLASS, 0 },
+    { "Body armor", "formidable body armor", "better body armor", ARMOR_CLASS, ((uint64_t) 1 << ARM_SUIT) },
+    { "Cloak", "an exquisite cloak", "a better cloak", ARMOR_CLASS, ((uint64_t) 1 << ARM_CLOAK) },
+    { "Robe", "an exquisite robe", "a better robe", ARMOR_CLASS, ((uint64_t) 1 << ARM_ROBE) },
+    { "Helmet", "a mighty helmet", "a better helmet", ARMOR_CLASS, ((uint64_t) 1 << ARM_HELM) },
+    { "Gloves", "exquisite gloves", "better gloves", ARMOR_CLASS, ((uint64_t) 1 << ARM_GLOVES) },
+    { "Boots", "exquisite boots", "better boots", ARMOR_CLASS, ((uint64_t) 1 << ARM_BOOTS) },
+    { "Shield", "a formidable shield", "a better shield", ARMOR_CLASS, ((uint64_t) 1 << ARM_SHIELD) },
+    { "Ring", "a magical ring", "a better ring", RING_CLASS, 0 },
+    { "Amulet", "a magical amulet", "a better amulet", AMULET_CLASS, 0 },
+    { "Spellbook", "a powerful spellbook", (const char *) 0, SPBOOK_CLASS, 0 },
+    { "Wand", "a powerful wand", (const char *) 0, WAND_CLASS, 0 },
+    { "Tool", "a useful tool", (const char *) 0, TOOL_CLASS, 0 },
+    { "Potions", "powerful potions", (const char *) 0, POTION_CLASS, 0 },
+    { "Scrolls", "powerful scrolls", (const char *) 0, SCROLL_CLASS, 0 },
 };
 
 /* Menu headings and the categories listed under each */
@@ -12754,194 +12734,26 @@ struct wish_suggest_group
 
 static const struct wish_suggest_group wish_suggest_groups[] =
 {
-    { "Weapons", WISH_CATEGORY_ONE_HANDED, WISH_CATEGORY_TWO_HANDED },
+    { "Weapons", WISH_CATEGORY_WEAPON, WISH_CATEGORY_WEAPON },
     { "Armor", WISH_CATEGORY_BODY_ARMOR, WISH_CATEGORY_SHIELD },
     { "Accessories", WISH_CATEGORY_RING, WISH_CATEGORY_AMULET },
     { "Other Magic Items", WISH_CATEGORY_SPELLBOOK, WISH_CATEGORY_TOOL },
     { "Consumables", WISH_CATEGORY_POTIONS, WISH_CATEGORY_SCROLLS },
 };
 
-/* What a property is worth to the hero; a property not listed is worth 0 */
-struct wish_suggest_prop_value
-{
-    uchar prop;          /* enum prop_types */
-    schar points;        /* Negative: an item conferring it is never suggested */
-    boolean caster_only; /* Counts only for a hero who knows a spell */
-};
-
-static const struct wish_suggest_prop_value wish_suggest_prop_values[] =
-{
-    /* Resistance */
-    { ANTIMAGIC, 10, FALSE }, { REFLECTING, 10, FALSE }, { FREE_ACTION, 9, FALSE },
-    { HALF_SPELL_DAMAGE, 8, FALSE }, { DEATH_RESISTANCE, 7, FALSE }, { FIRE_IMMUNITY, 6, FALSE },
-    { COLD_IMMUNITY, 6, FALSE }, { SHOCK_IMMUNITY, 6, FALSE }, { DISINTEGRATION_RESISTANCE, 6, FALSE },
-    { POISON_RESISTANCE, 6, FALSE }, { STONE_RESISTANCE, 6, FALSE }, { DRAIN_RESISTANCE, 6, FALSE },
-    { ACID_IMMUNITY, 5, FALSE }, { MAGIC_MISSILE_IMMUNITY, 5, FALSE }, { SLEEP_RESISTANCE, 5, FALSE },
-    { SICK_RESISTANCE, 5, FALSE }, { CURSE_RESISTANCE, 5, FALSE }, { IMPROVED_FIRE_RESISTANCE, 5, FALSE },
-    { IMPROVED_COLD_RESISTANCE, 5, FALSE }, { IMPROVED_SHOCK_RESISTANCE, 5, FALSE },
-    { IMPROVED_MAGIC_MISSILE_RESISTANCE, 4, FALSE }, { IMPROVED_ACID_RESISTANCE, 4, FALSE },
-    { FIRE_RESISTANCE, 4, FALSE }, { COLD_RESISTANCE, 4, FALSE }, { SHOCK_RESISTANCE, 4, FALSE },
-    { CHARM_RESISTANCE, 4, FALSE }, { MIND_SHIELDING, 4, FALSE }, { STUN_RESISTANCE, 4, FALSE },
-    { BISECTION_RESISTANCE, 4, FALSE }, { BRAIN_PROTECTION, 4, FALSE }, { MAGIC_MISSILE_RESISTANCE, 3, FALSE },
-    { ACID_RESISTANCE, 3, FALSE }, { FEAR_RESISTANCE, 3, FALSE }, { LYCANTHROPY_RESISTANCE, 3, FALSE },
-    { SLIME_RESISTANCE, 3, FALSE }, { POLYMORPH_RESISTANCE, 3, FALSE }, { CANCELLATION_RESISTANCE, 3, FALSE },
-    { WOUNDING_RESISTANCE, 3, FALSE }, { PROTECTION_FROM_ARMOR_DESTRUCTION, 3, FALSE }, { HALLUC_RES, 2, FALSE },
-    { FLASH_RESISTANCE, 2, FALSE }, { EYE_PROTECTION, 2, FALSE },
-    /* Defense */
-    { HALF_PHYSICAL_DAMAGE, 9, FALSE }, { DISPLACED, 6, FALSE }, { MAGICAL_STONESKIN, 6, FALSE },
-    { MAGICAL_PROTECTION, 5, FALSE }, { MAGICAL_SHIELDING, 5, FALSE }, { INVISIBILITY, 5, FALSE },
-    { MAGICAL_BARKSKIN, 4, FALSE }, { STEALTH, 4, FALSE },
-    { HALF_PHYSICAL_DAMAGE_AGAINST_UNDEAD_AND_DEMONS, 4, FALSE }, { PROT_FROM_SHAPE_CHANGERS, 2, FALSE },
-    /* Movement */
-    { SUPER_FAST, 10, FALSE }, { LIGHTNING_FAST, 10, FALSE }, { ULTRA_FAST, 9, FALSE }, { PASSES_WALLS, 9, FALSE },
-    { VERY_FAST, 8, FALSE }, { FLYING, 7, FALSE }, { FAST, 6, FALSE }, { TELEPORT_CONTROL, 5, FALSE },
-    { MAGICAL_BREATHING, 5, FALSE }, { JUMPING, 3, FALSE }, { KNIGHT_JUMPING, 3, FALSE },
-    { WATER_WALKING, 3, FALSE }, { SWIMMING, 3, FALSE }, { LEVITATION_CONTROL, 3, FALSE },
-    { LEVITATION, 2, FALSE },
-    /* Senses */
-    { TELEPAT, 7, FALSE }, { DETECT_MONSTERS, 6, FALSE }, { XRAY_VISION, 6, FALSE }, { SEE_INVISIBLE, 5, FALSE },
-    { BLIND_TELEPATHY, 5, FALSE }, { TRUE_SEEING, 5, FALSE }, { SEE_BLESSEDNESS, 5, FALSE }, { WARNING, 4, FALSE },
-    { ASTRAL_VISION, 4, FALSE }, { SEARCHING, 3, FALSE }, { CLAIRVOYANT, 3, FALSE }, { ENHANCED_VISION, 3, FALSE },
-    { INFRAVISION, 2, FALSE }, { WARN_UNDEAD, 2, FALSE }, { WARN_DEMON, 2, FALSE }, { ENHANCED_UNTRAP, 2, FALSE },
-    { EDIBILITY_APPRAISAL, 2, FALSE }, { CORPSE_PROPERTY_APPRAISAL, 2, FALSE },
-    { WARN_ORC, 1, FALSE }, { WARN_TROLL, 1, FALSE }, { WARN_GIANT, 1, FALSE }, { WARN_DRAGON, 1, FALSE },
-    { WARN_ELF, 1, FALSE }, { WARN_DWARF, 1, FALSE }, { WARN_GNOLL, 1, FALSE }, { WARN_HUMAN, 1, FALSE },
-    { WARN_LYCANTHROPE, 1, FALSE }, { WARN_ANGEL, 1, FALSE }, { WARN_OGRE, 1, FALSE }, { WARN_GNOME, 1, FALSE },
-    /* Survival */
-    { LIFESAVED, 10, FALSE }, { DIVINE_REGENERATION, 10, FALSE }, { RAPIDEST_REGENERATION, 9, FALSE },
-    { RAPIDER_REGENERATION, 8, FALSE }, { RAPID_REGENERATION, 7, FALSE }, { REGENERATION, 6, FALSE },
-    { POLYMORPH_CONTROL, 5, FALSE }, { DIVINE_ENDURANCE, 5, FALSE }, { SLOW_DIGESTION, 4, FALSE },
-    { UNCHANGING, 3, FALSE }, { HALF_SLOW_DIGESTION, 2, FALSE }, { FIXED_ABIL, 2, FALSE },
-    /* Magic */
-    { RAPIDEST_ENERGY_REGENERATION, 9, TRUE }, { RAPIDER_ENERGY_REGENERATION, 8, TRUE },
-    { RAPID_ENERGY_REGENERATION, 7, TRUE }, { ENERGY_REGENERATION, 6, TRUE }, { DIVINE_INTELLECT, 5, TRUE },
-    { DIVINE_WISDOM, 5, TRUE }, { UNDEAD_CONTROL, 3, TRUE },
-    /* Offense */
-    { TITAN_STRENGTH, 8, FALSE }, { SUPER_HEROISM, 7, FALSE }, { MARTIAL_PROWESS, 6, FALSE }, { CONFLICT, 6, FALSE },
-    { HEROISM, 5, FALSE }, { DIVINE_DEXTERITY, 5, FALSE }, { MAGICAL_KICKING, 3, FALSE },
-    { DIVINE_CHARISMA, 2, FALSE }, { ADORNED, 1, FALSE },
-    /* Harmful */
-    { STUNNED, -1, FALSE }, { CONFUSION, -1, FALSE }, { BLINDED, -1, FALSE }, { DEAF, -1, FALSE },
-    { SICK, -1, FALSE }, { STONED, -1, FALSE }, { STRANGLED, -1, FALSE }, { VOMITING, -1, FALSE },
-    { GLIB, -1, FALSE }, { SLIMED, -1, FALSE }, { HALLUC, -1, FALSE }, { FUMBLING, -1, FALSE },
-    { WOUNDED_LEGS, -1, FALSE }, { SLEEPY, -1, FALSE }, { HUNGER, -1, FALSE }, { AGGRAVATE_MONSTER, -1, FALSE },
-    { TELEPORT, -1, FALSE }, { POLYMORPH, -1, FALSE }, { ODD_IDEAS, -1, FALSE }, { AIRLESS_ENVIRONMENT, -1, FALSE },
-    { BLOCKS_CLAIRVOYANCE, -1, FALSE }, { SLOWED, -1, FALSE }, { CANCELLED, -1, FALSE },
-    { HALVED_MAGIC_RESISTANCE, -1, FALSE }, { NO_MAGIC_RESISTANCE, -1, FALSE },
-    { ONE_FOURTH_MAGIC_RESISTANCE, -1, FALSE }, { THREE_FOURTHS_MAGIC_RESISTANCE, -1, FALSE },
-    { CHARMED, -1, FALSE }, { PARALYZED, -1, FALSE }, { FEARFUL, -1, FALSE }, { SLEEPING, -1, FALSE },
-    { SUMMON_FORBIDDEN, -1, FALSE }, { SILENCED, -1, FALSE }, { FIRE_VULNERABILITY, -1, FALSE },
-    { COLD_VULNERABILITY, -1, FALSE }, { SHOCK_VULNERABILITY, -1, FALSE }, { MAGIC_MISSILE_VULNERABILITY, -1, FALSE },
-    { DOUBLE_PHYSICAL_DAMAGE, -1, FALSE }, { DOUBLE_SPELL_DAMAGE, -1, FALSE }, { BLOCKS_LEVITATION, -1, FALSE },
-    { BLOCKS_FLYING, -1, FALSE }, { BLINDFOLDED, -1, FALSE }, { FOOD_POISONED, -1, FALSE },
-    { MUMMY_ROT, -1, FALSE }, { CRAZED, -1, FALSE }, { UNDEAD_IMMOBILITY, -1, FALSE }, { LAUGHING, -1, FALSE },
-    { TOTTERING, -1, FALSE },
-};
-
-/* Properties of which a stronger one makes a weaker one worthless */
-struct wish_suggest_prop_family
-{
-    boolean weaker_counts;                   /* Holding any member counts as holding every member */
-    uchar members[WISH_SUGGEST_FAMILY_SIZE]; /* Weakest first; NO_POWER fills the rest */
-};
-
-static const struct wish_suggest_prop_family wish_suggest_prop_families[] =
-{
-    { FALSE, { FAST, VERY_FAST, ULTRA_FAST, SUPER_FAST, LIGHTNING_FAST } },
-    { FALSE, { REGENERATION, RAPID_REGENERATION, RAPIDER_REGENERATION, RAPIDEST_REGENERATION,
-               DIVINE_REGENERATION } },
-    { FALSE, { ENERGY_REGENERATION, RAPID_ENERGY_REGENERATION, RAPIDER_ENERGY_REGENERATION,
-               RAPIDEST_ENERGY_REGENERATION, NO_POWER } },
-    { FALSE, { HALF_SLOW_DIGESTION, SLOW_DIGESTION, NO_POWER, NO_POWER, NO_POWER } },
-    { FALSE, { BLIND_TELEPATHY, TELEPAT, NO_POWER, NO_POWER, NO_POWER } },
-    { FALSE, { HEROISM, SUPER_HEROISM, NO_POWER, NO_POWER, NO_POWER } },
-    { TRUE, { FIRE_RESISTANCE, IMPROVED_FIRE_RESISTANCE, FIRE_IMMUNITY, NO_POWER, NO_POWER } },
-    { TRUE, { COLD_RESISTANCE, IMPROVED_COLD_RESISTANCE, COLD_IMMUNITY, NO_POWER, NO_POWER } },
-    { TRUE, { SHOCK_RESISTANCE, IMPROVED_SHOCK_RESISTANCE, SHOCK_IMMUNITY, NO_POWER, NO_POWER } },
-    { TRUE, { MAGIC_MISSILE_RESISTANCE, IMPROVED_MAGIC_MISSILE_RESISTANCE, MAGIC_MISSILE_IMMUNITY, NO_POWER,
-              NO_POWER } },
-    { TRUE, { ACID_RESISTANCE, IMPROVED_ACID_RESISTANCE, ACID_IMMUNITY, NO_POWER, NO_POWER } },
-};
-
-/* Worth of a general mythic prefix power, by enum mythic_prefix_power_types. Negative: that much for a
-   hero who knows a spell. 0: valued elsewhere, as a conferred property or as damage rounds */
-static const schar wish_suggest_mythic_prefix_worth[MAX_MYTHIC_PREFIX_POWERS] =
-{
-    4,  /* Level drain */
-    -4, /* Armor mana gain */
-    4,  /* Armor hit point gain */
-    4,  /* Life draining */
-    1,  /* Shines light */
-    0,  /* Armor death resistance */
-    0,  /* Armor drain resistance */
-    0,  /* Armor regeneration */
-    0,  /* Armor mana regeneration */
-    0,  /* Armor curse resistance */
-    0,  /* Triple base damage */
-    1,  /* Added enchantability */
-    1,  /* Uncurseable */
-    4,  /* Great strength */
-    -4, /* Sorcery */
-    4,  /* Great constitution */
-    0,  /* Double base damage */
-    1,  /* Counts as silver */
-    -4, /* Spell casting */
-    4,  /* Great accuracy */
-    4,  /* Great damage */
-    0,  /* Knight jumping */
-    0,  /* See blessedness */
-};
-
-/* The same for suffix powers, by enum mythic_suffix_power_types */
-static const schar wish_suggest_mythic_suffix_worth[MAX_MYTHIC_SUFFIX_POWERS] =
-{
-    2,  /* Lightness */
-    -4, /* Sorcery */
-    0,  /* Troll slaying */
-    0,  /* Troll revival prevention */
-    0,  /* Were slaying */
-    0,  /* Lycanthropy resistance */
-    0,  /* Giant slaying */
-    0,  /* Demon slaying */
-    0,  /* Angel slaying */
-    0,  /* Ogre slaying */
-    0,  /* Orc slaying */
-    0,  /* Elf slaying */
-    0,  /* Dragon slaying */
-    0,  /* Undead destruction */
-    0,  /* Speed */
-    4,  /* Wounding */
-    4,  /* Defense */
-    4,  /* Sharpness */
-    2,  /* Reach */
-    4,  /* Luck */
-    0,  /* Free action */
-    0,  /* Fire resistance */
-    0,  /* Cold resistance */
-    0,  /* Shock resistance */
-    0,  /* Cockatrice slaying */
-    0,  /* Stone resistance */
-    0,  /* Searching */
-    0,  /* See invisible */
-    1,  /* Returns to hand */
-    0,  /* Stealth */
-    0,  /* Warning */
-};
-
 /* Situations in which a listed item is worth suggesting */
 enum wish_suggest_needs
 {
     WISH_NEED_NONE = 0,
-    WISH_NEED_CASTER,        /* The hero relies on spells: wish_suggest_caster() */
-    WISH_NEED_LEVEL,         /* The hero is below the experience level cap */
-    WISH_NEED_ILLNESS,       /* The hero has an illness a unicorn horn cures */
-    WISH_NEED_STRENGTH,      /* The hero's strength is below WISH_SUGGEST_ENOUGH_STRENGTH */
+    WISH_NEED_NON_CASTER,          /* The hero does not rely on spells: wish_suggest_caster() */
+    WISH_NEED_WIZARD,              /* The hero is a Wizard */
+    WISH_NEED_STRENGTH,            /* Not a caster, with strength below WISH_SUGGEST_ENOUGH_STRENGTH */
+    WISH_NEED_LEVEL,               /* The hero is below the experience level cap */
+    WISH_NEED_ILLNESS,             /* The hero has an illness a unicorn horn cures, and no salve for it */
     WISH_NEED_CHARGEABLE_WAND,     /* The hero owns a wand worth charging and no blessed scroll of charging */
     WISH_NEED_DEATH_SAFE,          /* The hero has reflection or death resistance, so a bounced ray is harmless */
     WISH_NEED_DISINTEGRATION_SAFE, /* The hero has reflection or disintegration resistance */
-    WISH_NEED_STONING_SAFE,        /* The hero has reflection or stoning resistance */
-    WISH_NEED_SAMURAI,             /* The hero is a Samurai, for Japanese items */
-    WISH_NEED_WIZARD               /* The hero is a Wizard */
+    WISH_NEED_STONING_SAFE         /* The hero has reflection or stoning resistance */
 };
 
 /* What a spell is for; spells of one purpose are compared by level */
@@ -12979,123 +12791,90 @@ static const char *const wish_suggest_row_result_texts[] =
     "restricted school", "known", "cannot cast", "too much mana",
 };
 
-/* The only items a suggestion gives. Rows of one category are tried in rank order, the lowest first;
-   spellbooks have no rank and are tried by spell level, the highest first */
+/* The items a suggestion gives, besides the weapons of wish_suggest_weapon_pick(). The first row of a category
+   that passes wish_suggest_row_result() is suggested; spellbooks are tried by spell level, the highest first */
 struct wish_suggest_item
 {
     short otyp;
     uchar category;
-    uchar rank;
     uchar key_prop; /* The property the item is wished for, or NO_POWER */
     uchar need;     /* enum wish_suggest_needs */
 };
 
 static const struct wish_suggest_item wish_suggest_items[] =
 {
-    /* One-handed weapons; a rank breaks a tie of value and skill cap */
-    { KATANA, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_SAMURAI },
-    { LONG_SWORD, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { ELVEN_DAGGER, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { DAGGER, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { AXE, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { MACE, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { WAR_HAMMER, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { MORNING_STAR, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { FLAIL, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { DWARVISH_SPEAR, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { SPEAR, WISH_CATEGORY_ONE_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { SILVER_SABER, WISH_CATEGORY_ONE_HANDED, 2, NO_POWER, WISH_NEED_NONE },
-    { BROADSWORD, WISH_CATEGORY_ONE_HANDED, 2, NO_POWER, WISH_NEED_NONE },
-    { SCIMITAR, WISH_CATEGORY_ONE_HANDED, 2, NO_POWER, WISH_NEED_NONE },
-    { CLUB, WISH_CATEGORY_ONE_HANDED, 2, NO_POWER, WISH_NEED_NONE },
-    { SHORT_SWORD, WISH_CATEGORY_ONE_HANDED, 3, NO_POWER, WISH_NEED_NONE },
-    /* Two-handed weapons */
-    { STAFF_OF_THE_MAGI, WISH_CATEGORY_TWO_HANDED, 1, NO_POWER, WISH_NEED_WIZARD },
-    { TWO_HANDED_SWORD, WISH_CATEGORY_TWO_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { BATTLE_AXE, WISH_CATEGORY_TWO_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { DWARVISH_MATTOCK, WISH_CATEGORY_TWO_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    { QUARTERSTAFF, WISH_CATEGORY_TWO_HANDED, 1, NO_POWER, WISH_NEED_NONE },
-    /* Body armor */
-    { GRAY_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 1, ANTIMAGIC, WISH_NEED_NONE },
-    { SILVER_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 2, REFLECTING, WISH_NEED_NONE },
-    { RED_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 3, FIRE_IMMUNITY, WISH_NEED_NONE },
-    { WHITE_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 3, COLD_IMMUNITY, WISH_NEED_NONE },
-    { ORANGE_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 3, SLEEP_RESISTANCE, WISH_NEED_NONE },
-    { BLACK_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 3, DISINTEGRATION_RESISTANCE, WISH_NEED_NONE },
-    { BLUE_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 3, SHOCK_IMMUNITY, WISH_NEED_NONE },
-    { GREEN_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 3, POISON_RESISTANCE, WISH_NEED_NONE },
-    { YELLOW_DRAGON_SCALE_MAIL, WISH_CATEGORY_BODY_ARMOR, 3, ACID_IMMUNITY, WISH_NEED_NONE },
-    /* Other armor */
-    { CLOAK_OF_MAGIC_RESISTANCE, WISH_CATEGORY_CLOAK, 1, ANTIMAGIC, WISH_NEED_NONE },
-    { ROBE_OF_THE_ARCHMAGI, WISH_CATEGORY_ROBE, 1, NO_POWER, WISH_NEED_WIZARD },
-    { HELM_OF_TELEPATHY, WISH_CATEGORY_HELMET, 1, TELEPAT, WISH_NEED_NONE },
-    { HELM_OF_BRILLIANCE, WISH_CATEGORY_HELMET, 1, NO_POWER, WISH_NEED_CASTER },
-    { GAUNTLETS_OF_OGRE_POWER, WISH_CATEGORY_GLOVES, 1, NO_POWER, WISH_NEED_STRENGTH },
-    { SPEED_BOOTS, WISH_CATEGORY_BOOTS, 1, VERY_FAST, WISH_NEED_NONE },
-    { SHIELD_OF_REFLECTION, WISH_CATEGORY_SHIELD, 1, REFLECTING, WISH_NEED_NONE },
+    { STAFF_OF_THE_MAGI, WISH_CATEGORY_WEAPON, NO_POWER, WISH_NEED_WIZARD },
+    /* Armor */
+    { FULL_PLATE_MAIL, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_NON_CASTER },
+    { DWARVISH_MITHRIL_COAT, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_NONE },
+    { CLOAK_OF_MAGIC_RESISTANCE, WISH_CATEGORY_CLOAK, ANTIMAGIC, WISH_NEED_NONE },
+    { ROBE_OF_THE_ARCHMAGI, WISH_CATEGORY_ROBE, NO_POWER, WISH_NEED_WIZARD },
+    { HELM_OF_TELEPATHY, WISH_CATEGORY_HELMET, TELEPAT, WISH_NEED_NONE },
+    { GAUNTLETS_OF_OGRE_POWER, WISH_CATEGORY_GLOVES, NO_POWER, WISH_NEED_STRENGTH },
+    { SPEED_BOOTS, WISH_CATEGORY_BOOTS, VERY_FAST, WISH_NEED_NONE },
+    { SHIELD_OF_REFLECTION, WISH_CATEGORY_SHIELD, REFLECTING, WISH_NEED_NONE },
     /* Accessories */
-    { RIN_FREE_ACTION, WISH_CATEGORY_RING, 1, FREE_ACTION, WISH_NEED_NONE },
-    { AMULET_OF_REFLECTION, WISH_CATEGORY_AMULET, 1, REFLECTING, WISH_NEED_NONE },
-    { AMULET_OF_LIFE_SAVING, WISH_CATEGORY_AMULET, 2, LIFESAVED, WISH_NEED_NONE },
+    { RIN_FREE_ACTION, WISH_CATEGORY_RING, FREE_ACTION, WISH_NEED_NONE },
+    { AMULET_OF_LIFE_SAVING, WISH_CATEGORY_AMULET, LIFESAVED, WISH_NEED_NONE },
+    { AMULET_OF_REFLECTION, WISH_CATEGORY_AMULET, REFLECTING, WISH_NEED_NONE },
     /* Spellbooks: arcane attacks */
-    { SPE_CONE_OF_COLD, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_ICE_STORM, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_FIRE_STORM, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_GREATER_MAGIC_MISSILE, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_FLAME_BURST, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_FORCE_STRIKE, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_MAGIC_STORM, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_THUNDERSTRIKE, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_GREATER_FROST_RAY, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
+    { SPE_CONE_OF_COLD, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_ICE_STORM, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_FIRE_STORM, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_GREATER_MAGIC_MISSILE, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_FLAME_BURST, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_FORCE_STRIKE, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_MAGIC_STORM, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_THUNDERSTRIKE, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_GREATER_FROST_RAY, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     /* Spellbooks: clerical and healing */
-    { SPE_FLAME_STRIKE, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_GREATER_HEALING, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_PRODIGIOUS_HEALING, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
+    { SPE_FLAME_STRIKE, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_GREATER_HEALING, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_PRODIGIOUS_HEALING, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     /* Spellbooks: celestial */
-    { SPE_CELESTIAL_STORM, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_RAY_OF_RADIANCE, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_WRATH_OF_GOD, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_HOLY_WORD, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_OBLITERATE, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_GUARDIAN_ANGEL, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_DIVINE_MOUNT, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_SUMMON_GOLD_DRAGON, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_SUMMON_ARCHON, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_SUMMON_ANCIENT_GOLD_DRAGON, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
+    { SPE_CELESTIAL_STORM, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_RAY_OF_RADIANCE, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_WRATH_OF_GOD, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_HOLY_WORD, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_OBLITERATE, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_GUARDIAN_ANGEL, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_DIVINE_MOUNT, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_SUMMON_GOLD_DRAGON, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_SUMMON_ARCHON, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_SUMMON_ANCIENT_GOLD_DRAGON, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     /* Spellbooks: nature */
-    { SPE_BARKSKIN, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_STONESKIN, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_ARROW_OF_DIANA, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_SUMMON_ROC, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_SUMMON_PHOENIX, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_SUMMON_OWLBEAR_PATRIARCH, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
+    { SPE_BARKSKIN, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_STONESKIN, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_ARROW_OF_DIANA, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_SUMMON_ROC, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_SUMMON_PHOENIX, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_SUMMON_OWLBEAR_PATRIARCH, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     /* Spellbooks: necromancy */
-    { SPE_CREATE_SKELETON_LORD, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_CREATE_SKELETON_KING, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_TOUCH_OF_DEATH, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_FINGER_OF_DEATH, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
-    { SPE_POWER_WORD_KILL, WISH_CATEGORY_SPELLBOOK, 0, NO_POWER, WISH_NEED_NONE },
+    { SPE_CREATE_SKELETON_LORD, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_CREATE_SKELETON_KING, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_TOUCH_OF_DEATH, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_FINGER_OF_DEATH, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_POWER_WORD_KILL, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     /* Wands */
-    { WAN_DEATH, WISH_CATEGORY_WAND, 1, NO_POWER, WISH_NEED_DEATH_SAFE },
-    { WAN_DISINTEGRATION, WISH_CATEGORY_WAND, 2, NO_POWER, WISH_NEED_DISINTEGRATION_SAFE },
-    { WAN_PETRIFICATION, WISH_CATEGORY_WAND, 3, NO_POWER, WISH_NEED_STONING_SAFE },
+    { WAN_DEATH, WISH_CATEGORY_WAND, NO_POWER, WISH_NEED_DEATH_SAFE },
+    { WAN_DISINTEGRATION, WISH_CATEGORY_WAND, NO_POWER, WISH_NEED_DISINTEGRATION_SAFE },
+    { WAN_PETRIFICATION, WISH_CATEGORY_WAND, NO_POWER, WISH_NEED_STONING_SAFE },
     /* Tools */
-    { UNICORN_HORN, WISH_CATEGORY_TOOL, 1, NO_POWER, WISH_NEED_ILLNESS },
-    { BAG_OF_HOLDING, WISH_CATEGORY_TOOL, 2, NO_POWER, WISH_NEED_NONE },
+    { UNICORN_HORN, WISH_CATEGORY_TOOL, NO_POWER, WISH_NEED_ILLNESS },
+    { BAG_OF_HOLDING, WISH_CATEGORY_TOOL, NO_POWER, WISH_NEED_NONE },
     /* Potions and scrolls */
-    { POT_FULL_HEALING, WISH_CATEGORY_POTIONS, 1, NO_POWER, WISH_NEED_NONE },
-    { POT_GAIN_LEVEL, WISH_CATEGORY_POTIONS, 2, NO_POWER, WISH_NEED_LEVEL },
-    { SCR_GENOCIDE, WISH_CATEGORY_SCROLLS, 1, NO_POWER, WISH_NEED_NONE },
-    { SCR_CONFLICT, WISH_CATEGORY_SCROLLS, 2, NO_POWER, WISH_NEED_NONE },
-    { SCR_CHARGING, WISH_CATEGORY_SCROLLS, 3, NO_POWER, WISH_NEED_CHARGEABLE_WAND },
+    { POT_FULL_HEALING, WISH_CATEGORY_POTIONS, NO_POWER, WISH_NEED_NONE },
+    { POT_GAIN_LEVEL, WISH_CATEGORY_POTIONS, NO_POWER, WISH_NEED_LEVEL },
+    { SCR_GENOCIDE, WISH_CATEGORY_SCROLLS, NO_POWER, WISH_NEED_NONE },
+    { SCR_CONFLICT, WISH_CATEGORY_SCROLLS, NO_POWER, WISH_NEED_NONE },
+    { SCR_CHARGING, WISH_CATEGORY_SCROLLS, NO_POWER, WISH_NEED_CHARGEABLE_WAND },
 };
 
 /* The order in which "Whatever helps me most" tries items */
 static const short wish_suggest_priorities[] =
 {
-    UNICORN_HORN, GRAY_DRAGON_SCALE_MAIL, CLOAK_OF_MAGIC_RESISTANCE, SILVER_DRAGON_SCALE_MAIL,
-    AMULET_OF_REFLECTION, SPEED_BOOTS, RIN_FREE_ACTION, AMULET_OF_LIFE_SAVING, BAG_OF_HOLDING, SCR_GENOCIDE,
-    POT_FULL_HEALING,
+    UNICORN_HORN, SPEED_BOOTS, CLOAK_OF_MAGIC_RESISTANCE, AMULET_OF_LIFE_SAVING, SHIELD_OF_REFLECTION,
+    RIN_FREE_ACTION, BAG_OF_HOLDING, AMULET_OF_REFLECTION, SCR_GENOCIDE, POT_FULL_HEALING,
 };
 
 /* An object of this type with no other state, for the helpers that take an object */
@@ -13140,8 +12919,7 @@ wish_suggest_count_owned(int otyp)
     return (count > 1000) ? 1000 : (int) count;
 }
 
-/* The hero relies on spells: a Healer, Priest or Wizard, or a hero with a spell school at Skilled or higher.
-   Only for such a hero do spellcasting penalties and mana and casting bonuses count */
+/* The hero relies on spells: a Healer, Priest or Wizard, or a hero with a spell school at Skilled or higher */
 static boolean
 wish_suggest_caster(void)
 {
@@ -13161,20 +12939,22 @@ wish_suggest_caster(void)
 static boolean
 wish_suggest_confers(int otyp, int prop)
 {
-    int n;
+    const struct objclass *oc = &objects[otyp];
 
-    for (n = 1; n <= 3; n++)
-    {
-        if (wish_suggest_power(otyp, n) == prop && wish_suggest_power_applies(otyp, n))
-            return TRUE;
-    }
-    return FALSE;
+    if (prop == NO_POWER)
+        return FALSE;
+    return (boolean) (((int) oc->oc_oprop == prop
+                       && !(oc->oc_pflags & P1_POWER_1_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY))
+                      || ((int) oc->oc_oprop2 == prop
+                          && !(oc->oc_pflags & P1_POWER_2_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY))
+                      || ((int) oc->oc_oprop3 == prop
+                          && !(oc->oc_pflags & P1_POWER_3_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY)));
 }
 
-/* The hero has the property: from a permanent intrinsic, from an owned object other than apart that gives
-   it now, or from an owned piece of armor, ring, amulet or artifact that would give it when worn */
+/* The hero has the property: from a permanent intrinsic, from an owned object that gives it now, or from an
+   owned piece of armor, ring, amulet or artifact that would give it when worn */
 static boolean
-wish_suggest_has_prop(int prop, struct obj *apart)
+wish_suggest_has_prop(int prop)
 {
     struct obj *otmp;
 
@@ -13184,8 +12964,6 @@ wish_suggest_has_prop(int prop, struct obj *apart)
         return TRUE;
     for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
     {
-        if (otmp == apart)
-            continue;
         if (otmp->where == OBJ_INVENT && item_is_giving_power(otmp, prop))
             return TRUE;
         if (WISH_SUGGEST_WEAR_MASK(otmp))
@@ -13201,177 +12979,27 @@ wish_suggest_has_prop(int prop, struct obj *apart)
     return FALSE;
 }
 
-static const struct wish_suggest_prop_value *
-wish_suggest_prop_entry(int prop)
-{
-    int i;
-
-    if (prop == NO_POWER)
-        return (const struct wish_suggest_prop_value *) 0;
-    for (i = 0; i < SIZE(wish_suggest_prop_values); i++)
-    {
-        if ((int) wish_suggest_prop_values[i].prop == prop)
-            return &wish_suggest_prop_values[i];
-    }
-    return (const struct wish_suggest_prop_value *) 0;
-}
-
-/* The family of the property and its place in it; null when it has none */
-static const struct wish_suggest_prop_family *
-wish_suggest_prop_family(int prop, int *index_ptr)
-{
-    int f, i;
-
-    *index_ptr = 0;
-    if (prop == NO_POWER)
-        return (const struct wish_suggest_prop_family *) 0;
-    for (f = 0; f < SIZE(wish_suggest_prop_families); f++)
-    {
-        for (i = 0; i < WISH_SUGGEST_FAMILY_SIZE; i++)
-        {
-            if ((int) wish_suggest_prop_families[f].members[i] == prop)
-            {
-                *index_ptr = i;
-                return &wish_suggest_prop_families[f];
-            }
-        }
-    }
-    return (const struct wish_suggest_prop_family *) 0;
-}
-
-/* What gaining the property is worth to the hero: nothing when the hero has it or a stronger one of its
-   family apart from the object apart, and less when a weaker one */
-static int
-wish_suggest_prop_gain(int prop, struct obj *apart)
-{
-    const struct wish_suggest_prop_value *pv = wish_suggest_prop_entry(prop);
-    const struct wish_suggest_prop_family *family;
-    int index, i, gain, member;
-
-    if (!pv || pv->points <= 0 || (pv->caster_only && !wish_suggest_caster())
-        || wish_suggest_has_prop(prop, apart))
-        return 0;
-    gain = (int) pv->points;
-    family = wish_suggest_prop_family(prop, &index);
-    if (family)
-    {
-        for (i = index + 1; i < WISH_SUGGEST_FAMILY_SIZE; i++)
-        {
-            member = (int) family->members[i];
-            if (member != NO_POWER && wish_suggest_has_prop(member, apart))
-                return 0;
-        }
-        for (i = index - 1; i >= 0; i--)
-        {
-            member = (int) family->members[i];
-            if (wish_suggest_has_prop(member, apart))
-            {
-                pv = wish_suggest_prop_entry(member);
-                if (pv && pv->points > 0)
-                    gain -= (int) pv->points;
-                break;
-            }
-        }
-    }
-    return (gain > 0) ? gain : 0;
-}
-
-/* The hero has the property a list row is wished for, a stronger one of its family, or, in a family where
-   the weaker ones count, any member, apart from the object apart */
+/* The hero has the property, or a stronger speed for VERY_FAST */
 static boolean
-wish_suggest_prop_held(int prop, struct obj *apart)
+wish_suggest_has_key_prop(int prop)
 {
-    const struct wish_suggest_prop_family *family;
-    int index, i, member;
-
-    if (wish_suggest_has_prop(prop, apart))
+    if (prop == NO_POWER)
+        return FALSE;
+    if (wish_suggest_has_prop(prop))
         return TRUE;
-    family = wish_suggest_prop_family(prop, &index);
-    if (!family)
-        return FALSE;
-    for (i = 0; i < WISH_SUGGEST_FAMILY_SIZE; i++)
-    {
-        member = (int) family->members[i];
-        if (member == NO_POWER || i == index || (i < index && !family->weaker_counts))
-            continue;
-        if (wish_suggest_has_prop(member, apart))
-            return TRUE;
-    }
-    return FALSE;
+    return (boolean) (prop == VERY_FAST
+                      && (wish_suggest_has_prop(ULTRA_FAST) || wish_suggest_has_prop(SUPER_FAST)
+                          || wish_suggest_has_prop(LIGHTNING_FAST)));
 }
 
-/* Power n (1 to 3) of the type */
-static int
-wish_suggest_power(int otyp, int n)
-{
-    switch (n)
-    {
-    case 1:
-        return (int) objects[otyp].oc_oprop;
-    case 2:
-        return (int) objects[otyp].oc_oprop2;
-    case 3:
-        return (int) objects[otyp].oc_oprop3;
-    default:
-        break;
-    }
-    return NO_POWER;
-}
-
-/* Power n (1 to 3) of the type applies to the hero */
+/* The type is a weapon or weapon-tool to fight with in melee on foot. Polearms and lances are not: they do 1-2
+   points of damage there */
 static boolean
-wish_suggest_power_applies(int otyp, int n)
+wish_suggest_melee_type(int otyp)
 {
-    uint64_t pflags = objects[otyp].oc_pflags;
-
-    if (wish_suggest_power(otyp, n) == NO_POWER)
-        return FALSE;
-    switch (n)
-    {
-    case 1:
-        return (boolean) ((pflags & P1_POWER_1_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) == 0);
-    case 2:
-        return (boolean) ((pflags & P1_POWER_2_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) == 0);
-    case 3:
-        return (boolean) ((pflags & P1_POWER_3_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY) == 0);
-    default:
-        break;
-    }
-    return FALSE;
-}
-
-/* A power of the type that applies to the hero is harmful, or its attribute bonus is a penalty */
-static boolean
-wish_suggest_harmful(int otyp)
-{
-    const struct wish_suggest_prop_value *pv;
-    int n;
-
-    for (n = 1; n <= 3; n++)
-    {
-        if (!wish_suggest_power_applies(otyp, n))
-            continue;
-        pv = wish_suggest_prop_entry(wish_suggest_power(otyp, n));
-        if (pv && pv->points < 0)
-            return TRUE;
-    }
-    /* For a spellbook, this field is the spell's radius */
-    return (boolean) (objects[otyp].oc_class != SPBOOK_CLASS && objects[otyp].oc_attribute_bonus < 0);
-}
-
-/* 1 one-handed, 2 two-handed, 3 launcher, for a weapon or weapon-tool; 0 for anything else, including
-   ammunition and missiles */
-static int
-wish_suggest_weapon_kind(int otyp)
-{
-    if ((objects[otyp].oc_class != WEAPON_CLASS && !is_otyp_weptool(otyp)) || is_otyp_ammo(otyp)
-        || is_otyp_missile(otyp))
-        return 0;
-    if (is_otyp_launcher(otyp))
-        return 3;
-    if (is_otyp_bimanual(otyp))
-        return 2;
-    return 1;
+    return (boolean) ((objects[otyp].oc_class == WEAPON_CLASS || is_otyp_weptool(otyp)) && !is_otyp_ammo(otyp)
+                      && !is_otyp_missile(otyp) && !is_otyp_launcher(otyp) && !is_otyp_pole(otyp)
+                      && !is_otyp_lance(otyp));
 }
 
 /* The lowest enchantment get_init_enchantment() gives the type, which readobjnam() always honors */
@@ -13403,440 +13031,6 @@ static int
 wish_suggest_spell_chance(int otyp)
 {
     return percent_success_for_type(otyp, (int) objects[otyp].oc_spell_level, TRUE);
-}
-
-/* Points of a hit point or mana bonus */
-static int
-wish_suggest_bonus_points(int64_t bonus, boolean percentage)
-{
-    int points = (int) (percentage ? bonus / 10 : bonus / 5);
-
-    if (bonus > 0 && points < 1)
-        points = 1;
-    return points;
-}
-
-/* Carrying an item of the type in place of replaced, which may be null, would worsen the hero's encumbrance */
-static boolean
-wish_suggest_too_heavy(int otyp, struct obj *replaced)
-{
-    int weight = (int) objects[otyp].oc_weight - (replaced ? (int) replaced->owt : 0);
-
-    return (boolean) (weight > 0 && calc_capacity(weight) > near_capacity());
-}
-
-/* The hero uses a launcher: one is owned, or a launcher skill is at least Basic */
-static boolean
-wish_suggest_archer(void)
-{
-    struct obj *otmp;
-
-    if (P_SKILL_LEVEL(P_BOW) >= P_BASIC || P_SKILL_LEVEL(P_CROSSBOW) >= P_BASIC || P_SKILL_LEVEL(P_SLING) >= P_BASIC)
-        return TRUE;
-    for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
-    {
-        if (is_launcher(otmp))
-            return TRUE;
-    }
-    return FALSE;
-}
-
-/* What one mythic power is worth */
-static int
-wish_suggest_mythic_power_worth(int power_type, int64_t parameter1, int general_worth, struct obj *apart)
-{
-    switch (power_type)
-    {
-    case MYTHIC_POWER_TYPE_CONFERS_PROPERTY:
-        return wish_suggest_prop_gain((int) parameter1, apart);
-    case MYTHIC_POWER_TYPE_SLAYING:
-        return 2;
-    case MYTHIC_POWER_TYPE_PREVENTS_REVIVAL:
-        return 1;
-    default:
-        break;
-    }
-    if (general_worth < 0)
-        return wish_suggest_caster() ? -general_worth : 0;
-    return general_worth;
-}
-
-/* What the mythic qualities of the object are worth, apart from more base damage */
-static int
-wish_suggest_mythic_worth(struct obj *otmp, struct obj *apart)
-{
-    uint64_t powers;
-    int worth = 0, i;
-
-    powers = mythic_prefix_qualities[otmp->mythic_prefix].mythic_powers;
-    for (i = 0; i < MAX_MYTHIC_PREFIX_POWERS; i++)
-    {
-        if ((powers & ((uint64_t) 1 << i)) != 0
-            && mythic_power_applies_to_obj(otmp, mythic_prefix_powers[i].power_flags))
-            worth += wish_suggest_mythic_power_worth((int) mythic_prefix_powers[i].power_type,
-                                                     mythic_prefix_powers[i].parameter1,
-                                                     (int) wish_suggest_mythic_prefix_worth[i], apart);
-    }
-    powers = mythic_suffix_qualities[otmp->mythic_suffix].mythic_powers;
-    for (i = 0; i < MAX_MYTHIC_SUFFIX_POWERS; i++)
-    {
-        if ((powers & ((uint64_t) 1 << i)) != 0
-            && mythic_power_applies_to_obj(otmp, mythic_suffix_powers[i].power_flags))
-            worth += wish_suggest_mythic_power_worth((int) mythic_suffix_powers[i].power_type,
-                                                     mythic_suffix_powers[i].parameter1,
-                                                     (int) wish_suggest_mythic_suffix_worth[i], apart);
-    }
-    return worth;
-}
-
-/* The level a weapon skill is judged at: the current one, one higher when the skill can be advanced now */
-static int
-wish_suggest_skill_level(int skill)
-{
-    int skill_lvl;
-
-    if (skill <= P_NONE || skill >= P_NUM_SKILLS || P_RESTRICTED(skill))
-        return P_UNSKILLED;
-    skill_lvl = (int) P_SKILL_LEVEL(skill);
-    if (can_advance(skill, FALSE))
-        skill_lvl++;
-    return max(P_UNSKILLED, min(skill_lvl, (int) P_MAX_SKILL_LEVEL(skill)));
-}
-
-/* The to-hit of a wielded weapon of the type against a target of AC 0, as find_roll_to_hit() gives it outside
-   two-weapon combat and riding, with the weapon's skill and, for a two-handed type, the two-handed skill */
-static int
-wish_suggest_weapon_to_hit(int otyp, int ench)
-{
-    const struct objclass *oc = &objects[otyp];
-    int skill = (int) oc->oc_skill, skill_hit = 0;
-
-    if (skill > P_NONE && skill < P_NUM_SKILLS)
-        skill_hit = weapon_skill_hit_bonus((struct obj *) 0, skill, FALSE, FALSE, 0, wish_suggest_skill_level(skill),
-                                           FALSE, FALSE, FALSE, FALSE);
-    /* The two-handed skill is judged at its own level */
-    if (is_otyp_bimanual(otyp))
-        skill_hit += weapon_skill_hit_bonus((struct obj *) 0, P_TWO_HANDED_WEAPON, FALSE, FALSE, 0, 0, FALSE, FALSE,
-                                            FALSE, FALSE);
-
-    /* The average of the strength bonus; the plain one rolls for 18/xx strength */
-    return 1 + Luck + (int) strength_tohit_bonus_core(ACURR(A_STR), TRUE) + dexterity_tohit_bonus(ACURR(A_DEX))
-           + u.ubasehitinc + u.uhitinc + (int) (TO_HIT_LEVEL_MULTIPLIER * (double) u.ulevel)
-           + (int) oc->oc_hitbonus + ench + skill_hit;
-}
-
-/* Why the weapon row cannot be suggested to this hero at all, or WISH_ROW_OK: the rules that do not depend on
-   what the hero owns, at exceptional quality */
-static int
-wish_suggest_weapon_permitted(int row)
-{
-    int otyp = (int) wish_suggest_items[row].otyp, skill;
-    const struct objclass *oc = &objects[otyp];
-
-    skill = (int) oc->oc_skill;
-    if (!wish_suggest_basic_eligible(otyp, (int) wish_suggest_items[row].category) || wish_suggest_harmful(otyp)
-        || skill <= P_NONE || skill >= P_NUM_SKILLS || P_RESTRICTED(skill)
-        || (Hate_silver && oc->oc_material == MAT_SILVER)
-        || (oc->oc_aflags & A1_ITEM_VANISHES_ON_HIT) || (oc->oc_aflags2 & A2_REQUIRES_AND_EXPENDS_A_CHARGE)
-        || !wish_suggest_weapon_quality_ok(otyp, WISH_QUALITY_EXCEPTIONAL))
-        return WISH_ROW_NOT_PERMITTED;
-    if (wish_suggest_need_percent((int) wish_suggest_items[row].need) < 100)
-        return WISH_ROW_NEED;
-    return WISH_ROW_OK;
-}
-
-/* The armor class weapons are judged against: WISH_SUGGEST_HARDEST_TARGET_AC, or the next step toward 0 while
-   no weapon row the hero can be given hits it WISH_SUGGEST_MIN_TARGET_HITS times in 20. Depends only on the
-   hero, so every weapon in one menu is judged against the same target. Draws no random number */
-static int
-wish_suggest_target_ac(void)
-{
-    int ac, row, otyp, cat;
-
-    for (ac = WISH_SUGGEST_HARDEST_TARGET_AC; ac < 0; ac += WISH_SUGGEST_TARGET_AC_STEP)
-    {
-        for (row = 0; row < SIZE(wish_suggest_items); row++)
-        {
-            cat = (int) wish_suggest_items[row].category;
-            if (cat != WISH_CATEGORY_ONE_HANDED && cat != WISH_CATEGORY_TWO_HANDED)
-                continue;
-            if (wish_suggest_weapon_permitted(row) != WISH_ROW_OK)
-                continue;
-            otyp = (int) wish_suggest_items[row].otyp;
-            /* The swing hits when the to-hit exceeds d20 */
-            if (wish_suggest_weapon_to_hit(otyp, objects[otyp].oc_enchantable ? wish_suggest_enchantment(otyp) : 0)
-                + ac - 1 >= WISH_SUGGEST_MIN_TARGET_HITS)
-                return ac;
-        }
-    }
-    return 0;
-}
-
-/* Combat points of a wielded weapon of the type, in tenths (WISH_SUGGEST_WEAPON_SCALE): twice its chance to hit a
-   target of wish_suggest_target_ac() times its average damage per swing, as find_roll_to_hit() and
-   weapon_dmg_value() give them outside two-weapon combat and riding. A weapon that cannot hit the target is worth
-   0, except against AC 0, where it counts one hit in 20. rounds is the number of times the base dice are rolled.
-   hits_ptr gets the hits out of 20 and dmg4_ptr four times the damage; either may be null. Draws no random
-   number */
-static int
-wish_suggest_weapon_combat(int otyp, int ench, int rounds, int *hits_ptr, int *dmg4_ptr)
-{
-    const struct objclass *oc = &objects[otyp];
-    int skill = (int) oc->oc_skill, target_ac, hits, dmg4, skill_dmg = 0;
-    int str = ACURR(A_STR);
-
-    if (skill > P_NONE && skill < P_NUM_SKILLS)
-        skill_dmg = weapon_skill_dmg_bonus((struct obj *) 0, skill, FALSE, FALSE, 0, wish_suggest_skill_level(skill),
-                                           FALSE, FALSE, FALSE, FALSE);
-    /* The two-handed skill is judged at its own level */
-    if (is_otyp_bimanual(otyp))
-        skill_dmg += weapon_skill_dmg_bonus((struct obj *) 0, P_TWO_HANDED_WEAPON, FALSE, FALSE, 0, 0, FALSE, FALSE,
-                                            FALSE, FALSE);
-
-    /* The swing hits when the to-hit exceeds d20 */
-    target_ac = wish_suggest_target_ac();
-    hits = max((target_ac == 0) ? 1 : 0, min(20, wish_suggest_weapon_to_hit(otyp, ench) + target_ac - 1));
-
-    /* Four times the average of the small and large damage */
-    dmg4 = rounds * ((int) oc->oc_wsdice * ((int) oc->oc_wsdam + 1) + 2 * (int) oc->oc_wsdmgplus
-                     + (int) oc->oc_wldice * ((int) oc->oc_wldam + 1) + 2 * (int) oc->oc_wldmgplus);
-    if (oc->oc_wedice > 0)
-        dmg4 += 2 * (int) oc->oc_wedice * ((int) oc->oc_wedam + 1) + 4 * (int) oc->oc_wedmgplus;
-    dmg4 += 4 * (ench + skill_dmg + (int) strength_damage_bonus_core(str, TRUE));
-    if (dmg4 < 4)
-        dmg4 = 4;
-
-    if (hits_ptr)
-        *hits_ptr = hits;
-    if (dmg4_ptr)
-        *dmg4_ptr = dmg4;
-    return hits * dmg4 * WISH_SUGGEST_WEAPON_SCALE / 40;
-}
-
-/* What a weapon, weapon-tool, armor piece, ring or amulet of this type, enchantment and quality is worth to
-   the hero, judging the properties the hero has apart from the object apart. A weapon's value is in tenths
-   (WISH_SUGGEST_WEAPON_SCALE) and its fighting power comes from wish_suggest_weapon_combat(). Blessed, uncursed
-   and cursed do not enter into it */
-static int
-wish_suggest_value(int otyp, int ench, int exceptionality, int mythic_prefix, int mythic_suffix, struct obj *apart)
-{
-    const struct objclass *oc = &objects[otyp];
-    struct obj odummy;
-    boolean caster = wish_suggest_caster();
-    boolean weapon = (boolean) (oc->oc_class == WEAPON_CLASS || is_otyp_weptool(otyp));
-    int64_t battrs;
-    uint64_t aflags;
-    int value = 0, n, m, rounds;
-
-    if (!weapon && oc->oc_class != ARMOR_CLASS && oc->oc_class != RING_CLASS && oc->oc_class != AMULET_CLASS)
-        return 0;
-
-    wish_suggest_dummy(otyp, &odummy);
-    odummy.exceptionality = (uchar) exceptionality;
-    odummy.mythic_prefix = (uchar) mythic_prefix;
-    odummy.mythic_suffix = (uchar) mythic_suffix;
-
-    for (n = 1; n <= 3; n++)
-    {
-        if (wish_suggest_power_applies(otyp, n))
-            value += wish_suggest_prop_gain(wish_suggest_power(otyp, n), apart);
-    }
-    if (mythic_prefix != 0 || mythic_suffix != 0)
-        value += wish_suggest_mythic_worth(&odummy, apart);
-
-    if (oc->oc_class == ARMOR_CLASS)
-        value += (int) oc->oc_armor_class + ench;
-    else if (weapon)
-        value += (int) oc->oc_armor_class;
-    if (oc->oc_class == ARMOR_CLASS || weapon)
-        value += 2 * (int) oc->oc_magic_cancellation;
-
-    if (caster && oc->oc_mana_bonus != 0
-        && !(oc->oc_pflags & P1_MANA_BONUS_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY))
-        value += wish_suggest_bonus_points(oc->oc_mana_bonus,
-                                           (boolean) ((oc->oc_pflags & P1_MANA_PERCENTAGE_BONUS) != 0));
-    if (oc->oc_hp_bonus != 0 && !(oc->oc_pflags & P1_HP_BONUS_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY))
-        value += wish_suggest_bonus_points(oc->oc_hp_bonus,
-                                           (boolean) ((oc->oc_pflags & P1_HP_PERCENTAGE_BONUS) != 0));
-    if (oc->oc_pflags & P1_CONFERS_LUCK)
-        value += 4;
-
-    battrs = oc->oc_bonus_attributes;
-    if (battrs != 0 && !(oc->oc_pflags & P1_ATTRIBUTE_BONUS_APPLIES_TO_INAPPROPRIATE_CHARACTERS_ONLY))
-    {
-        if (battrs & SETS_FIXED_ATTRIBUTE)
-            m = 3;
-        else if (oc->oc_attribute_bonus > 0)
-            m = (oc->oc_attribute_bonus > 5) ? 5 : (int) oc->oc_attribute_bonus;
-        else
-            m = ench;
-        if (m < 1)
-            m = 1;
-        if (m > 5)
-            m = 5;
-
-        if (battrs & BONUS_TO_STR)
-            value += 2 * m;
-        if (battrs & BONUS_TO_DEX)
-            value += 2 * m;
-        if (battrs & BONUS_TO_DAMAGE)
-            value += 2 * m;
-        if (battrs & BONUS_TO_HIT)
-            value += 2 * m;
-        if (battrs & BONUS_TO_CON)
-            value += 2 * m;
-        if ((battrs & BONUS_TO_ARCHERY) && wish_suggest_archer())
-            value += 2 * m;
-        if (caster)
-        {
-            if (battrs & BONUS_TO_INT)
-                value += 2 * m;
-            if (battrs & BONUS_TO_WIS)
-                value += 2 * m;
-            if (battrs & BONUS_TO_UNRESTRICTED_SPELL_CASTING)
-                value += 2 * m;
-            if (battrs & BONUS_TO_ALL_SPELL_CASTING)
-                value += 2 * m;
-        }
-        /* Without FULL_MC_BONUS the engine gives a third of the bonus */
-        if (battrs & BONUS_TO_MC)
-            value += 2 * ((battrs & FULL_MC_BONUS) ? m : m / 3);
-        if (battrs & BONUS_TO_AC)
-            value += m;
-        if (battrs & BONUS_TO_EXPERIENCE)
-            value += m;
-    }
-
-    if (caster)
-        value -= (int) (get_object_spell_casting_penalty(&odummy) / 5);
-
-    if (weapon)
-    {
-        aflags = oc->oc_aflags;
-        if (aflags & A1_CRITICAL_STRIKE)
-            value += 4;
-        if (aflags & A1_WOUNDING)
-            value += 4;
-        if (aflags & A1_LIFE_LEECH)
-            value += 4;
-        if (aflags & A1_SHARPNESS)
-            value += 4;
-        if (aflags & A1_VORPAL)
-            value += 4;
-        if (aflags & A1_LEVEL_DRAIN)
-            value += 4;
-        if (aflags & A1_DEALS_DOUBLE_DAMAGE_TO_PERMITTED_TARGETS)
-            value += 4;
-        if (oc->oc_aflags2 & A2_HITS_ADJACENT_SQUARES)
-            value += 4;
-
-        /* The base dice are rolled once per round, as in weapon_dmg_value() */
-        rounds = get_exceptionality_multiplier((uchar) exceptionality);
-        if (has_obj_mythic_triple_base_damage(&odummy))
-            rounds += 2;
-        else if (has_obj_mythic_double_base_damage(&odummy))
-            rounds += 1;
-        value = value * WISH_SUGGEST_WEAPON_SCALE
-                + wish_suggest_weapon_combat(otyp, ench, rounds, (int *) 0, (int *) 0);
-    }
-
-    return value;
-}
-
-/* What an owned object is worth, by its true enchantment, quality and mythic qualities; armor of better than
-   normal quality counts its extra armor class */
-static int
-wish_suggest_obj_value(struct obj *otmp)
-{
-    int value = wish_suggest_value(otmp->otyp, (int) otmp->enchantment, (int) otmp->exceptionality,
-                                   (int) otmp->mythic_prefix, (int) otmp->mythic_suffix, otmp);
-
-    if (otmp->oclass == ARMOR_CLASS)
-        value += get_obj_exceptionality_ac_bonus(otmp);
-    return value;
-}
-
-/* By how much a suggestion has to beat an item of this value to count as an improvement */
-static int
-wish_suggest_required_gain(int rival_value)
-{
-    /* The share is rounded up */
-    int share = (rival_value * WISH_SUGGEST_MIN_GAIN_PERCENT + 99) / 100;
-
-    return max(WISH_SUGGEST_MIN_GAIN, share);
-}
-
-/* The owned object competes for the slot of an armor piece in a category of armor_mask, or of any amulet or
-   ring. Unworn cursed ones do not */
-static boolean
-wish_suggest_competes(struct obj *otmp, char oclass, uint64_t armor_mask)
-{
-    int sub;
-
-    if (otmp->oclass != oclass)
-        return FALSE;
-    if (!WISH_SUGGEST_WEAR_MASK(otmp) && is_obj_cursed(otmp))
-        return FALSE;
-    switch (oclass)
-    {
-    case ARMOR_CLASS:
-        sub = (int) objects[otmp->otyp].oc_subtyp;
-        return (boolean) (sub >= 0 && sub < 64 && (armor_mask & ((uint64_t) 1 << sub)) != 0);
-    case AMULET_CLASS:
-    case RING_CLASS:
-        return TRUE;
-    default:
-        break;
-    }
-    return FALSE;
-}
-
-/* The owned object that an armor piece, ring or amulet of type otyp would replace, and its value. A ring
-   replaces a worn ring only when both hands have one: the weaker of those that can come off */
-static struct obj *
-wish_suggest_rival(int otyp, int *rival_value)
-{
-    struct obj *otmp, *best = (struct obj *) 0;
-    int best_value = 0, value, sub;
-    char oclass = objects[otyp].oc_class;
-    uint64_t armor_mask = 0;
-
-    *rival_value = 0;
-    if (oclass == RING_CLASS)
-    {
-        if (!uleft || !uright)
-            return (struct obj *) 0;
-        for (otmp = uleft; otmp; otmp = (otmp == uleft) ? uright : (struct obj *) 0)
-        {
-            if (is_obj_cursed(otmp) || wish_suggest_superior(otmp))
-                continue;
-            value = wish_suggest_obj_value(otmp);
-            if (!best || value < best_value)
-            {
-                best = otmp;
-                best_value = value;
-            }
-        }
-        *rival_value = best_value;
-        return best;
-    }
-
-    sub = (int) objects[otyp].oc_subtyp;
-    if (oclass == ARMOR_CLASS && sub >= 0 && sub < 64)
-        armor_mask = (uint64_t) 1 << sub;
-    for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
-    {
-        if (!wish_suggest_competes(otmp, oclass, armor_mask))
-            continue;
-        value = wish_suggest_obj_value(otmp);
-        if (!best || value > best_value)
-        {
-            best = otmp;
-            best_value = value;
-        }
-    }
-    *rival_value = best_value;
-    return best;
 }
 
 /* The object worn where an armor piece or amulet of the type would go */
@@ -13880,7 +13074,7 @@ wish_suggest_superior(struct obj *otmp)
 }
 
 /* No armor piece, ring or amulet of the type may be suggested: what is worn in its slot is superior or
-   cursed. A ring needs both hands taken that way. An unworn owned object never blocks; it is compared */
+   cursed. A ring needs both hands taken that way. An unworn object never blocks */
 static boolean
 wish_suggest_slot_blocked(int otyp)
 {
@@ -13894,60 +13088,66 @@ wish_suggest_slot_blocked(int otyp)
         return (boolean) (left && right);
     }
     worn = wish_suggest_worn_in_slot(otyp);
-    return (boolean) (worn && (wish_suggest_superior(worn) || (is_obj_bknown(worn) && is_obj_cursed(worn))));
+    return (boolean) (worn && (wish_suggest_superior(worn) || is_obj_cursed(worn)));
 }
 
-/* 100 when the need of a list row is present, 0 when it is not */
-static int
-wish_suggest_need_percent(int need)
+/* The hero has reflection or the resistance, so the bounced ray of an attack wand is harmless */
+static boolean
+wish_suggest_ray_safe(int resistance)
+{
+    return (boolean) (wish_suggest_has_prop(REFLECTING) || wish_suggest_has_prop(resistance));
+}
+
+/* The need of a list row is present */
+static boolean
+wish_suggest_need_present(int need)
 {
     struct obj *otmp;
+    boolean found = FALSE;
 
     switch (need)
     {
-    case WISH_NEED_CASTER:
-        return wish_suggest_caster() ? 100 : 0;
-    case WISH_NEED_LEVEL:
-        return (u.ulevel < MAXULEV) ? 100 : 0;
-    case WISH_NEED_ILLNESS:
-        /* The illnesses in use_unicorn_horn()'s trouble list */
-        return (Sick || FoodPoisoned || MummyRot) ? 100 : 0;
+    case WISH_NEED_NON_CASTER:
+        return (boolean) !wish_suggest_caster();
+    case WISH_NEED_WIZARD:
+        return (boolean) Role_if(PM_WIZARD);
     case WISH_NEED_STRENGTH:
-        return (ACURR(A_STR) < WISH_SUGGEST_ENOUGH_STRENGTH) ? 100 : 0;
+        /* Iron gauntlets hinder spellcasting */
+        return (boolean) (!wish_suggest_caster() && ACURR(A_STR) < WISH_SUGGEST_ENOUGH_STRENGTH);
+    case WISH_NEED_LEVEL:
+        return (boolean) (u.ulevel < MAXULEV);
+    case WISH_NEED_ILLNESS:
+        for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
+        {
+            /* A jar of medicinal salve with salve left cures sickness too */
+            if (otmp->otyp == JAR_OF_MEDICINAL_SALVE && otmp->charges > 0)
+                return FALSE;
+        }
+        /* The illnesses in use_unicorn_horn()'s trouble list */
+        return (boolean) (Sick || FoodPoisoned || MummyRot);
     case WISH_NEED_CHARGEABLE_WAND:
-    {
-        boolean chargeable = FALSE;
-
         for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
         {
             if (otmp->otyp == SCR_CHARGING && is_obj_blessed(otmp))
-                return 0;
+                return FALSE;
             /* A wand of wishing explodes on its second recharge; an attack wand risks more with each one */
             if ((otmp->otyp == WAN_WISHING && otmp->recharged == 0)
                 || ((otmp->otyp == WAN_DEATH || otmp->otyp == WAN_DISINTEGRATION || otmp->otyp == WAN_PETRIFICATION)
                     && (int) otmp->recharged <= WISH_SUGGEST_WAND_RECHARGES))
-                chargeable = TRUE;
+                found = TRUE;
         }
-        return chargeable ? 100 : 0;
-    }
+        return found;
     case WISH_NEED_DEATH_SAFE:
-        return (wish_suggest_has_prop(REFLECTING, (struct obj *) 0)
-                || wish_suggest_has_prop(DEATH_RESISTANCE, (struct obj *) 0)) ? 100 : 0;
+        return wish_suggest_ray_safe(DEATH_RESISTANCE);
     case WISH_NEED_DISINTEGRATION_SAFE:
-        return (wish_suggest_has_prop(REFLECTING, (struct obj *) 0)
-                || wish_suggest_has_prop(DISINTEGRATION_RESISTANCE, (struct obj *) 0)) ? 100 : 0;
+        return wish_suggest_ray_safe(DISINTEGRATION_RESISTANCE);
     case WISH_NEED_STONING_SAFE:
-        return (wish_suggest_has_prop(REFLECTING, (struct obj *) 0)
-                || wish_suggest_has_prop(STONE_RESISTANCE, (struct obj *) 0)) ? 100 : 0;
-    case WISH_NEED_SAMURAI:
-        return Role_if(PM_SAMURAI) ? 100 : 0;
-    case WISH_NEED_WIZARD:
-        return Role_if(PM_WIZARD) ? 100 : 0;
+        return wish_suggest_ray_safe(STONE_RESISTANCE);
     case WISH_NEED_NONE:
     default:
         break;
     }
-    return 100;
+    return TRUE;
 }
 
 /* The school is one of the three a Priest's deity grants */
@@ -14106,7 +13306,7 @@ wish_suggest_basic_eligible(int otyp, int cat)
         && (oc->oc_subtyp < 0 || oc->oc_subtyp >= 64
             || (category->subtype_mask & ((uint64_t) 1 << oc->oc_subtyp)) == 0))
         return FALSE;
-    if (category->weapon_kind != 0 && wish_suggest_weapon_kind(otyp) != (int) category->weapon_kind)
+    if (cat == WISH_CATEGORY_WEAPON && !wish_suggest_melee_type(otyp))
         return FALSE;
     if (!OBJ_NAME(*oc) || !*OBJ_NAME(*oc))
         return FALSE;
@@ -14150,36 +13350,7 @@ wish_suggest_basic_eligible(int otyp, int cat)
 static boolean
 wish_suggest_weapon_competes(struct obj *otmp)
 {
-    int kind;
-
-    if (otmp->oclass != WEAPON_CLASS && !is_weptool(otmp))
-        return FALSE;
-    kind = wish_suggest_weapon_kind(otmp->otyp);
-    if (kind != 1 && kind != 2)
-        return FALSE;
-    return (boolean) (WISH_SUGGEST_WEAR_MASK(otmp) || !is_obj_cursed(otmp));
-}
-
-/* The best competing weapon, of either handedness, and its value */
-static struct obj *
-wish_suggest_weapon_rival(int *rival_value)
-{
-    struct obj *otmp, *best = (struct obj *) 0;
-    int value;
-
-    *rival_value = 0;
-    for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
-    {
-        if (!wish_suggest_weapon_competes(otmp))
-            continue;
-        value = wish_suggest_obj_value(otmp);
-        if (!best || value > *rival_value)
-        {
-            best = otmp;
-            *rival_value = value;
-        }
-    }
-    return best;
+    return (boolean) (wish_suggest_melee_type(otmp->otyp) && (WISH_SUGGEST_WEAR_MASK(otmp) || !is_obj_cursed(otmp)));
 }
 
 /* A wielded object that rules out a weapon suggestion: an artifact, or a cursed weapon or weapon-tool */
@@ -14190,18 +13361,16 @@ wish_suggest_wielded_blocks(struct obj *otmp)
                       || ((otmp->oclass == WEAPON_CLASS || is_weptool(otmp)) && is_obj_cursed(otmp)));
 }
 
-/* No weapon of the category is suggested, whatever the hero owns besides */
+/* No weapon is suggested, whatever the hero owns besides */
 static boolean
-wish_suggest_weapons_hidden(int cat)
+wish_suggest_weapons_hidden(void)
 {
     /* A Monk fights bare-handed */
     if (Role_if(PM_MONK))
         return TRUE;
     if (uwep && wish_suggest_wielded_blocks(uwep))
         return TRUE;
-    if (uarms && uarms->oclass == WEAPON_CLASS && wish_suggest_wielded_blocks(uarms))
-        return TRUE;
-    return (boolean) (cat == WISH_CATEGORY_TWO_HANDED && uarms && is_shield(uarms) && is_obj_cursed(uarms));
+    return (boolean) (uarms && uarms->oclass == WEAPON_CLASS && wish_suggest_wielded_blocks(uarms));
 }
 
 /* The weapon type can be wished for at the quality without a roll */
@@ -14221,172 +13390,421 @@ wish_suggest_weapon_quality_ok(int otyp, int quality)
                       && is_mythic_affix_ok(0, MYTHIC_PREFIX_CYCLOPEAN, &odummy, 1));
 }
 
-/* The least a weapon has to add, in tenths, to a weapon of this value it would replace */
+/* The level a weapon skill is judged at: the current one, one higher when the skill can be advanced now */
 static int
-wish_suggest_weapon_required_gain(int rival_value)
+wish_suggest_skill_level(int skill)
 {
-    /* The share is rounded up */
-    int share = (rival_value * WISH_SUGGEST_MIN_GAIN_PERCENT + 99) / 100;
+    int skill_lvl;
 
-    return max(WISH_SUGGEST_MIN_GAIN * WISH_SUGGEST_WEAPON_SCALE, share);
+    if (skill <= P_NONE || skill >= P_NUM_SKILLS || P_RESTRICTED(skill))
+        return P_UNSKILLED;
+    skill_lvl = (int) P_SKILL_LEVEL(skill);
+    if (can_advance(skill, FALSE))
+        skill_lvl++;
+    return max(P_UNSKILLED, min(skill_lvl, (int) P_MAX_SKILL_LEVEL(skill)));
 }
 
-/* The quality an owned weapon has, as a WISH_QUALITY_* value */
+/* The to-hit of a wielded weapon of the type against a target of AC 0, as find_roll_to_hit() gives it outside
+   two-weapon combat and riding, with the weapon's skill and, for a two-handed type, the two-handed skill */
 static int
-wish_suggest_weapon_quality(struct obj *otmp)
+wish_suggest_weapon_to_hit(int otyp, int ench)
 {
-    if (otmp->exceptionality < EXCEPTIONALITY_EXCEPTIONAL)
-        return WISH_QUALITY_NORMAL;
-    return (otmp->mythic_prefix == MYTHIC_PREFIX_CYCLOPEAN) ? WISH_QUALITY_EXCEPTIONAL_MYTHIC
-                                                           : WISH_QUALITY_EXCEPTIONAL;
-}
-
-/* Why the weapon row is not suggested at the quality, or WISH_ROW_OK; *value_ptr gets its value. A better quality
-   of the rival's own type is an improvement whenever it is worth more; anything else has to beat the rival by the
-   required gain. A two-handed weapon also has to make up for the worn shield it would take off */
-static int
-wish_suggest_weapon_row_result(int row, int quality, struct obj *rival, int rival_value, int *value_ptr)
-{
-    int otyp = (int) wish_suggest_items[row].otyp, value, shield_value, result;
     const struct objclass *oc = &objects[otyp];
-    boolean compared = (boolean) (rival != 0);
+    int skill = (int) oc->oc_skill, skill_hit = 0;
 
-    *value_ptr = 0;
-    result = wish_suggest_weapon_permitted(row);
-    if (result != WISH_ROW_OK)
-        return result;
-    if (!wish_suggest_weapon_quality_ok(otyp, quality))
-        return WISH_ROW_NOT_PERMITTED;
+    if (skill > P_NONE && skill < P_NUM_SKILLS)
+        skill_hit = weapon_skill_hit_bonus((struct obj *) 0, skill, FALSE, FALSE, 0, wish_suggest_skill_level(skill),
+                                           FALSE, FALSE, FALSE, FALSE);
+    /* The two-handed skill is judged at its own level */
+    if (is_otyp_bimanual(otyp))
+        skill_hit += weapon_skill_hit_bonus((struct obj *) 0, P_TWO_HANDED_WEAPON, FALSE, FALSE, 0, 0, FALSE, FALSE,
+                                            FALSE, FALSE);
 
-    value = wish_suggest_value(otyp, oc->oc_enchantable ? wish_suggest_enchantment(otyp) : 0,
-                               EXCEPTIONALITY_EXCEPTIONAL,
-                               (quality == WISH_QUALITY_EXCEPTIONAL_MYTHIC) ? MYTHIC_PREFIX_CYCLOPEAN : 0, 0,
-                               rival);
-    if (value > 0 && wish_suggest_too_heavy(otyp, (uwep && wish_suggest_weapon_competes(uwep)) ? uwep
-                                                                                               : (struct obj *) 0))
-        value /= 2;
-    *value_ptr = value;
-    if (value < WISH_SUGGEST_WEAPON_SCALE)
-        return WISH_ROW_NOT_BETTER;
-    if (rival && rival->otyp == otyp && quality > wish_suggest_weapon_quality(rival))
-        return (value > rival_value) ? WISH_ROW_OK : WISH_ROW_NOT_BETTER;
-    if (wish_suggest_weapon_kind(otyp) == 2 && uarms && is_shield(uarms))
+    /* The average of the strength bonus; the plain one rolls for 18/xx strength */
+    return 1 + Luck + (int) strength_tohit_bonus_core(ACURR(A_STR), TRUE) + dexterity_tohit_bonus(ACURR(A_DEX))
+           + u.ubasehitinc + u.uhitinc + (int) (TO_HIT_LEVEL_MULTIPLIER * (double) u.ulevel)
+           + (int) oc->oc_hitbonus + ench + skill_hit;
+}
+
+/* The weapons a role is known for, tried after the wielded one */
+struct wish_suggest_role_weapon
+{
+    short role;
+    short otyp;
+};
+
+static const struct wish_suggest_role_weapon wish_suggest_role_weapons[] =
+{
+    { PM_ARCHAEOLOGIST, DWARVISH_MATTOCK },
+    { PM_BARBARIAN, TWO_HANDED_SWORD },
+    { PM_CAVEMAN, MACE },
+    { PM_HEALER, ELVEN_DAGGER },
+    { PM_HEALER, DAGGER },
+    { PM_KNIGHT, LONG_SWORD },
+    { PM_PRIEST, MACE },
+    { PM_ROGUE, ELVEN_DAGGER },
+    { PM_ROGUE, DAGGER },
+    { PM_RANGER, ELVEN_DAGGER },
+    { PM_RANGER, DAGGER },
+    { PM_SAMURAI, KATANA },
+    { PM_TOURIST, MACE },
+    { PM_VALKYRIE, LONG_SWORD },
+};
+
+/* Candidate n of the weapon suggestion, or STRANGE_OBJECT when it is none for this hero: 0 is the type of the
+   wielded weapon, the others are the rows of wish_suggest_role_weapons */
+static int
+wish_suggest_weapon_candidate(int n)
+{
+    const struct objclass *oc;
+    int otyp = STRANGE_OBJECT, skill;
+
+    if (n == 0)
+        otyp = uwep ? (int) uwep->otyp : STRANGE_OBJECT;
+    else if (Role_if(wish_suggest_role_weapons[n - 1].role))
+        otyp = (int) wish_suggest_role_weapons[n - 1].otyp;
+    /* The staff of the magi is suggested once, from the list */
+    if (otyp == STAFF_OF_THE_MAGI)
+        return STRANGE_OBJECT;
+    if (otyp == STRANGE_OBJECT || !wish_suggest_basic_eligible(otyp, WISH_CATEGORY_WEAPON))
+        return STRANGE_OBJECT;
+
+    oc = &objects[otyp];
+    skill = (int) oc->oc_skill;
+    if (skill <= P_NONE || skill >= P_NUM_SKILLS || P_RESTRICTED(skill)
+        || (Hate_silver && oc->oc_material == MAT_SILVER)
+        || (oc->oc_aflags & A1_ITEM_VANISHES_ON_HIT) || (oc->oc_aflags2 & A2_REQUIRES_AND_EXPENDS_A_CHARGE)
+        || !wish_suggest_weapon_quality_ok(otyp, WISH_QUALITY_EXCEPTIONAL))
+        return STRANGE_OBJECT;
+    /* A worn shield stays on */
+    if (is_otyp_bimanual(otyp) && uarms && is_shield(uarms))
+        return STRANGE_OBJECT;
+    return otyp;
+}
+
+/* The armor class weapons are judged against: WISH_SUGGEST_HARDEST_TARGET_AC, or the next step toward 0 while
+   no candidate hits it WISH_SUGGEST_MIN_TARGET_HITS times in 20 */
+static int
+wish_suggest_target_ac(void)
+{
+    int ac, n, otyp;
+
+    for (ac = WISH_SUGGEST_HARDEST_TARGET_AC; ac < 0; ac += WISH_SUGGEST_TARGET_AC_STEP)
     {
-        shield_value = wish_suggest_obj_value(uarms);
-        if (shield_value > 0)
+        for (n = 0; n <= SIZE(wish_suggest_role_weapons); n++)
         {
-            rival_value += shield_value * WISH_SUGGEST_WEAPON_SCALE;
-            compared = TRUE;
+            otyp = wish_suggest_weapon_candidate(n);
+            /* The swing hits when the to-hit exceeds d20 */
+            if (otyp != STRANGE_OBJECT
+                && wish_suggest_weapon_to_hit(otyp, wish_suggest_enchantment(otyp)) + ac - 1
+                       >= WISH_SUGGEST_MIN_TARGET_HITS)
+                return ac;
         }
     }
-    if (!compared)
-        return (quality == WISH_QUALITY_EXCEPTIONAL) ? WISH_ROW_OK : WISH_ROW_NOT_BETTER;
-    return (value - rival_value >= wish_suggest_weapon_required_gain(rival_value)) ? WISH_ROW_OK
-                                                                                   : WISH_ROW_NOT_BETTER;
-}
-
-/* Row a ranks before row b among weapon rows that pass with values value_a and value_b: the higher value, then
-   the skill with the higher maximum level, then the lower rank, then the row first in the list. Returns 1 when a
-   comes first, -1 when b does and 0 only for the same row */
-static int
-wish_suggest_weapon_compare(int row_a, int value_a, int row_b, int value_b)
-{
-    int cap_a = (int) P_MAX_SKILL_LEVEL(objects[wish_suggest_items[row_a].otyp].oc_skill);
-    int cap_b = (int) P_MAX_SKILL_LEVEL(objects[wish_suggest_items[row_b].otyp].oc_skill);
-
-    if (value_a != value_b)
-        return (value_a > value_b) ? 1 : -1;
-    if (cap_a != cap_b)
-        return (cap_a > cap_b) ? 1 : -1;
-    if (wish_suggest_items[row_a].rank != wish_suggest_items[row_b].rank)
-        return (wish_suggest_items[row_a].rank < wish_suggest_items[row_b].rank) ? 1 : -1;
-    if (row_a != row_b)
-        return (row_a < row_b) ? 1 : -1;
     return 0;
 }
 
-/* The skill of the weapon the hero wields, or P_NONE */
+/* Combat points of a wielded weapon of the type, in tenths (WISH_SUGGEST_WEAPON_SCALE): twice its chance to hit a
+   target of wish_suggest_target_ac() times its average damage per swing, as find_roll_to_hit() and
+   weapon_dmg_value() give them outside two-weapon combat and riding. A weapon that cannot hit the target is worth
+   0, except against AC 0, where it counts one hit in 20. rounds is the number of times the base dice are rolled.
+   Draws no random number */
 static int
-wish_suggest_wielded_skill(void)
+wish_suggest_weapon_combat(int otyp, int ench, int rounds)
 {
-    return (uwep && wish_suggest_weapon_competes(uwep)) ? (int) objects[uwep->otyp].oc_skill : P_NONE;
+    const struct objclass *oc = &objects[otyp];
+    int skill = (int) oc->oc_skill, target_ac, hits, dmg4, skill_dmg = 0;
+    int str = ACURR(A_STR);
+
+    if (skill > P_NONE && skill < P_NUM_SKILLS)
+        skill_dmg = weapon_skill_dmg_bonus((struct obj *) 0, skill, FALSE, FALSE, 0, wish_suggest_skill_level(skill),
+                                           FALSE, FALSE, FALSE, FALSE);
+    /* The two-handed skill is judged at its own level */
+    if (is_otyp_bimanual(otyp))
+        skill_dmg += weapon_skill_dmg_bonus((struct obj *) 0, P_TWO_HANDED_WEAPON, FALSE, FALSE, 0, 0, FALSE, FALSE,
+                                            FALSE, FALSE);
+
+    /* The swing hits when the to-hit exceeds d20 */
+    target_ac = wish_suggest_target_ac();
+    hits = max((target_ac == 0) ? 1 : 0, min(20, wish_suggest_weapon_to_hit(otyp, ench) + target_ac - 1));
+
+    /* Four times the average of the small and large damage */
+    dmg4 = rounds * ((int) oc->oc_wsdice * ((int) oc->oc_wsdam + 1) + 2 * (int) oc->oc_wsdmgplus
+                     + (int) oc->oc_wldice * ((int) oc->oc_wldam + 1) + 2 * (int) oc->oc_wldmgplus);
+    if (oc->oc_wedice > 0)
+        dmg4 += 2 * (int) oc->oc_wedice * ((int) oc->oc_wedam + 1) + 4 * (int) oc->oc_wedmgplus;
+    dmg4 += 4 * (ench + skill_dmg + (int) strength_damage_bonus_core(str, TRUE));
+    if (dmg4 < 4)
+        dmg4 = 4;
+
+    return hits * dmg4 * WISH_SUGGEST_WEAPON_SCALE / 40;
 }
 
-/* Works out what the weapon category offers: at the lowest quality at which some row passes, the row that ranks
-   first by wish_suggest_weapon_compare(), unless a row of the wielded weapon's skill comes within
-   WISH_SUGGEST_NEAR_TIE_PERCENT of its value, which is then chosen. Returns TRUE when a row is chosen; the
-   pointers get the quality asked for, the rival and its value, and the row, or -1. Draws no random number */
-static boolean
-wish_suggest_weapon_choice(int cat, int *quality_ptr, struct obj **rival_ptr, int *rival_value_ptr, int *best_row_ptr)
+/* What a weapon is worth to the hero, in tenths (WISH_SUGGEST_WEAPON_SCALE): its fighting power, and a fixed amount
+   for a special attack of its type and for each mythic quality other than more base damage */
+static int
+wish_suggest_weapon_value(int otyp, int ench, int exceptionality, int mythic_prefix, int mythic_suffix)
 {
-    int quality, row, value, best_value = 0, near_row, near_value = 0, wielded_skill;
+    struct obj odummy;
+    int rounds = get_exceptionality_multiplier((uchar) exceptionality), extras = 0;
 
-    *quality_ptr = WISH_QUALITY_NORMAL;
-    *rival_ptr = (struct obj *) 0;
-    *rival_value_ptr = 0;
-    *best_row_ptr = -1;
-    if (wish_suggest_weapons_hidden(cat))
-        return FALSE;
-    *rival_ptr = wish_suggest_weapon_rival(rival_value_ptr);
-    wielded_skill = wish_suggest_wielded_skill();
+    wish_suggest_dummy(otyp, &odummy);
+    odummy.exceptionality = (uchar) exceptionality;
+    odummy.mythic_prefix = (uchar) mythic_prefix;
+    odummy.mythic_suffix = (uchar) mythic_suffix;
 
+    /* The base dice are rolled once per round, as in weapon_dmg_value() */
+    if (has_obj_mythic_triple_base_damage(&odummy))
+        rounds += 2;
+    else if (has_obj_mythic_double_base_damage(&odummy))
+        rounds += 1;
+    else if (mythic_prefix != 0)
+        extras++;
+    if (mythic_suffix != 0)
+        extras++;
+    if (objects[otyp].oc_aflags
+        & (A1_CRITICAL_STRIKE | A1_WOUNDING | A1_LIFE_LEECH | A1_SHARPNESS | A1_VORPAL | A1_LEVEL_DRAIN))
+        extras++;
+    return wish_suggest_weapon_combat(otyp, ench, rounds)
+           + extras * WISH_SUGGEST_EXTRA_WORTH * WISH_SUGGEST_WEAPON_SCALE;
+}
+
+/* What a weapon of the type is worth as it would be wished for at the quality */
+static int
+wish_suggest_wished_weapon_value(int otyp, int quality)
+{
+    return wish_suggest_weapon_value(otyp, wish_suggest_enchantment(otyp), EXCEPTIONALITY_EXCEPTIONAL,
+                                     (quality == WISH_QUALITY_EXCEPTIONAL_MYTHIC) ? MYTHIC_PREFIX_CYCLOPEAN : 0, 0);
+}
+
+/* What the best competing weapon the hero owns is worth, of either handedness; 0 when there is none */
+static int
+wish_suggest_best_weapon_value(void)
+{
+    struct obj *otmp;
+    int value, best = 0;
+
+    for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
+    {
+        if (!wish_suggest_weapon_competes(otmp))
+            continue;
+        value = wish_suggest_weapon_value(otmp->otyp, (int) otmp->enchantment, (int) otmp->exceptionality,
+                                          (int) otmp->mythic_prefix, (int) otmp->mythic_suffix);
+        if (value > best)
+            best = value;
+    }
+    return best;
+}
+
+/* The value a wished weapon has to reach to be worth suggesting over the hero's best weapon */
+static int
+wish_suggest_weapon_value_needed(void)
+{
+    int rival_value = wish_suggest_best_weapon_value();
+    /* The share is rounded up */
+    int share = (rival_value * WISH_SUGGEST_MIN_GAIN_PERCENT + 99) / 100;
+
+    return rival_value + max(WISH_SUGGEST_MIN_GAIN * WISH_SUGGEST_WEAPON_SCALE, share);
+}
+
+/* The weapon type to suggest and the quality to ask for, or STRANGE_OBJECT: the lowest quality at which a candidate
+   is worth enough and, at that quality, the candidate worth the most, the wielded type first in a tie */
+static int
+wish_suggest_weapon_pick(int *quality_ptr)
+{
+    int quality, n, otyp, value, best = STRANGE_OBJECT, best_value = 0, needed;
+
+    if (wish_suggest_weapons_hidden())
+        return STRANGE_OBJECT;
+    needed = wish_suggest_weapon_value_needed();
     for (quality = WISH_QUALITY_EXCEPTIONAL; quality <= WISH_QUALITY_EXCEPTIONAL_MYTHIC; quality++)
     {
-        for (row = 0; row < SIZE(wish_suggest_items); row++)
+        for (n = 0; n <= SIZE(wish_suggest_role_weapons); n++)
         {
-            if ((int) wish_suggest_items[row].category != cat
-                || wish_suggest_weapon_row_result(row, quality, *rival_ptr, *rival_value_ptr, &value) != WISH_ROW_OK)
+            otyp = wish_suggest_weapon_candidate(n);
+            if (otyp == STRANGE_OBJECT || !wish_suggest_weapon_quality_ok(otyp, quality))
                 continue;
-            if (*best_row_ptr < 0 || wish_suggest_weapon_compare(row, value, *best_row_ptr, best_value) > 0)
+            value = wish_suggest_wished_weapon_value(otyp, quality);
+            if (value >= needed && value > best_value)
             {
-                *best_row_ptr = row;
+                best = otyp;
                 best_value = value;
             }
         }
-        if (*best_row_ptr < 0)
-            continue;
-
-        /* A near tie goes to the skill the hero fights with */
-        if (wielded_skill != P_NONE
-            && (int) objects[wish_suggest_items[*best_row_ptr].otyp].oc_skill != wielded_skill)
+        if (best != STRANGE_OBJECT)
         {
-            near_row = -1;
-            for (row = 0; row < SIZE(wish_suggest_items); row++)
-            {
-                if ((int) wish_suggest_items[row].category != cat
-                    || (int) objects[wish_suggest_items[row].otyp].oc_skill != wielded_skill
-                    || wish_suggest_weapon_row_result(row, quality, *rival_ptr, *rival_value_ptr, &value)
-                           != WISH_ROW_OK
-                    || value * 100 < best_value * (100 - WISH_SUGGEST_NEAR_TIE_PERCENT))
-                    continue;
-                if (near_row < 0 || wish_suggest_weapon_compare(row, value, near_row, near_value) > 0)
-                {
-                    near_row = row;
-                    near_value = value;
-                }
-            }
-            if (near_row >= 0)
-                *best_row_ptr = near_row;
+            *quality_ptr = quality;
+            return best;
         }
-        *quality_ptr = quality;
+    }
+    return STRANGE_OBJECT;
+}
+
+/* The owned object competes for the slot of an armor piece in a category of armor_mask, or of any amulet or
+   ring. Unworn cursed ones do not */
+static boolean
+wish_suggest_competes(struct obj *otmp, char oclass, uint64_t armor_mask)
+{
+    int sub;
+
+    if (otmp->oclass != oclass)
+        return FALSE;
+    if (!WISH_SUGGEST_WEAR_MASK(otmp) && is_obj_cursed(otmp))
+        return FALSE;
+    switch (oclass)
+    {
+    case ARMOR_CLASS:
+        sub = (int) objects[otmp->otyp].oc_subtyp;
+        return (boolean) (sub >= 0 && sub < 64 && (armor_mask & ((uint64_t) 1 << sub)) != 0);
+    case AMULET_CLASS:
+    case RING_CLASS:
         return TRUE;
+    default:
+        break;
     }
     return FALSE;
 }
 
-/* The weapon type the category gives and the quality to ask for, or STRANGE_OBJECT */
-static int
-wish_suggest_weapon_pick(int cat, int *quality_ptr)
+/* Body armor of the type, as wished for, protects better by WISH_SUGGEST_MIN_ARMOR_GAIN than the best the hero owns,
+   counting armor class and magic cancellation, and does not worsen the hero's encumbrance. Dragon scales and dragon
+   scale mail are never replaced, because of their powers */
+static boolean
+wish_suggest_better_suit(int otyp)
 {
-    struct obj *rival;
-    int rival_value, best_row;
+    struct obj *otmp;
+    int ench = wish_suggest_enchantment(otyp), protection, best = 0, weight = (int) objects[otyp].oc_weight;
 
-    if (!wish_suggest_weapon_choice(cat, quality_ptr, &rival, &rival_value, &best_row))
-        return STRANGE_OBJECT;
-    return (int) wish_suggest_items[best_row].otyp;
+    for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
+    {
+        if (!wish_suggest_competes(otmp, ARMOR_CLASS, (uint64_t) 1 << ARM_SUIT))
+            continue;
+        if (objects[otmp->otyp].oc_flags2 & O2_DRAGON_ITEM)
+            return FALSE;
+        protection = ARM_AC_BONUS(otmp, youmonst.data) + ARM_MC_BONUS(otmp, youmonst.data);
+        if (protection > best)
+            best = protection;
+    }
+    protection = (int) objects[otyp].oc_armor_class + (int) objects[otyp].oc_magic_cancellation + ench + ench / 3;
+    if (protection < best + WISH_SUGGEST_MIN_ARMOR_GAIN)
+        return FALSE;
+    if (uarm)
+        weight -= (int) uarm->owt;
+    return (boolean) (weight <= 0 || calc_capacity(weight) <= near_capacity());
 }
 
-/* The hero owns an item that a candidate of category cat would be compared with */
+/* The hero's role or hands rule out armor of the category */
+static boolean
+wish_suggest_armor_unfit(int cat)
+{
+    if (cat == WISH_CATEGORY_BODY_ARMOR)
+        return (boolean) (Role_if(PM_MONK) || Role_if(PM_WIZARD));
+    /* A Ranger needs both hands for the bow */
+    if (cat == WISH_CATEGORY_SHIELD)
+        return (boolean) (Role_if(PM_MONK) || Role_if(PM_WIZARD) || Role_if(PM_RANGER) || (uwep && bimanual(uwep))
+                          || u.twoweap);
+    return FALSE;
+}
+
+/* Why a list row is not suggested, or WISH_ROW_OK */
+static int
+wish_suggest_row_result(int row)
+{
+    const struct wish_suggest_item *item = &wish_suggest_items[row];
+    int otyp = (int) item->otyp, cat = (int) item->category;
+    const struct objclass *oc = &objects[otyp];
+
+    if (!wish_suggest_basic_eligible(otyp, cat) || (Hate_silver && oc->oc_material == MAT_SILVER)
+        || wish_suggest_armor_unfit(cat))
+        return WISH_ROW_NOT_PERMITTED;
+    /* No ring can be put on, as in the checks of Ring_on() */
+    if (cat == WISH_CATEGORY_RING
+        && ((uarmg && is_obj_cursed(uarmg)) || (uwep && bimanual(uwep) && is_obj_cursed(uwep))))
+        return WISH_ROW_NOT_PERMITTED;
+    if (!wish_suggest_need_present((int) item->need))
+        return WISH_ROW_NEED;
+    /* A wish for two potions or scrolls gives one or two, so two are enough */
+    if (wish_suggest_count_owned(otyp)
+        >= ((oc->oc_class == POTION_CLASS || oc->oc_class == SCROLL_CLASS) ? WISH_SUGGEST_ENOUGH_STACK : 1))
+        return WISH_ROW_OWNED;
+    if (wish_suggest_has_key_prop((int) item->key_prop))
+        return WISH_ROW_HAS_PROPERTY;
+    /* The listed weapon is two-handed, and a worn shield stays on */
+    if (cat == WISH_CATEGORY_WEAPON)
+        return (wish_suggest_weapons_hidden() || (uarms && is_shield(uarms))) ? WISH_ROW_SLOT_BLOCKED : WISH_ROW_OK;
+    if (cat == WISH_CATEGORY_SPELLBOOK)
+        return wish_suggest_spell_result(otyp);
+    if (wish_suggest_slot_blocked(otyp))
+        return WISH_ROW_SLOT_BLOCKED;
+    if (cat == WISH_CATEGORY_BODY_ARMOR && !wish_suggest_better_suit(otyp))
+        return WISH_ROW_NOT_BETTER;
+    return WISH_ROW_OK;
+}
+
+/* The list row the category gives, or -1: the first that passes, or for spellbooks the one of the highest level
+   and, at that level, of the largest gain in level over what the hero has for its purpose */
+static int
+wish_suggest_list_pick(int cat)
+{
+    int row, otyp, score, best = -1, best_score = 0;
+
+    for (row = 0; row < SIZE(wish_suggest_items); row++)
+    {
+        if ((int) wish_suggest_items[row].category != cat || wish_suggest_row_result(row) != WISH_ROW_OK)
+            continue;
+        if (cat != WISH_CATEGORY_SPELLBOOK)
+            return row;
+        otyp = (int) wish_suggest_items[row].otyp;
+        score = 100 * (int) objects[otyp].oc_spell_level + (int) objects[otyp].oc_spell_level
+                - wish_suggest_spell_standing(wish_suggest_spell_purpose(otyp));
+        if (best < 0 || score > best_score)
+        {
+            best = row;
+            best_score = score;
+        }
+    }
+    return best;
+}
+
+/* The type "Whatever helps me most" gives, or STRANGE_OBJECT: the first in wish_suggest_priorities that passes */
+static int
+wish_suggest_priority_pick(void)
+{
+    int i, row;
+
+    for (i = 0; i < SIZE(wish_suggest_priorities); i++)
+    {
+        for (row = 0; row < SIZE(wish_suggest_items); row++)
+        {
+            if (wish_suggest_items[row].otyp == wish_suggest_priorities[i]
+                && wish_suggest_row_result(row) == WISH_ROW_OK)
+                return (int) wish_suggest_priorities[i];
+        }
+    }
+    return STRANGE_OBJECT;
+}
+
+/* The type category cat (or WISH_SUGGEST_ANY_CATEGORY) gives and the quality to ask for, or STRANGE_OBJECT. Draws
+   no random number */
+static int
+wish_suggest_pick(int cat, int *quality_ptr)
+{
+    int row;
+
+    *quality_ptr = WISH_QUALITY_NORMAL;
+    if (cat == WISH_SUGGEST_ANY_CATEGORY)
+        return wish_suggest_priority_pick();
+
+    row = wish_suggest_list_pick(cat);
+    if (cat == WISH_CATEGORY_WEAPON)
+    {
+        if (row < 0)
+            return wish_suggest_weapon_pick(quality_ptr);
+        *quality_ptr = WISH_QUALITY_EXCEPTIONAL;
+    }
+    return (row < 0) ? STRANGE_OBJECT : (int) wish_suggest_items[row].otyp;
+}
+
+/* The hero owns an item that one of category cat would replace; for a ring, both hands have to be taken */
 static boolean
 wish_suggest_category_has_rival(int cat)
 {
@@ -14395,230 +13813,24 @@ wish_suggest_category_has_rival(int cat)
 
     if (!category->better_phrase)
         return FALSE;
-    /* A ring is compared with a worn one only when both hands have one */
     if (category->oclass == RING_CLASS)
         return (boolean) (uleft && uright);
     for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
     {
-        if (category->weapon_kind != 0 ? wish_suggest_weapon_competes(otmp)
-                                       : wish_suggest_competes(otmp, category->oclass, category->subtype_mask))
+        if (cat == WISH_CATEGORY_WEAPON ? wish_suggest_weapon_competes(otmp)
+                                        : wish_suggest_competes(otmp, category->oclass, category->subtype_mask))
             return TRUE;
     }
     return FALSE;
 }
 
-/* The list row of the type in the category, or -1 when it is not one of them */
-static int
-wish_suggest_list_row(int otyp, int cat)
-{
-    int row;
-
-    for (row = 0; row < SIZE(wish_suggest_items); row++)
-    {
-        if ((int) wish_suggest_items[row].otyp == otyp && (int) wish_suggest_items[row].category == cat)
-            return row;
-    }
-    return -1;
-}
-
-/* What the key property of a list row adds to the row's value in its own comparison, so that it counts twice
-   and in full even when the hero has a weaker one of its family; 0 when the hero has it apart from apart */
-static int
-wish_suggest_key_bonus(int row, struct obj *apart)
-{
-    const struct wish_suggest_prop_value *pv;
-    int key = (int) wish_suggest_items[row].key_prop;
-
-    if (key == NO_POWER || !wish_suggest_confers((int) wish_suggest_items[row].otyp, key)
-        || wish_suggest_prop_held(key, apart))
-        return 0;
-    pv = wish_suggest_prop_entry(key);
-    if (!pv || pv->points <= 0 || (pv->caster_only && !wish_suggest_caster()))
-        return 0;
-    return 2 * (int) pv->points - wish_suggest_prop_gain(key, apart);
-}
-
-/* Why a list row outside the weapon categories is not suggested, or WISH_ROW_OK. *score_ptr gets what decides
-   between passing rows of the same order: the value of an armor piece, ring or amulet, the levels a spell is
-   above what the hero has for its purpose, or 0 */
-static int
-wish_suggest_row_result(int row, int *score_ptr)
-{
-    const struct wish_suggest_item *item = &wish_suggest_items[row];
-    int otyp = (int) item->otyp, cat = (int) item->category, value, rival_value, rival_row, rival_key, result;
-    const struct objclass *oc = &objects[otyp];
-    struct obj *otmp, *rival;
-
-    *score_ptr = 0;
-    if (!wish_suggest_basic_eligible(otyp, cat) || wish_suggest_harmful(otyp)
-        || (Hate_silver && oc->oc_material == MAT_SILVER))
-        return WISH_ROW_NOT_PERMITTED;
-    if (oc->oc_class == ARMOR_CLASS)
-    {
-        /* Robes and cloaks stay permitted */
-        if (Role_if(PM_MONK) && (oc->oc_armor_category == ARM_SUIT || oc->oc_armor_category == ARM_SHIELD))
-            return WISH_ROW_NOT_PERMITTED;
-        if (Role_if(PM_WIZARD) && oc->oc_armor_category == ARM_SUIT)
-            return WISH_ROW_NOT_PERMITTED;
-        /* No hand is free for a shield */
-        if (oc->oc_armor_category == ARM_SHIELD && ((uwep && bimanual(uwep)) || u.twoweap))
-            return WISH_ROW_NOT_PERMITTED;
-    }
-    /* No ring can be put on, as in the checks of Ring_on() */
-    if (oc->oc_class == RING_CLASS
-        && ((uarmg && is_obj_cursed(uarmg)) || (uwep && bimanual(uwep) && is_obj_cursed(uwep))))
-        return WISH_ROW_NOT_PERMITTED;
-    if (wish_suggest_need_percent((int) item->need) < 100)
-        return WISH_ROW_NEED;
-
-    /* Already owned: a wish for two potions or scrolls gives one or two, so two are enough */
-    if (wish_suggest_count_owned(otyp)
-        >= ((oc->oc_class == POTION_CLASS || oc->oc_class == SCROLL_CLASS) ? WISH_SUGGEST_ENOUGH_STACK : 1))
-        return WISH_ROW_OWNED;
-    /* A jar of medicinal salve with salve left cures sickness too */
-    if (otyp == UNICORN_HORN)
-    {
-        for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
-        {
-            if (otmp->otyp == JAR_OF_MEDICINAL_SALVE && otmp->charges > 0)
-                return WISH_ROW_OWNED;
-        }
-    }
-
-    if (oc->oc_class == SPBOOK_CLASS)
-    {
-        result = wish_suggest_spell_result(otyp);
-        if (result == WISH_ROW_OK)
-            *score_ptr = (int) oc->oc_spell_level - wish_suggest_spell_standing(wish_suggest_spell_purpose(otyp));
-        return result;
-    }
-
-    if (cat < WISH_CATEGORY_BODY_ARMOR || cat > WISH_CATEGORY_AMULET)
-        return (item->key_prop != NO_POWER && wish_suggest_prop_held((int) item->key_prop, (struct obj *) 0))
-               ? WISH_ROW_HAS_PROPERTY : WISH_ROW_OK;
-
-    /* An armor piece, ring or amulet has to improve on what it would replace */
-    rival = wish_suggest_rival(otyp, &rival_value);
-    if (item->key_prop != NO_POWER && wish_suggest_prop_held((int) item->key_prop, rival))
-        return WISH_ROW_HAS_PROPERTY;
-    if (wish_suggest_slot_blocked(otyp))
-        return WISH_ROW_SLOT_BLOCKED;
-    /* A listed item of the same or a better rank is not replaced, whatever the values say, unless the hero has
-       its key property apart from it */
-    rival_row = rival ? wish_suggest_list_row(rival->otyp, cat) : -1;
-    if (rival_row >= 0 && (int) wish_suggest_items[rival_row].rank <= (int) item->rank)
-    {
-        rival_key = (int) wish_suggest_items[rival_row].key_prop;
-        if (rival_key == NO_POWER || !wish_suggest_prop_held(rival_key, rival))
-            return WISH_ROW_NOT_BETTER;
-    }
-    value = wish_suggest_value(otyp, oc->oc_enchantable ? wish_suggest_enchantment(otyp) : 0, EXCEPTIONALITY_NORMAL,
-                               0, 0, rival)
-            + wish_suggest_key_bonus(row, rival);
-    if (value > 0 && wish_suggest_too_heavy(otyp, wish_suggest_worn_in_slot(otyp)))
-        value /= 2;
-    *score_ptr = value;
-    if (value < 1 || (rival && value - rival_value < wish_suggest_required_gain(rival_value)))
-        return WISH_ROW_NOT_BETTER;
-    return WISH_ROW_OK;
-}
-
-/* The order of a row among the rows of its category that pass, the lowest first: the rank, or for a
-   spellbook the spell level, the highest first */
-static int
-wish_suggest_row_order(int row)
-{
-    if ((int) wish_suggest_items[row].category == WISH_CATEGORY_SPELLBOOK)
-        return -(int) objects[wish_suggest_items[row].otyp].oc_spell_level;
-    return (int) wish_suggest_items[row].rank;
-}
-
-/* The rows the pick of a category outside the weapon categories is drawn from: among the rows that pass, those
-   of the lowest order and, among them, of the highest score. *order_ptr and *score_ptr get those; returns the
-   number of such rows, 0 when no row passes */
-static int
-wish_suggest_best_rows(int cat, int *order_ptr, int *score_ptr)
-{
-    int row, order, score, count = 0;
-
-    *order_ptr = 0;
-    *score_ptr = 0;
-    for (row = 0; row < SIZE(wish_suggest_items); row++)
-    {
-        if ((int) wish_suggest_items[row].category != cat || wish_suggest_row_result(row, &score) != WISH_ROW_OK)
-            continue;
-        order = wish_suggest_row_order(row);
-        if (!count || order < *order_ptr || (order == *order_ptr && score > *score_ptr))
-        {
-            *order_ptr = order;
-            *score_ptr = score;
-            count = 1;
-        }
-        else if (order == *order_ptr && score == *score_ptr)
-        {
-            count++;
-        }
-    }
-    return count;
-}
-
-/* The type "Whatever helps me most" gives, or STRANGE_OBJECT: the first in wish_suggest_priorities that passes */
-static int
-wish_suggest_priority_pick(void)
-{
-    int i, row, score;
-
-    for (i = 0; i < SIZE(wish_suggest_priorities); i++)
-    {
-        for (row = 0; row < SIZE(wish_suggest_items); row++)
-        {
-            if (wish_suggest_items[row].otyp == wish_suggest_priorities[i])
-            {
-                if (wish_suggest_row_result(row, &score) == WISH_ROW_OK)
-                    return (int) wish_suggest_priorities[i];
-                break;
-            }
-        }
-    }
-    return STRANGE_OBJECT;
-}
-
-/* The type category cat (or WISH_SUGGEST_ANY_CATEGORY) gives and the quality to ask for, or STRANGE_OBJECT.
-   Among rows of equal order and score one is drawn at random when draw is set, and the first is taken
-   otherwise, so that the menu can ask what is offered without drawing */
-static int
-wish_suggest_pick(int cat, boolean draw, int *quality_ptr)
-{
-    int row, best, best_score, score, count, pick;
-
-    *quality_ptr = WISH_QUALITY_NORMAL;
-    if (cat == WISH_SUGGEST_ANY_CATEGORY)
-        return wish_suggest_priority_pick();
-    if (cat == WISH_CATEGORY_ONE_HANDED || cat == WISH_CATEGORY_TWO_HANDED)
-        return wish_suggest_weapon_pick(cat, quality_ptr);
-
-    count = wish_suggest_best_rows(cat, &best, &best_score);
-    if (!count)
-        return STRANGE_OBJECT;
-    pick = draw ? rn2(count) : 0;
-    for (row = 0; row < SIZE(wish_suggest_items); row++)
-    {
-        if ((int) wish_suggest_items[row].category != cat || wish_suggest_row_order(row) != best
-            || wish_suggest_row_result(row, &score) != WISH_ROW_OK || score != best_score)
-            continue;
-        if (pick-- == 0)
-            return (int) wish_suggest_items[row].otyp;
-    }
-    return STRANGE_OBJECT;
-}
-
-/* The category has something to give; draws no random number */
+/* The category has something to give */
 static boolean
 wish_suggest_category_offered(int cat)
 {
     int quality;
 
-    return (boolean) (wish_suggest_pick(cat, FALSE, &quality) != STRANGE_OBJECT);
+    return (boolean) (wish_suggest_pick(cat, &quality) != STRANGE_OBJECT);
 }
 
 /* The wish text for a type, such as "blessed erodeproof +1 speed boots", "blessed +1 gray dragon scale mail" (it
@@ -14649,6 +13861,9 @@ wish_suggest_text(int otyp, int quality, char *buf)
     }
     if (quality >= WISH_QUALITY_EXCEPTIONAL)
         Strcat(buf, "exceptional ");
+    /* Beside the Cyclopean prefix, which stays certain, "legendary" gives a chance of a random mythic suffix */
+    if (quality == WISH_QUALITY_EXCEPTIONAL_MYTHIC && u.ulevel >= WISH_SUGGEST_LEGENDARY_LEVEL)
+        Strcat(buf, "legendary ");
     if (quality == WISH_QUALITY_EXCEPTIONAL_MYTHIC)
         Strcat(buf, mythic_prefix_qualities[MYTHIC_PREFIX_CYCLOPEAN].mythic_affix);
     /* actualoname() returns a rotating buffer */
@@ -14673,228 +13888,129 @@ wish_suggest_tenths(int value, char *buf)
     return buf;
 }
 
-/* Wizard mode: the weapon rows of a category, with their values and why each is or is not offered */
-static void
-wish_suggest_list_weapons(winid win, int cat)
-{
-    struct obj *rival;
-    char buf[BUFSZ * 2], textbuf[BUFSZ], v1[32], v2[32], v3[32];
-    const char *status;
-    int quality, shown_quality, rival_value, best_row, best_value = 0, row, prev, otyp, value, value_mythic;
-    int value_now, result, s, hits, dmg4;
-    boolean chosen;
-
-    chosen = wish_suggest_weapon_choice(cat, &quality, &rival, &rival_value, &best_row);
-    if (wish_suggest_weapons_hidden(cat))
-    {
-        putstr(win, 0, "  (hidden: a Monk, or the wielded weapon or a cursed shield rules it out)");
-        return;
-    }
-    shown_quality = chosen ? quality : WISH_QUALITY_EXCEPTIONAL_MYTHIC;
-    if (chosen)
-        (void) wish_suggest_weapon_row_result(best_row, quality, rival, rival_value, &best_value);
-    Sprintf(buf, "  compared with %s (value %s, to beat by %s) against AC %d; asks for %s",
-            rival ? cxname(rival) : "nothing", wish_suggest_tenths(rival_value, v1),
-            wish_suggest_tenths(wish_suggest_weapon_required_gain(rival_value), v2), wish_suggest_target_ac(),
-            !chosen ? "nothing" : (quality == WISH_QUALITY_EXCEPTIONAL_MYTHIC) ? "exceptional Cyclopean"
-                                                                                : "exceptional");
-    putstr(win, 0, buf);
-
-    /* Each skill of the category, with the level it is judged at */
-    for (row = 0; row < SIZE(wish_suggest_items); row++)
-    {
-        if ((int) wish_suggest_items[row].category != cat)
-            continue;
-        s = (int) objects[wish_suggest_items[row].otyp].oc_skill;
-        if (s <= P_NONE || s >= P_NUM_SKILLS)
-            continue;
-        for (prev = 0; prev < row; prev++)
-        {
-            if ((int) wish_suggest_items[prev].category == cat
-                && (int) objects[wish_suggest_items[prev].otyp].oc_skill == s)
-                break;
-        }
-        if (prev < row)
-            continue;
-        if (P_RESTRICTED(s))
-            Sprintf(buf, "  skill %s: restricted", skill_name(s, FALSE));
-        else
-            Sprintf(buf, "  skill %s: judged %s (now %s, max %s)%s", skill_name(s, FALSE),
-                    skill_level_name_core(wish_suggest_skill_level(s)), skill_level_name_core((int) P_SKILL_LEVEL(s)),
-                    skill_level_name_core((int) P_MAX_SKILL_LEVEL(s)),
-                    (s == wish_suggest_wielded_skill()) ? ", wielded" : "");
-        putstr(win, 0, buf);
-    }
-
-    for (row = 0; row < SIZE(wish_suggest_items); row++)
-    {
-        if ((int) wish_suggest_items[row].category != cat)
-            continue;
-        otyp = (int) wish_suggest_items[row].otyp;
-        (void) wish_suggest_weapon_row_result(row, WISH_QUALITY_EXCEPTIONAL_MYTHIC, rival, rival_value, &value_mythic);
-        (void) wish_suggest_weapon_row_result(row, WISH_QUALITY_EXCEPTIONAL, rival, rival_value, &value);
-        (void) wish_suggest_weapon_combat(otyp, objects[otyp].oc_enchantable ? wish_suggest_enchantment(otyp) : 0,
-                                          get_exceptionality_multiplier(EXCEPTIONALITY_EXCEPTIONAL), &hits, &dmg4);
-        result = wish_suggest_weapon_row_result(row, shown_quality, rival, rival_value, &value_now);
-        if (result != WISH_ROW_OK)
-            status = wish_suggest_row_result_texts[result];
-        else if (row == best_row)
-            status = (rival && rival->otyp == otyp
-                      && value_now - rival_value < wish_suggest_weapon_required_gain(rival_value))
-                         ? "offered: same type, better quality"
-                         : wish_suggest_row_result_texts[WISH_ROW_OK];
-        else if (best_row >= 0 && wish_suggest_weapon_compare(row, value_now, best_row, best_value) > 0)
-            status = "near tie: wielded skill offered";
-        else if (value_now != best_value)
-            status = "better value offered";
-        else if (P_MAX_SKILL_LEVEL(objects[otyp].oc_skill)
-                 != P_MAX_SKILL_LEVEL(objects[wish_suggest_items[best_row].otyp].oc_skill))
-            status = "higher skill cap offered";
-        else
-            status = "better rank offered";
-        wish_suggest_text(otyp, chosen ? quality : WISH_QUALITY_EXCEPTIONAL, textbuf);
-        Sprintf(buf, "  %s: rank %d, hits %d/20 for %d.%02d, value %s exceptional, %s exceptional Cyclopean: %s",
-                textbuf, (int) wish_suggest_items[row].rank, hits, dmg4 / 4, (dmg4 % 4) * 25,
-                wish_suggest_tenths(value, v1), wish_suggest_tenths(value_mythic, v3), status);
-        putstr(win, 0, buf);
-    }
-}
-
-/* Wizard mode: every row of the list with what decides it, and why it is or is not offered */
+/* Wizard mode: every list row and weapon candidate, and why it is or is not offered */
 static void
 wish_suggest_list_scores(void)
 {
     winid win;
-    char buf[BUFSZ * 2], textbuf[BUFSZ];
-    const struct objclass *oc;
-    const char *status;
-    struct obj *rival;
-    int c, row, otyp, result, best, best_score, score, rival_value, value, purpose, quality;
+    char buf[BUFSZ * 2], textbuf[BUFSZ], v1[32], v2[32];
+    int c, n, row, otyp, result, picked, quality, purpose;
 
     win = create_nhwindow(NHW_TEXT);
-    putstr(win, 0, "Every row of the suggestion list, and why it is or is not offered:");
-    otyp = wish_suggest_pick(WISH_SUGGEST_ANY_CATEGORY, FALSE, &quality);
-    if (otyp != STRANGE_OBJECT)
+    putstr(win, 0, "What each row of the suggestion menu gives, and why the others are not offered:");
+    for (c = WISH_SUGGEST_ANY_CATEGORY; c < WISH_SUGGEST_NUM_CATEGORIES; c++)
     {
-        wish_suggest_text(otyp, WISH_QUALITY_NORMAL, textbuf);
-        Sprintf(buf, "Whatever helps me most: %s", textbuf);
-    }
-    else
-    {
-        Strcpy(buf, "Whatever helps me most: nothing");
-    }
-    putstr(win, 0, buf);
-    putstr(win, 0, "");
-    for (c = 0; c < WISH_SUGGEST_NUM_CATEGORIES; c++)
-    {
-        Sprintf(buf, "%s:", wish_suggest_categories[c].name);
+        picked = wish_suggest_pick(c, &quality);
+        if (picked != STRANGE_OBJECT)
+            wish_suggest_text(picked, quality, textbuf);
+        Sprintf(buf, "%s: %s", (c == WISH_SUGGEST_ANY_CATEGORY) ? "Whatever helps me most"
+                                                                 : wish_suggest_categories[c].name,
+                (picked != STRANGE_OBJECT) ? textbuf : "nothing");
         putstr(win, ATR_HEADING, buf);
-        if (c == WISH_CATEGORY_ONE_HANDED || c == WISH_CATEGORY_TWO_HANDED)
-        {
-            wish_suggest_list_weapons(win, c);
-            putstr(win, 0, "");
-            continue;
-        }
-        (void) wish_suggest_best_rows(c, &best, &best_score);
         for (row = 0; row < SIZE(wish_suggest_items); row++)
         {
             if ((int) wish_suggest_items[row].category != c)
                 continue;
             otyp = (int) wish_suggest_items[row].otyp;
-            oc = &objects[otyp];
-            result = wish_suggest_row_result(row, &score);
-            if (result != WISH_ROW_OK)
-                status = wish_suggest_row_result_texts[result];
-            else if (wish_suggest_row_order(row) == best && score == best_score)
-                status = wish_suggest_row_result_texts[WISH_ROW_OK];
-            else if (wish_suggest_row_order(row) == best)
-                status = (c == WISH_CATEGORY_SPELLBOOK) ? "larger gain offered" : "better value offered";
-            else
-                status = (c == WISH_CATEGORY_SPELLBOOK) ? "higher level offered" : "better rank offered";
-            wish_suggest_text(otyp, WISH_QUALITY_NORMAL, textbuf);
+            result = wish_suggest_row_result(row);
+            Sprintf(buf, "  %s: %s", OBJ_NAME(objects[otyp]),
+                    (result != WISH_ROW_OK || otyp == picked) ? wish_suggest_row_result_texts[result]
+                                                              : "another row comes first");
             if (c == WISH_CATEGORY_SPELLBOOK)
             {
                 purpose = wish_suggest_spell_purpose(otyp);
-                Sprintf(buf, "  %s: %s, level %d, chance %d%%, mana %d, castings %d, standing %d: %s", textbuf,
-                        wish_suggest_spell_purpose_names[purpose], (int) oc->oc_spell_level,
+                Sprintf(eos(buf), " (%s, level %d, chance %d%%, mana %d, castings %d, standing %d)",
+                        wish_suggest_spell_purpose_names[purpose], (int) objects[otyp].oc_spell_level,
                         wish_suggest_spell_chance(otyp), (int) get_spellbook_adjusted_mana_cost(otyp),
-                        wish_suggest_spell_castings(otyp), wish_suggest_spell_standing(purpose), status);
-            }
-            else if (c >= WISH_CATEGORY_BODY_ARMOR && c <= WISH_CATEGORY_AMULET)
-            {
-                rival = wish_suggest_rival(otyp, &rival_value);
-                value = wish_suggest_value(otyp, oc->oc_enchantable ? wish_suggest_enchantment(otyp) : 0,
-                                           EXCEPTIONALITY_NORMAL, 0, 0, rival)
-                        + wish_suggest_key_bonus(row, rival);
-                Sprintf(buf, "  %s: rank %d, value %d, rival %s (%d): %s", textbuf,
-                        (int) wish_suggest_items[row].rank, value, rival ? cxname(rival) : "none", rival_value,
-                        status);
-            }
-            else
-            {
-                Sprintf(buf, "  %s: rank %d: %s", textbuf, (int) wish_suggest_items[row].rank, status);
+                        wish_suggest_spell_castings(otyp), wish_suggest_spell_standing(purpose));
             }
             putstr(win, 0, buf);
         }
-        putstr(win, 0, "");
+        if (c != WISH_CATEGORY_WEAPON)
+            continue;
+        if (wish_suggest_weapons_hidden())
+        {
+            putstr(win, 0, "  (hidden: a Monk, or an artifact or cursed weapon in hand)");
+            continue;
+        }
+        Sprintf(buf, "  best weapon owned %s, a wish needs %s, against AC %d",
+                wish_suggest_tenths(wish_suggest_best_weapon_value(), v1),
+                wish_suggest_tenths(wish_suggest_weapon_value_needed(), v2), wish_suggest_target_ac());
+        putstr(win, 0, buf);
+        for (n = 0; n <= SIZE(wish_suggest_role_weapons); n++)
+        {
+            otyp = wish_suggest_weapon_candidate(n);
+            if (otyp == STRANGE_OBJECT)
+                continue;
+            Sprintf(buf, "  %s%s: exceptional %s, exceptional Cyclopean %s", OBJ_NAME(objects[otyp]),
+                    (n == 0) ? " (wielded)" : "",
+                    wish_suggest_tenths(wish_suggest_wished_weapon_value(otyp, WISH_QUALITY_EXCEPTIONAL), v1),
+                    wish_suggest_tenths(wish_suggest_wished_weapon_value(otyp, WISH_QUALITY_EXCEPTIONAL_MYTHIC), v2));
+            putstr(win, 0, buf);
+        }
     }
     display_nhwindow(win, FALSE);
     destroy_nhwindow(win);
 }
 
-/* Wizard mode: checks that readobjnam() parses every wish text that can be suggested back to its type, and a
-   weapon text to its quality, and that every spellbook row keeps the rules of the list */
+/* Wizard mode: checks that readobjnam() parses the wish text back to its type and quality; the text goes to the
+   window when it does not. Returns the number of failures, 0 or 1 */
+static int
+wish_suggest_test_text(winid win, int otyp, int quality)
+{
+    char textbuf[BUFSZ], copybuf[BUFSZ];
+    struct obj *otmp;
+    boolean ok;
+
+    wish_suggest_text(otyp, quality, textbuf);
+    Strcpy(copybuf, textbuf);
+    otmp = readobjnam(copybuf, (struct obj *) 0, FALSE, (boolean *) 0);
+    ok = (boolean) (otmp && otmp != &naughtobj && otmp->otyp == otyp
+                    && (quality < WISH_QUALITY_EXCEPTIONAL || otmp->exceptionality == EXCEPTIONALITY_EXCEPTIONAL)
+                    && (quality != WISH_QUALITY_EXCEPTIONAL_MYTHIC || otmp->mythic_prefix == MYTHIC_PREFIX_CYCLOPEAN));
+    if (!ok)
+        putstr(win, 0, textbuf);
+    if (otmp && otmp != &naughtobj)
+        obfree(otmp, (struct obj *) 0);
+    return ok ? 0 : 1;
+}
+
+/* Wizard mode: tests the wish texts of every list row this hero can be given and of every role weapon, and that
+   every spellbook row keeps the rules of the list */
 static void
 wish_suggest_self_test(void)
 {
     winid win;
-    char textbuf[BUFSZ], copybuf[BUFSZ], buf[BUFSZ * 2];
-    int row, otyp, cat, quality, first, last, total = 0, failures = 0;
-    struct obj *otmp;
-    boolean weapon, ok;
+    char buf[BUFSZ];
+    int row, n, otyp, quality, total = 0, failures = 0;
 
     win = create_nhwindow(NHW_TEXT);
     putstr(win, 0, "Suggestion texts that failed:");
     for (row = 0; row < SIZE(wish_suggest_items); row++)
     {
         otyp = (int) wish_suggest_items[row].otyp;
-        cat = (int) wish_suggest_items[row].category;
-        if (!wish_suggest_basic_eligible(otyp, cat))
+        if (wish_suggest_basic_eligible(otyp, (int) wish_suggest_items[row].category))
+        {
+            total++;
+            failures += wish_suggest_test_text(win, otyp, (objects[otyp].oc_class == WEAPON_CLASS)
+                                                              ? WISH_QUALITY_EXCEPTIONAL : WISH_QUALITY_NORMAL);
+        }
+        else if (objects[otyp].oc_class == SPBOOK_CLASS)
         {
             /* For a spellbook the rules do not depend on the hero, so the row is a mistake in the list */
-            if (objects[otyp].oc_class == SPBOOK_CLASS)
-            {
-                total++;
-                failures++;
-                wish_suggest_text(otyp, WISH_QUALITY_NORMAL, textbuf);
-                Sprintf(buf, "%s (breaks a rule of the list)", textbuf);
-                putstr(win, 0, buf);
-            }
-            continue;
-        }
-        weapon = (boolean) (cat == WISH_CATEGORY_ONE_HANDED || cat == WISH_CATEGORY_TWO_HANDED);
-        first = weapon ? WISH_QUALITY_EXCEPTIONAL : WISH_QUALITY_NORMAL;
-        last = weapon ? WISH_QUALITY_EXCEPTIONAL_MYTHIC : WISH_QUALITY_NORMAL;
-        for (quality = first; quality <= last; quality++)
-        {
-            if (weapon && !wish_suggest_weapon_quality_ok(otyp, quality))
-                continue;
             total++;
-            wish_suggest_text(otyp, quality, textbuf);
-            Strcpy(copybuf, textbuf);
-            otmp = readobjnam(copybuf, (struct obj *) 0, FALSE, (boolean *) 0);
-            ok = (boolean) (otmp && otmp != &naughtobj && otmp->otyp == otyp);
-            if (ok && quality >= WISH_QUALITY_EXCEPTIONAL && otmp->exceptionality != EXCEPTIONALITY_EXCEPTIONAL)
-                ok = FALSE;
-            if (ok && quality == WISH_QUALITY_EXCEPTIONAL_MYTHIC && otmp->mythic_prefix != MYTHIC_PREFIX_CYCLOPEAN)
-                ok = FALSE;
-            if (!ok)
-            {
-                failures++;
-                putstr(win, 0, textbuf);
-            }
-            if (otmp && otmp != &naughtobj)
-                obfree(otmp, (struct obj *) 0);
+            failures++;
+            Sprintf(buf, "%s (breaks a rule of the list)", OBJ_NAME(objects[otyp]));
+            putstr(win, 0, buf);
+        }
+    }
+    for (n = 0; n < SIZE(wish_suggest_role_weapons); n++)
+    {
+        otyp = (int) wish_suggest_role_weapons[n].otyp;
+        for (quality = WISH_QUALITY_EXCEPTIONAL; quality <= WISH_QUALITY_EXCEPTIONAL_MYTHIC; quality++)
+        {
+            total++;
+            failures += wish_suggest_test_text(win, otyp, quality);
         }
     }
     if (failures)
@@ -14909,8 +14025,7 @@ wish_suggest_self_test(void)
     destroy_nhwindow(win);
 }
 
-/* The suggestion menu; returns the selected row, or WISH_SUGGEST_ROW_TYPE when it is cancelled. Building it
-   draws no random number */
+/* The suggestion menu; returns the selected row, or WISH_SUGGEST_ROW_TYPE when it is cancelled */
 static int
 wish_suggest_menu(void)
 {
@@ -14931,7 +14046,7 @@ wish_suggest_menu(void)
         if (listed[c])
             any_listed = TRUE;
     }
-    any_offered = (boolean) (wish_suggest_pick(WISH_SUGGEST_ANY_CATEGORY, FALSE, &quality) != STRANGE_OBJECT);
+    any_offered = (boolean) (wish_suggest_pick(WISH_SUGGEST_ANY_CATEGORY, &quality) != STRANGE_OBJECT);
     if (!any_listed && !any_offered && !has_subtitle)
         pline("Nothing I can suggest would improve on what you have.");
 
@@ -15072,10 +14187,9 @@ wish_suggest(char *buf, int *otyp_ptr)
                 Sprintf(qbuf, "Wish for %s?",
                         wish_suggest_category_has_rival(cat) ? category->better_phrase : category->phrase);
             }
-            /* Nothing is drawn before the player confirms */
             if (yn_query(qbuf) == 'y')
             {
-                otyp = wish_suggest_pick(cat, TRUE, &quality);
+                otyp = wish_suggest_pick(cat, &quality);
                 if (otyp != STRANGE_OBJECT)
                 {
                     wish_suggest_text(otyp, quality, buf);
