@@ -75,6 +75,7 @@ static boolean wish_suggest_weapons_hidden(void);
 static boolean wish_suggest_weapon_quality_ok(int, int);
 static int wish_suggest_skill_level(int);
 static int wish_suggest_weapon_to_hit(int, int);
+static boolean wish_suggest_uses_shield(void);
 static int wish_suggest_weapon_candidate(int);
 static int wish_suggest_target_ac(void);
 static int wish_suggest_weapon_combat(int, int, int);
@@ -12663,7 +12664,6 @@ wishcmdassist(int triesleft)
 #define WISH_SUGGEST_MIN_ARMOR_GAIN 4         /* Least armor class and magic cancellation body armor adds */
 #define WISH_SUGGEST_LEGENDARY_LEVEL 20       /* Experience level from which a Cyclopean wish adds "legendary" */
 #define WISH_SUGGEST_WAND_RECHARGES 2         /* Most recharges of an attack wand worth charging */
-#define WISH_SUGGEST_ENOUGH_INTELLIGENCE 17   /* Intelligence from which a headband of intellect adds too little */
 #define WISH_SUGGEST_ENOUGH_STRENGTH STR18(75) /* Strength from which gauntlets of ogre power add too little */
 #define WISH_SUGGEST_NUM_CATEGORIES 11
 #define WISH_SUGGEST_ANY_CATEGORY (-1)        /* "Whatever helps me most" */
@@ -12725,8 +12725,9 @@ wishcmdassist(int triesleft)
 /* An object the player knows to be an artifact */
 #define WISH_SUGGEST_KNOWN_ARTIFACT(o) ((o)->oartifact != 0 && (is_obj_nknown(o) || is_obj_aknown(o)))
 
-/* The quality of an object as its name shows it */
-#define WISH_SUGGEST_KNOWN_QUALITY(o) (is_obj_dknown(o) ? (o)->exceptionality : EXCEPTIONALITY_NORMAL)
+/* The quality of an object as its name shows it, or the true one of an object a suggestion gave */
+#define WISH_SUGGEST_KNOWN_QUALITY(o) \
+    ((is_obj_dknown(o) || WISH_SUGGEST_GIVEN(o)) ? (o)->exceptionality : EXCEPTIONALITY_NORMAL)
 
 /* A menu row and the question that confirms it */
 struct wish_suggest_category
@@ -12776,7 +12777,6 @@ enum wish_suggest_needs
     WISH_NEED_INSTEAD_CASTER,      /* The same, for a hero who relies on spells */
     WISH_NEED_NON_CASTER,          /* The hero does not rely on spells: wish_suggest_caster() */
     WISH_NEED_WIZARD,              /* The hero is a Wizard */
-    WISH_NEED_INTELLIGENCE,        /* A Wizard with intelligence below WISH_SUGGEST_ENOUGH_INTELLIGENCE */
     WISH_NEED_STRENGTH,            /* Not a caster, with strength below WISH_SUGGEST_ENOUGH_STRENGTH */
     WISH_NEED_LEVEL,               /* The hero is below the experience level cap */
     WISH_NEED_ILLNESS,             /* The hero has an illness a unicorn horn cures, and no salve for it */
@@ -12849,10 +12849,7 @@ static const struct wish_suggest_item wish_suggest_items[] =
     { RIN_FREE_ACTION, WISH_CATEGORY_ACCESSORY, FREE_ACTION, WISH_NEED_NONE },
     { AMULET_OF_LIFE_SAVING, WISH_CATEGORY_ACCESSORY, LIFESAVED, WISH_NEED_NONE },
     { AMULET_OF_REFLECTION, WISH_CATEGORY_ACCESSORY, REFLECTING, WISH_NEED_NONE },
-    { HEADBAND_OF_INTELLECT, WISH_CATEGORY_ACCESSORY, NO_POWER, WISH_NEED_INTELLIGENCE },
     { BELT_OF_FORTITUDE, WISH_CATEGORY_ACCESSORY, NO_POWER, WISH_NEED_NONE },
-    { BROOCH_OF_SHIELDING, WISH_CATEGORY_ACCESSORY, NO_POWER, WISH_NEED_NONE },
-    { RIN_REGENERATION, WISH_CATEGORY_ACCESSORY, REGENERATION, WISH_NEED_NONE },
     /* Spellbooks: arcane attacks */
     { SPE_CONE_OF_COLD, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     { SPE_ICE_STORM, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
@@ -13280,8 +13277,6 @@ wish_suggest_need_present(int need, boolean giving)
         return (boolean) !wish_suggest_caster();
     case WISH_NEED_WIZARD:
         return (boolean) Role_if(PM_WIZARD);
-    case WISH_NEED_INTELLIGENCE:
-        return (boolean) (Role_if(PM_WIZARD) && ACURR(A_INT) < WISH_SUGGEST_ENOUGH_INTELLIGENCE);
     case WISH_NEED_STRENGTH:
         /* Iron gauntlets hinder spellcasting */
         return (boolean) (!wish_suggest_caster() && ACURR(A_STR) < WISH_SUGGEST_ENOUGH_STRENGTH);
@@ -13617,16 +13612,28 @@ static const struct wish_suggest_role_weapon wish_suggest_role_weapons[] =
     { PM_VALKYRIE, LONG_SWORD },
 };
 
+/* The hero fights with a shield: one is worn, or swapped out while the wielded weapon is not a two-handed melee one.
+   No two-handed melee weapon is suggested then */
+static boolean
+wish_suggest_uses_shield(void)
+{
+    if (uarms && is_shield(uarms))
+        return TRUE;
+    return (boolean) (uswapwep2 && is_shield(uswapwep2) && !(uwep && bimanual(uwep) && !is_launcher(uwep)));
+}
+
 /* Candidate n of the weapon suggestion, or STRANGE_OBJECT when it is none for this hero: 0 is the type of the
-   wielded weapon, the others are the rows of wish_suggest_role_weapons */
+   wielded weapon or, when that is not for melee, of the swapped one; the others are the rows of
+   wish_suggest_role_weapons */
 static int
 wish_suggest_weapon_candidate(int n)
 {
     const struct objclass *oc;
     int otyp = STRANGE_OBJECT, skill;
+    struct obj *held = (uwep && wish_suggest_melee_type(uwep->otyp)) ? uwep : uswapwep;
 
     if (n == 0)
-        otyp = uwep ? wish_suggest_seen_type(uwep) : STRANGE_OBJECT;
+        otyp = held ? wish_suggest_seen_type(held) : STRANGE_OBJECT;
     else if (Role_if(wish_suggest_role_weapons[n - 1].role))
         otyp = (int) wish_suggest_role_weapons[n - 1].otyp;
     /* The staff of the magi is suggested once, from the list */
@@ -13642,8 +13649,7 @@ wish_suggest_weapon_candidate(int n)
         || (oc->oc_aflags & A1_ITEM_VANISHES_ON_HIT) || (oc->oc_aflags2 & A2_REQUIRES_AND_EXPENDS_A_CHARGE)
         || !wish_suggest_weapon_quality_ok(otyp, WISH_QUALITY_EXCEPTIONAL))
         return STRANGE_OBJECT;
-    /* A worn shield stays on */
-    if (is_otyp_bimanual(otyp) && uarms && is_shield(uarms))
+    if (is_otyp_bimanual(otyp) && wish_suggest_uses_shield())
         return STRANGE_OBJECT;
     return otyp;
 }
@@ -14085,8 +14091,8 @@ wish_suggest_row_result(int row, boolean giving)
     switch (oc->oc_class)
     {
     case WEAPON_CLASS:
-        /* The listed weapon is two-handed, and a worn shield stays on */
-        return (wish_suggest_weapons_hidden() || (uarms && is_shield(uarms))) ? WISH_ROW_SLOT_BLOCKED : WISH_ROW_OK;
+        /* The listed weapon is two-handed */
+        return (wish_suggest_weapons_hidden() || wish_suggest_uses_shield()) ? WISH_ROW_SLOT_BLOCKED : WISH_ROW_OK;
     case SPBOOK_CLASS:
         return wish_suggest_spell_result(otyp);
     case ARMOR_CLASS:
