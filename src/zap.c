@@ -12668,6 +12668,7 @@ wishcmdassist(int triesleft)
 #define WISH_SUGGEST_WEAPON_SCALE 10          /* Weapon values are counted in tenths */
 #define WISH_SUGGEST_EXTRA_WORTH 4            /* What a special attack or mythic quality adds to a weapon */
 #define WISH_SUGGEST_MIN_ARMOR_GAIN 4         /* Least armor class and magic cancellation body armor adds */
+#define WISH_SUGGEST_MYTHIC_ARMOR_LEVEL 10    /* Experience level from which a body armor wish adds "mythic" */
 #define WISH_SUGGEST_LEGENDARY_LEVEL 20       /* Experience level from which a Cyclopean wish adds "legendary" */
 #define WISH_SUGGEST_WAND_RECHARGES 2         /* Most recharges of an attack wand worth charging */
 #define WISH_SUGGEST_GOOD_STRENGTH STR18(1)    /* Strength from which a helm of telepathy comes before the gauntlets */
@@ -14432,6 +14433,10 @@ wish_suggest_text(int otyp, int quality, char *buf)
     }
     if (quality >= WISH_QUALITY_EXCEPTIONAL)
         Strcat(buf, "exceptional ");
+    /* A random mythic quality, for which readobjnam() may roll, so the suggestion does not count on it */
+    if (oclass == ARMOR_CLASS && objects[otyp].oc_armor_category == ARM_SUIT
+        && u.ulevel >= WISH_SUGGEST_MYTHIC_ARMOR_LEVEL)
+        Strcat(buf, "mythic ");
     /* Beside the Cyclopean prefix, which stays certain, "legendary" gives a chance of a random mythic suffix */
     if (quality == WISH_QUALITY_EXCEPTIONAL_MYTHIC && u.ulevel >= WISH_SUGGEST_LEGENDARY_LEVEL)
         Strcat(buf, "legendary ");
