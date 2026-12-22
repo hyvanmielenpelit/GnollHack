@@ -531,11 +531,11 @@ namespace GnollHackX.Pages.Game
             return GamepadStepCheck.Stopped;
         }
 
-        /* A + B passes a turn by searching, and keeps passing turns while both stay held */
+        /* A + B waits a turn, and keeps waiting while both stay held */
         private void StepGamepadInPlace(GHGamepadMapContext ctx, long now)
         {
             SignalGamepadBusyInput(ctx);
-            SubmitGamepadKeys(GHGamepadMapContext.Normal, now, GHApp.MapCommand('s'));
+            SubmitGamepadKeys(GHGamepadMapContext.Normal, now, GHApp.MapCommand('.'));
             _gamepadDashHold.NoteUsed();
             _gamepadStepRepeat.Start(now);
             _gamepadHintsDirty = true;
@@ -607,7 +607,7 @@ namespace GnollHackX.Pages.Game
             if (commandLevel && _gamepadStepRepeat.IsDue(now))
             {
                 /* A due turn that the gate holds back signals the busy game, as a held direction does */
-                if (TrySendGamepadKey(GHGamepadMapContext.Normal, GHApp.MapCommand('s')))
+                if (TrySendGamepadKey(GHGamepadMapContext.Normal, GHApp.MapCommand('.')))
                     _gamepadStepRepeat.NoteSent(now);
                 else
                     SignalGamepadBusyInput(ctx);
@@ -1115,7 +1115,7 @@ namespace GnollHackX.Pages.Game
                     }
                     else if (facing)
                     {
-                        /* With B held A steps in place; alone it waits a moment for B, and then engages */
+                        /* With B held A waits a turn; alone it waits a moment for B, and then engages */
                         if (rightMod)
                         {
                             /* Unused */
@@ -1211,11 +1211,11 @@ namespace GnollHackX.Pages.Game
                         _gamepadHintsDirty = true;
                         break;
                     }
-                    /* Pick up, or Pick and Stash: in the Facing style under L1 and L1 + R1, in the Standard style
-                       alone and under L1 */
+                    /* The Facing style has Repeat under L1, and Pick and Stash under L1 + R1; the Standard style has
+                       Pick up alone, and Pick and Stash under L1 */
                     SignalGamepadBusyInput(ctx);
                     if (facing)
-                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(rightMod ? ';' : ','));
+                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(rightMod ? ';' : GHUtils.Ctrl('a')));
                     else
                         SubmitGamepadKeys(normal, now, GHApp.MapCommand(mod ? ';' : ','));
                     break;
@@ -1225,6 +1225,8 @@ namespace GnollHackX.Pages.Game
                     SignalGamepadBusyInput(ctx);
                     if (mod && rightMod)
                         SubmitGamepadKeys(normal, now, GetCommandButtonKeySequence(-103)); /* Rest */
+                    else if (facing)
+                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(mod ? ';' : ',')); /* Pick and Stash, or Pick up */
                     else if (mod)
                         SubmitGamepadKeys(normal, now, GHApp.MapCommand('.'));
                     else
@@ -3359,11 +3361,11 @@ namespace GnollHackX.Pages.Game
                         AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.LB, null, true));
                         if (facing)
                         {
-                            /* A and Y as under L1 in the Standard style, and B and X as alone there */
+                            /* A as under L1 in the Standard style, B as alone there, and Y as X under L1 there */
                             hints.Add(new GHGamepadHint(GHGamepadButton.A, "Commands", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search", false));
-                            hints.Add(new GHGamepadHint(GHGamepadButton.X, "Pick up", false));
-                            hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Wait", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.X, "Repeat", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Stash", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.View, "Equipment", false));
                         }
                         else
@@ -3432,11 +3434,11 @@ namespace GnollHackX.Pages.Game
                     }
                     else if (facing && _gamepadDashHold.IsHeld)
                     {
-                        /* Also while a held A + B keeps passing turns */
+                        /* Also while a held A + B keeps waiting */
                         AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.B, null, true));
                         hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.LeftStick, "Run"));
                         hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Run"));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.A, "Step", false));
+                        hints.Add(new GHGamepadHint(GHGamepadButton.A, "Wait", false));
                     }
                     else if (facing)
                     {
@@ -3444,10 +3446,10 @@ namespace GnollHackX.Pages.Game
                            covers it. A engages only a compass direction. */
                         if ((_gamepadHintFacingState & 16) != 0)
                             hints.Add(new GHGamepadHint(GHGamepadButton.A, engageLabel, false));
-                        hints.Add(GHGamepadHint.Pair(GHGamepadButton.A, GHGamepadButton.B, "Step"));
+                        hints.Add(GHGamepadHint.Pair(GHGamepadButton.A, GHGamepadButton.B, "Wait"));
                         hints.Add(new GHGamepadHint(GHGamepadButton.X,
                             _gamepadHintContextCount == 1 ? "Act" : _gamepadHintContextCount > 1 ? "Actions" : "Commands", false));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Repeat", false));
+                        hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Pick up", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.B, "Inventory", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.LB, "Fire", false));
                         AddGamepadTriggerHint(hints, GHGamepadButton.LT, _gamepadHintLTCommand, _gamepadHintQuickSpellName);

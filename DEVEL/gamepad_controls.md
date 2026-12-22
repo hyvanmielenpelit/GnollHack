@@ -176,14 +176,14 @@ are unchanged.
 manner of console roguelikes such as Shiren the Wanderer: the hero faces a direction, and A acts on
 the square in front; or **Traditional**, the layout above. Aim and Confirm belongs to the Traditional style,
 and its row is hidden while Directional is chosen. The Directional style changes the unmodified buttons, R1,
-and A, B and X under L1 and under L1 + R1; everything it does not name works as in the table above.
+A, B, X and Y under L1, and A, B and X under L1 + R1; everything it does not name works as in the table above.
 In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 `GHGamepadControlStyle.Standard` (Traditional), and the setting is stored as `GamepadControlStyle`.
 
 | Control | Directional style |
 |---------|--------------|
 | A | **Engage** the faced square: chat with a peaceful creature or pet seen there, otherwise attack it. While the hero is confused, stunned or hallucinating it always attacks |
-| A + B, in either order | **Step in place**: Search, one turn. Held, it keeps passing turns at the walk repeat rate |
+| A + B, in either order | **Wait** one turn. Held, it keeps waiting at the walk repeat rate |
 | Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
 | X | Hold: **turn in place**, at no cost. Tap: the **context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
@@ -197,9 +197,12 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | View | Tap: **minimap** on or off |
 | R1 + View | **Alternative zoom** on or off |
 | L1 + View | **Equipment** |
-| Y | As in the Traditional style: **Repeat**, **Wait** under L1 and **Rest** under L1 + R1 |
+| Y | **Pick up** |
+| L1 + Y | **Pick and Stash**, also on L1 + R1 + X |
+| L1 + X | **Repeat** |
+| L1 + R1 + Y | **Rest**, as in the Traditional style |
 | L1 + A | The **commands radial**, as in the Traditional style |
-| L1 + B, X | What the button does alone in the Traditional style: **Search** (which first closes an overlay, and interrupts a busy game instead) and **Pick up** |
+| L1 + B | **Search**, as B alone in the Traditional style: it first closes an overlay, and interrupts a busy game instead |
 | L1 + R1 + A | The Actions radial on its **context page**, as in the Traditional style |
 | L1 + R1 + B, X | What L1 + the button does in the Traditional style: **Search 20** and **Pick and Stash** |
 | L1 tap | **Fire** the way the hero faces |
@@ -240,10 +243,10 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   only when the answer cannot reach the game, or when the controller is not the active input.
 - **A engages only a compass direction**: while the hero faces itself, up or down, A does nothing,
   and the hint strip shows no A.
-- **Repeat** (Y) repeats the last command in the direction that command had, whatever the hero faces now.
+- **Repeat** (L1 + X) repeats the last command in the direction that command had, whatever the hero faces now.
 - **A direction held when X is released** must be let go before it walks: the stick at its center,
   the D-pad by a new press. Releasing R1 walks on at once, by design.
-- **L1 before X** is Pick up. X held first starts the turn hold, and L1 then faces the next creature.
+- **L1 before X** is Repeat. X held first starts the turn hold, and L1 then faces the next creature.
 - **A is the fight prefix** outside its chat: with a pick-axe or mattock wielded it digs at a wall or
   boulder, and at iron bars it hits them with the wielded weapon, which can break it. To attack a
   peaceful creature on purpose, use Force Fight and then the direction; the game asks "Really attack?".
@@ -384,7 +387,7 @@ squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow aft
 **hold** the button. A long hint strip wraps onto two centered lines; with no modifier held,
 the map strip starts its second line at L1. In the Directional style it starts at the X hold hint: the
 first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
-faced), A + B Step, X Act, Actions or Commands, Y Repeat, B Inventory, L1 Fire and the triggers,
+faced), A + B Wait, X Act, Actions or Commands, Y Pick up, B Inventory, L1 Fire and the triggers,
 and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3, View Minimap and Menu. L3
 Run is left out there, since B covers it. While X or B is held the strip shows that hold's layer;
 under X, L1 Next creature shows only while there is a creature next to the hero.
