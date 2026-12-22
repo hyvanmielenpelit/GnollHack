@@ -654,8 +654,9 @@ namespace GnollHackX
         public const int GamepadLookWalkExitHoldMs = 200;           /* a left-stick push that ends that look walks only when held this long */
         public const double GamepadDiagonalLockAxisDeadDegrees = 15.0; /* Facing style: R1's diagonal lock ignores a push this close to an axis */
         public const int GamepadDiagonalLockFadeMs = 100;           /* the diagonal lock's arrows fade in over this time */
-        public const int GamepadTurnGridDelayMs = 200;              /* Facing style: the grid of a held X appears after this, so that a tap does not flash it */
-        public const int GamepadTurnGridFadeMs = 100;               /* that grid fades in over this time */
+        public const int GamepadTurnGridDelayMs = 100;              /* Facing style: the grid of a held X starts to fade in this long after X goes down */
+        public const int GamepadTurnGridFadeInMs = 400;             /* that grid fades in over this time, slowly at first */
+        public const int GamepadTurnGridFadeOutMs = 150;            /* and fades out over this time from the opacity it had */
         public const float GamepadZoomPressRatio = 1.10f;           /* one D-pad press with R1 */
         public const int GamepadZoomHoldDelayMs = 250;              /* a held direction starts zooming after this */
         public const double GamepadZoomDoublingSeconds = 1.0;       /* a held direction doubles or halves the zoom in this time */

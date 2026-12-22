@@ -157,7 +157,9 @@ namespace GnollHackX.Pages.Game
         private int _gamepadFacingShown = -1;               /* the faced direction, -1 for none */
         private int _gamepadFacingLineShown = 0;            /* X is held with the line switched on and a compass direction faced */
         private long _gamepadDiagonalLockSince = 0;         /* the Stopwatch time the diagonal lock's arrows appeared, 0 while hidden */
-        private long _gamepadTurnGridSince = 0;             /* the Stopwatch time the grid of a held X starts to appear, 0 while hidden */
+        private float _gamepadTurnGridOpacity = 0f;         /* the opacity of the grid of a held X, 0 while hidden */
+        private readonly GHGamepadHoldFade _gamepadTurnGridFade = new GHGamepadHoldFade(GamepadMsToTicks(GHConstants.GamepadTurnGridDelayMs),
+            GamepadMsToTicks(GHConstants.GamepadTurnGridFadeInMs), GamepadMsToTicks(GHConstants.GamepadTurnGridFadeOutMs)); /* UI thread */
         /* Written by the map paint: the faced square shows a peaceful creature or pet in view; read for A's hint only */
         private int _gamepadFacedTalkShown = 0;
         private bool _gamepadLeftStickDisarmed = false;
@@ -589,7 +591,8 @@ namespace GnollHackX.Pages.Game
 
         /* The state of the facing marker, of the diagonal lock's arrows and of the grid of a held X for the map
            paint: shown in the Facing style at the map's command level while the controller is the active input, the
-           arrows while the lock is on, and the grid from a moment after X goes down, unless Grid While Turning is off.
+           arrows while the lock is on, and the grid while X is held, unless Grid While Turning is off, and until it
+           has faded out.
            The context is the one last noted, since this runs before it is resolved. */
         private void UpdateGamepadFacingShown()
         {
@@ -603,10 +606,8 @@ namespace GnollHackX.Pages.Game
                 Interlocked.Exchange(ref _gamepadDiagonalLockSince, 0);
             else if (Interlocked.Read(ref _gamepadDiagonalLockSince) == 0)
                 Interlocked.Exchange(ref _gamepadDiagonalLockSince, Stopwatch.GetTimestamp());
-            if (!shown || !_gamepadTurnHold.IsHeld || !GHApp.GamepadTurnGrid)
-                Interlocked.Exchange(ref _gamepadTurnGridSince, 0);
-            else if (Interlocked.Read(ref _gamepadTurnGridSince) == 0)
-                Interlocked.Exchange(ref _gamepadTurnGridSince, Stopwatch.GetTimestamp() + GamepadMsToTicks(GHConstants.GamepadTurnGridDelayMs));
+            Interlocked.Exchange(ref _gamepadTurnGridOpacity,
+                _gamepadTurnGridFade.Update(shown && _gamepadTurnHold.IsHeld && GHApp.GamepadTurnGrid, Stopwatch.GetTimestamp()));
         }
 
         /* Every frame tick in the Facing style: A's action once the turn it waits for is over, the next turn of a held

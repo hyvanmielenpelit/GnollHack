@@ -143,8 +143,8 @@ namespace GnollHackX
             return style == GHGamepadControlStyle.Facing && rightModifierHeld && !leftModifierHeld;
         }
 
-        /// <summary>The opacity of a map overlay that fades in, such as the diagonal lock's arrows.</summary>
-        /// <param name="shownSinceTicks">When it starts to appear, which may lie ahead, or 0 while it is hidden.</param>
+        /// <summary>The opacity of a map overlay that fades in evenly, such as the diagonal lock's arrows.</summary>
+        /// <param name="shownSinceTicks">When it started to appear, or 0 while it is hidden.</param>
         /// <param name="nowTicks">The time now, in the same ticks.</param>
         /// <param name="fadeTicks">How long the fade takes.</param>
         /// <returns>0 for hidden to 1 for fully shown.</returns>
@@ -303,6 +303,65 @@ namespace GnollHackX
             _held = false;
             _used = false;
             _tapPending = false;
+        }
+    }
+
+    /// <summary>
+    /// The opacity of a map overlay that shows while a button is held. It fades in after a delay, slowly at first, and
+    /// when the button is let go it fades out from the opacity it had. Times are in ticks of any unit. Free of UI
+    /// types, so that the unit tests compile it.
+    /// </summary>
+    public sealed class GHGamepadHoldFade
+    {
+        private readonly long _delayTicks;
+        private readonly long _fadeInTicks;
+        private readonly long _fadeOutTicks;
+        private bool _held;
+        private long _heldSinceTicks;
+        private float _releasedOpacity;
+        private long _releasedTicks;
+
+        /// <param name="delayTicks">How long a hold shows nothing.</param>
+        /// <param name="fadeInTicks">How long the fade in then takes.</param>
+        /// <param name="fadeOutTicks">How long the fade out takes, whatever opacity it starts from.</param>
+        public GHGamepadHoldFade(long delayTicks, long fadeInTicks, long fadeOutTicks)
+        {
+            _delayTicks = delayTicks;
+            _fadeInTicks = fadeInTicks;
+            _fadeOutTicks = fadeOutTicks;
+        }
+
+        /// <summary>Notes whether the overlay should show now. Called every frame.</summary>
+        /// <returns>The opacity now, 0 for hidden to 1 for fully shown.</returns>
+        public float Update(bool held, long now)
+        {
+            if (held != _held)
+            {
+                if (held)
+                    _heldSinceTicks = now;
+                else
+                {
+                    _releasedOpacity = GetOpacity(now);
+                    _releasedTicks = now;
+                }
+                _held = held;
+            }
+            return GetOpacity(now);
+        }
+
+        /* A new hold during a fade out takes over once it is the more opaque of the two */
+        private float GetOpacity(long now)
+        {
+            float fadeOut = _releasedOpacity * (1f - GetProgress(now - _releasedTicks, _fadeOutTicks));
+            float fadeIn = _held ? GetProgress(now - _heldSinceTicks - _delayTicks, _fadeInTicks) : 0f;
+            return Math.Max(fadeOut, fadeIn * fadeIn);
+        }
+
+        private static float GetProgress(long elapsed, long duration)
+        {
+            if (elapsed >= duration)
+                return 1f;
+            return elapsed <= 0 ? 0f : (float)elapsed / duration;
         }
     }
 

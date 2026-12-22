@@ -335,11 +335,55 @@ namespace GnollHackX.UnitTests
         [InlineData(1000, 1100, 100, 1f)]
         [InlineData(1000, 5000, 100, 1f)]
         [InlineData(1000, 990, 100, 0f)]        /* before the start */
-        [InlineData(1000, 800, 100, 0f)]        /* the start of the turn grid's delay */
         [InlineData(1000, 1000, 0, 1f)]         /* no fade */
         public void FadeInOpacity_FadesIn(long since, long now, long fade, float expected)
         {
             Assert.Equal(expected, GHGamepadFacing.FadeInOpacity(since, now, fade));
+        }
+
+        /* A delay of 100, a fade in of 400 and a fade out of 150, from a press at 1000 */
+        private static GHGamepadHoldFade PressedFade()
+        {
+            GHGamepadHoldFade f = new GHGamepadHoldFade(100, 400, 150);
+            Assert.Equal(0f, f.Update(false, 900));
+            Assert.Equal(0f, f.Update(true, 1000));
+            return f;
+        }
+
+        [Theory]
+        [InlineData(1050, 0f)]
+        [InlineData(1100, 0f)]
+        [InlineData(1200, 0.0625f)]
+        [InlineData(1300, 0.25f)]
+        [InlineData(1500, 1f)]
+        [InlineData(9000, 1f)]
+        public void HoldFade_FadesInAfterTheDelay(long now, float expected)
+        {
+            Assert.Equal(expected, PressedFade().Update(true, now), 5);
+        }
+
+        [Theory]
+        [InlineData(1050, 0f)]          /* a tap inside the delay shows nothing */
+        [InlineData(1300, 0.25f)]
+        [InlineData(2000, 1f)]
+        public void HoldFade_FadesOutFromItsOpacity(long released, float opacity)
+        {
+            GHGamepadHoldFade f = PressedFade();
+            Assert.Equal(opacity, f.Update(false, released), 5);
+            Assert.Equal(opacity * 0.5f, f.Update(false, released + 75), 5);
+            Assert.Equal(0f, f.Update(false, released + 150), 5);
+            Assert.Equal(0f, f.Update(false, released + 5000), 5);
+        }
+
+        [Fact]
+        public void HoldFade_PressDuringTheFadeOut()
+        {
+            GHGamepadHoldFade f = PressedFade();
+            Assert.Equal(1f, f.Update(false, 2000), 5);
+            Assert.Equal(0.8f, f.Update(true, 2030), 5);
+            Assert.Equal(0.2f, f.Update(true, 2120), 5);        /* still fading out, inside the new hold's delay */
+            Assert.Equal(0.25f, f.Update(true, 2330), 5);
+            Assert.Equal(1f, f.Update(true, 2530), 5);
         }
 
         [Fact]

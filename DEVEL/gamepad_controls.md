@@ -286,10 +286,11 @@ ends. They are hidden while a map square is under 12 pixels wide, where they wou
 
 **The grid while turning.** While X is held in the Directional style, the map shows the same grid as
 **Settings, Interface, Grid**, at the Grid Opacity setting, to line up a direction and count the squares to a
-monster. It appears 200 ms after X goes down and fades in over 100 ms, so that a tap of X does not flash it,
-and goes at once when X is released or a prompt or menu opens. It is drawn only with tiles, not in ASCII
-mode. **Settings, Controller, Grid While Turning**, on by default and shown only while Play Style is
-Directional, turns it off; the Interface section's Grid, when on, shows the grid all the time as before.
+monster. It starts to fade in 100 ms after X goes down, slowly at first, and is fully shown at 500 ms, so that
+a tap of X barely shows it. When X is released or a prompt or menu opens, it fades out over 150 ms from the
+opacity it had. It is drawn only with tiles, not in ASCII mode. **Settings, Controller, Grid While Turning**,
+on by default and shown only while Play Style is Directional, turns it off; the Interface section's Grid, when
+on, shows the grid all the time as before.
 
 **`#face` and `#engage`** are the engine commands behind X and A, and extended commands for keyboard
 players too. `#face` asks a direction and turns the hero's sprite to its east or west side without

@@ -635,10 +635,9 @@ namespace GnollHackX.Pages.Game
                     GamepadMsToTicks(GHConstants.GamepadDiagonalLockFadeMs))
                 : 0f;
             /* The Facing style's X hold shows the grid while the Grid setting is off */
-            if (!mapGrid && _localGamepadFacing >= 0)
+            if (!mapGrid)
             {
-                float turnGridOpacity = GHGamepadFacing.FadeInOpacity(Interlocked.Read(ref _gamepadTurnGridSince), Stopwatch.GetTimestamp(),
-                    GamepadMsToTicks(GHConstants.GamepadTurnGridFadeMs));
+                float turnGridOpacity = Interlocked.CompareExchange(ref _gamepadTurnGridOpacity, 0f, 0f);
                 if (turnGridOpacity > 0f)
                 {
                     mapGrid = true;
