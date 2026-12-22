@@ -809,6 +809,9 @@ namespace GnollHackX
         public gui_neighbor_kinds GetKind(int sector) { return (gui_neighbor_kinds)_kinds[sector]; }
         public uint GetMonsterId(int sector) { return _monsterIds[sector]; }
         public string GetName(int sector) { return _names[sector]; }
+        /* The sector of the creature after the one in current, by GHGamepadNeighborOrder, or of the first for -1;
+           -1 for none */
+        public int GetNextCreature(int current) { return GHGamepadNeighborOrder.Next(_kinds, _hallucinating, current); }
 
         /* The same report, belonging to the key wait with this serial */
         public GHNeighborReport ForWait(int waitSerial)

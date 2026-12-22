@@ -191,7 +191,8 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | X held + D-pad | Face the D-pad's **compass direction**, two held together their diagonal; each press faces the directions pressed under X, and a release turns nothing |
 | X held + R1 + D-pad Left, Right | **Rotate** the facing one place back or forward through north, clockwise to northwest, yourself, up, down, and around; a held button repeats |
 | X held + R1 + D-pad Up, Down | Face **upward**, face **downward** |
-| X held + L1 or L3, with or without R1 | Face **yourself**. L1 is then neither the L1 layer nor a Fire tap |
+| X held + L1 | Face the **next creature** beside you: the hostile ones clockwise from north, then the peaceful ones and pets clockwise from north, then around. L1 is then neither the L1 layer nor a Fire tap |
+| X held + L3, or X held + R1 + L1 | Face **yourself** |
 | X held + View | Show or hide the **facing line**; off by default, and remembered |
 | View | Tap: **minimap** on or off |
 | R1 + View | **Alternative zoom** on or off |
@@ -226,6 +227,12 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   before each command (see `GUI_CMD_REPORT_NEIGHBOR` below), so the step after any Force Fight, from the
   controller, touch or a key, goes ahead as in NetHack, and so does every step with an engine library
   older than this change, and every step while the hero hallucinates.
+- **X held + L1 goes through the creatures** on the eight squares around the hero, at no cost, by the
+  same report. Each X hold starts from the first in the order, and each further tap goes on from the
+  creature faced then, or from the first when none is there. With no creature around, the facing stays.
+  A remembered unseen `I` is skipped, since nothing may be there any more. While the hero hallucinates,
+  every creature is in one clockwise order, which does not tell the hostile ones. A tap while the game is
+  busy waits for it, and A or a command pressed after the tap waits for the turn.
 - **Every direction prompt is answered with the facing**, from the L1 tap, a trigger, a radial or a
   menu alike, with no direction radial. The engine decides what the direction means for the command,
   as it does for a typed answer: a kick at yourself does nothing, and a missile fired upward comes
@@ -236,7 +243,7 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
 - **Repeat** (Y) repeats the last command in the direction that command had, whatever the hero faces now.
 - **A direction held when X is released** must be let go before it walks: the stick at its center,
   the D-pad by a new press. Releasing R1 walks on at once, by design.
-- **L1 before X** is Pick up. X held first starts the turn hold, and L1 then answers Self.
+- **L1 before X** is Pick up. X held first starts the turn hold, and L1 then faces the next creature.
 - **A is the fight prefix** outside its chat: with a pick-axe or mattock wielded it digs at a wall or
   boulder, and at iron bars it hits them with the wielded weapon, which can break it. To attack a
   peaceful creature on purpose, use Force Fight and then the direction; the game asks "Really attack?".
@@ -379,7 +386,8 @@ the map strip starts its second line at L1. In the Directional style it starts a
 first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
 faced), A + B Step, X Act, Actions or Commands, Y Repeat, B Inventory, L1 Fire and the triggers,
 and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3, View Minimap and Menu. L3
-Run is left out there, since B covers it. While X or B is held the strip shows that hold's layer.
+Run is left out there, since B covers it. While X or B is held the strip shows that hold's layer;
+under X, L1 Next creature shows only while there is a creature next to the hero.
 Holding L1, or L1 and R1, shows those layers with the Directional style's commands.
 
 **Hint size.** **Settings, Controller, Hint Size** (100% to 200%) enlarges every hint strip, the

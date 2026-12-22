@@ -4,8 +4,8 @@ using Xunit;
 namespace GnollHackX.UnitTests
 {
     /* Covers the Facing control style's logic in GHGamepadFacing.cs: the faced direction, a step at a creature, the
-       diagonal lock's condition, sector and arrow fade, a hold button's tap, the A + B chord window and the held
-       repeat; times in milliseconds */
+       order of the creatures next to the hero, the diagonal lock's condition, sector and arrow fade, a hold button's
+       tap, the A + B chord window and the held repeat; times in milliseconds */
     public class GHGamepadFacingTests
     {
         private const double AxisDead = 15.0;
@@ -154,6 +154,76 @@ namespace GnollHackX.UnitTests
         public void Bump_IsPeaceful(gui_neighbor_kinds kind, bool expected)
         {
             Assert.Equal(expected, GHGamepadBump.IsPeaceful(kind));
+        }
+
+        /* The squares N, NE, E, SE, S, SW, W, NW: - none, p a pet, d and a peaceful creatures, H a hostile one and
+           I a remembered unseen one, in the order of gui_neighbor_kinds */
+        private static byte[] Kinds(string squares)
+        {
+            byte[] kinds = new byte[8];
+            int i;
+            for (i = 0; i < 8; i++)
+                kinds[i] = (byte)"-pdaHI".IndexOf(squares[i]);
+            return kinds;
+        }
+
+        [Theory]
+        [InlineData("-----I--", false, -1, -1)]
+        [InlineData("-----I--", false, 5, -1)]
+        [InlineData("d-H-pIHa", false, -1, 2)]
+        [InlineData("d-H-pIHa", false, 2, 6)]
+        [InlineData("d-H-pIHa", false, 6, 0)]
+        [InlineData("d-H-pIHa", false, 0, 4)]
+        [InlineData("d-H-pIHa", false, 4, 7)]
+        [InlineData("d-H-pIHa", false, 7, 2)]
+        [InlineData("d-H-pIHa", false, 1, 2)]
+        [InlineData("d-H-pIHa", false, 5, 2)]
+        [InlineData("d-H-pIHa", false, 8, 2)]
+        [InlineData("d-H-pIHa", true, -1, 0)]
+        [InlineData("d-H-pIHa", true, 0, 2)]
+        [InlineData("d-H-pIHa", true, 2, 4)]
+        [InlineData("d-H-pIHa", true, 7, 0)]
+        [InlineData("---H----", false, 3, 3)]
+        public void NeighborOrder_Next(string squares, bool cannotTell, int current, int expected)
+        {
+            Assert.Equal(expected, GHGamepadNeighborOrder.Next(Kinds(squares), cannotTell, current));
+        }
+
+        /* Every set of no creature, a hostile one and a pet on the eight squares */
+        [Fact]
+        public void NeighborOrder_VisitsEachCreatureOnceHostilesFirst()
+        {
+            int set;
+            for (set = 0; set < 6561; set++)
+            {
+                char[] squares = new char[8];
+                int rest = set;
+                int i;
+                for (i = 0; i < 8; i++)
+                {
+                    squares[i] = "-Hp"[rest % 3];
+                    rest /= 3;
+                }
+                System.Collections.Generic.List<int> expected = new System.Collections.Generic.List<int>();
+                foreach (char kind in "Hp")
+                    for (i = 0; i < 8; i++)
+                        if (squares[i] == kind)
+                            expected.Add(i);
+
+                byte[] kinds = Kinds(new string(squares));
+                int sector = GHGamepadNeighborOrder.Next(kinds, false, -1);
+                if (expected.Count == 0)
+                {
+                    Assert.Equal(-1, sector);
+                    continue;
+                }
+                foreach (int expectedSector in expected)
+                {
+                    Assert.Equal(expectedSector, sector);
+                    sector = GHGamepadNeighborOrder.Next(kinds, false, sector);
+                }
+                Assert.Equal(expected[0], sector);
+            }
         }
 
         [Theory]
@@ -390,6 +460,18 @@ namespace GnollHackX.UnitTests
             c.Clear();
             Assert.False(c.IsDue(1070));
             Assert.False(c.Partner(1070));
+        }
+
+        [Fact]
+        public void Chord_IsOlderThan()
+        {
+            GHGamepadChordWindow c = new GHGamepadChordWindow(70);
+            Assert.False(c.IsOlderThan(1000, 350));
+            c.Press(1000);
+            Assert.False(c.IsOlderThan(1349, 350));
+            Assert.True(c.IsOlderThan(1350, 350));
+            c.Clear();
+            Assert.False(c.IsOlderThan(1350, 350));
         }
 
         [Fact]

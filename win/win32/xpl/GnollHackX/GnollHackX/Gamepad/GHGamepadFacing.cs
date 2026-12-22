@@ -197,6 +197,55 @@ namespace GnollHackX
     }
 
     /// <summary>
+    /// The order in which the Facing control style's X held + L1 goes through the creatures next to the hero: the
+    /// hostile ones clockwise from north, then the peaceful ones and pets clockwise from north. Free of UI types, so
+    /// that the unit tests compile it.
+    /// </summary>
+    public static class GHGamepadNeighborOrder
+    {
+        /* 0 for the creatures that come first, 1 for the rest, -1 for a square with none */
+        private static int GetGroup(gui_neighbor_kinds kind, bool cannotTell)
+        {
+            switch (kind)
+            {
+                case gui_neighbor_kinds.GUI_NEIGHBOR_ATTACK:
+                    return 0;
+                case gui_neighbor_kinds.GUI_NEIGHBOR_PET:
+                case gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_DISPLACE:
+                case gui_neighbor_kinds.GUI_NEIGHBOR_PEACEFUL_ASK:
+                    return cannotTell ? 0 : 1;
+                default:
+                    return -1;
+            }
+        }
+
+        /// <summary>The next creature in the order, and around from the last to the first.</summary>
+        /// <param name="kinds">What a step in each compass sector would meet, as gui_neighbor_kinds.</param>
+        /// <param name="cannotTell">The hero cannot tell hostile from peaceful; all are then one group.</param>
+        /// <param name="current">The sector to go on from; -1, or one with no creature, gives the first.</param>
+        /// <returns>The creature's sector, or -1 when there is none.</returns>
+        public static int Next(byte[] kinds, bool cannotTell, int current)
+        {
+            int currentGroup = GHGamepadFacing.IsCompass(current)
+                ? GetGroup((gui_neighbor_kinds)kinds[current], cannotTell) : -1;
+            int currentOrder = currentGroup < 0 ? -1 : currentGroup * 8 + current;
+            int first = -1;
+            int order;
+            for (order = 0; order < 16; order++)
+            {
+                int sector = order & 7;
+                if (GetGroup((gui_neighbor_kinds)kinds[sector], cannotTell) != order >> 3)
+                    continue;
+                if (order > currentOrder)
+                    return sector;
+                if (first < 0)
+                    first = sector;
+            }
+            return first;
+        }
+    }
+
+    /// <summary>
     /// A button that is a hold modifier while it is down and a tap when it is released unused. One per button.
     /// </summary>
     /// <remarks>
@@ -297,6 +346,12 @@ namespace GnollHackX
         public bool IsDue(long now)
         {
             return _pending && now - _pressedTicks >= _windowTicks;
+        }
+
+        /// <summary>Whether a press is waiting that is at least <paramref name="ticks"/> old.</summary>
+        public bool IsOlderThan(long now, long ticks)
+        {
+            return _pending && now - _pressedTicks >= ticks;
         }
 
         /// <summary>Drops the waiting press.</summary>
