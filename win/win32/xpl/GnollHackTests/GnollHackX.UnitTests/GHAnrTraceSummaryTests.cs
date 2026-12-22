@@ -214,8 +214,32 @@ namespace GnollHackX.UnitTests
                 + "\n";
         }
 
+        /* A dump in ART's order: the threads, the runtime statistics with the metrics block, and the end line */
+        private static string JrShapeWithMetrics(string metricLine)
+        {
+            const string end = "----- end 3594 -----\n";
+            string dump = JrShape();
+            Assert.EndsWith(end, dump);
+            return dump.Substring(0, dump.Length - end.Length)
+                + "Zygote loaded classes=19391 post zygote classes=1838\n"
+                + "JNI: CheckJNI is off; globals=822 (plus 100 weak)\n"
+                + "\n"
+                + MetricsBlock(metricLine)
+                + end;
+        }
+
         [Fact]
-        public void ProcessAge_IsReadFromTheMetricsBlock()
+        public void ProcessAge_IsReadFromTheMetricsBlockAfterTheThreads()
+        {
+            GHAnrTraceSummary s = Parse(JrShapeWithMetrics("    timestamp_since_start_ms: 13090"));
+            Assert.Equal(13090L, s.ProcessAgeAtDumpMilliseconds);
+            Assert.Equal(6, s.ThreadCount);
+            Assert.Equal("pthread_cond_wait < apk x1", s.MainSignature);
+            Assert.Equal(2, s.SameWaitThreadCount);
+        }
+
+        [Fact]
+        public void ProcessAge_IsReadFromAMetricsBlockBeforeTheThreads()
         {
             GHAnrTraceSummary s = Parse(MetricsBlock("    timestamp_since_start_ms: 17222") + JrShape());
             Assert.Equal(17222L, s.ProcessAgeAtDumpMilliseconds);
@@ -230,7 +254,7 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
-        public void ProcessAge_AfterAThreadHeader_IsIgnored()
+        public void ProcessAge_OutsideTheMetricsBlock_IsIgnored()
         {
             string text = "\"main\" prio=5 tid=1 Native\n"
                 + "    timestamp_since_start_ms: 17222\n"
@@ -241,7 +265,7 @@ namespace GnollHackX.UnitTests
         [Fact]
         public void ProcessAge_Malformed_IsMinusOne()
         {
-            Assert.Equal(-1L, Parse(MetricsBlock("    timestamp_since_start_ms: abc") + JrShape()).ProcessAgeAtDumpMilliseconds);
+            Assert.Equal(-1L, Parse(JrShapeWithMetrics("    timestamp_since_start_ms: abc")).ProcessAgeAtDumpMilliseconds);
         }
 
         [Theory]

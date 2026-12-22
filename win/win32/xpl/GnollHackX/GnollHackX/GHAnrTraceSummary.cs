@@ -27,6 +27,7 @@ namespace GnollHackX
             + @"(?:\.(\d{1,9}))?([+-])(\d{2})(\d{2}) -----",
             RegexOptions.CultureInvariant);
 
+        private const string MetricsBlockHeader = "*** ART internal metrics ***";
         private const string ProcessAgeKey = "timestamp_since_start_ms:";
 
         public int ThreadCount { get; private set; }
@@ -67,6 +68,7 @@ namespace GnollHackX
         {
             List<ThreadInfo> threads = new List<ThreadInfo>();
             ThreadInfo current = null;
+            bool inMetrics = false;
             long processAge = -1;
             if (reader != null)
             {
@@ -85,6 +87,7 @@ namespace GnollHackX
                             Match header = _threadHeaderRegex.Match(line);
                             if (header.Success)
                             {
+                                inMetrics = false;
                                 current = new ThreadInfo();
                                 current.Name = header.Groups["name"].Value;
                                 current.State = ThreadState(line);
@@ -92,12 +95,16 @@ namespace GnollHackX
                             }
                             continue;
                         }
-                        if (current == null)
+                        if (line.StartsWith(MetricsBlockHeader, StringComparison.Ordinal))
                         {
-                            if (processAge < 0)
-                                processAge = ParseProcessAge(line);
+                            inMetrics = true;
+                            current = null;
                             continue;
                         }
+                        if (inMetrics && processAge < 0)
+                            processAge = ParseProcessAge(line);
+                        if (current == null)
+                            continue;
                         Match frame = _nativeFrameRegex.Match(line);
                         if (frame.Success)
                             current.Frames.Add(ParseFrame(line, frame.Groups["rest"].Value));
@@ -113,7 +120,7 @@ namespace GnollHackX
             return summary;
         }
 
-        /* From the "*** ART internal metrics ***" block before the first thread; -1 for any other line */
+        /* From a line of the ART metrics block, which Android 13 writes after the threads; -1 for any other line */
         private static long ParseProcessAge(string line)
         {
             int index = line.IndexOf(ProcessAgeKey, StringComparison.Ordinal);
