@@ -13943,19 +13943,19 @@ wish_suggest_dice4(int otyp, int rounds)
 static int
 wish_suggest_shots100(int otyp)
 {
-    int level = wish_suggest_skill_level((int) objects[otyp].oc_skill);
+    int skill_level = wish_suggest_skill_level((int) objects[otyp].oc_skill);
 
     switch (objects[otyp].oc_multishot_style)
     {
     case MULTISHOT_LAUNCHER_MULTISHOT_BOW:
-        return 100 + 25 * max(0, level - P_BASIC);
+        return 100 + 25 * max(0, skill_level - P_BASIC);
     case MULTISHOT_LAUNCHER_REPEATING_CROSSBOW:
         return 200;
     case MULTISHOT_LAUNCHER_STAFF_SLING:
     case MULTISHOT_MELEE_DOUBLE_HEADED_FLAIL:
-        return 100 * min(2, max(1, level / 2)) + ((level == P_SKILLED) ? 50 : 0);
+        return 100 * min(2, max(1, skill_level / 2)) + ((skill_level == P_SKILLED) ? 50 : 0);
     case MULTISHOT_MELEE_TRIPLE_HEADED_FLAIL:
-        return 100 * min(3, max(1, level / 2)) + ((level == P_SKILLED || level == P_MASTER) ? 50 : 0);
+        return 100 * min(3, max(1, skill_level / 2)) + ((skill_level == P_SKILLED || skill_level == P_MASTER) ? 50 : 0);
     default:
         break;
     }
