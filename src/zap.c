@@ -12780,7 +12780,7 @@ enum wish_suggest_needs
     WISH_NEED_NONE = 0,
     WISH_NEED_INSTEAD,             /* Given only in place of an item the hero turns out to own already */
     WISH_NEED_INSTEAD_CASTER,      /* The same, for a hero who relies on spells */
-    WISH_NEED_NON_CASTER,          /* The hero does not rely on spells: wish_suggest_caster() */
+    WISH_NEED_PLATE,               /* Not a caster, nor a Rogue or Tourist who can have mithril instead */
     WISH_NEED_WIZARD,              /* The hero is a Wizard */
     WISH_NEED_STRENGTH_MOST,       /* Not a caster, with strength below WISH_SUGGEST_GOOD_STRENGTH */
     WISH_NEED_STRENGTH,            /* Not a caster, with strength below WISH_SUGGEST_ENOUGH_STRENGTH */
@@ -12841,7 +12841,7 @@ static const struct wish_suggest_item wish_suggest_items[] =
 {
     { STAFF_OF_THE_MAGI, WISH_CATEGORY_MELEE, NO_POWER, WISH_NEED_WIZARD },
     /* Armor */
-    { FULL_PLATE_MAIL, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_NON_CASTER },
+    { FULL_PLATE_MAIL, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_PLATE },
     { DWARVISH_MITHRIL_COAT, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_NONE },
     { CLOAK_OF_MAGIC_RESISTANCE, WISH_CATEGORY_OTHER_ARMOR, ANTIMAGIC, WISH_NEED_NONE },
     { ROBE_OF_THE_ARCHMAGI, WISH_CATEGORY_OTHER_ARMOR, NO_POWER, WISH_NEED_WIZARD },
@@ -13305,8 +13305,11 @@ wish_suggest_need_present(int need, boolean giving)
         return giving;
     case WISH_NEED_INSTEAD_CASTER:
         return (boolean) (giving && wish_suggest_caster());
-    case WISH_NEED_NON_CASTER:
-        return (boolean) !wish_suggest_caster();
+    case WISH_NEED_PLATE:
+        /* The mithril-coat is not for an orc */
+        return (boolean) (!wish_suggest_caster()
+                          && !((Role_if(PM_ROGUE) || Role_if(PM_TOURIST))
+                               && wish_suggest_basic_eligible(DWARVISH_MITHRIL_COAT)));
     case WISH_NEED_WIZARD:
         return (boolean) Role_if(PM_WIZARD);
     case WISH_NEED_STRENGTH_MOST:
