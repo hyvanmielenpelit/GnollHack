@@ -747,7 +747,7 @@ bhitm(struct monst *mtmp, struct obj *otmp, struct monst *origmonst)
                     (void)ureflects("Your reflected gaze is reflected away by your %s%s.", "");
                 }
                 else if (canseemon(mtmp) && couldsee(mtmp->mx, mtmp->my)
-                    && !Stone_resistance)
+                         && !Stone_resistance)
                 {
                     You_ex(ATR_NONE, CLR_MSG_WARNING, "meet your own reflected gaze.");
                     stop_occupation();
@@ -12664,7 +12664,8 @@ wishcmdassist(int triesleft)
 #define WISH_SUGGEST_MIN_ARMOR_GAIN 4         /* Least armor class and magic cancellation body armor adds */
 #define WISH_SUGGEST_LEGENDARY_LEVEL 20       /* Experience level from which a Cyclopean wish adds "legendary" */
 #define WISH_SUGGEST_WAND_RECHARGES 2         /* Most recharges of an attack wand worth charging */
-#define WISH_SUGGEST_ENOUGH_STRENGTH STR18(75) /* Strength from which gauntlets of ogre power add too little */
+#define WISH_SUGGEST_GOOD_STRENGTH STR18(1)    /* Strength from which a helm of telepathy comes before the gauntlets */
+#define WISH_SUGGEST_ENOUGH_STRENGTH STR18(76) /* Strength from which gauntlets of ogre power add too little */
 #define WISH_SUGGEST_NUM_CATEGORIES 11
 #define WISH_SUGGEST_ANY_CATEGORY (-1)        /* "Whatever helps me most" */
 
@@ -12777,6 +12778,7 @@ enum wish_suggest_needs
     WISH_NEED_INSTEAD_CASTER,      /* The same, for a hero who relies on spells */
     WISH_NEED_NON_CASTER,          /* The hero does not rely on spells: wish_suggest_caster() */
     WISH_NEED_WIZARD,              /* The hero is a Wizard */
+    WISH_NEED_STRENGTH_MOST,       /* Not a caster, with strength below WISH_SUGGEST_GOOD_STRENGTH */
     WISH_NEED_STRENGTH,            /* Not a caster, with strength below WISH_SUGGEST_ENOUGH_STRENGTH */
     WISH_NEED_LEVEL,               /* The hero is below the experience level cap */
     WISH_NEED_ILLNESS,             /* The hero has an illness a unicorn horn cures, and no salve for it */
@@ -12840,6 +12842,8 @@ static const struct wish_suggest_item wish_suggest_items[] =
     { DWARVISH_MITHRIL_COAT, WISH_CATEGORY_BODY_ARMOR, NO_POWER, WISH_NEED_NONE },
     { CLOAK_OF_MAGIC_RESISTANCE, WISH_CATEGORY_OTHER_ARMOR, ANTIMAGIC, WISH_NEED_NONE },
     { ROBE_OF_THE_ARCHMAGI, WISH_CATEGORY_OTHER_ARMOR, NO_POWER, WISH_NEED_WIZARD },
+    /* The gauntlets come before or after the helm, depending on the hero's strength */
+    { GAUNTLETS_OF_OGRE_POWER, WISH_CATEGORY_OTHER_ARMOR, NO_POWER, WISH_NEED_STRENGTH_MOST },
     { HELM_OF_TELEPATHY, WISH_CATEGORY_OTHER_ARMOR, TELEPAT, WISH_NEED_NONE },
     { GAUNTLETS_OF_OGRE_POWER, WISH_CATEGORY_OTHER_ARMOR, NO_POWER, WISH_NEED_STRENGTH },
     { BRACERS_OF_REFLECTION, WISH_CATEGORY_OTHER_ARMOR, REFLECTING, WISH_NEED_NONE },
@@ -12877,7 +12881,7 @@ static const struct wish_suggest_item wish_suggest_items[] =
     { SPE_SUMMON_ANCIENT_GOLD_DRAGON, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     /* Spellbooks: nature */
     { SPE_BARKSKIN, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
-    { SPE_STONESKIN, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
+    { SPE_GAZE_OF_PETRIFICATION, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     { SPE_ARROW_OF_DIANA, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     { SPE_SUMMON_ROC, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     { SPE_SUMMON_PHOENIX, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
@@ -13277,9 +13281,12 @@ wish_suggest_need_present(int need, boolean giving)
         return (boolean) !wish_suggest_caster();
     case WISH_NEED_WIZARD:
         return (boolean) Role_if(PM_WIZARD);
+    case WISH_NEED_STRENGTH_MOST:
     case WISH_NEED_STRENGTH:
         /* Iron gauntlets hinder spellcasting */
-        return (boolean) (!wish_suggest_caster() && ACURR(A_STR) < WISH_SUGGEST_ENOUGH_STRENGTH);
+        return (boolean) (!wish_suggest_caster()
+                          && ACURR(A_STR) < ((need == WISH_NEED_STRENGTH_MOST) ? WISH_SUGGEST_GOOD_STRENGTH
+                                                                               : WISH_SUGGEST_ENOUGH_STRENGTH));
     case WISH_NEED_LEVEL:
         return (boolean) (u.ulevel < MAXULEV);
     case WISH_NEED_ILLNESS:
