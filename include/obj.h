@@ -176,6 +176,7 @@ struct obj {
 #define ITEM_FLAGS_SAVED_UNPAID                0x00000010UL
 #define ITEM_FLAGS_DEBUG_DEALLOCATED           0x00000020UL /* Only on for deallocated objects, to identify dangling pointers */
 #define ITEM_FLAGS_DEATH_TIMING_KNOWN          0x00000040UL /* Used to determine freshness warning for corpses */
+#define ITEM_FLAGS_WISH_SUGGESTED              0x00000080UL /* Given by a suggested wish */
 
     uint64_t speflags;    /* anything else that might be going on with an item, not affected by cancellation */
 

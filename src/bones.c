@@ -121,7 +121,7 @@ resetobjs(struct obj *ochain, boolean restore)
         if (otmp->cobj)
             resetobjs(otmp->cobj, restore);
         
-        otmp->item_flags &= ~ITEM_FLAGS_LAVA_EFFECTS_SKIP;
+        otmp->item_flags &= ~(ITEM_FLAGS_LAVA_EFFECTS_SKIP | ITEM_FLAGS_WISH_SUGGESTED);
         if (is_obj_in_use(otmp)) 
         {
             obj_extract_self(otmp);

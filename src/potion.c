@@ -4086,6 +4086,8 @@ dodip(void)
             if (Blind || Hallucination)
                 set_obj_dknown(obj, 0);
 
+            obj->item_flags &= ~ITEM_FLAGS_WISH_SUGGESTED;
+
             if (mixture != STRANGE_OBJECT)
             {
                 obj->otyp = mixture;
