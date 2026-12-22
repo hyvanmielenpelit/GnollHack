@@ -1211,11 +1211,13 @@ namespace GnollHackX.Pages.Game
                         _gamepadHintsDirty = true;
                         break;
                     }
-                    /* The Facing style has Repeat under L1, and Pick and Stash under L1 + R1; the Standard style has
-                       Pick up alone, and Pick and Stash under L1 */
+                    /* The Facing style has Repeat under L1, and Rest under L1 + R1; the Standard style has Pick up
+                       alone, and Pick and Stash under L1 */
                     SignalGamepadBusyInput(ctx);
-                    if (facing)
-                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(rightMod ? ';' : GHUtils.Ctrl('a')));
+                    if (facing && rightMod)
+                        SubmitGamepadKeys(normal, now, GetCommandButtonKeySequence(-103)); /* Rest */
+                    else if (facing)
+                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(GHUtils.Ctrl('a'))); /* Repeat */
                     else
                         SubmitGamepadKeys(normal, now, GHApp.MapCommand(mod ? ';' : ','));
                     break;
@@ -1223,10 +1225,10 @@ namespace GnollHackX.Pages.Game
                     if (!pressed)
                         break;
                     SignalGamepadBusyInput(ctx);
-                    if (mod && rightMod)
+                    if (facing) /* Pick up, Wait, or Pick and Stash */
+                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(!mod ? ',' : rightMod ? '.' : ';'));
+                    else if (mod && rightMod)
                         SubmitGamepadKeys(normal, now, GetCommandButtonKeySequence(-103)); /* Rest */
-                    else if (facing)
-                        SubmitGamepadKeys(normal, now, GHApp.MapCommand(mod ? ';' : ',')); /* Pick and Stash, or Pick up */
                     else if (mod)
                         SubmitGamepadKeys(normal, now, GHApp.MapCommand('.'));
                     else
@@ -3335,12 +3337,12 @@ namespace GnollHackX.Pages.Game
                         AddGamepadHeldModifierHint(hints, GHGamepadHint.Pair(GHGamepadButton.LB, GHGamepadButton.RB, null));
                         if (facing)
                         {
-                            /* B and X as under L1 in the Standard style, A the context page, and Y as under L1 + R1
-                               there */
+                            /* A as under L1 + R1 in the Standard style, B and Y as under L1 there, and X as Y under
+                               L1 + R1 there */
                             hints.Add(new GHGamepadHint(GHGamepadButton.A, "Context", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search 20", false));
-                            hints.Add(new GHGamepadHint(GHGamepadButton.X, "Stash", false));
-                            hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Rest", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.X, "Rest", false));
+                            hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Wait", false));
                             hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Zoom"));
                         }
                         else

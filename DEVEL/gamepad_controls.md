@@ -176,7 +176,7 @@ are unchanged.
 manner of console roguelikes such as Shiren the Wanderer: the hero faces a direction, and A acts on
 the square in front; or **Traditional**, the layout above. Aim and Confirm belongs to the Traditional style,
 and its row is hidden while Directional is chosen. The Directional style changes the unmodified buttons, R1,
-A, B, X and Y under L1, and A, B and X under L1 + R1; everything it does not name works as in the table above.
+and A, B, X and Y under L1 and under L1 + R1; everything it does not name works as in the table above.
 In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 `GHGamepadControlStyle.Standard` (Traditional), and the setting is stored as `GamepadControlStyle`.
 
@@ -198,13 +198,14 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | R1 + View | **Alternative zoom** on or off |
 | L1 + View | **Equipment** |
 | Y | **Pick up** |
-| L1 + Y | **Pick and Stash**, also on L1 + R1 + X |
+| L1 + Y | **Pick and Stash** |
 | L1 + X | **Repeat** |
-| L1 + R1 + Y | **Rest**, as in the Traditional style |
+| L1 + R1 + X | **Rest** |
+| L1 + R1 + Y | **Wait** one turn, as A + B |
 | L1 + A | The **commands radial**, as in the Traditional style |
 | L1 + B | **Search**, as B alone in the Traditional style: it first closes an overlay, and interrupts a busy game instead |
 | L1 + R1 + A | The Actions radial on its **context page**, as in the Traditional style |
-| L1 + R1 + B, X | What L1 + the button does in the Traditional style: **Search 20** and **Pick and Stash** |
+| L1 + R1 + B | **Search 20**, as L1 + B in the Traditional style |
 | L1 tap | **Fire** the way the hero faces |
 | Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
 | R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing. Four white arrows around the hero show the lock on the map |
