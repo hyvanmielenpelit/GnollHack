@@ -71,6 +71,7 @@ static boolean wish_suggest_rare_book(int);
 static int wish_suggest_spell_result(int);
 static boolean wish_suggest_basic_eligible(int);
 static boolean wish_suggest_weapon_competes(struct obj *);
+static boolean wish_suggest_artifact_weapon(boolean);
 static boolean wish_suggest_wielded_blocks(struct obj *);
 static boolean wish_suggest_weapons_hidden(void);
 static boolean wish_suggest_weapon_quality_ok(int, int);
@@ -13201,11 +13202,13 @@ wish_suggest_spell_chance(int otyp)
     return percent_success_for_type(otyp, (int) objects[otyp].oc_spell_level, TRUE);
 }
 
-/* A worn object that nothing suggested should replace: an artifact, or armor of better than normal quality */
+/* A worn object that nothing suggested should replace: an artifact piece of armor or amulet, or armor of better than
+   normal quality. An artifact ring or miscellaneous item counts like any other, as there are more places for those */
 static boolean
 wish_suggest_superior(struct obj *otmp)
 {
-    return (boolean) (WISH_SUGGEST_KNOWN_ARTIFACT(otmp)
+    return (boolean) (((otmp->oclass == ARMOR_CLASS || otmp->oclass == AMULET_CLASS)
+                       && WISH_SUGGEST_KNOWN_ARTIFACT(otmp))
                       || (otmp->oclass == ARMOR_CLASS && WISH_SUGGEST_KNOWN_QUALITY(otmp) > EXCEPTIONALITY_NORMAL));
 }
 
@@ -13541,20 +13544,41 @@ wish_suggest_weapon_competes(struct obj *otmp)
     return (boolean) (wish_suggest_melee_type(otmp->otyp) && WISH_SUGGEST_USABLE(otmp));
 }
 
-/* A wielded object that rules out a weapon suggestion: an artifact, or a weapon or weapon-tool known to be cursed */
+/* The hero wields a weapon the player knows to be an artifact, or has it swapped out: a launcher, or one for melee */
+static boolean
+wish_suggest_artifact_weapon(boolean launcher)
+{
+    struct obj *hands[4];
+    int i;
+
+    hands[0] = uwep;
+    hands[1] = uarms;
+    hands[2] = uswapwep;
+    hands[3] = uswapwep2;
+    for (i = 0; i < SIZE(hands); i++)
+    {
+        if (hands[i] && (hands[i]->oclass == WEAPON_CLASS || is_weptool(hands[i]))
+            && WISH_SUGGEST_KNOWN_ARTIFACT(hands[i]) && (is_launcher(hands[i]) ? launcher : !launcher))
+            return TRUE;
+    }
+    return FALSE;
+}
+
+/* A wielded object that rules out a melee weapon suggestion: a weapon or weapon-tool known to be cursed */
 static boolean
 wish_suggest_wielded_blocks(struct obj *otmp)
 {
-    return (boolean) (WISH_SUGGEST_KNOWN_ARTIFACT(otmp)
-                      || ((otmp->oclass == WEAPON_CLASS || is_weptool(otmp)) && WISH_SUGGEST_KNOWN_CURSED(otmp)));
+    return (boolean) ((otmp->oclass == WEAPON_CLASS || is_weptool(otmp)) && WISH_SUGGEST_KNOWN_CURSED(otmp));
 }
 
-/* No weapon is suggested, whatever the hero owns besides */
+/* No melee weapon is suggested, whatever the hero owns besides */
 static boolean
 wish_suggest_weapons_hidden(void)
 {
     /* A Monk fights bare-handed */
     if (Role_if(PM_MONK))
+        return TRUE;
+    if (wish_suggest_artifact_weapon(FALSE))
         return TRUE;
     if (uwep && wish_suggest_wielded_blocks(uwep))
         return TRUE;
@@ -14007,6 +14031,8 @@ wish_suggest_ranged_pick(int *quality_ptr, int *gain_ptr)
     int k, otyp, ammo_otyp, ammo_ench, ammo_rounds, value, needed, now = 0, best = STRANGE_OBJECT, best_value = 0;
 
     *gain_ptr = 0;
+    if (wish_suggest_artifact_weapon(TRUE))
+        return STRANGE_OBJECT;
     for (k = 0; k < SIZE(wish_suggest_ranged_kinds); k++)
     {
         launcher[k] = ammo[k] = (struct obj *) 0;
@@ -14448,7 +14474,7 @@ wish_suggest_list_scores(void)
             continue;
         if (wish_suggest_weapons_hidden())
         {
-            putstr(win, 0, "  (hidden: a Monk, or an artifact or cursed weapon in hand)");
+            putstr(win, 0, "  (hidden: a Monk, an artifact in hand or swapped, or a cursed weapon in hand)");
             continue;
         }
         Sprintf(buf, "  best weapon owned %s, a wish needs %s, against AC %d",
