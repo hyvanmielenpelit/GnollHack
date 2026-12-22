@@ -413,7 +413,7 @@ namespace GnollHackX.Pages.Game
 #endif
         }
 
-        private void PaintMapUIElements(SKCanvas canvas, GHSkiaFontPaint textPaint, SKPaint paint, SKPathEffect pathEffect, ref MapData currentCell, ref LayerInfo currentLayerInfo, int mapx, int mapy, float width, float height, float offsetX, float offsetY, float usedOffsetX, float usedOffsetY, float base_move_offset_x, float base_move_offset_y, float targetscale, long generalcountervalue, float usedFontSize, float mapFontAscent, int monster_height, bool loc_is_you, bool canspotself, bool usingGL, bool fixRects, bool fixFiltering, bool mapGrid, int gridOpacity, bool hitPointBars, bool playerMark, bool monsterTargeting, bool targetingAreaShown)
+        private void PaintMapUIElements(SKCanvas canvas, GHSkiaFontPaint textPaint, SKPaint paint, SKPathEffect pathEffect, ref MapData currentCell, ref LayerInfo currentLayerInfo, int mapx, int mapy, float width, float height, float offsetX, float offsetY, float usedOffsetX, float usedOffsetY, float base_move_offset_x, float base_move_offset_y, float targetscale, long generalcountervalue, float usedFontSize, float mapFontAscent, int monster_height, bool loc_is_you, bool canspotself, bool usingGL, bool fixRects, bool fixFiltering, bool mapGrid, SKColor gridColor, bool hitPointBars, bool playerMark, bool monsterTargeting, bool targetingAreaShown)
         {
             float scaled_y_height_change = 0;
             //float mapFontAscent = UsedMapFontAscent;
@@ -429,7 +429,7 @@ namespace GnollHackX.Pages.Game
 
                 textPaint.Style = SKPaintStyle.Stroke;
                 textPaint.StrokeWidth = 2.0f;
-                textPaint.Color = _gridColorArray[gridOpacity];
+                textPaint.Color = gridColor;
                 textPaint.PathEffect = pathEffect;
                 SKPoint p0 = new SKPoint(tx, ty);
                 SKPoint p1 = new SKPoint(tx, ty + height);

@@ -297,6 +297,7 @@ namespace GnollHackX.Pages.Game
             int gridOpacity = GridOpacity;
             if (gridOpacity < 0 || gridOpacity > 20)
                 gridOpacity = 0;
+            SKColor gridColor = _gridColorArray[gridOpacity];
 
             bool isLandscape = canvaswidth > canvasheight;
 
@@ -630,9 +631,20 @@ namespace GnollHackX.Pages.Game
             _localGamepadFacing = !aimShown && facingSector >= 0 && facingSector < GHGamepadFacing.DirectionCount ? facingSector : -1;
             _localGamepadFacingLine = Interlocked.CompareExchange(ref _gamepadFacingLineShown, 0, 0) != 0;
             _localGamepadLockArrowOpacity = _localGamepadFacing >= 0
-                ? GHGamepadFacing.DiagonalLockArrowOpacity(Interlocked.Read(ref _gamepadDiagonalLockSince), Stopwatch.GetTimestamp(),
+                ? GHGamepadFacing.FadeInOpacity(Interlocked.Read(ref _gamepadDiagonalLockSince), Stopwatch.GetTimestamp(),
                     GamepadMsToTicks(GHConstants.GamepadDiagonalLockFadeMs))
                 : 0f;
+            /* The Facing style's X hold shows the grid while the Grid setting is off */
+            if (!mapGrid && _localGamepadFacing >= 0)
+            {
+                float turnGridOpacity = GHGamepadFacing.FadeInOpacity(Interlocked.Read(ref _gamepadTurnGridSince), Stopwatch.GetTimestamp(),
+                    GamepadMsToTicks(GHConstants.GamepadTurnGridFadeMs));
+                if (turnGridOpacity > 0f)
+                {
+                    mapGrid = true;
+                    gridColor = gridColor.WithAlpha((byte)(gridColor.Alpha * turnGridOpacity + 0.5f));
+                }
+            }
             _localGamepadFacedTalk = false;
             _localGamepadAimMonsterFilter = null;
             _localGamepadAimCellColor = SKColors.Empty;
@@ -1247,7 +1259,7 @@ namespace GnollHackX.Pages.Game
                                                             {
                                                                 if (layer_idx == (int)layer_types.MAX_LAYERS + 1)
                                                                 {
-                                                                    PaintMapUIElements(canvas, textPaint, paint, pathEffect, ref currentCell, ref currentLayerInfo, mapx, mapy, width, height, offsetX, offsetY, usedOffsetX, usedOffsetY, base_move_offset_x, base_move_offset_y, targetscale, generalcountervalue, usedFontSize, mapFontAscent, monster_height, loc_is_you, canspotself, usingGL, fixRects, fixFiltering, mapGrid, gridOpacity, hitPointBars, playerMark, monsterTargeting, targetingAreaShown);
+                                                                    PaintMapUIElements(canvas, textPaint, paint, pathEffect, ref currentCell, ref currentLayerInfo, mapx, mapy, width, height, offsetX, offsetY, usedOffsetX, usedOffsetY, base_move_offset_x, base_move_offset_y, targetscale, generalcountervalue, usedFontSize, mapFontAscent, monster_height, loc_is_you, canspotself, usingGL, fixRects, fixFiltering, mapGrid, gridColor, hitPointBars, playerMark, monsterTargeting, targetingAreaShown);
                                                                 }
                                                                 else
                                                                 {
@@ -1396,7 +1408,7 @@ namespace GnollHackX.Pages.Game
                                                         {
                                                             if (layer_idx == (int)layer_types.MAX_LAYERS + 1)
                                                             {
-                                                                PaintMapUIElements(canvas, textPaint, paint, pathEffect, ref currentCell, ref currentLayerInfo, mapx, mapy, width, height, offsetX, offsetY, usedOffsetX, usedOffsetY, base_move_offset_x, base_move_offset_y, targetscale, generalcountervalue, usedFontSize, mapFontAscent, monster_height, loc_is_you, canspotself, usingGL, fixRects, fixFiltering, mapGrid, gridOpacity, hitPointBars, playerMark, monsterTargeting, targetingAreaShown);
+                                                                PaintMapUIElements(canvas, textPaint, paint, pathEffect, ref currentCell, ref currentLayerInfo, mapx, mapy, width, height, offsetX, offsetY, usedOffsetX, usedOffsetY, base_move_offset_x, base_move_offset_y, targetscale, generalcountervalue, usedFontSize, mapFontAscent, monster_height, loc_is_you, canspotself, usingGL, fixRects, fixFiltering, mapGrid, gridColor, hitPointBars, playerMark, monsterTargeting, targetingAreaShown);
                                                             }
                                                             else
                                                             {

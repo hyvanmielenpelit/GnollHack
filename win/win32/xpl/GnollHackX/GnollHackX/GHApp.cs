@@ -1476,6 +1476,7 @@ namespace GnollHackX
         private static int _gamepadHideCommandBar = 1;
         private static int _gamepadAimAndConfirm = 0;
         private static int _gamepadFacingLine = 0;
+        private static int _gamepadTurnGrid = 1;
         private static int _gamepadControlStyle = (int)GHGamepadControlStyle.Facing;
         private static int _spellFavoritesAutoAdd = 1;
         private static int _spellFavoritesInitialAdd = 1;
@@ -1506,6 +1507,8 @@ namespace GnollHackX
         public static bool GamepadAimAndConfirm { get { return Interlocked.CompareExchange(ref _gamepadAimAndConfirm, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadAimAndConfirm, value ? 1 : 0); } }
         /* The Facing style's line from the hero while X is held, switched with View */
         public static bool GamepadFacingLine { get { return Interlocked.CompareExchange(ref _gamepadFacingLine, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadFacingLine, value ? 1 : 0); } }
+        /* The Grid While Turning setting: the Facing style shows the map's grid while X is held */
+        public static bool GamepadTurnGrid { get { return Interlocked.CompareExchange(ref _gamepadTurnGrid, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadTurnGrid, value ? 1 : 0); } }
         /* The Play Style setting: how the controller moves and attacks on the map */
         public static GHGamepadControlStyle GamepadControlStyle
         {

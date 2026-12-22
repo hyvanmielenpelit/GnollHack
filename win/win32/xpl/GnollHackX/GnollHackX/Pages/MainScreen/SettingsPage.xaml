@@ -983,6 +983,14 @@
                                                 SelectedIndexChanged="GamepadControlStylePicker_SelectedIndexChanged" >
                                     </Picker>
                                 </Grid>
+                                <Grid x:Name="GamepadTurnGridGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Grid While Turning" x:Name="GamepadTurnGridLabel"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Switch Grid.Column="1" x:Name="GamepadTurnGridSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                                </Grid>
                                 <Grid x:Name="GamepadAimAndConfirmGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                     <Label Text="Aim and Confirm" x:Name="GamepadAimAndConfirmLabel"
                                                 FontFamily="Underwood" TextColor="Black"

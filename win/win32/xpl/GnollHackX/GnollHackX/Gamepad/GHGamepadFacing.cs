@@ -143,12 +143,12 @@ namespace GnollHackX
             return style == GHGamepadControlStyle.Facing && rightModifierHeld && !leftModifierHeld;
         }
 
-        /// <summary>The opacity of the diagonal lock's arrows, which fade in when the lock turns on.</summary>
-        /// <param name="shownSinceTicks">When the arrows appeared, or 0 while they are hidden.</param>
+        /// <summary>The opacity of a map overlay that fades in, such as the diagonal lock's arrows.</summary>
+        /// <param name="shownSinceTicks">When it starts to appear, which may lie ahead, or 0 while it is hidden.</param>
         /// <param name="nowTicks">The time now, in the same ticks.</param>
         /// <param name="fadeTicks">How long the fade takes.</param>
         /// <returns>0 for hidden to 1 for fully shown.</returns>
-        public static float DiagonalLockArrowOpacity(long shownSinceTicks, long nowTicks, long fadeTicks)
+        public static float FadeInOpacity(long shownSinceTicks, long nowTicks, long fadeTicks)
         {
             if (shownSinceTicks == 0)
                 return 0f;

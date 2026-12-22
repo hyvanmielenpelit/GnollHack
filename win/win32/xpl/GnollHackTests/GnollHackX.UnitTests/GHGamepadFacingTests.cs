@@ -335,10 +335,11 @@ namespace GnollHackX.UnitTests
         [InlineData(1000, 1100, 100, 1f)]
         [InlineData(1000, 5000, 100, 1f)]
         [InlineData(1000, 990, 100, 0f)]        /* before the start */
+        [InlineData(1000, 800, 100, 0f)]        /* the start of the turn grid's delay */
         [InlineData(1000, 1000, 0, 1f)]         /* no fade */
-        public void DiagonalLockArrowOpacity_FadesIn(long since, long now, long fade, float expected)
+        public void FadeInOpacity_FadesIn(long since, long now, long fade, float expected)
         {
-            Assert.Equal(expected, GHGamepadFacing.DiagonalLockArrowOpacity(since, now, fade));
+            Assert.Equal(expected, GHGamepadFacing.FadeInOpacity(since, now, fade));
         }
 
         [Fact]

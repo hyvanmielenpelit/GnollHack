@@ -2584,6 +2584,7 @@ namespace GnollHackX.Pages.MainScreen
             GamepadEnabledSwitch.IsToggled = GHApp.GamepadEnabled;
             GamepadHideCommandBarSwitch.IsToggled = GHApp.GamepadHideCommandBar;
             GamepadAimAndConfirmSwitch.IsToggled = GHApp.GamepadAimAndConfirm;
+            GamepadTurnGridSwitch.IsToggled = GHApp.GamepadTurnGrid;
             UpdateCommandSectionVisibility();
 
             int i;
@@ -2599,7 +2600,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             GamepadHintSizePicker.SelectedIndex = hintSizeIndex;
             GamepadControlStylePicker.SelectedIndex = (int)GHApp.GamepadControlStyle;
-            UpdateGamepadAimAndConfirmVisibility();
+            UpdateGamepadControlStyleRows();
 
             Picker[] pickers = GamepadGripPickers;
             for (i = 0; i < pickers.Length && i < GHApp.GamepadGrips.Length; i++)
@@ -2648,13 +2649,16 @@ namespace GnollHackX.Pages.MainScreen
 
         private void GamepadControlStylePicker_SelectedIndexChanged(object sender, EventArgs e)
         {
-            UpdateGamepadAimAndConfirmVisibility();
+            UpdateGamepadControlStyleRows();
         }
 
-        /* Aim and Confirm belongs to the Standard control style; its value is kept while the row is hidden */
-        private void UpdateGamepadAimAndConfirmVisibility()
+        /* Grid While Turning belongs to the Facing control style and Aim and Confirm to the Standard one; a hidden row
+           keeps its value */
+        private void UpdateGamepadControlStyleRows()
         {
-            GamepadAimAndConfirmGrid.IsVisible = GamepadControlStylePicker.SelectedIndex != (int)GHGamepadControlStyle.Facing;
+            bool facing = GamepadControlStylePicker.SelectedIndex == (int)GHGamepadControlStyle.Facing;
+            GamepadTurnGridGrid.IsVisible = facing;
+            GamepadAimAndConfirmGrid.IsVisible = !facing;
         }
 
         /* Applied at once: the switch through GHApp.GamepadEnabled, which also sets GHGamepadService */
@@ -2676,6 +2680,8 @@ namespace GnollHackX.Pages.MainScreen
             Preferences.Set("GamepadControlStyle", (int)controlStyle);
             GHApp.GamepadAimAndConfirm = GamepadAimAndConfirmSwitch.IsToggled;
             Preferences.Set("GamepadAimAndConfirm", GamepadAimAndConfirmSwitch.IsToggled);
+            GHApp.GamepadTurnGrid = GamepadTurnGridSwitch.IsToggled;
+            Preferences.Set("GamepadTurnGrid", GamepadTurnGridSwitch.IsToggled);
 
             Picker[] pickers = GamepadGripPickers;
             int i;
