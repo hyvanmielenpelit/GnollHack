@@ -47,6 +47,7 @@ static int wish_suggest_count_owned(int);
 static boolean wish_suggest_truly_owned(int, struct obj *);
 static boolean wish_suggest_one_is_enough(char);
 static boolean wish_suggest_owns_given_bag(void);
+static boolean wish_suggest_owns_known_bag(void);
 static boolean wish_suggest_caster(void);
 static boolean wish_suggest_confers(int, int);
 static boolean wish_suggest_has_prop(int);
@@ -76,6 +77,7 @@ static boolean wish_suggest_weapon_quality_ok(int, int);
 static int wish_suggest_skill_level(int);
 static int wish_suggest_weapon_to_hit(int, int);
 static boolean wish_suggest_uses_shield(void);
+static boolean wish_suggest_weapon_fits(int);
 static int wish_suggest_weapon_candidate(int);
 static int wish_suggest_target_ac(void);
 static int wish_suggest_weapon_combat(int, int, int);
@@ -94,6 +96,7 @@ static boolean wish_suggest_better_suit(int);
 static boolean wish_suggest_armor_unfit(int);
 static int wish_suggest_row_result(int, boolean);
 static int wish_suggest_list_pick(int, boolean);
+static boolean wish_suggest_priority_counts(int);
 static int wish_suggest_slot_pick(int, boolean);
 static int wish_suggest_general_weapon(int *, int *);
 static int wish_suggest_priority_pick(boolean, int *);
@@ -12908,11 +12911,20 @@ static const struct wish_suggest_item wish_suggest_items[] =
     { SCR_CHARGING, WISH_CATEGORY_SCROLLS, NO_POWER, WISH_NEED_CHARGEABLE_WAND },
 };
 
+/* When a place in the order of "Whatever helps me most" counts */
+enum wish_suggest_priority_conditions
+{
+    WISH_WHEN_ANY = 0,
+    WISH_WHEN_NOT_FAST,  /* The hero is not fast */
+    WISH_WHEN_SLOT_FREE, /* The hero has nothing where the item would be worn: wish_suggest_slot_state() */
+    WISH_WHEN_NO_BAG     /* The hero has no magic bag to put things in: wish_suggest_owns_known_bag() */
+};
+
 /* A place in the order of "Whatever helps me most" */
 struct wish_suggest_priority
 {
     short otyp;           /* A list item, or STRANGE_OBJECT for wish_suggest_general_weapon() */
-    boolean not_fast;     /* Only for a hero who is not fast */
+    uchar condition;      /* enum wish_suggest_priority_conditions */
     uchar weapon_percent; /* Least gain of a weapon over the best one owned; WISH_SUGGEST_MIN_GAIN_PERCENT holds too */
 };
 
@@ -12920,22 +12932,23 @@ struct wish_suggest_priority
    a fast one 25% more; a weapon ranks by how its gain compares */
 static const struct wish_suggest_priority wish_suggest_priorities[] =
 {
-    { UNICORN_HORN, FALSE, 0 },
-    { STRANGE_OBJECT, FALSE, 67 },
-    { SPEED_BOOTS, TRUE, 0 },
-    { STRANGE_OBJECT, FALSE, 50 },
-    { CLOAK_OF_MAGIC_RESISTANCE, FALSE, 0 },
-    { SHIELD_OF_REFLECTION, FALSE, 0 },
-    { BRACERS_OF_REFLECTION, FALSE, 0 },
-    { AMULET_OF_REFLECTION, FALSE, 0 },
-    { STRANGE_OBJECT, FALSE, 40 },
-    { AMULET_OF_LIFE_SAVING, FALSE, 0 },
-    { STRANGE_OBJECT, FALSE, 0 },
-    { SPEED_BOOTS, FALSE, 0 },
-    { RIN_FREE_ACTION, FALSE, 0 },
-    { BAG_OF_HOLDING, FALSE, 0 },
-    { SCR_GENOCIDE, FALSE, 0 },
-    { POT_FULL_HEALING, FALSE, 0 },
+    { UNICORN_HORN, WISH_WHEN_ANY, 0 },
+    { STRANGE_OBJECT, WISH_WHEN_ANY, 67 },
+    { SPEED_BOOTS, WISH_WHEN_NOT_FAST, 0 },
+    { STRANGE_OBJECT, WISH_WHEN_ANY, 50 },
+    { CLOAK_OF_MAGIC_RESISTANCE, WISH_WHEN_ANY, 0 },
+    { SHIELD_OF_REFLECTION, WISH_WHEN_ANY, 0 },
+    { BRACERS_OF_REFLECTION, WISH_WHEN_ANY, 0 },
+    { AMULET_OF_REFLECTION, WISH_WHEN_ANY, 0 },
+    { STRANGE_OBJECT, WISH_WHEN_ANY, 40 },
+    { AMULET_OF_LIFE_SAVING, WISH_WHEN_SLOT_FREE, 0 },
+    { STRANGE_OBJECT, WISH_WHEN_ANY, 0 },
+    { SPEED_BOOTS, WISH_WHEN_ANY, 0 },
+    { RIN_FREE_ACTION, WISH_WHEN_ANY, 0 },
+    { BAG_OF_HOLDING, WISH_WHEN_NO_BAG, 0 },
+    { AMULET_OF_LIFE_SAVING, WISH_WHEN_ANY, 0 },
+    { SCR_GENOCIDE, WISH_WHEN_ANY, 0 },
+    { POT_FULL_HEALING, WISH_WHEN_ANY, 0 },
 };
 
 /* An object of this type with no other state, for the helpers that take an object */
@@ -13033,6 +13046,20 @@ wish_suggest_owns_given_bag(void)
     for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
     {
         if (Is_mbag(otmp) && WISH_SUGGEST_GIVEN(otmp))
+            return TRUE;
+    }
+    return FALSE;
+}
+
+/* The hero owns a magic bag of a type the player knows, other than one that holds nothing, such as a bag of tricks */
+static boolean
+wish_suggest_owns_known_bag(void)
+{
+    struct obj *otmp;
+
+    for (otmp = invent; otmp; otmp = wish_suggest_next_owned(otmp))
+    {
+        if (Is_mbag(otmp) && Is_proper_container(otmp) && wish_suggest_seen_type(otmp) != STRANGE_OBJECT)
             return TRUE;
     }
     return FALSE;
@@ -13623,34 +13650,41 @@ wish_suggest_uses_shield(void)
     return (boolean) (uswapwep2 && is_shield(uswapwep2) && !(uwep && bimanual(uwep) && !is_launcher(uwep)));
 }
 
+/* The hero can be offered the weapon type for melee, if it is better than what the hero has */
+static boolean
+wish_suggest_weapon_fits(int otyp)
+{
+    const struct objclass *oc = &objects[otyp];
+    int skill = (int) oc->oc_skill;
+
+    if (otyp == STRANGE_OBJECT || !wish_suggest_melee_type(otyp) || !wish_suggest_basic_eligible(otyp))
+        return FALSE;
+    if (skill <= P_NONE || skill >= P_NUM_SKILLS || P_RESTRICTED(skill)
+        || (Hate_silver && oc->oc_material == MAT_SILVER)
+        || (oc->oc_aflags & A1_ITEM_VANISHES_ON_HIT) || (oc->oc_aflags2 & A2_REQUIRES_AND_EXPENDS_A_CHARGE)
+        || !wish_suggest_weapon_quality_ok(otyp, WISH_QUALITY_EXCEPTIONAL))
+        return FALSE;
+    return (boolean) !(is_otyp_bimanual(otyp) && wish_suggest_uses_shield());
+}
+
 /* Candidate n of the weapon suggestion, or STRANGE_OBJECT when it is none for this hero: 0 is the type of the
    wielded weapon or, when that is not for melee, of the swapped one; the others are the rows of
    wish_suggest_role_weapons */
 static int
 wish_suggest_weapon_candidate(int n)
 {
-    const struct objclass *oc;
-    int otyp = STRANGE_OBJECT, skill;
+    int otyp = STRANGE_OBJECT;
     struct obj *held = (uwep && wish_suggest_melee_type(uwep->otyp)) ? uwep : uswapwep;
 
     if (n == 0)
         otyp = held ? wish_suggest_seen_type(held) : STRANGE_OBJECT;
     else if (Role_if(wish_suggest_role_weapons[n - 1].role))
         otyp = (int) wish_suggest_role_weapons[n - 1].otyp;
+    /* Gnolls fight with flails instead of maces, as in their starting inventory */
+    if (otyp == MACE && Race_if(PM_GNOLL))
+        otyp = FLAIL;
     /* The staff of the magi is suggested once, from the list */
-    if (otyp == STAFF_OF_THE_MAGI)
-        return STRANGE_OBJECT;
-    if (otyp == STRANGE_OBJECT || !wish_suggest_melee_type(otyp) || !wish_suggest_basic_eligible(otyp))
-        return STRANGE_OBJECT;
-
-    oc = &objects[otyp];
-    skill = (int) oc->oc_skill;
-    if (skill <= P_NONE || skill >= P_NUM_SKILLS || P_RESTRICTED(skill)
-        || (Hate_silver && oc->oc_material == MAT_SILVER)
-        || (oc->oc_aflags & A1_ITEM_VANISHES_ON_HIT) || (oc->oc_aflags2 & A2_REQUIRES_AND_EXPENDS_A_CHARGE)
-        || !wish_suggest_weapon_quality_ok(otyp, WISH_QUALITY_EXCEPTIONAL))
-        return STRANGE_OBJECT;
-    if (is_otyp_bimanual(otyp) && wish_suggest_uses_shield())
+    if (otyp == STAFF_OF_THE_MAGI || !wish_suggest_weapon_fits(otyp))
         return STRANGE_OBJECT;
     return otyp;
 }
@@ -13710,7 +13744,7 @@ wish_suggest_weapon_combat(int otyp, int ench, int rounds)
     if (dmg4 < 4)
         dmg4 = 4;
 
-    return hits * dmg4 * WISH_SUGGEST_WEAPON_SCALE / 40;
+    return (int) ((int64_t) hits * dmg4 * WISH_SUGGEST_WEAPON_SCALE * wish_suggest_shots100(otyp) / 4000);
 }
 
 /* What a weapon is worth to the hero, in tenths (WISH_SUGGEST_WEAPON_SCALE): its fighting power, and a fixed amount
@@ -13791,6 +13825,7 @@ static int
 wish_suggest_weapon_pick(int *quality_ptr)
 {
     int quality, n, otyp, value, best = STRANGE_OBJECT, best_value = 0, needed;
+    boolean flail = FALSE;
 
     if (wish_suggest_weapons_hidden())
         return STRANGE_OBJECT;
@@ -13802,6 +13837,8 @@ wish_suggest_weapon_pick(int *quality_ptr)
             otyp = wish_suggest_weapon_candidate(n);
             if (otyp == STRANGE_OBJECT || !wish_suggest_weapon_quality_ok(otyp, quality))
                 continue;
+            if (otyp == FLAIL)
+                flail = TRUE;
             value = wish_suggest_wished_weapon_value(otyp, quality);
             if (value >= needed && value > best_value)
             {
@@ -13814,6 +13851,13 @@ wish_suggest_weapon_pick(int *quality_ptr)
             *quality_ptr = quality;
             return best;
         }
+    }
+    /* A gnoll for whom no flail is enough of an improvement may gain from the extra strikes of the double-headed one */
+    if (flail && Race_if(PM_GNOLL) && wish_suggest_weapon_fits(DOUBLE_HEADED_FLAIL)
+        && wish_suggest_wished_weapon_value(DOUBLE_HEADED_FLAIL, WISH_QUALITY_EXCEPTIONAL) >= needed)
+    {
+        *quality_ptr = WISH_QUALITY_EXCEPTIONAL;
+        return DOUBLE_HEADED_FLAIL;
     }
     return STRANGE_OBJECT;
 }
@@ -13845,20 +13889,24 @@ wish_suggest_dice4(int otyp, int rounds)
                      + (int) oc->oc_wldice * ((int) oc->oc_wldam + 1) + 2 * (int) oc->oc_wldmgplus);
 }
 
-/* Average shots in one volley of the launcher times 100, as get_multishot_stats() gives them */
+/* Average shots in one volley of the launcher, or strikes in one swing of the melee weapon, times 100, as
+   get_multishot_stats() gives them. The extra swings of two-handed weapons are left out */
 static int
-wish_suggest_shots100(int launcher)
+wish_suggest_shots100(int otyp)
 {
-    int level = wish_suggest_skill_level((int) objects[launcher].oc_skill);
+    int level = wish_suggest_skill_level((int) objects[otyp].oc_skill);
 
-    switch (objects[launcher].oc_multishot_style)
+    switch (objects[otyp].oc_multishot_style)
     {
     case MULTISHOT_LAUNCHER_MULTISHOT_BOW:
         return 100 + 25 * max(0, level - P_BASIC);
     case MULTISHOT_LAUNCHER_REPEATING_CROSSBOW:
         return 200;
     case MULTISHOT_LAUNCHER_STAFF_SLING:
+    case MULTISHOT_MELEE_DOUBLE_HEADED_FLAIL:
         return 100 * min(2, max(1, level / 2)) + ((level == P_SKILLED) ? 50 : 0);
+    case MULTISHOT_MELEE_TRIPLE_HEADED_FLAIL:
+        return 100 * min(3, max(1, level / 2)) + ((level == P_SKILLED || level == P_MASTER) ? 50 : 0);
     default:
         break;
     }
@@ -14150,6 +14198,25 @@ wish_suggest_list_pick(int cat, boolean giving)
     return best;
 }
 
+/* The condition of a row of wish_suggest_priorities holds */
+static boolean
+wish_suggest_priority_counts(int i)
+{
+    switch ((int) wish_suggest_priorities[i].condition)
+    {
+    case WISH_WHEN_NOT_FAST:
+        return (boolean) !wish_suggest_has_prop(FAST);
+    case WISH_WHEN_SLOT_FREE:
+        return (boolean) (wish_suggest_slot_state((int) wish_suggest_priorities[i].otyp) == WISH_SLOT_FREE);
+    case WISH_WHEN_NO_BAG:
+        return (boolean) !wish_suggest_owns_known_bag();
+    case WISH_WHEN_ANY:
+    default:
+        break;
+    }
+    return TRUE;
+}
+
 /* The list row an armor or accessory category gives, or -1. A free place is filled first, then an ordinary item
    replaced, then an unidentified one, then a magical one; within each, the rows go in the order of
    wish_suggest_priorities, then in that of the list */
@@ -14164,7 +14231,7 @@ wish_suggest_slot_pick(int cat, boolean giving)
         {
             if (i < SIZE(wish_suggest_priorities))
             {
-                if (wish_suggest_priorities[i].not_fast && wish_suggest_has_prop(FAST))
+                if (!wish_suggest_priority_counts(i))
                     continue;
                 for (row = 0; row < SIZE(wish_suggest_items); row++)
                 {
@@ -14229,7 +14296,7 @@ wish_suggest_priority_pick(boolean giving, int *quality_ptr)
 
     for (i = 0; i < SIZE(wish_suggest_priorities); i++)
     {
-        if (wish_suggest_priorities[i].not_fast && wish_suggest_has_prop(FAST))
+        if (!wish_suggest_priority_counts(i))
             continue;
         otyp = (int) wish_suggest_priorities[i].otyp;
         if (otyp == STRANGE_OBJECT)
