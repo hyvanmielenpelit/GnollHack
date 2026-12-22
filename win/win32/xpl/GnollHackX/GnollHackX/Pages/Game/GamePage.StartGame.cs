@@ -533,13 +533,14 @@ namespace GnollHackX.Pages.Game
                 {
                     try
                     { 
+                        /* Before taking the waiting menu, so that a menu arriving during the fade is shown at once */
+                        DelayedFadeFromBlackAtStartOn = false;
                         if (Interlocked.CompareExchange(ref _delayedMenuShow, 0, 1) == 1) // If was originally 1, set to 0
                         {
                             //_delayedMenuShow = false;
                             await DoShowMenuCanvas(DelayedMenuShowDoTextHide);
                         }
                         await FadeFromBlackAtStart(GHConstants.FadeFromBlackDurationAtStart);
-                        DelayedFadeFromBlackAtStartOn = false;
                     }
                     catch (Exception ex)
                     {
