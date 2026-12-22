@@ -12795,7 +12795,6 @@ enum wish_suggest_spell_purposes
     WISH_SPELL_ATTACK,     /* Damage from a distance to anything */
     WISH_SPELL_SMITE,      /* Damage from a distance to the unholy */
     WISH_SPELL_HEALING,
-    WISH_SPELL_PROTECTION, /* A skin; the skins add up, so they are not compared */
     WISH_SPELL_KILL,
     WISH_SPELL_ALLY,
     WISH_SPELL_AREA
@@ -12880,7 +12879,6 @@ static const struct wish_suggest_item wish_suggest_items[] =
     { SPE_SUMMON_ARCHON, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     { SPE_SUMMON_ANCIENT_GOLD_DRAGON, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     /* Spellbooks: nature */
-    { SPE_BARKSKIN, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     { SPE_GAZE_OF_PETRIFICATION, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     { SPE_ARROW_OF_DIANA, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
     { SPE_SUMMON_ROC, WISH_CATEGORY_SPELLBOOK, NO_POWER, WISH_NEED_NONE },
@@ -13341,9 +13339,6 @@ wish_suggest_spell_purpose(int otyp)
 
     switch (otyp)
     {
-    case SPE_BARKSKIN:
-    case SPE_STONESKIN:
-        return WISH_SPELL_PROTECTION;
     case SPE_HOLY_WORD:
         return WISH_SPELL_AREA;
     case SPE_TOUCH_OF_DEATH:
@@ -13458,8 +13453,7 @@ wish_suggest_spell_result(int otyp)
     if (get_spellbook_adjusted_mana_cost(otyp) > (double) u.uenmax)
         return WISH_ROW_TOO_MUCH_MANA;
     purpose = wish_suggest_spell_purpose(otyp);
-    if (purpose != WISH_SPELL_PROTECTION
-        && (int) oc->oc_spell_level < wish_suggest_spell_standing(purpose) + WISH_SUGGEST_MIN_SPELL_LEVEL_GAIN)
+    if ((int) oc->oc_spell_level < wish_suggest_spell_standing(purpose) + WISH_SUGGEST_MIN_SPELL_LEVEL_GAIN)
         return WISH_ROW_NOT_BETTER;
     return WISH_ROW_OK;
 }
@@ -14333,7 +14327,7 @@ wish_suggest_text(int otyp, int quality, char *buf)
 
 static const char *const wish_suggest_spell_purpose_names[] =
 {
-    "none", "attack", "smite", "healing", "protection", "kill", "ally", "area",
+    "none", "attack", "smite", "healing", "kill", "ally", "area",
 };
 
 /* A weapon value in tenths as text with one decimal, such as "12.5", written into buf */

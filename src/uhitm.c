@@ -4671,10 +4671,9 @@ passive(struct monst *mon, struct obj *weapon, boolean mhit, int malive, uchar a
                 }
                 if (!is_blinded(mon)) 
                 {
-                    play_sfx_sound(SFX_GENERAL_REFLECTS);
                     if (ureflects("%s is reflected by your %s.", Monnam_possessive(mon, "gaze"))) 
                     {
-                        ;
+                        play_sfx_sound(SFX_GENERAL_REFLECTS);
                     }
                     else if (Free_action) 
                     {
