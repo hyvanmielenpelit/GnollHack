@@ -932,6 +932,8 @@
      || (ptr) == &mons[PM_PESTILENCE])
 #define is_rider_or_tarrasque(ptr)                                      \
     ((ptr) == &mons[PM_TARRASQUE] || is_rider(ptr))
+/* return TRUE if the monster's corpse can revive while it is buried */
+#define revives_from_burial(ptr) ((ptr) == &mons[PM_TARRASQUE])
 #define is_placeholder(ptr)                             \
     ((ptr) == &mons[PM_ORC] || (ptr) == &mons[PM_GIANT] \
      || (ptr) == &mons[PM_ELF] || (ptr) == &mons[PM_HUMAN])

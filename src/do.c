@@ -24,6 +24,8 @@ static int currentlevel_rewrite(void);
 static void final_level(void);
 static void print_corpse_properties(winid, int);
 static void revive_handle_magic_chest(xchar*, struct obj**, int*, struct monst**);
+static const char *burial_surface(xchar, xchar);
+static void burst_from_burial_message(struct monst *, xchar, xchar, boolean, int);
 /* static boolean badspot(xchar,xchar); */
 static int CFDECLSPEC item_wiki_cmp(const genericptr, const genericptr);
 
@@ -9025,6 +9027,33 @@ revive_handle_magic_chest(xchar *where_ptr, struct obj **container_ptr, int *con
     }
 }
 
+/* Name of what covers a buried object; surface() calls grass and bare ground "floor" */
+static const char *
+burial_surface(xchar x, xchar y)
+{
+    if (levl[x][y].typ == GRASS)
+        return "grass";
+    else if (levl[x][y].typ == GROUND)
+        return "ground";
+    else
+        return surface(x, y);
+}
+
+/* mtmp has revived from a corpse that was buried at x, y; mtmp itself may be on another square */
+static void
+burst_from_burial_message(struct monst *mtmp, xchar x, xchar y, boolean chewed, int clr)
+{
+    play_sfx_sound_at_location(SFX_RUMBLING_EARTH, x, y);
+    if (cansee(mtmp->mx, mtmp->my))
+    {
+        pline_ex(ATR_NONE, clr, "%s bursts out from beneath the %s!",
+            chewed ? Adjmonnam(mtmp, "bite-covered") : Monnam(mtmp), burial_surface(x, y));
+        reviver_hint(mtmp);
+    }
+    else
+        You_hear_ex(ATR_NONE, clr, "the %s bursting open.", burial_surface(x, y));
+}
+
 /*
  * Return TRUE if we created a monster for the corpse.  If successful, the
  * corpse is gone.
@@ -9034,7 +9063,7 @@ revive_corpse(struct obj *corpse)
 {
     struct monst *mtmp, *mcarry;
     boolean is_uwep, chewed;
-    xchar where;
+    xchar where, burial_x = 0, burial_y = 0;
     char cname[BUFSZ];
     struct obj *container = (struct obj *) 0;
     int container_where = 0;
@@ -9058,6 +9087,9 @@ revive_corpse(struct obj *corpse)
         if (container_where == OBJ_MINVENT && mtmp2)
             mcarry = mtmp2;
     }
+    if (where == OBJ_BURIED || container_where == OBJ_BURIED)
+        (void) get_obj_location(corpse, &burial_x, &burial_y, CONTAINED_TOO | BURIED_TOO);
+
     mtmp = revive(corpse, FALSE, -1, FALSE); /* corpse is gone if successful */
 
     if (mtmp) 
@@ -9116,9 +9148,13 @@ revive_corpse(struct obj *corpse)
                 Strcpy(sackname, an(xname(container)));
                 pline_ex(ATR_NONE, clr, "%s escapes from %s!", Amonnam(mtmp), sackname);
                 reviver_hint(mtmp);
-            }
+            } else if (container_where == OBJ_BURIED)
+                burst_from_burial_message(mtmp, burial_x, burial_y, chewed, clr);
             break;
         }
+        case OBJ_BURIED:
+            burst_from_burial_message(mtmp, burial_x, burial_y, chewed, clr);
+            break;
         case OBJ_MAGIC:
             /* Should not happen */
             break;
@@ -9279,7 +9315,9 @@ revive_mon(anything *arg, int64_t timeout UNUSED)
         if (is_rider_or_tarrasque(mptr) && (body_where == OBJ_MAGIC || rn2(99)))  /* Rider usually tries again; and always if in magic chest */
         {
             action = REVIVE_MON;
-            if (body_where == OBJ_MAGIC) /* While in a magic chest that cannot be located, try to revive every 9 turns in the case player changed levels, recovered the magic chest, or the like */
+            if (!is_rider(mptr) && item_prevents_revival(body->corpsenm))
+                when = random_unique_revive_delay();
+            else if (body_where == OBJ_MAGIC) /* While in a magic chest that cannot be located, try to revive every 9 turns in the case player changed levels, recovered the magic chest, or the like */
                 when = 9L;
             else
             {

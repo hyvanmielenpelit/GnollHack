@@ -2163,6 +2163,7 @@ E int get_obj_init_enchantment(struct obj*);
 E int get_max_enchantment(int);
 E int get_obj_max_enchantment(struct obj*);
 E void set_corpsenm(struct obj *, int);
+E int64_t random_unique_revive_delay(void);
 E void start_corpse_timeout(struct obj *);
 E void bless(struct obj *);
 E void unbless(struct obj *);

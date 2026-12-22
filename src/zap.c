@@ -3092,12 +3092,13 @@ revive(struct obj *corpse, boolean by_hero, int animateintomon, boolean replaceu
     }
 
     x = y = 0;
+    boolean can_leave_burial = corpse->corpsenm >= LOW_PM && revives_from_burial(&mons[corpse->corpsenm]);
 
     if (corpse->where != OBJ_CONTAINED)
     {
-        /* only for invent, minvent, or floor */
+        /* only for invent, minvent, floor, or buried if the monster can revive from there */
         container = 0;
-        (void) get_obj_location(corpse, &x, &y, 0);
+        (void) get_obj_location(corpse, &x, &y, corpse->where == OBJ_BURIED && can_leave_burial ? BURIED_TOO : 0);
     }
     else 
     {
@@ -3119,6 +3120,10 @@ revive(struct obj *corpse, boolean by_hero, int animateintomon, boolean replaceu
         case OBJ_MAGIC:
         case OBJ_FLOOR:
             (void) get_obj_location(corpse, &x, &y, CONTAINED_TOO);
+            break;
+        case OBJ_BURIED:
+            if (can_leave_burial)
+                (void) get_obj_location(corpse, &x, &y, CONTAINED_TOO | BURIED_TOO);
             break;
         default:
             break; /* x,y are 0 */
@@ -3401,6 +3406,11 @@ revive(struct obj *corpse, boolean by_hero, int animateintomon, boolean replaceu
         break;
     case OBJ_CONTAINED:
         debugprint("revive2: %d", corpse->otyp);
+        obj_extract_self(corpse);
+        obfree(corpse, (struct obj *) 0);
+        break;
+    case OBJ_BURIED:
+        debugprint("revive6: %d", corpse->otyp);
         obj_extract_self(corpse);
         obfree(corpse, (struct obj *) 0);
         break;

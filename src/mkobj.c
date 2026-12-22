@@ -3049,10 +3049,7 @@ start_corpse_timeout(struct obj *body)
              * Tarrasque and other unique monsters always revive.
              */
             action = REVIVE_MON;
-            for (when = 24L; when < 500L; when++)
-                if (!rn2(UNIQUE_REVIVE_CHANCE))
-                    break;
-
+            when = random_unique_revive_delay();
         }
         else if (body->corpsenm == PM_PHOENIX && !body->norevive)
         {
@@ -3102,6 +3099,19 @@ start_corpse_timeout(struct obj *body)
     if(action > -1 && when > 0)
         (void) start_timer(when, TIMER_OBJECT, action, obj_to_any(body));
 
+}
+
+/* Turns until a unique reviving monster, such as the Tarrasque, attempts to revive */
+int64_t
+random_unique_revive_delay(void)
+{
+    int64_t when;
+
+    for (when = 24L; when < 500L; when++)
+        if (!rn2(UNIQUE_REVIVE_CHANCE))
+            break;
+
+    return when;
 }
 
 static void
