@@ -746,7 +746,7 @@ bhitm(struct monst *mtmp, struct obj *otmp, struct monst *origmonst)
                     play_sfx_sound(SFX_GENERAL_REFLECTS);
                     (void)ureflects("Your reflected gaze is reflected away by your %s%s.", "");
                 }
-                if (canseemon(mtmp) && couldsee(mtmp->mx, mtmp->my)
+                else if (canseemon(mtmp) && couldsee(mtmp->mx, mtmp->my)
                     && !Stone_resistance)
                 {
                     You_ex(ATR_NONE, CLR_MSG_WARNING, "meet your own reflected gaze.");
