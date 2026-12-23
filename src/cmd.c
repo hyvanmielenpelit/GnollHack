@@ -5797,7 +5797,7 @@ doface(void)
     int res, saved_skip_savech = skip_savech;
 
     skip_savech = 1;
-    res = getdir((char *) 0, "Face", (const char *) 0);
+    res = getdir_ex((char *) 0, FALSE, TRUE, "Face", (const char *) 0);
     skip_savech = saved_skip_savech;
     if (res && !u.dz && (u.dx || u.dy))
         update_u_facing(2);
@@ -9073,14 +9073,16 @@ get_adjacent_loc(const char *prompt, const char *emsg, xchar x, xchar y, coord *
 int
 getdir(const char *s, const char *cmdname, const char *objname)
 {
-    return getdir_ex(s, FALSE, cmdname, objname);
+    return getdir_ex(s, FALSE, FALSE, cmdname, objname);
 }
 
+/* skip_context_menu: the caller has no use for the direction prompt's context buttons, Upwards, Downwards and Self */
 int
-getdir_ex(const char *s, boolean self_always_ok, const char *cmdname, const char *objname)
+getdir_ex(const char *s, boolean self_always_ok, boolean skip_context_menu, const char *cmdname, const char *objname)
 {
     char dirsym;
     int is_mov;
+    boolean context_menu_shown = FALSE;
     char cmdbuf[BUFSZ], objbuf[BUFSZ];
 
     cmdbuf[0] = objbuf[0] = '\0';
@@ -9097,7 +9099,12 @@ getdir_ex(const char *s, boolean self_always_ok, const char *cmdname, const char
     debugprint_pos();
 
 retry:
-    create_context_menu(CREATE_CONTEXT_MENU_IN_GETDIR);
+    /* A repeated command and a map click have their direction ready, so no buttons are needed to give one */
+    if (!skip_context_menu && !in_doagain && !*readchar_queue)
+    {
+        create_context_menu(CREATE_CONTEXT_MENU_IN_GETDIR);
+        context_menu_shown = TRUE;
+    }
     escape_sequence_key_start_allowed = 1;
     if (in_doagain || *readchar_queue)
         dirsym = readchar();
@@ -9148,13 +9155,15 @@ retry:
             if (!did_help)
                 pline("What a strange direction!");
         }
-        create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
+        if (context_menu_shown)
+            create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
         return 0;
     } 
     else if (is_mov && !dxdy_moveok()) 
     {
         You_cant("orient yourself that direction.");
-        create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
+        if (context_menu_shown)
+            create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
         return 0;
     }
 
@@ -9164,7 +9173,8 @@ retry:
             confdir();
     }
 
-    create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
+    if (context_menu_shown)
+        create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
     return 1;
 }
 

@@ -393,7 +393,7 @@ E void dtoxy(coord *, int);
 E int movecmd(char);
 E int dxdy_moveok(void);
 E int getdir(const char *, const char *, const char *);
-E int getdir_ex(const char *, boolean, const char *, const char *);
+E int getdir_ex(const char *, boolean, boolean, const char *, const char *);
 E char *getdir_objname(struct obj *);
 E void confdir(void);
 E const char *directionname(int);

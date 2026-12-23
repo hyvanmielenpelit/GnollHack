@@ -88,7 +88,7 @@ use_salve(struct obj *obj, boolean drink_yourself)
     debugprint_pos();
     if (drink_yourself)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE, "Apply", getdir_objname(obj)))
+    else if (!getdir_ex((char*)0, TRUE, FALSE, "Apply", getdir_objname(obj)))
         return 0;
 
     update_u_facing(TRUE);
@@ -188,7 +188,7 @@ use_grail(struct obj *obj, boolean drink_yourself)
     debugprint_pos();
     if (drink_yourself)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE, "Apply", getdir_objname(obj)))
+    else if (!getdir_ex((char*)0, TRUE, FALSE, "Apply", getdir_objname(obj)))
         return 0;
 
     if ((!u.dx && !u.dy && !u.dz) && (is_undead(youmonst.data) || is_demon(youmonst.data)))
@@ -3440,7 +3440,7 @@ use_unicorn_horn(struct obj *obj, boolean you_only)
     debugprint_pos();
     if (you_only)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE, "Apply", getdir_objname(obj)))
+    else if (!getdir_ex((char*)0, TRUE, FALSE, "Apply", getdir_objname(obj)))
     {
         pline1(Never_mind);
         return 0;
