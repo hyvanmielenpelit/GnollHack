@@ -32,6 +32,7 @@ static struct monst *next_shkp(struct monst *, boolean);
 static int64_t shop_debt(struct eshk *);
 static char *shk_owns(char *, struct obj *);
 static char *mon_owns(char *, struct obj *);
+static void remove_ushop(char);
 static void clear_unpaid_obj(struct monst *, struct obj *);
 static void clear_unpaid(struct monst *, struct obj *);
 static int64_t check_credit(int64_t, struct monst *);
@@ -175,6 +176,21 @@ next_shkp(struct monst *shkp, boolean withbill)
     return shkp;
 }
 
+/* remove one shop's room number from the list of shops the hero is in */
+static void
+remove_ushop(char shoproom)
+{
+    char *p = index(u.ushops, shoproom);
+
+    if (p)
+    {
+        do
+        {
+            *p = *(p + 1);
+        } while (*++p);
+    }
+}
+
 /* called in mon.c */
 void
 shkgone(struct monst *mtmp)
@@ -182,7 +198,6 @@ shkgone(struct monst *mtmp)
     struct eshk *eshk = ESHK(mtmp);
     struct mkroom *sroom = &rooms[eshk->shoproom - ROOMOFFSET];
     struct obj *otmp;
-    char *p;
     int sx, sy;
 
     /* [BUG: some of this should be done on the shop level */
@@ -202,13 +217,11 @@ shkgone(struct monst *mtmp)
 
         /* Make sure bill is set only when the
            dead shk is the resident shk. */
-        if ((p = index(u.ushops, eshk->shoproom)) != 0) {
+        if (index(u.ushops, eshk->shoproom) != 0)
+        {
             setpaid(mtmp);
             eshk->bill_p = (struct bill_x *) 0;
-            /* remove eshk->shoproom from u.ushops */
-            do {
-                *p = *(p + 1);
-            } while (*++p);
+            remove_ushop(eshk->shoproom);
         }
     }
     update_game_music();
@@ -401,7 +414,7 @@ u_left_shop(char *leavestring, boolean newlev)
         return;
 
     debugprint_pos();
-    shkp = shop_keeper(*u.ushops0);
+    shkp = shop_keeper(*leavestring ? *leavestring : *u.ushops0);
     if (!shkp || !inhishop(shkp))
         return; /* shk died, teleported, changed levels... */
 
@@ -532,6 +545,7 @@ u_entered_shop(char *enterstring)
     int rt;
     struct monst *shkp;
     struct eshk *eshkp;
+    char *p;
 
     if (!*enterstring)
         return;
@@ -549,7 +563,9 @@ u_entered_shop(char *enterstring)
                    != in_rooms(u.ux0, u.uy0, SHOPBASE))
             deserted_shop(enterstring);
         Strcpy(empty_shops, u.ushops);
-        u.ushops[0] = '\0';
+        /* the hero may still be in another shop which shares this spot */
+        for (p = enterstring; *p; p++)
+            remove_ushop(*p);
         return;
     }
 
@@ -561,7 +577,9 @@ u_entered_shop(char *enterstring)
         if (!index(empty_shops, *enterstring))
             deserted_shop(enterstring);
         Strcpy(empty_shops, u.ushops);
-        u.ushops[0] = '\0';
+        /* the hero may still be in another shop which shares this spot */
+        for (p = enterstring; *p; p++)
+            remove_ushop(*p);
         return;
     }
 
@@ -2731,6 +2749,7 @@ unpaid_cost(struct obj *unp_obj, boolean include_contents)
     struct monst *shkp;
     int64_t amt = 0L;
     xchar ox, oy;
+    boolean was_unpaid = is_obj_unpaid(unp_obj);
 
     if (!get_obj_location(unp_obj, &ox, &oy, BURIED_TOO | CONTAINED_TOO))
         ox = u.ux, oy = u.uy; /* (shouldn't happen) */
@@ -2740,9 +2759,11 @@ unpaid_cost(struct obj *unp_obj, boolean include_contents)
         debugprint_pos();
         bp = onbill(unp_obj, shkp, TRUE);
     } 
-    else 
+    if (!bp && (!shkp || was_unpaid))
     {
-        /* didn't find shk?  try searching bills */
+        /* no shopkeeper, or one of several shops sharing this spot: search
+           all bills; onbill() clears the unpaid flag when it finds nothing
+           and sets it again on the right bill */
         for (shkp = next_shkp(fmon, TRUE); shkp; shkp = next_shkp(shkp->nmon, TRUE))
         {
             debugprint_pos();
@@ -3174,6 +3195,7 @@ sub_one_frombill(struct obj *obj, struct monst *shkp)
             otmp->oextra = (struct oextra *) 0;
             bp->bo_id = otmp->o_id = context.ident++;
             otmp->where = OBJ_FREE;
+            otmp->owornmask = 0L;
             otmp->quan = (bp->bquan -= obj->quan);
             otmp->owt = 0; /* superfluous */
             bp->useup = 1;

@@ -888,12 +888,15 @@ savelev(int fd, xchar lev, int mode)
 #ifdef TOS
     short tlev;
 #endif
+    int64_t timestamp;
 
     /* purge any dead monsters (necessary if we're starting
        a panic save rather than a normal one, or sometimes
        when changing levels without taking time -- e.g.
        create statue trap then immediately level teleport) */
-    if (iflags.purge_monsters)
+    /* a checkpoint can be made in the middle of a turn, when callers may
+       still use them; they stay on fmon until the end of the turn */
+    if (iflags.purge_monsters && !check_pointing)
         dmonsfree();
 
     /* if we're tearing down the current level without saving anything
@@ -924,7 +927,9 @@ savelev(int fd, xchar lev, int mode)
     savelevl(fd,
              (boolean) ((sfsaveinfo.sfi1 & SFI1_RLECOMP) == SFI1_RLECOMP));
     bwrite(fd, (genericptr_t) lastseentyp, sizeof(lastseentyp));
-    bwrite(fd, (genericptr_t) &monstermoves, sizeof(monstermoves));
+    /* a level that is only being copied keeps the time it was last active */
+    timestamp = u.uz.dlevel ? monstermoves : omoves;
+    bwrite(fd, (genericptr_t) &timestamp, sizeof(timestamp));
     bwrite(fd, (genericptr_t) &upstair, sizeof(stairway));
     bwrite(fd, (genericptr_t) &dnstair, sizeof(stairway));
     bwrite(fd, (genericptr_t) &upladder, sizeof(stairway));
@@ -1578,7 +1583,11 @@ savemonchn(int fd, struct monst *mtmp, int mode)
 
     while (mtmp) {
         mtmp2 = mtmp->nmon;
-        if (perform_bwrite(mode)) {
+        /* a checkpoint leaves out monsters which have died and left the map;
+           one still on the map may have a light source or timer to go with it */
+        boolean skipmon = (check_pointing && DEADMONSTER(mtmp) && !is_mon_isgd(mtmp)
+                           && mtmp != u.usteed && m_at(mtmp->mx, mtmp->my) != mtmp);
+        if (perform_bwrite(mode) && !skipmon) {
             mtmp->mnum = monsndx(mtmp->data);
             if (is_mon_ispriest(mtmp))
                 forget_temple_entry(mtmp); /* EPRI() */
@@ -1588,7 +1597,7 @@ savemonchn(int fd, struct monst *mtmp, int mode)
                 forget_npc_entry(mtmp); /* ENPC() */
             savemon(fd, mtmp);
         }
-        if (mtmp->minvent)
+        if (mtmp->minvent && !skipmon)
             saveobjchn(fd, mtmp->minvent, mode);
         if (release_data(mode)) {
             if (mtmp == context.polearm.hitmon) {

@@ -6437,6 +6437,7 @@ polymorph_sink(void)
 {
     uchar sym = S_sink;
     boolean sinklooted;
+    aligntyp al;
 
     if (levl[u.ux][u.uy].typ != SINK)
         return;
@@ -6458,7 +6459,9 @@ polymorph_sink(void)
         break;
     case 2:
         sym = S_altar;
-        create_simple_location(u.ux, u.uy, ALTAR, 0, 0, Align2amask(rn2((int)A_LAWFUL + 2) - 1), 0, levl[u.ux][u.uy].floortyp, levl[u.ux][u.uy].floorsubtyp, levl[u.ux][u.uy].floorvartyp, FALSE);
+        /* Align2amask() evaluates its argument more than once */
+        al = rn2((int) A_LAWFUL + 2) - 1;
+        create_simple_location(u.ux, u.uy, ALTAR, 0, 0, Align2amask(al), 0, levl[u.ux][u.uy].floortyp, levl[u.ux][u.uy].floorsubtyp, levl[u.ux][u.uy].floorvartyp, FALSE);
         break;
     case 3:
         if (levl[u.ux][u.uy].floortyp)
@@ -8263,9 +8266,14 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
                        || Punished || Fumbling) 
             {
                 You_ex(ATR_NONE, CLR_MSG_ATTENTION, "fall down the %s.", at_ladder ? "ladder" : "stairs");
-                if (Punished) {
+                if (Punished)
+                {
                     drag_down();
                     ballrelease(FALSE);
+                    /* a thrown rider moves and may set off a trap, both of
+                       which need the ball and chain on the floor */
+                    if (u.usteed)
+                        placebc();
                 }
                 /* falling off steed has its own losehp() call */
                 if (u.usteed)
@@ -8303,7 +8311,7 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
         }
     }
 
-    if (Punished)
+    if (Punished && uchain->where == OBJ_FREE)
         placebc();
     issue_breadcrumb2("goto_level", 4);
     obj_delivery(FALSE);

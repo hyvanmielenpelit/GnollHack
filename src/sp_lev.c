@@ -78,6 +78,7 @@ static boolean create_subroom(struct mkroom *, xchar, xchar,
 static void create_door(room_door *, struct mkroom *);
 static void create_trap(spltrap *, struct mkroom *);
 static int noncoalignment(aligntyp);
+static int noncoalignment_mask(aligntyp);
 static boolean m_bad_boulder_spot(int, int);
 static int pm_to_humidity(struct permonst *);
 static void create_monster(monster *, struct mkroom *);
@@ -1650,6 +1651,16 @@ noncoalignment(aligntyp alignment)
     return (k ? -alignment : 0);
 }
 
+/* the altar mask of a random alignment other than the given one */
+static int
+noncoalignment_mask(aligntyp alignment)
+{
+    /* Align2amask() evaluates its argument more than once */
+    int noncoalign = noncoalignment(alignment);
+
+    return Align2amask(noncoalign);
+}
+
 /* attempt to screen out locations where a mimic-as-boulder shouldn't occur */
 static boolean
 m_bad_boulder_spot(int x, int y)
@@ -1713,7 +1724,7 @@ create_monster(monster *m, struct mkroom *croom)
     amask = (m->align == AM_SPLEV_CO)
                ? Align2amask(u.ualignbase[A_ORIGINAL])
                : (m->align == AM_SPLEV_NONCO)
-                  ? Align2amask(noncoalignment(u.ualignbase[A_ORIGINAL]))
+                  ? noncoalignment_mask(u.ualignbase[A_ORIGINAL])
                   : (m->align <= -(MAX_REGISTERS + 1))
                      ? induced_align(80)
                      : (m->align < 0 ? ralign[-m->align - 1] : m->align);
@@ -2424,6 +2435,16 @@ create_object(object *o, struct mkroom *croom)
     }
     /* set_corpsenm() took care of egg hatch and corpse timers */
 
+    /* a statue has the gender of the monster named in the level file */
+    if (otmp->otyp == STATUE && o->corpsenm >= LOW_PM && o->speflags == 0)
+    {
+        otmp->speflags &= ~(SPEFLAGS_FEMALE | SPEFLAGS_MALE);
+        if (is_female(&mons[o->corpsenm]))
+            otmp->speflags |= SPEFLAGS_FEMALE;
+        else if (!is_neuter(&mons[o->corpsenm]))
+            otmp->speflags |= SPEFLAGS_MALE;
+    }
+
     if (named)
         otmp = oname(otmp, o->name.str);
 
@@ -2857,7 +2878,7 @@ create_altar(altar *a, struct mkroom *croom)
     amask = (a->align == AM_SPLEV_CO)
                ? Align2amask(u.ualignbase[A_ORIGINAL])
                : (a->align == AM_SPLEV_NONCO)
-                  ? Align2amask(noncoalignment(u.ualignbase[A_ORIGINAL]))
+                  ? noncoalignment_mask(u.ualignbase[A_ORIGINAL])
                   : (a->align == -(MAX_REGISTERS + 1))
                      ? induced_align(80)
                      : (a->align < 0 ? ralign[-a->align - 1] : a->align);

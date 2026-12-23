@@ -2381,7 +2381,7 @@ static const char *const currencies[] = {
     "cirbozoid",             /* Starslip */
     "credit chit",           /* Deus Ex */
     "cubit",                 /* Battlestar Galactica */
-    "Flanian Pobble Bead",   /* The Hitchhiker's Guide to the Galaxy */
+    "Flainian Pobble Bead",  /* The Hitchhiker's Guide to the Galaxy */
     "fretzer",               /* Jules Verne */
     "imperial credit",       /* Star Wars */
     "Hong Kong Luna Dollar", /* The Moon is a Harsh Mistress */
@@ -7013,6 +7013,17 @@ stackobj(struct obj *obj)
     return;
 }
 
+/* TRUE if the two objects are the halves of the latest splitobj() */
+static boolean
+is_split_pair(struct obj *obj1, struct obj *obj2)
+{
+    unsigned parent = context.objsplit.parent_oid, child = context.objsplit.child_oid;
+
+    return (boolean) (parent && child
+                      && ((obj1->o_id == parent && obj2->o_id == child)
+                          || (obj1->o_id == child && obj2->o_id == parent)));
+}
+
 /* returns TRUE if obj & otmp can be merged; used in invent.c and mkobj.c */
 boolean
 mergable(struct obj *otmp, struct obj *obj)
@@ -7071,8 +7082,8 @@ mergable(struct obj *otmp, struct obj *obj)
         return FALSE;
     }
 
-    /* hatching eggs don't merge; ditto for revivable corpses */
-    if ((obj->otyp == EGG && (obj->timed || otmp->timed))
+    /* hatching eggs don't merge, except to undo a split; revivable corpses don't merge */
+    if ((obj->otyp == EGG && (obj->timed || otmp->timed) && !is_split_pair(obj, otmp))
         || (obj->otyp == CORPSE && otmp->corpsenm >= LOW_PM
             && is_reviver(&mons[otmp->corpsenm])))
         return FALSE;

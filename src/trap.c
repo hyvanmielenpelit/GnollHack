@@ -1868,6 +1868,7 @@ dotrap(struct trap *trap, unsigned short trflags)
     {
         boolean spef_on = FALSE;
         unsigned steed_mid = 0;
+        unsigned saddle_oid = 0;
         struct obj *saddle = 0;
 
         if (Moves_above_ground && !forcetrap)
@@ -1922,12 +1923,15 @@ dotrap(struct trap *trap, unsigned short trflags)
             (void) steedintrap(trap, (struct obj *) 0);
             recursive_mine = FALSE;
             saddle = sobj_at(SADDLE, u.ux, u.uy);
+            if (saddle)
+                saddle_oid = saddle->o_id;
             set_wounded_legs(LEFT_SIDE, rn1(35, 41));
             set_wounded_legs(RIGHT_SIDE, rn1(35, 41));
             exercise(A_DEX, FALSE);
         }
         blow_up_landmine(trap);
-        if (steed_mid && saddle && !u.usteed)
+        /* the blast can destroy the saddle */
+        if (steed_mid && saddle_oid && !u.usteed && (saddle = o_on(saddle_oid, fobj)) != 0)
             (void) keep_saddle_with_steedcorpse(steed_mid, fobj, saddle);
         newsym(u.ux, u.uy); /* update trap symbol */
         losehp(adjust_damage(rnd(16), (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE), "land mine", KILLED_BY_AN);
@@ -6085,7 +6089,7 @@ untrap(boolean force)
 
     if (here) /* are there are one or more containers here? */
         for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
-            if (Is_box(otmp)) 
+            if (Is_box(otmp) && !(is_obj_tknown(otmp) && !is_obj_otrapped(otmp)))
             {
                 if (++boxcnt > 1)
                     break;
@@ -6236,7 +6240,7 @@ untrap(boolean force)
         if (boxcnt)
         {
             for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
-                if (Is_box(otmp)) 
+                if (Is_box(otmp) && !(is_obj_tknown(otmp) && !is_obj_otrapped(otmp)))
                 {
                     (void) safe_qbuf(qbuf, "There is ",
                         is_obj_tknown(otmp) && is_obj_otrapped(otmp) ? " here.  Investigate the trap further?" : " here.  Check it for traps?", otmp,
@@ -6880,7 +6884,7 @@ chest_trap(struct obj *obj, int bodypart, boolean disarm)
             special_effect_wait_until_action(0);
             context.global_newsym_flags = NEWSYM_FLAGS_KEEP_OLD_EFFECT_GLYPHS;
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s!", Tobjnam(obj, "explode"));
-            Sprintf(buf, "exploding %s", xname(obj));
+            Sprintf(buf, "exploding %s", simpleonames(obj));
 
             struct obj *curr;
             boolean carried_box = carried(obj);
@@ -7511,6 +7515,7 @@ lava_effects(void)
             {
                 debugprint("lava_effects2: %d", obj->otyp);
                 boolean ogone = FALSE;
+                unsigned next_oid = obj2 ? obj2->o_id : 0;
                 if (obj->owornmask) 
                     ogone = remove_worn_item(obj, TRUE);
                 if (!ogone)
@@ -7526,6 +7531,9 @@ lava_effects(void)
                     }
                     useupall(obj);
                 }
+                /* taking the item off can also use up or drop the next one */
+                if (next_oid && !o_on(next_oid, invent))
+                    obj2 = invent;
             }
         }
 

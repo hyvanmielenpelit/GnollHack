@@ -1508,6 +1508,7 @@ show_map_spot(int x, int y)
     struct rm *lev;
     struct trap *t;
     int oldglyph;
+    struct monst *mtmp;
 
     if (Confusion && rn2(7))
         return;
@@ -1540,6 +1541,8 @@ show_map_spot(int x, int y)
     else 
     {
         magic_map_background(x, y, 1); /* display it */
+        if (glyph_is_invisible(oldglyph))
+            clear_monster_layer_at(x, y);
     }
 
     if (!IS_FURNITURE(lev->typ))
@@ -1566,6 +1569,10 @@ show_map_spot(int x, int y)
             }
         }
     }
+
+    /* an unseen monster that is still there stays remembered */
+    if (glyph_is_invisible(oldglyph) && (mtmp = m_at(x, y)) != 0 && !canspotmon(mtmp))
+        map_invisible(x, y);
 }
 
 void

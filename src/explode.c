@@ -729,7 +729,7 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
             if (olet == MON_EXPLODE)
             {
                 if (generic) /* explosion was unseen; str=="explosion", */
-                    ;        /* killer.name=="gas spore's explosion"    */
+                    Strcpy(killer.name, killr_buf); /* "gas spore's explosion" */
                 else if (str != killer.name && str != hallu_buf)
                     Strcpy(killer.name, str);
                 killer.format = KILLED_BY_AN;

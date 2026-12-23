@@ -31,6 +31,7 @@ static int armor_to_dragon(int);
 static int form_to_dragon(int);
 static void newman(void);
 static void polysense(void);
+static void install_uasmon(void);
 
 static const char no_longer_petrify_resistant[] =
     "No longer petrify-resistant, you";
@@ -125,6 +126,40 @@ set_uasmon(void)
     status_reassess();
 }
 
+/* install the form in u.umonnum and u.mmlev, and make the hero's light and
+   ambient sound sources match it; youmonst.data must still be the old form */
+static void
+install_uasmon(void)
+{
+    int old_light = emitted_light_range(youmonst.data);
+    int old_ambient = mon_ambient_sound(youmonst.data);
+    int new_light, new_ambient;
+
+    set_uasmon();
+
+    new_light = emitted_light_range(youmonst.data);
+    if (old_light != new_light)
+    {
+        debugprint("install_uasmon");
+        if (old_light)
+            del_light_source(LS_MONSTER, monst_to_any(&youmonst));
+        if (new_light == 1)
+            ++new_light; /* otherwise it's undetectable */
+        if (new_light)
+            new_light_source(u.ux, u.uy, new_light, LS_MONSTER, monst_to_any(&youmonst), 0);
+    }
+
+    new_ambient = mon_ambient_sound(youmonst.data);
+    if (old_ambient != new_ambient)
+    {
+        if (old_ambient)
+            del_sound_source(SOUNDSOURCE_MONSTER, monst_to_any(&youmonst));
+        if (new_ambient)
+            new_sound_source(u.ux, u.uy, new_ambient, (double) mon_ambient_volume(youmonst.data),
+                SOUNDSOURCE_MONSTER, mon_ambient_subtype(youmonst.data), monst_to_any(&youmonst));
+    }
+}
+
 /* Levitating overrides Flying; set or clear BFlying|I_SPECIAL */
 void
 float_vs_flight(void)
@@ -192,7 +227,7 @@ polyman(const char *fmt, const char *arg)
     }
 
     u.mmlev = mons[u.umonnum].mlevel;
-    set_uasmon();
+    install_uasmon();
 
     u.mh = u.mhmax = u.basemhmax = 0;
     u.mtimedone = 0;
@@ -448,7 +483,7 @@ void
 polyself_ex(int psflags, int duration)
 {
     char buf[BUFSZ] = DUMMY;
-    int old_light, new_light, old_ambient, new_ambient, mntmp, class, tryct;
+    int mntmp, class, tryct;
     boolean forcecontrol = (psflags & 1) != 0, monsterpoly = (psflags & 2) != 0, forcerestrictedpoly = (psflags & 4) != 0,
             draconian = (uarm && is_dragon_scale_armor(uarm)),
             bullheaded =
@@ -486,8 +521,6 @@ polyself_ex(int psflags, int duration)
             }
         }
     }
-    old_light = emitted_light_range(youmonst.data);
-    old_ambient = mon_ambient_sound(youmonst.data);
     mntmp = NON_PM;
 
     if (monsterpoly && isvamp)
@@ -681,7 +714,7 @@ polyself_ex(int psflags, int duration)
             newman(); /* werecritter */
         else
             (void) polymon(mntmp);
-        goto made_change; /* maybe not, but this is right anyway */
+        return;
     }
 
     if (mntmp < LOW_PM)
@@ -723,30 +756,6 @@ polyself_ex(int psflags, int duration)
         (void) polymon_ex(mntmp, FALSE, duration);
     }
     sex_change_ok--; /* reset */
-
-made_change:
-    new_light = emitted_light_range(youmonst.data);
-    if (old_light != new_light)
-    {
-        debugprint("polyself");
-        if (old_light)
-            del_light_source(LS_MONSTER, monst_to_any(&youmonst));
-        if (new_light == 1)
-            ++new_light; /* otherwise it's undetectable */
-        if (new_light)
-            new_light_source(u.ux, u.uy, new_light, LS_MONSTER, monst_to_any(&youmonst), 0);
-    }
-    new_ambient = mon_ambient_sound(youmonst.data);
-    if (old_ambient != new_ambient)
-    {
-        if (old_ambient)
-            del_sound_source(SOUNDSOURCE_MONSTER, monst_to_any(&youmonst));
-        if (new_ambient == 1)
-            ++new_ambient; /* otherwise it's undetectable */
-        if (new_ambient)
-            new_sound_source(u.ux, u.uy, new_ambient, (double)mon_ambient_volume(youmonst.data), SOUNDSOURCE_MONSTER, mon_ambient_subtype(youmonst.data),
-                monst_to_any(&youmonst));
-    }
 }
 
 int
@@ -840,7 +849,7 @@ polymon_ex(int mntmp, boolean growing_up, int duration)
     u.mtimedone = duration > 0 ? duration : duration == 0 ? standard_poly_rnd_duration() : 0;
     u.umonnum = mntmp;
     u.mmlev = mons[mntmp].mlevel;
-    set_uasmon();
+    install_uasmon();
 
     /* New stats for monster, to last only as long as polymorphed.
      * Currently only strength gets changed.
@@ -972,7 +981,7 @@ polymon_ex(int mntmp, boolean growing_up, int duration)
        always ends immediately so won't be in effect during a polymorph] */
     if (!sticky && !u.uswallow && u.ustuck && sticks(youmonst.data))
         u.ustuck = 0;
-    else if (sticky && !sticks(youmonst.data))
+    else if (sticky && u.ustuck && !sticks(youmonst.data))
         uunstick();
 
     if (u.usteed) {
@@ -1079,6 +1088,10 @@ polymon_ex(int mntmp, boolean growing_up, int duration)
     vision_full_recalc = 1;
     see_monsters();
     (void) encumber_msg();
+
+    /* a change of form during this one has already dealt with the equipment */
+    if (u.umonnum != mntmp)
+        return 1;
 
     retouch_equipment(2);
     /* this might trigger a recursive call to polymon() [stone golem
@@ -1712,11 +1725,6 @@ rehumanize(void)
     }
 
     debugprint("rehumanize");
-    if (emitted_light_range(youmonst.data))
-        del_light_source(LS_MONSTER, monst_to_any(&youmonst));
-    if (mon_ambient_sound(youmonst.data))
-        del_sound_source(SOUNDSOURCE_MONSTER, monst_to_any(&youmonst));
-
     play_sfx_sound(SFX_POLYMORPH_SUCCESS);
     polyman("return to %s form!", urace.adj);
 

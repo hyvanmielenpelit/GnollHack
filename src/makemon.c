@@ -3465,14 +3465,17 @@ ungeneratable_monster_type(int mndx)
  */
 static NEARDATA int64_t oldmoves = 0L; /* != 1, starting value of moves */
 static NEARDATA s_level* align_lev;
+static NEARDATA d_level align_uz = { 0, 0 }; /* the level align_lev is for */
 
 static int
 align_shift(struct permonst *ptr)
 {
     int alshift;
 
-    if (oldmoves != moves) {
+    if (oldmoves != moves || !on_level(&align_uz, &u.uz))
+    {
         align_lev = Is_special(&u.uz);
+        assign_level(&align_uz, &u.uz);
         oldmoves = moves;
     }
     switch ((align_lev) ? align_lev->flags.align : dungeons[u.uz.dnum].flags.align) {
@@ -5048,6 +5051,7 @@ reset_makemon(void)
 {
     oldmoves = 0L;
     align_lev = 0;
+    align_uz.dnum = align_uz.dlevel = 0;
     reset_rndmonst(NON_PM);
 }
 

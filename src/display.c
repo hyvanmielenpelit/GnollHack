@@ -271,6 +271,8 @@ map_background(xchar x, xchar y, int show)
     if (is_levflag_hero_memory(&level.flags))
     {
         levl[x][y].hero_memory_layers.glyph = glyph; /* Ascii only */
+        /* a remembered, unseen monster is both the ASCII glyph and the monster layer */
+        clear_monster_layer_memory_at(x, y);
         levl[x][y].hero_memory_layers.layer_glyphs[LAYER_FLOOR] = new_floor_glyph;
         levl[x][y].hero_memory_layers.layer_glyphs[LAYER_CARPET] = new_carpet_glyph;
         levl[x][y].hero_memory_layers.layer_glyphs[LAYER_FLOOR_DOODAD] = new_floor_doodad_glyph;
@@ -365,6 +367,7 @@ map_trap(struct trap *trap, int show)
     if (is_levflag_hero_memory(&level.flags))
     {
         levl[x][y].hero_memory_layers.glyph = glyph;
+        clear_monster_layer_memory_at(x, y);
         levl[x][y].hero_memory_layers.layer_glyphs[LAYER_TRAP] = glyph;
         levl[x][y].hero_memory_layers.layer_gui_glyphs[LAYER_TRAP] = gui_glyph;
         if (trapped_draw_in_front)
@@ -467,6 +470,7 @@ map_object_core(struct obj *obj, int show, boolean chain_check, boolean add_dete
         if (!exclude_ascii)
         {
             levl[x][y].hero_memory_layers.glyph = new_glyph;
+            clear_monster_layer_memory_at(x, y);
             levl[x][y].hero_memory_layers.layer_glyphs[layer] = new_glyph; /* Object layer glyph should be aligned with ascii glyph */
             levl[x][y].hero_memory_layers.layer_gui_glyphs[layer] = new_gui_glyph; /* Object layer glyph should be aligned with ascii glyph */
             levl[x][y].hero_memory_layers.object_height = obj_height;

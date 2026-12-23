@@ -696,6 +696,7 @@ drag_ball(xchar x, xchar y, int *bc_control, xchar *ballx, xchar *bally, xchar *
                 u.ux = uchain->ox;
                 u.uy = uchain->oy;
                 newsym(u.ux0, u.uy0);
+                (void) in_out_region(u.ux, u.uy);
             }
             nomul(0);
 
@@ -822,6 +823,7 @@ drop_ball(xchar x, xchar y)
             u.ux = x - u.dx;
             u.uy = y - u.dy;
         }
+        (void) in_out_region(u.ux, u.uy);
         vision_full_recalc = 1; /* hero has moved, recalculate vision later */
 
         if (Blind) {

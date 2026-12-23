@@ -611,16 +611,12 @@ slimed_to_death(struct kinfo *kptr)
      * Despite lack of Unchanging, neither done() nor savelife() calls
      * rehumanize() if hero dies while polymorphed.
      * polymon() undoes the slime countdown's mimick-green-slime hack
-     * but does not perform polyself()'s light source bookkeeping.
+     * and updates the hero's light and ambient sound sources.
      * No longer need to manually increment uconduct.polyselfs to reflect
      * [formerly implicit] change of form; polymon() takes care of that.
      * Temporarily ungenocide if necessary.
      */
     debugprint("slimed_to_death");
-    if (emitted_light_range(youmonst.data))
-        del_light_source(LS_MONSTER, monst_to_any(&youmonst));
-    if (mon_ambient_sound(youmonst.data))
-        del_sound_source(SOUNDSOURCE_MONSTER, monst_to_any(&youmonst));
     save_mvflags = mvitals[PM_GREEN_SLIME].mvflags;
     mvitals[PM_GREEN_SLIME].mvflags = save_mvflags & ~MV_GENOCIDED;
     (void) polymon(PM_GREEN_SLIME);

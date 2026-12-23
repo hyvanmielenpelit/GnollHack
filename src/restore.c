@@ -94,7 +94,7 @@ boolean reseting = FALSE;
 int restoring_savefile_fd = -1;
 
 static NEARDATA struct fruit *oldfruit;
-static NEARDATA int64_t omoves;
+NEARDATA int64_t omoves;
 
 #define Is_IceBox(o) ((o)->otyp == ICE_BOX ? TRUE : FALSE)
 
@@ -1136,6 +1136,7 @@ dorestore0(int fd)
     struct save_game_stats game_stats = { 0 };
     struct save_game_stats dummy_stats = { 0 };
     boolean was_corrupted = FALSE;
+    d_level uz_save;
     debugprint("dorestore0");
     issue_breadcrumb("Start dorestore0");
 
@@ -1203,6 +1204,10 @@ dorestore0(int fd)
     if (!WINDOWPORT("X11"))
         putstr(WIN_MAP, 0, "Restoring:");
 #endif
+    /* As in dosave0(), a zero u.uz marks levels that are only being copied:
+       getlev() skips monster catch-up and savelev() keeps their timestamp */
+    uz_save = u.uz;
+    u.uz.dnum = u.uz.dlevel = 0;
     while (1) {
         restoreprocs.mread_flags = 1; /* return despite error */
         mread(fd, (genericptr_t) &ltmp, sizeof ltmp);
@@ -1233,6 +1238,7 @@ dorestore0(int fd)
         if (restoreprocs.mread_flags == -2)
             break;
     }
+    u.uz = uz_save;
     if (restoreprocs.mread_flags == -2)
     {
         was_corrupted = TRUE;
@@ -2230,7 +2236,8 @@ restore_menu(winid bannerwin)
             if (ccg_saveno >= 0 && saved[ccg_saveno].playername > 0)
             {
                 ch = ccg_saveno + 1;
-                Strcpy(plname, saved[ccg_saveno].playername);
+                Strncpy(plname, saved[ccg_saveno].playername, PL_NSIZ - 1);
+                plname[PL_NSIZ - 1] = '\0';
                 plname_from_error_savefile = saved[ccg_saveno].is_error_save_file;
                 plname_from_imported_savefile = saved[ccg_saveno].is_imported_save_file;
                 repeat = FALSE;
@@ -2392,7 +2399,8 @@ select_saved_game(winid bannerwin, uchar style, struct save_game_data *saved)
             ch = chosen_game->item.a_int;
             if (ch > 0 && saved[ch - 1].playername > 0)
             {
-                Strcpy(plname, saved[ch - 1].playername);
+                Strncpy(plname, saved[ch - 1].playername, PL_NSIZ - 1);
+                plname[PL_NSIZ - 1] = '\0';
                 plname_from_error_savefile = saved[ch - 1].is_error_save_file;
                 plname_from_imported_savefile = saved[ch - 1].is_imported_save_file;
                 is_running = saved[ch - 1].is_running;

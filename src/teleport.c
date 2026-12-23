@@ -1412,6 +1412,13 @@ domagicportal(struct trap *ttmp)
         return;
     }
 
+    /* a wished-for portal leads nowhere */
+    if (ttmp->ttyp == MAGIC_PORTAL && ttmp->dst.dnum < 0)
+    {
+        You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "dizzy for a moment, but nothing happens...");
+        return;
+    }
+
     int portal_tele_type = (ttmp->ttyp == MODRON_PORTAL ? 
         ((ttmp->tflags & TRAPFLAGS_LEVEL_TELEPORT_NO_OTHER_END) != 0 ? 4 : 
         (ttmp->tflags & TRAPFLAGS_LEVEL_TELEPORT_UP) != 0 ? 3 : 
@@ -1942,6 +1949,9 @@ mlevel_tele_trap(struct monst *mtmp, struct trap *trap, boolean force_it, int in
                 else
                     migrate_typ = MIGR_PORTAL;
 
+                /* a wished-for portal leads nowhere */
+                if (tt == MAGIC_PORTAL && trap->dst.dnum < 0)
+                    return 0;
                 assign_level(&tolevel, &trap->dst);
             }
             if(cansee(mtmp->mx, mtmp->my))

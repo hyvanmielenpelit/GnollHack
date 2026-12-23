@@ -190,6 +190,7 @@ picklock(void)
                 alreadyunlocked = !(xlock.door->doormask & D_LOCKED);
             } else {
                 set_obj_otrapped(xlock.box, 0);
+                set_obj_tknown(xlock.box, 1);
                 what = is_chest(xlock.box) ? "chest" : "box";
                 alreadyunlocked = !is_obj_olocked(xlock.box);
             }
@@ -827,6 +828,9 @@ pick_lock_core(struct obj *pick, int x, int y, boolean is_auto)
             xlock.box = 0;
         }
     }
+    /* applying a key makes it speak in doapply() */
+    if (is_auto)
+        arti_speak(pick);
     context.move = 0;
     xlock.chance = ch;
     xlock.picktyp = picktyp;
