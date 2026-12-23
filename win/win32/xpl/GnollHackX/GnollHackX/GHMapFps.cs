@@ -102,13 +102,13 @@ namespace GnollHackX
             return GetDefaultFps(refreshRate, platformLoop);
         }
 
-        /* General animation counter steps per frame: tile animations run at 30-40 steps a second,
-           except below 30 FPS. 2 at 20 FPS or less, else 1 / ceil(fps / 40). */
+        /* General animation counter steps per frame: tile animations run at 30-45 steps a second
+           at the common rates. 2 at 20 FPS or less, else 1 / ceil(fps / 45). */
         public static double GetTileAnimationFrameSpeed(int fps)
         {
             if (fps <= MinimumFps)
                 return 2.0;
-            return 1.0 / Math.Ceiling(fps / 40.0);
+            return 1.0 / Math.Ceiling(fps / 45.0);
         }
 
         /* Main counter scale for GUI animations, which are designed at 60 FPS */

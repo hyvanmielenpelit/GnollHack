@@ -141,7 +141,7 @@ namespace GnollHackX.UnitTests
             Assert.Equal(expected, GHMapFps.GetEffectiveFps(setting, rate, true));
         }
 
-        /* The values of the per-rate switch statements that the formulas replace */
+        /* Tile animations take 30 to 45 steps a second at these rates; GUI animations are scaled to 60 FPS */
         [Theory]
         [InlineData(20, 2.0, 3.0)]
         [InlineData(30, 1.0, 2.0)]
@@ -149,10 +149,11 @@ namespace GnollHackX.UnitTests
         [InlineData(60, 0.5, 1.0)]
         [InlineData(72, 0.5, 5.0 / 6.0)]
         [InlineData(80, 0.5, 0.75)]
-        [InlineData(90, 1.0 / 3.0, 2.0 / 3.0)]
+        [InlineData(90, 0.5, 2.0 / 3.0)]
         [InlineData(120, 1.0 / 3.0, 0.5)]
         [InlineData(144, 1.0 / 4.0, 5.0 / 12.0)]
-        [InlineData(45, 0.5, 4.0 / 3.0)]
+        [InlineData(180, 1.0 / 4.0, 1.0 / 3.0)]
+        [InlineData(45, 1.0, 4.0 / 3.0)]
         public void AnimationFactors_MatchThePerRateValues(int fps, double tileFrameSpeed, double guiMultiplier)
         {
             Assert.Equal(tileFrameSpeed, GHMapFps.GetTileAnimationFrameSpeed(fps), 10);
