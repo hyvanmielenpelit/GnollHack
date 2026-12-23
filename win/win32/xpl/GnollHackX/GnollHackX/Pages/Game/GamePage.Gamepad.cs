@@ -142,7 +142,7 @@ namespace GnollHackX.Pages.Game
         private readonly GHGamepadHoldTap _gamepadDashHold = new GHGamepadHoldTap();    /* B: runs; a tap opens the inventory */
         private readonly GHGamepadHoldTap _gamepadFireTap = new GHGamepadHoldTap();     /* L1: its layer; a tap fires */
         private long _gamepadEngageWaitingSince = 0;        /* the Stopwatch time of an A press that waits for a turn to the next creature; 0 for none */
-        private bool _gamepadBClosedOverlay = false;        /* the B press still down closed an overlay; A and Y alone then do nothing */
+        private bool _gamepadBClosedOverlay = false;        /* the B press still down closed an overlay; A and Y alone, and L1, then do nothing */
         private readonly GHGamepadHoldRepeat _gamepadStepRepeat = new GHGamepadHoldRepeat(
             GamepadMsToTicks(GHConstants.GamepadWalkFirstRepeatDelayMs), GamepadMsToTicks(GHConstants.GamepadWalkRepeatIntervalMs));
         private bool _gamepadDirectionPromptHidden = false; /* a direction prompt is up whose UI was skipped because the facing answers it */
@@ -1046,10 +1046,11 @@ namespace GnollHackX.Pages.Game
            The Facing control style changes the unmodified buttons and R1. The hero faces a compass direction, itself,
            up or down; every step, run and attack of the controller faces its way, and every direction prompt is
            answered with the facing. A engages a faced compass square at once: the engine chats with a peaceful
-           creature it sees there and attacks anything else. With B held, A waits a turn, and held keeps doing so, and
-           Y shows or hides the message history. Y alone picks up. X, B and L1 are holds that act as a tap when released within the long-press time
-           with nothing done meanwhile: X held turns in place with the stick at no cost, and its tap runs the context
-           action, or opens the Actions radial on its commands; B held runs and its tap opens the inventory; and L1's
+           creature it sees there and attacks anything else. With B held, A waits a turn, and held keeps doing so,
+           Y shows or hides the message history, and L1 does nothing. Y alone picks up. X, B and L1 are holds that act
+           as a tap when released within the long-press time with nothing done meanwhile: X held turns in place
+           with the stick at no cost, and its tap runs the context action, or opens the Actions radial
+           on its commands; B held runs and its tap opens the inventory; and L1's
            tap fires the way the hero faces. While X is held, L1 faces the next creature beside the hero, L3, or L1
            with R1, the hero itself, the D-pad faces up and down and rotates through every facing, and View switches
            the facing line. Under L1, A opens the commands, B searches, X repeats and Y is Pick and Stash; under
@@ -1096,6 +1097,11 @@ namespace GnollHackX.Pages.Game
                             TurnGamepadFacing(GHGamepadFacing.Self);
                         else if (pressed)
                             TurnGamepadToNextNeighbor();
+                        break;
+                    }
+                    if (facing && (_gamepadDashHold.IsHeld || _gamepadBClosedOverlay))
+                    {
+                        /* B held: L1 is neither its layer nor a Fire tap */
                         break;
                     }
                     if (pressed)
@@ -3442,7 +3448,8 @@ namespace GnollHackX.Pages.Game
                             hints.Add(new GHGamepadHint(GHGamepadButton.View, "Zoom", false));
                             AddGamepadTriggerHint(hints, GHGamepadButton.LT, _gamepadHintLTSecondaryCommand, _gamepadHintQuickSpellName);
                             hints.Add(new GHGamepadHint(GHGamepadButton.L3, "Center", false));
-                            hints.Add(new GHGamepadHint(GHGamepadButton.LB, "Quick, Zoom", false));
+                            if (!_gamepadDashHold.IsHeld)
+                                hints.Add(new GHGamepadHint(GHGamepadButton.LB, "Quick, Zoom", false));
                         }
                     }
                     else if (_gamepadRightModifierHeld)
