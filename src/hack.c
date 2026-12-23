@@ -2026,7 +2026,11 @@ domove_core(void)
                 nomul(0);
         }
 
-        if(levl[x][y].seenv && !Stunned && !Confusion && !Hallucination && !m_at(x, y))
+        /* A move that attacks the square does not enter it, so there is nothing to confirm */
+        boolean attacks_square = context.forcefight
+            || (glyph_is_invisible(levl[x][y].hero_memory_layers.glyph) && !context.nopick);
+
+        if (!attacks_square && levl[x][y].seenv && !Stunned && !Confusion && !Hallucination && !m_at(x, y))
         {
             boolean blocksflying = loc_blocks_flying_and_leviation(x, y);
             if (is_pool_or_lava(x, y))
