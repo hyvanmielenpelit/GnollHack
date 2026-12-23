@@ -2230,7 +2230,8 @@ restore_menu(winid bannerwin)
             if (ccg_saveno >= 0 && saved[ccg_saveno].playername > 0)
             {
                 ch = ccg_saveno + 1;
-                Strcpy(plname, saved[ccg_saveno].playername);
+                Strncpy(plname, saved[ccg_saveno].playername, PL_NSIZ - 1);
+                plname[PL_NSIZ - 1] = '\0';
                 plname_from_error_savefile = saved[ccg_saveno].is_error_save_file;
                 plname_from_imported_savefile = saved[ccg_saveno].is_imported_save_file;
                 repeat = FALSE;
@@ -2392,7 +2393,8 @@ select_saved_game(winid bannerwin, uchar style, struct save_game_data *saved)
             ch = chosen_game->item.a_int;
             if (ch > 0 && saved[ch - 1].playername > 0)
             {
-                Strcpy(plname, saved[ch - 1].playername);
+                Strncpy(plname, saved[ch - 1].playername, PL_NSIZ - 1);
+                plname[PL_NSIZ - 1] = '\0';
                 plname_from_error_savefile = saved[ch - 1].is_error_save_file;
                 plname_from_imported_savefile = saved[ch - 1].is_imported_save_file;
                 is_running = saved[ch - 1].is_running;

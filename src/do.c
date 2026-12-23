@@ -6437,6 +6437,7 @@ polymorph_sink(void)
 {
     uchar sym = S_sink;
     boolean sinklooted;
+    aligntyp al;
 
     if (levl[u.ux][u.uy].typ != SINK)
         return;
@@ -6458,7 +6459,9 @@ polymorph_sink(void)
         break;
     case 2:
         sym = S_altar;
-        create_simple_location(u.ux, u.uy, ALTAR, 0, 0, Align2amask(rn2((int)A_LAWFUL + 2) - 1), 0, levl[u.ux][u.uy].floortyp, levl[u.ux][u.uy].floorsubtyp, levl[u.ux][u.uy].floorvartyp, FALSE);
+        /* Align2amask() evaluates its argument more than once */
+        al = rn2((int) A_LAWFUL + 2) - 1;
+        create_simple_location(u.ux, u.uy, ALTAR, 0, 0, Align2amask(al), 0, levl[u.ux][u.uy].floortyp, levl[u.ux][u.uy].floorsubtyp, levl[u.ux][u.uy].floorvartyp, FALSE);
         break;
     case 3:
         if (levl[u.ux][u.uy].floortyp)

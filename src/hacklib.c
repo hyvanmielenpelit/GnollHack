@@ -360,7 +360,7 @@ s_suffix(const char *s)
         Strcat(buf, "s");
     else if (!strcmpi(buf, "you")) /* you -> your */
         Strcat(buf, "r");
-    else if (*(eos(buf) - 1) == 's') /* Xs -> Xs' */
+    else if (*buf && *(eos(buf) - 1) == 's') /* Xs -> Xs' */
         Strcat(buf, "'");
     else /* X -> X's */
         Strcat(buf, "'s");

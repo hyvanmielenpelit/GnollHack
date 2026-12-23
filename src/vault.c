@@ -935,7 +935,7 @@ gd_move(struct monst *grd)
             } 
             else 
             {
-                if (!Deaf)
+                if (!Deaf && distu(grd->mx, grd->my) <= 10 * 10)
                 {
                     play_monster_special_dialogue_line(grd, VAULT_GUARD_LINE_WELL_BEGONE);
                     verbalize_ex(ATR_NONE, CLR_MSG_TALK_ANGRY, "Well, begone.");

@@ -4300,7 +4300,7 @@ status_enlightenment(int mode, int final)
                          be set; we want to ignore steed in that situation */
                       && !(final == ENL_GAMEOVERDEAD
                            && !strcmp(killer.name, "riding accident")));
-    const char *steedname = (!Riding ? (char *) 0
+    const char *steedname = (!u.usteed ? (char *) 0
                       : x_monnam(u.usteed, is_tame(u.usteed) ? ARTICLE_YOUR : ARTICLE_THE, (char *) 0,
                         (SUPPRESS_SADDLE | SUPPRESS_HALLUCINATION), FALSE));
 

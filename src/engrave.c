@@ -1090,10 +1090,12 @@ doengrave_core(const char *engrave_text, uchar item_selection_style)
     if (teleengr) {
         rloc_engr(oep);
         oep = (struct engr *) 0;
+        newsym(u.ux, u.uy);
     }
     if (dengr) {
         del_engr(oep);
         oep = (struct engr *) 0;
+        newsym(u.ux, u.uy);
     }
     /* Something has changed the engraving here */
     if (*buf) {

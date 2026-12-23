@@ -312,7 +312,7 @@ ready_weapon(struct obj *wep, int64_t mask)
 
             debugprint_pos();
             if ((this_shkp = shop_keeper(inside_shop(u.ux, u.uy)))
-                != (struct monst *) 0) {
+                != (struct monst *) 0 && !Deaf) {
                 pline("%s says \"You be careful with my %s!\"",
                       shkname(this_shkp), xname(wep));
             }

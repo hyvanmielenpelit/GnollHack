@@ -1660,7 +1660,8 @@ dokick_indir(boolean has_dir)
             /* nothing, fruit or trouble? 75:23.5:1.5% */
             if (rn2(3)) 
             {
-                if (/*!rn2(6)*/ (levl[x][y].flags & TREE_HAS_BEE_HIVE) && !(mvitals[PM_KILLER_BEE].mvflags & MV_GONE))
+                if (/*!rn2(6)*/ (levl[x][y].flags & TREE_HAS_BEE_HIVE) && !(maploc->looted & TREE_SWARM)
+                    && !(mvitals[PM_KILLER_BEE].mvflags & MV_GONE))
                     You_hear_ex(ATR_NONE, CLR_MSG_ATTENTION, "a low buzzing."); /* a warning */
                 goto ouch;
             }

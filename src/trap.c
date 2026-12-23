@@ -6085,7 +6085,7 @@ untrap(boolean force)
 
     if (here) /* are there are one or more containers here? */
         for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
-            if (Is_box(otmp)) 
+            if (Is_box(otmp) && !(is_obj_tknown(otmp) && !is_obj_otrapped(otmp)))
             {
                 if (++boxcnt > 1)
                     break;
@@ -6236,7 +6236,7 @@ untrap(boolean force)
         if (boxcnt)
         {
             for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
-                if (Is_box(otmp)) 
+                if (Is_box(otmp) && !(is_obj_tknown(otmp) && !is_obj_otrapped(otmp)))
                 {
                     (void) safe_qbuf(qbuf, "There is ",
                         is_obj_tknown(otmp) && is_obj_otrapped(otmp) ? " here.  Investigate the trap further?" : " here.  Check it for traps?", otmp,
@@ -6880,7 +6880,7 @@ chest_trap(struct obj *obj, int bodypart, boolean disarm)
             special_effect_wait_until_action(0);
             context.global_newsym_flags = NEWSYM_FLAGS_KEEP_OLD_EFFECT_GLYPHS;
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s!", Tobjnam(obj, "explode"));
-            Sprintf(buf, "exploding %s", xname(obj));
+            Sprintf(buf, "exploding %s", simpleonames(obj));
 
             struct obj *curr;
             boolean carried_box = carried(obj);

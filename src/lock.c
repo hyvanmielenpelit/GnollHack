@@ -190,6 +190,7 @@ picklock(void)
                 alreadyunlocked = !(xlock.door->doormask & D_LOCKED);
             } else {
                 set_obj_otrapped(xlock.box, 0);
+                set_obj_tknown(xlock.box, 1);
                 what = is_chest(xlock.box) ? "chest" : "box";
                 alreadyunlocked = !is_obj_olocked(xlock.box);
             }

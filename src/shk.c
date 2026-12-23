@@ -3174,6 +3174,7 @@ sub_one_frombill(struct obj *obj, struct monst *shkp)
             otmp->oextra = (struct oextra *) 0;
             bp->bo_id = otmp->o_id = context.ident++;
             otmp->where = OBJ_FREE;
+            otmp->owornmask = 0L;
             otmp->quan = (bp->bquan -= obj->quan);
             otmp->owt = 0; /* superfluous */
             bp->useup = 1;

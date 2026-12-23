@@ -4499,7 +4499,9 @@ choose_value:
 choose_color:
     clr = query_color(colorqry);
     if (clr == -1) {
-        if (behavior != BL_TH_ALWAYS_HILITE)
+        /* a text field has no value to choose for "value changes" */
+        if (behavior != BL_TH_ALWAYS_HILITE
+            && !(behavior == BL_TH_UPDOWN && initblstats[fld].anytype == ANY_STR))
             goto choose_value;
         else
             goto choose_behavior;

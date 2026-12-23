@@ -972,7 +972,7 @@ polymon_ex(int mntmp, boolean growing_up, int duration)
        always ends immediately so won't be in effect during a polymorph] */
     if (!sticky && !u.uswallow && u.ustuck && sticks(youmonst.data))
         u.ustuck = 0;
-    else if (sticky && !sticks(youmonst.data))
+    else if (sticky && u.ustuck && !sticks(youmonst.data))
         uunstick();
 
     if (u.usteed) {

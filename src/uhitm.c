@@ -455,14 +455,14 @@ attack(struct monst *mtmp)
                 buf[0] = highc(buf[0]);
                 play_sfx_sound(SFX_SOMETHING_IN_WAY);
                 You("stop.  %s is in the way!", buf);
-                clear_run_and_travel();
+                nomul(0);
                 return TRUE;
             } 
             else if ((!mon_can_move(mtmp) || (mtmp->data->mmove == 0)) && rn2(6)) 
             {
                 play_sfx_sound(SFX_PET_DOES_NOT_MOVE);
                 pline("%s doesn't seem to move!", Monnam(mtmp));
-                clear_run_and_travel();
+                nomul(0);
                 return TRUE;
             }
             else

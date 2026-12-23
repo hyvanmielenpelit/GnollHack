@@ -148,7 +148,7 @@ MONSTER:('@',"Medusa"),(36,10),asleep
 MONSTER:(';',"giant eel"),(11,06)
 MONSTER:(';',"giant eel"),(23,13)
 MONSTER:(';',"giant eel"),(29,02)
-MONSTER:(';',"jellyfish"),(02,02)
+MONSTER:(';',"jellyfish"),(03,02)
 MONSTER:(';',"jellyfish"),(00,08)
 MONSTER:(';',"jellyfish"),(04,18)
 MONSTER:('T',"water troll"),(51,03)

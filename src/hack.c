@@ -2163,8 +2163,8 @@ domove_core(void)
     if (mtmp) 
     {
         /* don't stop travel when displacing pets; if the
-           displace fails for some reason, attack() in uhitm.c
-           will stop travel rather than domove */
+           displace fails, attack() in uhitm.c or the swap
+           code below stops travel */
         if (!(is_safepet(mtmp) || is_displaceable_peaceful(mtmp)) || context.forcefight)
             nomul(0);
         /* only attack if we know it's there */
@@ -2428,6 +2428,7 @@ domove_core(void)
                 yelp(mtmp);
                 play_sfx_sound(SFX_SOMETHING_IN_WAY);
                 You_ex(ATR_NONE, CLR_MSG_ATTENTION, "stop.  %s is trapped and can't move.", upstart(y_monnam(mtmp)));
+                nomul(0);
                 goto finish_move;
             }
             else 
@@ -2455,6 +2456,7 @@ domove_core(void)
             u.ux = u.ux0, u.uy = u.uy0; /* didn't move after all */
             if (u.usteed)
                 u.usteed->mx = u.ux, u.usteed->my = u.uy;
+            nomul(0);
         }
         else if (u.ux0 != x && u.uy0 != y && NODIAG(mtmp->data - mons))
         {
@@ -2464,6 +2466,7 @@ domove_core(void)
                 u.usteed->mx = u.ux, u.usteed->my = u.uy;
             play_sfx_sound(SFX_SOMETHING_IN_WAY);
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "stop.  %s can't move diagonally.", upstart(y_monnam(mtmp)));
+            nomul(0);
         }
         else if (u.ux0 != x && u.uy0 != y && bad_rock(mtmp->data, x, u.uy0)
                    && bad_rock(mtmp->data, u.ux0, y)
@@ -2475,6 +2478,7 @@ domove_core(void)
                 u.usteed->mx = u.ux, u.usteed->my = u.uy;
             play_sfx_sound(SFX_GENERAL_DOES_NOT_FIT);
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "stop.  %s won't fit through.", upstart(y_monnam(mtmp)));
+            nomul(0);
         }
         else
         {
