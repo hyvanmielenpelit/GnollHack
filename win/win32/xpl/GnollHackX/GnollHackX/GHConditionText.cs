@@ -15,14 +15,14 @@ namespace GnollHackX
         private DisplayConditionTextData _data;
         private long _created_at_count;
         private GamePage _gamePage;
-        private float _animationFrequency; /* main counter steps per second of animation time */
+        private int _animationFrequency; /* the map frame rate, also at double animation speed, so that texts stay readable */
 
         public GHConditionText(DisplayConditionTextData data, long created_at_count, GamePage gamePage)
         {
             _data = data;
             _created_at_count = created_at_count;
             _gamePage = gamePage;
-            _animationFrequency = Math.Max(1.0f, _gamePage.GetAnimationFrequency(_gamePage.MapRefreshRate));
+            _animationFrequency = Math.Max(1, UIUtils.GetMainCanvasAnimationFrequency(_gamePage.MapRefreshRate));
         }
 
         public long CreatedAt { get { return _created_at_count; } }

@@ -1243,8 +1243,8 @@ namespace GnollHackX
 
         public static uint GetAuxiliaryCanvasAnimationInterval(int mapRefreshSetting)
         {
-            uint mainInterval = GetMainCanvasAnimationInterval(mapRefreshSetting);
-            return Math.Min(16, mainInterval); /* SkiaSharp may not support much better values */
+            uint interval = GHMapFps.GetIntervalMs(GetAuxiliaryCanvasAnimationFrequency(mapRefreshSetting));
+            return Math.Min(16, interval); /* SkiaSharp may not support much better values */
 
             //if (GHApp.BatterySavingMode)
             //    return 16;
@@ -1259,14 +1259,13 @@ namespace GnollHackX
 
         public static int GetAuxiliaryCanvasAnimationFrequency(int mapRefreshSetting, int roundedScreenRefreshRate)
         {
-            int mainInterval = GetMainCanvasAnimationFrequency(mapRefreshSetting, roundedScreenRefreshRate);
-            return Math.Max(60, mainInterval);
+            int mapFps = GetMainCanvasAnimationFrequency(mapRefreshSetting, roundedScreenRefreshRate);
+            return GHMapFps.GetAuxiliaryFps(mapFps, GetEffectiveRefreshRate(roundedScreenRefreshRate), GHApp.UsePlatformRenderLoop);
         }
 
         public static int GetAuxiliaryCanvasAnimationFrequency(int mapRefreshSetting)
         {
-            int mainInterval = GetMainCanvasAnimationFrequency(mapRefreshSetting);
-            return Math.Max(60, mainInterval);
+            return GetAuxiliaryCanvasAnimationFrequency(mapRefreshSetting, GHApp.RoundedReconciledRefreshRate);
         }
 
         public static uint GetGeneralAnimationInterval()

@@ -381,7 +381,7 @@ namespace GnollHackX.Pages.Game
                 {
                     float YSpeed = Math.Abs(speedvector.Y);
                     float secs = 0.5f / YSpeed;
-                    long ticks = (long)(secs * GetAnimationFrequency(MapRefreshRate));
+                    long ticks = (long)(secs * UIUtils.GetMainCanvasAnimationFrequency(MapRefreshRate));
                     if (counter - highestcounter >= -ticks * 10 && counter - highestcounter < ticks)
                     {
                         counter += ticks - (counter - highestcounter);
@@ -2033,7 +2033,7 @@ namespace GnollHackX.Pages.Game
         public void SetTargetClip(int x, int y, bool immediate_pan, long curtimervalue, int runStepIntervalMs = 0)
         {
             int mapRefreshRate = MapRefreshRate;
-            double pantime = Math.Max(2, Math.Ceiling(GetAnimationFrequency(mapRefreshRate) / 8.0));
+            double pantime = Math.Max(2, Math.Ceiling((double)UIUtils.GetMainCanvasAnimationFrequency(mapRefreshRate) / 8.0));
 
             /* Copy some values to local variables to avoid nested locks */
             bool forceAscii = ForceAscii;

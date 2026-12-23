@@ -14,6 +14,9 @@ namespace GnollHackX
         public const int MaximumDefaultDivisor = 6;
         public const int TimerLoopDefaultMaxFps = 60;
         public const int UnknownRateFps = 60;
+        public const int MaximumAuxiliaryFps = 95; /* leaves room for a 90 Hz screen that reports a little more */
+        public const int MinimumAuxiliaryFps = 50; /* an exact division below this is too slow for menus */
+        public const int FallbackAuxiliaryFps = 60;
         public const int MaximumTileStepFps = 45; /* the most tile animation steps a second at normal speed, above MinimumFps */
 
         private static readonly int[] _standardRates = { 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360 };
@@ -66,6 +69,23 @@ namespace GnollHackX
             if (fps == refreshRate)
                 return true;
             return fps >= MinimumFps && fps < refreshRate && refreshRate % fps == 0;
+        }
+
+        /* The frame rate of menus and text windows: the highest exact division of the refresh rate that is at most
+           MaximumAuxiliaryFps, whatever the map frame rate; FallbackAuxiliaryFps when that is below MinimumAuxiliaryFps,
+           as on a 175 Hz screen. The timer loop follows the map frame rate from FallbackAuxiliaryFps up instead. */
+        public static int GetAuxiliaryFps(int mapFps, int refreshRate, bool platformLoop)
+        {
+            if (!platformLoop)
+                return Math.Max(FallbackAuxiliaryFps, Math.Min(MaximumAuxiliaryFps, mapFps));
+
+            int n;
+            for (n = 1; refreshRate >= MinimumAuxiliaryFps * n; n++)
+            {
+                if (refreshRate % n == 0 && refreshRate / n <= MaximumAuxiliaryFps)
+                    return refreshRate / n;
+            }
+            return FallbackAuxiliaryFps;
         }
 
         /* The highest offered value at or below refreshRate / GetDefaultDivisor(refreshRate);

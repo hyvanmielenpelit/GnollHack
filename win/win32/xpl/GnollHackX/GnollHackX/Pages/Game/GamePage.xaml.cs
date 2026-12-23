@@ -937,13 +937,13 @@ namespace GnollHackX.Pages.Game
         private double GetAnimationCounterFrameSpeed(int mapRefreshSetting, bool isMainCanvas)
         {
             int fps = UIUtils.GetMainCanvasAnimationFrequency(mapRefreshSetting);
-            if (!isMainCanvas) /* Auxiliary canvas runs at least at 60 FPS, otherwise the same as the main canvas */
+            if (!isMainCanvas) /* The auxiliary canvases have their own frame rate */
             {
                 //int auxRefreshRate = UIUtils.GetAuxiliaryCanvasAnimationFrequency(refreshRateStyle);
                 //int mainFps = UIUtils.GetMainCanvasAnimationFrequency(refreshRateStyle);
                 //if (mainFps > 0)
                 //    framespeed *= (double)mainFps / (double)auxRefreshRate;
-                fps = Math.Max(60, fps);
+                fps = UIUtils.GetAuxiliaryCanvasAnimationFrequency(mapRefreshSetting);
             }
 
             /* Tile animations step on every frame up to 45 fps, every other frame up to 90 fps, every third up to 135 fps,

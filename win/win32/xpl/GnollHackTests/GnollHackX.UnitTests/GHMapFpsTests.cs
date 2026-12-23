@@ -169,7 +169,39 @@ namespace GnollHackX.UnitTests
                 Assert.True(expected == GHMapFps.CanDoubleAnimationSpeed(fps), fps + " FPS");
         }
 
-        /* Menus draw at 60 FPS or more, so the rate they draw at must double too */
+        [Theory]
+        [InlineData(60, 60)]
+        [InlineData(72, 72)]
+        [InlineData(75, 75)]
+        [InlineData(90, 90)]
+        [InlineData(95, 95)]
+        [InlineData(100, 50)]
+        [InlineData(110, 55)]
+        [InlineData(120, 60)]
+        [InlineData(144, 72)]
+        [InlineData(165, 55)]
+        [InlineData(175, 60)]
+        [InlineData(180, 90)]
+        [InlineData(200, 50)]
+        [InlineData(240, 80)]
+        [InlineData(300, 75)]
+        [InlineData(360, 90)]
+        [InlineData(0, 60)]
+        public void GetAuxiliaryFps_IsTheHighestExactDivisionUpTo95(int rate, int expected)
+        {
+            Assert.Equal(expected, GHMapFps.GetAuxiliaryFps(30, rate, true));
+            Assert.Equal(expected, GHMapFps.GetAuxiliaryFps(rate, rate, true));
+        }
+
+        [Theory]
+        [InlineData(45, 60)]
+        [InlineData(75, 75)]
+        [InlineData(120, 95)]
+        public void GetAuxiliaryFps_FollowsTheMapFpsInTheTimerLoop(int mapFps, int expected)
+        {
+            Assert.Equal(expected, GHMapFps.GetAuxiliaryFps(mapFps, 120, false));
+        }
+
         [Fact]
         public void CanDoubleAnimationSpeed_NeverSkipsATilePicture_OnTheMapOrInMenus()
         {
@@ -180,7 +212,8 @@ namespace GnollHackX.UnitTests
                     if (!GHMapFps.CanDoubleAnimationSpeed(fps))
                         continue;
                     Assert.True(2.0 * GHMapFps.GetTileAnimationFrameSpeed(fps) <= 1.0, fps + " FPS");
-                    Assert.True(GHMapFps.CanDoubleAnimationSpeed(Math.Max(60, fps)), "menus at " + fps + " FPS");
+                    int auxiliaryFps = GHMapFps.GetAuxiliaryFps(fps, rate, true);
+                    Assert.True(2.0 * GHMapFps.GetTileAnimationFrameSpeed(auxiliaryFps) <= 1.0, "menus at " + auxiliaryFps + " FPS");
                 }
             }
         }
