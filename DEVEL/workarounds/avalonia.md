@@ -1282,3 +1282,35 @@ times the current font size, and `LabelHandler.MapFont` does not set it again.
 
 Checks:
 - 2026-12-22 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Read `LabelHandler.MapFont` and `UpdateLineHeight` at the tag; not seen on a device.
+
+## WA-AVALONIA-0034: A modal push completes when its slide-in starts
+
+- Status: active
+- Added: 2026-12-23
+- GnollHack version: 3.65 (465)
+- Component: Avalonia.Controls.Maui
+- Package: Avalonia.Controls.Maui
+- Defective version: Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434
+- Platforms: Linux, macOS, Windows (Avalonia)
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-23
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/MainPage.xaml.cs` (`MainPage.HideCarouselIfCovered`)
+- Remove when: `PushModalAsync` completes after the slide-in in an ACM release GnollHack uses, and Verify removal passes.
+
+**Symptom.** Code that runs after `await PushModalAsync(page)` runs while the page is still sliding in. Hiding the main
+menu's carousel there left a black background for the length of the slide.
+
+**Cause.** `ModalOverlayHelper.Present` is `async void`: it animates the page for 400 ms, and the `ModalPushed` handler
+that calls it returns when the slide starts, so the push completes then. MAUI's iOS and Android pushes complete after
+their animations.
+
+**Workaround.** `HideCarouselIfCovered` hides the carousel `GHConstants.AvaloniaModalPushSlideWaitMs` after the push,
+unless the carousel was shown again or another hide was requested in the meantime.
+
+**Verify removal.** Remove the `GNH_AVALONIA` branch, so that `HideCarouselNowIfCovered` runs at once. Build an Avalonia
+flavor and open Settings from the main menu: the main menu picture must stay behind the page while it slides up.
+
+Checks:
+- 2026-12-23 | Avalonia.Controls.Maui 11.0.0-rc.3.26301.1434 | unverified | Read `ModalOverlayHelper.Present` and `WindowHandler.OnModalPushed` at the tag; not seen on a device until runbook check M2 of carousel_black_on_play_game passes. No upstream issue found.

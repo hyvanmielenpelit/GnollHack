@@ -857,8 +857,7 @@ namespace GnollHackX
                 }
 
                 StartLocalGameButton.TextColor = GHColors.Gray;
-                //carouselView.Stop();
-                carouselView.ShutDown();
+                carouselView.Stop();
 
                 //GHGame curGame = GHApp.CurrentGHGame;
                 //if (curGame != null)
@@ -876,7 +875,7 @@ namespace GnollHackX
                     gamePage.EnableModernMode = !classicModeSwitch.IsToggled;
                     if (await GHApp.TryPushModalPageAsync(gamePage))
                     {
-                        HideCarouselIfCovered();
+                        HideCarouselIfCovered(true);
                         await gamePage.StartNewGame();
                     }
                     else
@@ -984,7 +983,7 @@ namespace GnollHackX
             {
                 //if (WasGameSaved)
                 //{
-                    carouselView.ShutDown();
+                    carouselView.Stop();
                     var gamePage = new GamePage(this);
                     gamePage.EnableWizardMode = curGame.WizardMode;
                     gamePage.EnableCasualMode = curGame.CasualMode;
@@ -1086,7 +1085,7 @@ namespace GnollHackX
                 FmodLogoImage.IsVisible = false;
 
                 carouselView.Init();
-                carouselView.IsVisible = true;
+                ShowCarousel();
                 carouselView.InvalidateSurface();
                 carouselView.Opacity = 1.0; /* To make sure */
                 UpperButtonGrid.IsVisible = true;
@@ -1996,7 +1995,7 @@ namespace GnollHackX
 
         public void PlayMainScreenVideoAndMusic()
         {
-            carouselView.IsVisible = true;
+            ShowCarousel();
             carouselView.Play();
             AppUtils.PlayMainScreenMusic();
         }
@@ -2144,7 +2143,7 @@ namespace GnollHackX
             //Task[] tasklist1 = new Task[2] { t1, t2 };
             //Task.WaitAll(tasklist1);
 
-            carouselView.IsVisible = true;
+            ShowCarousel();
             carouselView.InvalidateSurface();
             if (!await FadeWhilePresentingAsync(carouselView, 1))
                 return;
@@ -2556,7 +2555,7 @@ namespace GnollHackX
         public void UpdateMainScreenBackgroundStyle()
         {
             /* Change the situation as it would have been from the start */
-            carouselView.IsVisible = true;
+            ShowCarousel();
         }
 
         public void UpdateMainScreenBackgroundElement(bool playAfterUpdate)
@@ -2588,25 +2587,55 @@ namespace GnollHackX
             UpperButtonGrid.IsEnabled = true;
         }
 
-        /* Called after a push. A collapsed carousel allocates no canvas bitmap when the window is resized; the
-           check keeps it visible when the push failed and nothing covers the main menu. */
-        public void HideCarouselIfCovered()
+        /* Changes each time the carousel is shown or asked to hide, so a delayed hide that has been overtaken does
+           nothing. Main thread only. */
+        private int _carouselVisibilityRequest = 0;
+
+        private void ShowCarousel()
         {
-            if (GHApp.PageFromTopOfModalNavigationStack() != null)
-                carouselView.IsVisible = false;
+            _carouselVisibilityRequest++;
+            carouselView.IsVisible = true;
+        }
+
+        /* Called after a push. A collapsed carousel allocates no canvas bitmap when the window is resized; the
+           check keeps it visible when the push failed and nothing covers the main menu. releaseImages also frees the
+           images, which a visible carousel needs for every repaint; Play loads them again. */
+        public void HideCarouselIfCovered(bool releaseImages = false)
+        {
+            _carouselVisibilityRequest++;
+#if GNH_AVALONIA
+            // WORKAROUND(WA-AVALONIA-0034): A modal push completes when its slide-in starts
+            int request = _carouselVisibilityRequest;
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(GHConstants.AvaloniaModalPushSlideWaitMs), () =>
+            {
+                if (request == _carouselVisibilityRequest)
+                    HideCarouselNowIfCovered(releaseImages);
+            });
+#else
+            HideCarouselNowIfCovered(releaseImages);
+#endif
+        }
+
+        private void HideCarouselNowIfCovered(bool releaseImages)
+        {
+            if (GHApp.PageFromTopOfModalNavigationStack() == null)
+                return;
+            carouselView.IsVisible = false;
+            if (releaseImages)
+                carouselView.ShutDown();
         }
 
         /* Called before the page over the main menu is popped, so the carousel draws while still covered */
         public void StartCarouselViewAndEnableButtons()
         {
-            carouselView.IsVisible = true;
+            ShowCarousel();
             carouselView.Play();
             UpperButtonGrid.IsEnabled = true;
         }
 
         public void PlayCarouselView()
         {
-            carouselView.IsVisible = true;
+            ShowCarousel();
             carouselView.Play();
         }
 

@@ -145,13 +145,15 @@ namespace GnollHackX
                     var timer = Microsoft.Maui.Controls.Application.Current.Dispatcher.CreateTimer();
                     timer.Interval = TimeSpan.FromSeconds(1.0 / _refreshFrequency);
                     timer.IsRepeating = true;
-                    timer.Tick += (s, e) => { DoIncrementCounter(); if (!IsCurrentTimer(generation)) timer.Stop(); };
+                    timer.Tick += (s, e) => { if (IsCurrentTimer(generation)) DoIncrementCounter(); else timer.Stop(); };
                     timer.Start();
 #else
                 Device.StartTimer(TimeSpan.FromSeconds(1.0 / _refreshFrequency), () =>
                 {
+                    if (!IsCurrentTimer(generation))
+                        return false;
                     DoIncrementCounter();
-                    return IsCurrentTimer(generation);
+                    return true;
                 });
 #endif
             }
