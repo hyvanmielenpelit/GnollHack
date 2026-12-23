@@ -875,9 +875,25 @@ namespace GnollHackX.Pages.Game
         private const byte GamepadAimChatTintTraceAlpha = 18;
         private static readonly SKColor GamepadFacingPointerColor = new SKColor(255, 208, 64, 245);
         private static readonly SKColor GamepadFacingPointerOutlineColor = new SKColor(24, 16, 0, 220);
-        private static readonly SKColor GamepadFacingLineColor = new SKColor(255, 208, 64, 96);
+        private static readonly SKColor GamepadFacingPointerConfusedColor = new SKColor(255, 136, 24, 245);
+        private static readonly SKColor GamepadFacingPointerStunnedColor = new SKColor(255, 56, 40, 245);
+        private const byte GamepadFacingLineAlpha = 96;
         private static readonly SKColor GamepadLockArrowColor = new SKColor(248, 248, 248, 245);
         private const float GamepadLockArrowMinTileSize = 12f;    /* below this the arrows would cover the hero's square */
+
+        /* The marker's color, by how the engine's getdir() and domove() treat a direction: red while the hero is
+           stunned, when every direction becomes a random one, orange while confused, when one in five does, and gold
+           otherwise. Up and down are never randomized and stay gold. */
+        private SKColor GetGamepadFacingPointerColor(int sector)
+        {
+            if (sector == GHGamepadFacing.Up || sector == GHGamepadFacing.Down)
+                return GamepadFacingPointerColor;
+            if ((_local_u_condition_bits & (1UL << (int)bl_conditions.BL_COND_STUN)) != 0)
+                return GamepadFacingPointerStunnedColor;
+            if ((_local_u_condition_bits & (1UL << (int)bl_conditions.BL_COND_CONF)) != 0)
+                return GamepadFacingPointerConfusedColor;
+            return GamepadFacingPointerColor;
+        }
 
         /* The gamepad's marker, drawn once over the map's squares: the Facing style's faced direction, or Aim and
            Confirm's aim. For a compass sector, a chevron on the edge of the hero's square, at its corner for a
@@ -894,6 +910,7 @@ namespace GnollHackX.Pages.Game
             float centerX = mapLeft + width * (ux + 0.5f);
             float centerY = mapTop + height * (uy + 0.5f);
             float tile = Math.Min(width, height);
+            SKColor pointerColor = GetGamepadFacingPointerColor(sector);
 
             SKPaint paint = textPaint.Paint;
             float oldStrokeWidth = textPaint.StrokeWidth;
@@ -912,7 +929,7 @@ namespace GnollHackX.Pages.Game
                 textPaint.Color = GamepadFacingPointerOutlineColor;
                 canvas.DrawCircle(centerX, centerY, ringRadius, paint);
                 textPaint.StrokeWidth = ringStroke;
-                textPaint.Color = GamepadFacingPointerColor;
+                textPaint.Color = pointerColor;
                 canvas.DrawCircle(centerX, centerY, ringRadius, paint);
                 float markStroke = Math.Max(2f, tile * 0.075f);
                 int pass;
@@ -922,7 +939,7 @@ namespace GnollHackX.Pages.Game
                     for (pass = 0; pass < 2; pass++)
                     {
                         textPaint.StrokeWidth = pass == 0 ? markStroke + Math.Max(2f, markStroke * 0.6f) : markStroke;
-                        textPaint.Color = pass == 0 ? GamepadFacingPointerOutlineColor : GamepadFacingPointerColor;
+                        textPaint.Color = pass == 0 ? GamepadFacingPointerOutlineColor : pointerColor;
                         canvas.DrawCircle(centerX, centerY, innerRadius, paint);
                     }
                 }
@@ -937,7 +954,7 @@ namespace GnollHackX.Pages.Game
                     for (pass = 0; pass < 2; pass++)
                     {
                         textPaint.StrokeWidth = pass == 0 ? markStroke + Math.Max(2f, markStroke * 0.6f) : markStroke;
-                        textPaint.Color = pass == 0 ? GamepadFacingPointerOutlineColor : GamepadFacingPointerColor;
+                        textPaint.Color = pass == 0 ? GamepadFacingPointerOutlineColor : pointerColor;
                         for (k = 0; k < 2; k++)
                         {
                             float chevronTipY = centerY + sign * (k * gap - (gap - armY) * 0.5f);
@@ -966,7 +983,7 @@ namespace GnollHackX.Pages.Game
                 if (endX != ux || endY != uy)
                 {
                     textPaint.StrokeWidth = Math.Max(2f, tile * 0.10f);
-                    textPaint.Color = GamepadFacingLineColor;
+                    textPaint.Color = pointerColor.WithAlpha(GamepadFacingLineAlpha);
                     canvas.DrawLine(centerX, centerY, mapLeft + width * (endX + 0.5f), mapTop + height * (endY + 0.5f), paint);
                 }
             }
@@ -990,7 +1007,7 @@ namespace GnollHackX.Pages.Game
             canvas.DrawLine(backX + sideX, backY + sideY, tipX, tipY, paint);
             canvas.DrawLine(tipX, tipY, backX - sideX, backY - sideY, paint);
             textPaint.StrokeWidth = stroke;
-            textPaint.Color = GamepadFacingPointerColor;
+            textPaint.Color = pointerColor;
             canvas.DrawLine(backX + sideX, backY + sideY, tipX, tipY, paint);
             canvas.DrawLine(tipX, tipY, backX - sideX, backY - sideY, paint);
 

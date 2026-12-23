@@ -172,7 +172,7 @@ chevron on the edge of the hero's square points at the square next to it in that
 monster in view there is tinted red, and nothing moves. The square itself is never tinted. A moves there, and holding A keeps walking at the stick's repeat rate; a new aim waits the first
 repeat delay. R1 + A, or L3 and then A, runs once. Releasing the stick ends the aim and a held A, and
 with the stick centered A is the context button as usual. The D-pad and position and direction prompts
-are unchanged.
+are unchanged. The chevron is orange while the hero is confused and red while stunned, as the facing marker is.
 
 **Play Style.** **Settings, Controller, Play Style** is **Directional**, the default, a layout in the
 manner of console roguelikes such as Shiren the Wanderer: the hero faces a direction, and A acts on
@@ -270,7 +270,10 @@ remembered), a translucent line from the hero to the edge of the map. Facing you
 around the hero's square with a small ring in its middle, and facing up or down the same large ring
 with a double chevron in the middle of the square, pointing up or down, which the single chevron on
 the edge for north or south cannot be taken for; these three have no tint, no line and no A Talk
-label. The square itself is never tinted; in ASCII mode the tint is the background behind the
+label. The marker and its line are orange instead of gold while the hero is confused, when the game
+replaces one direction in five with a random one, and red while the hero is stunned, also when confused
+too, when it replaces every direction. Up and down are never replaced and stay gold. The square itself
+is never tinted; in ASCII mode the tint is the background behind the
 creature's letter. The tint breathes, easing from a trace that leaves the creature's own colors
 visible to the full tint and back every 2.4 seconds, in ASCII mode too, and in Aim and Confirm. With
 tiles, the chevron, the ring and the line slide with the hero's sprite while it moves from one square
