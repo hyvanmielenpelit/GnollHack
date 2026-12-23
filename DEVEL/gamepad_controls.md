@@ -185,8 +185,8 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 |---------|--------------|
 | A | **Engage** the faced square: chat with a peaceful creature or pet seen there, otherwise attack it. While the hero is confused, stunned or hallucinating it always attacks. It acts at once and does not wait for B, so B + A and B + Y need B first |
 | B held + A | **Wait** one turn. Held, it keeps waiting at the walk repeat rate |
-| B held + Y | **Message history** on or off, as More Messages in the Toggles radial. B alone also closes it, and A, Y and L1 then do nothing until B is released |
-| B held + L1 | Nothing: neither the L1 layer nor a Fire tap |
+| B held + Y | **Message history** on or off, as More Messages in the Toggles radial. B alone also closes it, and A, Y and the buttons of the next row then do nothing until B is released |
+| B held + L1, L2, R2, L3 or a back grip | Nothing, as if not pressed; L1 and L3 still act while X is held too |
 | Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
 | X | Hold: **turn in place**, at no cost, with the map's grid shown. Tap: the **context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
@@ -252,6 +252,8 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   the D-pad by a new press. Releasing R1 walks on at once, by design.
 - **L1 before X** is Repeat. X held first starts the turn hold, and L1 then faces the next creature.
   L1 before B is Search, and B held first makes L1 do nothing.
+- **B held is a state of its own**: only the directions, A, Y, X, R1, R3, View and Menu act under it, so that a trigger
+  or grip pressed by accident runs nothing. B must be let go before L2 or R2 works; a press before that is dropped.
 - **A is the fight prefix** outside its chat: with a pick-axe or mattock wielded it digs at a wall or
   boulder, and at iron bars it hits them with the wielded weapon, which can break it. To attack a
   peaceful creature on purpose, use Force Fight and then the direction; the game asks "Really attack?".

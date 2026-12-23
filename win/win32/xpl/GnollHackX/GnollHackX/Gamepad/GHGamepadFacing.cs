@@ -143,6 +143,29 @@ namespace GnollHackX
             return style == GHGamepadControlStyle.Facing && rightModifierHeld && !leftModifierHeld;
         }
 
+        /// <summary>
+        /// Whether a button does nothing while B is held in the Facing style, where B held is a state of its own: L1,
+        /// L2, R2, L3 and the back grips. L1 and L3 still act for X's turn hold.
+        /// </summary>
+        public static bool IsIgnoredWithDash(GHGamepadButton button, bool turnHeld)
+        {
+            switch (button)
+            {
+                case GHGamepadButton.LT:
+                case GHGamepadButton.RT:
+                case GHGamepadButton.L4:
+                case GHGamepadButton.L5:
+                case GHGamepadButton.R4:
+                case GHGamepadButton.R5:
+                    return true;
+                case GHGamepadButton.LB:
+                case GHGamepadButton.L3:
+                    return !turnHeld;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>The opacity of a map overlay that fades in evenly, such as the diagonal lock's arrows.</summary>
         /// <param name="shownSinceTicks">When it started to appear, or 0 while it is hidden.</param>
         /// <param name="nowTicks">The time now, in the same ticks.</param>

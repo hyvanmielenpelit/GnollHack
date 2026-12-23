@@ -329,6 +329,30 @@ namespace GnollHackX.UnitTests
         }
 
         [Theory]
+        [InlineData(GHGamepadButton.LB, true, false)]   /* X held + L1 faces the next creature */
+        [InlineData(GHGamepadButton.L3, true, false)]   /* X held + L3 faces the hero */
+        [InlineData(GHGamepadButton.LT, true, true)]
+        [InlineData(GHGamepadButton.RT, true, true)]
+        [InlineData(GHGamepadButton.L4, true, true)]
+        [InlineData(GHGamepadButton.L5, true, true)]
+        [InlineData(GHGamepadButton.R4, true, true)]
+        [InlineData(GHGamepadButton.R5, true, true)]
+        [InlineData(GHGamepadButton.A, false, false)]   /* Wait */
+        [InlineData(GHGamepadButton.Y, false, false)]   /* Messages */
+        [InlineData(GHGamepadButton.B, false, false)]
+        [InlineData(GHGamepadButton.X, false, false)]
+        [InlineData(GHGamepadButton.RB, false, false)]  /* diagonal run */
+        [InlineData(GHGamepadButton.R3, false, false)]
+        [InlineData(GHGamepadButton.View, false, false)]
+        [InlineData(GHGamepadButton.Menu, false, false)]
+        [InlineData(GHGamepadButton.DPadUp, false, false)]
+        public void Dash_IgnoresTheOtherCommandButtons(GHGamepadButton button, bool ignoredAlone, bool ignoredWithTurn)
+        {
+            Assert.Equal(ignoredAlone, GHGamepadFacing.IsIgnoredWithDash(button, false));
+            Assert.Equal(ignoredWithTurn, GHGamepadFacing.IsIgnoredWithDash(button, true));
+        }
+
+        [Theory]
         [InlineData(0, 1050, 100, 0f)]          /* hidden */
         [InlineData(1000, 1000, 100, 0f)]
         [InlineData(1000, 1050, 100, 0.5f)]
