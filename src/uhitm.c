@@ -778,6 +778,9 @@ hitum_cleave(struct monst *target, struct attack *uattk, struct obj *weapon)
             bhitpos.x = tx, bhitpos.y = ty; /* normally set up by attack() */
             (void)known_hitum(mtmp, weapon, &mhit, tmp, armorpenalty,
                 uattk, dieroll);
+            /* a weapon which is no longer in any slot has been destroyed */
+            if (weapon && weapon != uwep && weapon != uarms && weapon != uarmg)
+                weapon = (struct obj *) 0;
             (void)passive(mtmp, weapon, mhit, !DEADMONSTER(mtmp), AT_WEAP, !weapon);
         }
         /* stop attacking if weapon is gone or hero got killed and
@@ -802,7 +805,6 @@ hitum(struct monst *mon, struct attack *uattk)
     boolean malive = TRUE, wep_was_destroyed = FALSE;
     int armorpenalty, attknum = 0, x = u.ux + u.dx, y = u.uy + u.dy;
     struct obj* wep = (uwep ? uwep : uarmg ? uarmg : (struct obj*)0);
-    struct obj* wepbefore = wep;
 
     struct multishot_result msres = get_multishot_stats(&youmonst, wep, wep, FALSE);
     int wieldermultistrike = msres.wielder_attacks;
@@ -850,8 +852,11 @@ hitum(struct monst *mon, struct attack *uattk)
                 && !u.uswallow && !u.ustuck && !NODIAG(u.umonnum))
             {
                 malive = hitum_cleave(mon, uattk, wep);
-                if (wepbefore && !wep)
+                if (wep && wep != uwep && wep != uarmg)
+                {
+                    wep = (struct obj *) 0;
                     wep_was_destroyed = TRUE;
+                }
             }
             else
             {
@@ -859,8 +864,12 @@ hitum(struct monst *mon, struct attack *uattk)
                     exercise(A_DEX, TRUE);
                 /* bhitpos is set up by caller */
                 malive = known_hitum(mon, wep, &mhit, tmp, armorpenalty, uattk, dieroll);
-                if (wepbefore && !wep)
+                /* a weapon which is no longer in its slot has been destroyed */
+                if (wep && wep != uwep && wep != uarmg)
+                {
+                    wep = (struct obj *) 0;
                     wep_was_destroyed = TRUE;
+                }
                 (void)passive(mon, wep, mhit, malive, AT_WEAP, wep_was_destroyed);
             }
 
@@ -897,7 +906,6 @@ hitum(struct monst *mon, struct attack *uattk)
             You("strike with your left %s%s.", uarmg ? "gloved " : "", body_part(HAND));
 
         wep = (uarms ? uarms : uarmg ? uarmg : (struct obj*)0);
-        wepbefore = wep;
 
         struct multishot_result msres2 = get_multishot_stats(&youmonst, wep, wep, FALSE);
         int wieldermultistrike2 = msres2.wielder_attacks;
@@ -940,8 +948,11 @@ hitum(struct monst *mon, struct attack *uattk)
                     && !u.uswallow && !u.ustuck && !NODIAG(u.umonnum))
                 {
                     malive = hitum_cleave(mon, uattk, wep);
-                    if (wepbefore && !wep)
+                    if (wep && wep != uarms && wep != uarmg)
+                    {
+                        wep = (struct obj *) 0;
                         wep_was_destroyed = TRUE;
+                    }
                 }
                 else
                 {
@@ -949,8 +960,11 @@ hitum(struct monst *mon, struct attack *uattk)
                     malive = known_hitum(mon, wep, &mhit, tmp, armorpenalty, uattk,
                         dieroll);
                     /* second passive counter-attack only occurs if second attack hits */
-                    if (wepbefore && !wep)
+                    if (wep && wep != uarms && wep != uarmg)
+                    {
+                        wep = (struct obj *) 0;
                         wep_was_destroyed = TRUE;
+                    }
                     if (mhit)
                         (void)passive(mon, wep, mhit, malive, AT_WEAP, wep_was_destroyed);
                 }
@@ -3988,6 +4002,7 @@ hmonas(struct monst *mon)
     boolean is_offhand = FALSE;
     boolean needs_twoweap = FALSE;
     boolean last_primary_was_bimanual = FALSE;
+    boolean wep_was_destroyed = FALSE;
     struct attack temp_attack = { 0 };
 
     play_simple_monster_sound(&youmonst, MONSTER_SOUND_TYPE_START_ATTACK);
@@ -4017,6 +4032,7 @@ hmonas(struct monst *mon)
         is_offhand = (mattk->aflags & ATTKFLAGS_OFFHAND) != 0;
         needs_twoweap = (mattk->aflags & ATTKFLAGS_REQUIRE_TWOWEAPON) != 0;
         weapon = 0;
+        wep_was_destroyed = FALSE;
 
         /* Skip attacks that require two-weapon combat if not active */
         if (needs_twoweap && !u.twoweap)
@@ -4102,6 +4118,11 @@ hmonas(struct monst *mon)
                     //DAMAGE IS DONE HERE FOR WEAPON
                     if (!known_hitum(mon, weapon, &dhit, tmp,
                         armorpenalty, mattk, dieroll)) {
+                        if (weapon && weapon != *originalweapon)
+                        {
+                            weapon = (struct obj *) 0;
+                            wep_was_destroyed = TRUE;
+                        }
                         /* enemy dead, before any special abilities used */
                         sum[i] = 2;
                         breakloop = TRUE;
@@ -4112,6 +4133,8 @@ hmonas(struct monst *mon)
                     /* originalweapon points to an equipment slot which might
                        now be empty if the weapon was destroyed during the hit;
                        passive(,weapon,...) won't call passive_obj() in that case */
+                    if (weapon && weapon != *originalweapon)
+                        wep_was_destroyed = TRUE;
                     weapon = *originalweapon; /* might receive passive erosion */
                     /* might be a worm that gets cut in half; if so, early return */
                     if (m_at(u.ux + u.dx, u.uy + u.dy) != mon) {
@@ -4464,10 +4487,10 @@ hmonas(struct monst *mon)
         }
         if (sum[i] == 2) {
             /* defender dead */
-            (void) passive(mon, weapon, 1, 0, mattk->aatyp, FALSE);
+            (void) passive(mon, weapon, 1, 0, mattk->aatyp, wep_was_destroyed);
             //nsum = 0; /* return value below used to be 'nsum > 0' */
         } else {
-            (void) passive(mon, weapon, sum[i], 1, mattk->aatyp, FALSE);
+            (void) passive(mon, weapon, sum[i], 1, mattk->aatyp, wep_was_destroyed);
             //nsum |= sum[i];
         }
 
