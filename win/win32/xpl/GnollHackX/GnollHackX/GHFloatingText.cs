@@ -14,14 +14,14 @@ namespace GnollHackX
         private DisplayFloatingTextData _data;
         private long _created_at_count;
         private GamePage _gamePage;
-        private int _animationFrequency;
+        private float _animationFrequency; /* main counter steps per second of animation time */
 
         public GHFloatingText(DisplayFloatingTextData data, long created_at_count, GamePage gamePage)
         {
             _data = data;
             _created_at_count = created_at_count;
             _gamePage = gamePage;
-            _animationFrequency = Math.Max(1, UIUtils.GetMainCanvasAnimationFrequency(_gamePage.MapRefreshRate));
+            _animationFrequency = Math.Max(1.0f, _gamePage.GetAnimationFrequency(_gamePage.MapRefreshRate));
         }
 
         public int X { get { return _data.x; } }
@@ -62,7 +62,7 @@ namespace GnollHackX
             if (counter_value < 5)
                 return 999.0f;
 
-            return ((float)(counter_value - _created_at_count)) / (float)_animationFrequency; // GHConstants.MainCanvasAnimationFrequency;
+            return ((float)(counter_value - _created_at_count)) / _animationFrequency; // GHConstants.MainCanvasAnimationFrequency;
         }
 
         public bool IsVisible(long counter_value)

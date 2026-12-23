@@ -1105,11 +1105,13 @@ namespace GnollHackX
         public string DisplayName = "";
         public readonly bool IsDefault = false;
         public int Value = -1; /* frames per second; -1 for the Default item */
-        public MapRefreshRateItem(string displayName, bool isDefault, int value)
+        public readonly int EffectiveFps; /* frames per second, also for the Default item */
+        public MapRefreshRateItem(string displayName, bool isDefault, int value, int effectiveFps)
         {
             DisplayName = displayName;
             IsDefault = isDefault;
             Value = value;
+            EffectiveFps = effectiveFps;
         }
 
         public override string ToString()

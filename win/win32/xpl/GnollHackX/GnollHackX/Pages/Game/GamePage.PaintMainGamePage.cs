@@ -882,7 +882,7 @@ namespace GnollHackX.Pages.Game
             //}
             //lockTaken = false;
 
-            long moveIntervals = Math.Max(2, (long)Math.Ceiling((double)UIUtils.GetMainCanvasAnimationFrequency(mapRefreshRate) / 10.0));
+            long moveIntervals = Math.Max(2, (long)Math.Ceiling(GetAnimationFrequency(mapRefreshRate) / 10.0));
             float runStepFramesPerMs = GetRunStepFramesPerMs(mapRefreshRate);
             bool lighterDarkening = LighterDarkening;
             bool coloredXRayVision = ColoredXRayVision;

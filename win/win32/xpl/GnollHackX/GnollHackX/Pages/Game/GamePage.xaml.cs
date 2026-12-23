@@ -108,6 +108,7 @@ namespace GnollHackX.Pages.Game
             DrawWallEnds = Preferences.Get("DrawWallEnds", GHConstants.DefaultDrawWallEnds);
             BreatheAnimations = Preferences.Get("BreatheAnimations", GHConstants.DefaultBreatheAnimations);
             ItemTwinkles = Preferences.Get("ShowItemTwinkles", GHConstants.DefaultItemTwinkles);
+            DoubleAnimationSpeed = Preferences.Get("DoubleAnimationSpeed", GHConstants.DefaultDoubleAnimationSpeed);
             AlternativeLayerDrawing = Preferences.Get("AlternativeLayerDrawing", GHConstants.DefaultAlternativeLayerDrawing);
             Interlocked.Exchange(ref _longerMessageHistory, GHApp.SavedLongerMessageHistory ? 1 : 0); /* Cannot send response command yet, hence using private variable */
 
@@ -312,6 +313,10 @@ namespace GnollHackX.Pages.Game
 
         private int _itemTwinkles = GHConstants.DefaultItemTwinkles ? 1 : 0;
         public bool ItemTwinkles { get { return Interlocked.CompareExchange(ref _itemTwinkles, 0, 0) != 0; } set { Interlocked.Exchange(ref _itemTwinkles, value ? 1 : 0); } }
+
+        private int _doubleAnimationSpeed = GHConstants.DefaultDoubleAnimationSpeed ? 1 : 0;
+        /* The Double Animation Speed setting; GetAnimationSpeed tells whether it is in effect */
+        public bool DoubleAnimationSpeed { get { return Interlocked.CompareExchange(ref _doubleAnimationSpeed, 0, 0) != 0; } set { Interlocked.Exchange(ref _doubleAnimationSpeed, value ? 1 : 0); } }
 
         int _longerMessageHistory = 0;
         public bool LongerMessageHistory
@@ -961,7 +966,21 @@ namespace GnollHackX.Pages.Game
 
         private double GetMainCounterIncrementMultiplierForGUIAnimations(int mapRefreshSetting)
         {
-            return GHMapFps.GetGuiAnimationMultiplier(UIUtils.GetMainCanvasAnimationFrequency(mapRefreshSetting));
+            return GHMapFps.GetGuiAnimationMultiplier(UIUtils.GetMainCanvasAnimationFrequency(mapRefreshSetting)) * GetAnimationSpeed(mapRefreshSetting);
+        }
+
+        /* 2 while Double Animation Speed is in effect, otherwise 1. Replays have their own speed. */
+        public int GetAnimationSpeed(int mapRefreshSetting)
+        {
+            return DoubleAnimationSpeed && !PlayingReplay
+                && GHMapFps.CanDoubleAnimationSpeed(UIUtils.GetMainCanvasAnimationFrequency(mapRefreshSetting)) ? 2 : 1;
+        }
+
+        /* Main counter steps per second of animation time: the map frame rate, halved at double animation speed. The
+           main counter itself always counts drawn frames. */
+        public float GetAnimationFrequency(int mapRefreshSetting)
+        {
+            return (float)UIUtils.GetMainCanvasAnimationFrequency(mapRefreshSetting) / GetAnimationSpeed(mapRefreshSetting);
         }
 
         private int _subCounter = 0;
@@ -969,7 +988,7 @@ namespace GnollHackX.Pages.Game
         {
             long counter_increment = 1;
             int subCounterMax = 0;
-            double framespeed = GetAnimationCounterFrameSpeed(refreshRateStyle, isMainCanvas);
+            double framespeed = GetAnimationCounterFrameSpeed(refreshRateStyle, isMainCanvas) * GetAnimationSpeed(refreshRateStyle);
             if (PlayingReplay)
             {
                 double rpspeed = GHApp.ReplaySpeed;

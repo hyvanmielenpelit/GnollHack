@@ -358,6 +358,7 @@ namespace GnollHackX
         public const bool DefaultDrawWallEnds = true;
         public const bool DefaultBreatheAnimations = true;
         public const bool DefaultItemTwinkles = true;
+        public const bool DefaultDoubleAnimationSpeed = false;
         //public const bool DefaultShowPickNStashContextCommand = true;
         //public const bool DefaultShowPrevWepContextCommand = true;
         public const bool DefaultLighterDarkening = true;

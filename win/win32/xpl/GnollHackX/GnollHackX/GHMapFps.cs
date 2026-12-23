@@ -14,6 +14,7 @@ namespace GnollHackX
         public const int MaximumDefaultDivisor = 6;
         public const int TimerLoopDefaultMaxFps = 60;
         public const int UnknownRateFps = 60;
+        public const int MaximumTileStepFps = 45; /* the most tile animation steps a second at normal speed, above MinimumFps */
 
         private static readonly int[] _standardRates = { 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360 };
 
@@ -108,7 +109,19 @@ namespace GnollHackX
         {
             if (fps <= MinimumFps)
                 return 2.0;
-            return 1.0 / Math.Ceiling(fps / 45.0);
+            return 1.0 / GetFramesPerTileStep(fps);
+        }
+
+        private static int GetFramesPerTileStep(int fps)
+        {
+            return (fps + MaximumTileStepFps - 1) / MaximumTileStepFps;
+        }
+
+        /* Whether animations can play at double speed without skipping a tile picture: a tile animation step lasts an
+           even number of frames */
+        public static bool CanDoubleAnimationSpeed(int fps)
+        {
+            return fps > MinimumFps && GetFramesPerTileStep(fps) % 2 == 0;
         }
 
         /* Main counter scale for GUI animations, which are designed at 60 FPS */

@@ -160,6 +160,31 @@ namespace GnollHackX.UnitTests
             Assert.Equal(guiMultiplier, GHMapFps.GetGuiAnimationMultiplier(fps), 10);
         }
 
+        [Theory]
+        [InlineData(new[] { 48, 50, 55, 60, 72, 75, 80, 90, 144, 150, 165, 180, 240, 360 }, true)]
+        [InlineData(new[] { 20, 24, 25, 30, 33, 36, 40, 45, 100, 120, 200, 300 }, false)]
+        public void CanDoubleAnimationSpeed_NeedsAnEvenNumberOfFramesPerTileStep(int[] fpsValues, bool expected)
+        {
+            foreach (int fps in fpsValues)
+                Assert.True(expected == GHMapFps.CanDoubleAnimationSpeed(fps), fps + " FPS");
+        }
+
+        /* Menus draw at 60 FPS or more, so the rate they draw at must double too */
+        [Fact]
+        public void CanDoubleAnimationSpeed_NeverSkipsATilePicture_OnTheMapOrInMenus()
+        {
+            foreach (int rate in new[] { 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360 })
+            {
+                foreach (int fps in GHMapFps.GetOfferedFps(rate))
+                {
+                    if (!GHMapFps.CanDoubleAnimationSpeed(fps))
+                        continue;
+                    Assert.True(2.0 * GHMapFps.GetTileAnimationFrameSpeed(fps) <= 1.0, fps + " FPS");
+                    Assert.True(GHMapFps.CanDoubleAnimationSpeed(Math.Max(60, fps)), "menus at " + fps + " FPS");
+                }
+            }
+        }
+
         /* The retired UIUtils.GetDefaultMapFPS rule */
         [Theory]
         [InlineData(60, true, false, 60)]
