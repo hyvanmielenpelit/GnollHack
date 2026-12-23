@@ -1010,6 +1010,11 @@ namespace GnollHackX.Pages.Game
                             {
                                 _touchWithinButtonDeadZone = true;
                             }
+                            else if (IsPointWithinHiddenStoneButtons(e.Location))
+                            {
+                                /* Also during a direction prompt, which a press on the map would answer */
+                                _touchWithinButtonDeadZone = true;
+                            }
                             else if (!MapLookMode && !MapTravelMode)
                             {
                                 _savedSender = sender;

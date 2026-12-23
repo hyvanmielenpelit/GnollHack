@@ -26,13 +26,14 @@ namespace GnollHackX
 
         public static readonly GHGamepadButton[] GamepadGrips = { GHGamepadButton.L4, GHGamepadButton.L5, GHGamepadButton.R4, GHGamepadButton.R5 };
 
-        /* Use Controller, Hide Command Bar, Hint Size, Play Style, Aim and Confirm, Facing Line, Grid
+        /* Use Controller, Hide Command Bar, Hide Stone Buttons, Hint Size, Play Style, Aim and Confirm, Facing Line, Grid
            While Turning, Initial Spells to Favorites, New Spells to Favorites, the grips, the trigger commands and
            the Quick radial slots from the preferences, each missing one at its default */
         public static void LoadGamepadSettings()
         {
             GamepadEnabled = Preferences.Get("GamepadEnabled", true);
             GamepadHideCommandBar = Preferences.Get("GamepadHideCommandBar", true);
+            GamepadHideStoneButtons = Preferences.Get("GamepadHideStoneButtons", true);
             GamepadHintScale = Preferences.Get("GamepadHintScale", 1.0f);
             GamepadControlStyle = Preferences.Get("GamepadControlStyle", (int)GHGamepadControlStyle.Facing) == (int)GHGamepadControlStyle.Facing
                 ? GHGamepadControlStyle.Facing : GHGamepadControlStyle.Standard;

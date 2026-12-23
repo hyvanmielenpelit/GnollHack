@@ -80,6 +80,19 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void HasMainController_IgnoresAuxiliaries()
+        {
+            GHGamepadControllerSelector selector = new GHGamepadControllerSelector();
+            Assert.False(selector.HasMainController);
+            selector.Add(Bridge());
+            Assert.False(selector.HasMainController);
+            selector.Add(Pad(1, GHGamepadStyle.Xbox));
+            Assert.True(selector.HasMainController);
+            selector.Remove(1);
+            Assert.False(selector.HasMainController);
+        }
+
+        [Fact]
         public void ActivityOnAPadWhenNoneIsActive_IsNotASwitch()
         {
             GHGamepadControllerSelector selector = new GHGamepadControllerSelector();

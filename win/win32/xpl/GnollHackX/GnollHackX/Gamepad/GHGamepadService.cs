@@ -112,6 +112,7 @@ namespace GnollHackX
         private static bool _enabledSeen = true;
         private static bool _activeControllerRemoved = false;
         private static long _lastPollTicks = 0;
+        private static long _noControllerTicks = 0;     /* when the last main controller was first missed; 0: none is missing */
         private static long _lastStickTicks = 0;
         private static long _lastErrorLogTicks = 0;
         private static int _leftDirections = 0;
@@ -156,7 +157,7 @@ namespace GnollHackX
             Interlocked.Exchange(ref _isWindowActive, active ? 1 : 0);
         }
 
-        /* Mouse movement, a pointer press or a non-grip key; cause is logged when this ends controller mode; UI thread */
+        /* Mouse movement, a pointer press, a non-grip key or no controller left; cause is logged when this ends controller mode; UI thread */
         public static void NoteNonGamepadInput(string cause)
         {
             if (Interlocked.Exchange(ref _isActive, 0) != 0)
@@ -320,6 +321,7 @@ namespace GnollHackX
                     SendNeutralSticks();
                 _wasGated = true;
                 _lastStickTicks = 0;
+                _noControllerTicks = 0;
                 UpdateControllerState(false);
                 return;
             }
@@ -328,6 +330,8 @@ namespace GnollHackX
                 _wasGated = false;
                 _lastStickTicks = 0;
             }
+
+            EndActiveWithoutController(now);
 
             bool keyboardHold = IsScreenKeyboardHold(now);
             ProcessEdges(now, keyboardHold);
@@ -352,6 +356,24 @@ namespace GnollHackX
 
             RouteEvents(revealsUi);
             DeliverSticks(now);
+        }
+
+        /* Controller mode ends when no controller has been connected for GamepadDisconnectSeconds, so that a controller
+           that is only registered anew does not end it */
+        private static void EndActiveWithoutController(long now)
+        {
+            if (!IsActive || _selector.HasMainController)
+            {
+                _noControllerTicks = 0;
+                return;
+            }
+            if (_noControllerTicks == 0)
+                _noControllerTicks = now;
+            else if (now - _noControllerTicks >= (long)(GHConstants.GamepadDisconnectSeconds * Stopwatch.Frequency))
+            {
+                _noControllerTicks = 0;
+                NoteNonGamepadInput("controller disconnected");
+            }
         }
 
         private static void ProcessEdges(long now, bool keyboardHold)

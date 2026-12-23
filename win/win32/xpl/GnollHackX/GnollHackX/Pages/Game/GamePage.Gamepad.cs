@@ -185,6 +185,7 @@ namespace GnollHackX.Pages.Game
         private GHGamepadHintRenderer _gamepadHintRenderer;
         private float _gamepadHintRowCenterDips = 0f;       /* the bar's center above the hint canvas bottom; 0: bottom */
         private bool _gamepadCommandBarHidden = false;      /* the command bar's buttons are transparent, ignore input */
+        private bool _gamepadStoneButtonsHidden = false;    /* the stone buttons are transparent, ignore input; UI thread */
         private bool _gamepadHintDefaultMarginSaved = false;
         private Thickness _gamepadHintDefaultMargin;        /* the strip's margin from the XAML, used outside the bar */
 
@@ -830,7 +831,7 @@ namespace GnollHackX.Pages.Game
             /* Before the return below, so that a controller that went away leaves no facing marker */
             UpdateGamepadFacingShown();
             if (!GHGamepadService.IsAvailable && _gamepadPending == null && !_gamepadHintShown
-                && !_gamepadCommandBarHidden)
+                && !_gamepadCommandBarHidden && !_gamepadStoneButtonsHidden)
                 return;
 
             if (!_gamepadStateSubscribed)
@@ -3143,10 +3144,12 @@ namespace GnollHackX.Pages.Game
            primary and secondary commands, the quick spell, a look's cursor and a stick-started look or, on the map,
            whether there are none, one or several context buttons, and the Facing style with its holds and A's
            label. The canvas repaints only
-           when the hints differ from the shown ones. The command bar and the strip's position follow on every call. */
+           when the hints differ from the shown ones. The command bar, the stone buttons and the strip's position follow
+           on every call. */
         private void UpdateGamepadHintStrip(GHGamepadMapContext ctx)
         {
             UpdateGamepadCommandBar();
+            UpdateGamepadStoneButtons();
             bool show = GHGamepadService.IsActive && ctx != GHGamepadMapContext.Inactive && ctx != GHGamepadMapContext.Radial
                 && !IsRadialMenuOpen && !LoadingGrid.IsVisible;
             if (!show)
@@ -3282,6 +3285,31 @@ namespace GnollHackX.Pages.Game
                 ButtonRowGrid.BackgroundColor = hide ? GHColors.Transparent : GHColors.ButtonGridBackgroundColor;
             }
             UpdateGamepadHintStripPosition();
+        }
+
+        /* While the gamepad is the active input outside replays and Hide Stone Buttons is on, the stone buttons are
+           transparent and ignore input but keep their space, which the map paint measures. The grid is always
+           input-transparent itself, so the cascade alone decides whether its buttons take input. */
+        private void UpdateGamepadStoneButtons()
+        {
+            bool hide = GHGamepadService.IsActive && !PlayingReplay && GHApp.GamepadHideStoneButtons;
+            if (hide == _gamepadStoneButtonsHidden)
+                return;
+            _gamepadStoneButtonsHidden = hide;
+            StoneButtonGrid.Opacity = hide ? 0.0 : 1.0;
+            StoneButtonGrid.CascadeInputTransparent = hide;
+        }
+
+        /* Whether a canvas point is in the area of hidden stone buttons. A touch ends controller mode before the canvas
+           sees its press, but the buttons return only on the next frame tick, so that press still finds them hidden. */
+        private bool IsPointWithinHiddenStoneButtons(SKPoint p)
+        {
+            if (!_gamepadStoneButtonsHidden || !UIGrid.IsVisible)
+                return false;
+            SKRect gridRect = GetThreadSafeViewScreenRect(StoneButtonGrid);
+            SKRect canvasRect = GetThreadSafeViewScreenRect(MainCanvasView);
+            gridRect.Offset(-canvasRect.Left, -canvasRect.Top);
+            return gridRect.Contains(p);
         }
 
         private static void SetGamepadCommandBarViewHidden(VisualElement view, bool hide)

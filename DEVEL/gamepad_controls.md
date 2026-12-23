@@ -435,12 +435,20 @@ bar's buttons and its dimmed background are hidden but keep their space, so the 
 and the context buttons stay where they are, and the hint strip (with its own backing) is
 centered vertically in the bar's area. Menus likewise hide their OK and Cancel buttons, keeping
 the space; the hints show X OK and B Cancel. Touch, the mouse or a keyboard key brings the
-buttons back; the first touch on the bar only does that. Keys typed on Steam's on-screen keyboard
+buttons back, and so does disconnecting the last controller, after about 2 seconds. The first touch
+on the bar only brings them back. Keys typed on Steam's on-screen keyboard
 do not, and neither does the first pointer move after the pointer re-enters the window, as it does
 when Steam's overlay (a screenshot, for example) goes away. **Settings, Controller, Hide Command Bar**
 is on by default. With it off, the bar and the menus' OK and Cancel stay while the controller is
 active and work at once, ending controller mode; the hint strip sits right above them and can cover
 the lowest messages, and Settings also shows Bar Commands.
+
+**Stone buttons.** The image buttons in the game page's top-right corner (Menu, Cancel, Auto-Center,
+Minimap, Look Mode and the optional ones) are hidden and come back together with the command bar,
+and likewise keep their space, so nothing moves. The first touch where a hidden button is only
+brings the buttons back; it does not act on the map. Menu, B and the Toggles radial (R3) do what
+the buttons do, and the radial shows which toggles are on. **Settings, Controller, Hide Stone
+Buttons** is on by default; with it off, the buttons stay visible while the controller is active.
 
 **Replays:** A pauses, L1/R1 and L2/R2 change the speed, D-pad Right steps forward, Y opens Go to
 Turn, B quits. In Go to Turn, A confirms and B cancels; the number itself takes no controller input.

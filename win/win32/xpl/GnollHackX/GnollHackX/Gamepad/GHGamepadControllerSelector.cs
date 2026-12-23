@@ -19,6 +19,20 @@ namespace GnollHackX
         /* null when none */
         public GHGamepadControllerInfo Active { get { return Find(_activeId); } }
 
+        /* Whether a controller that can be active is registered; auxiliary ones do not count */
+        public bool HasMainController
+        {
+            get
+            {
+                foreach (GHGamepadControllerInfo info in _controllers)
+                {
+                    if (!info.IsAuxiliary)
+                        return true;
+                }
+                return false;
+            }
+        }
+
         /* The active controller's style; Generic when none */
         public GHGamepadStyle Style
         {

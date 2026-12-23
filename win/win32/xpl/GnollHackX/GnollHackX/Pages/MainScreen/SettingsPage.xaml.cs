@@ -2584,6 +2584,7 @@ namespace GnollHackX.Pages.MainScreen
             GamepadGripLayout.IsVisible = available && GHGamepadService.Capabilities.HasGrips;
             GamepadEnabledSwitch.IsToggled = GHApp.GamepadEnabled;
             GamepadHideCommandBarSwitch.IsToggled = GHApp.GamepadHideCommandBar;
+            GamepadHideStoneButtonsSwitch.IsToggled = GHApp.GamepadHideStoneButtons;
             GamepadAimAndConfirmSwitch.IsToggled = GHApp.GamepadAimAndConfirm;
             GamepadTurnGridSwitch.IsToggled = GHApp.GamepadTurnGrid;
             UpdateCommandSectionVisibility();
@@ -2669,6 +2670,8 @@ namespace GnollHackX.Pages.MainScreen
             Preferences.Set("GamepadEnabled", GamepadEnabledSwitch.IsToggled);
             GHApp.GamepadHideCommandBar = GamepadHideCommandBarSwitch.IsToggled;
             Preferences.Set("GamepadHideCommandBar", GamepadHideCommandBarSwitch.IsToggled);
+            GHApp.GamepadHideStoneButtons = GamepadHideStoneButtonsSwitch.IsToggled;
+            Preferences.Set("GamepadHideStoneButtons", GamepadHideStoneButtonsSwitch.IsToggled);
             ScreenScaleItem hintSizeItem = GamepadHintSizePicker.SelectedItem as ScreenScaleItem;
             if (hintSizeItem != null)
             {
