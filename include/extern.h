@@ -2900,6 +2900,7 @@ E int enclevelminimumweight(enum encumbrance_types);
 E struct obj *pick_obj(struct obj *);
 E int encumber_msg(void);
 E int container_at(int, int, boolean);
+E boolean has_lootable_decoration(int, int);
 E int doloot(void);
 E int dolootin(void);
 E int dolootout(void);

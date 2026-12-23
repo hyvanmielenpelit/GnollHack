@@ -558,5 +558,35 @@ namespace GnollHackX.UnitTests
             Assert.False(r.IsActive);
             Assert.False(r.IsDue(10000));
         }
+
+        [Theory]
+        [InlineData(context_menu_styles.CONTEXT_MENU_STYLE_GENERAL, -1)]
+        [InlineData(context_menu_styles.CONTEXT_MENU_STYLE_CLOSE_DISPLAY, -1)]
+        [InlineData(context_menu_styles.CONTEXT_MENU_STYLE_NEARBY, GHGamepadFacing.ContextSectorNearby)]
+        [InlineData(context_menu_styles.CONTEXT_MENU_STYLE_DIRECTIONAL_N, 0)]
+        [InlineData(context_menu_styles.CONTEXT_MENU_STYLE_DIRECTIONAL_E, 2)]
+        [InlineData(context_menu_styles.CONTEXT_MENU_STYLE_DIRECTIONAL_NW, 7)]
+        [InlineData(context_menu_styles.CONTEXT_MENU_STYLE_DIRECTIONAL_NW + 1, -1)]
+        public void ContextMenu_SectorOfStyle(context_menu_styles style, int expected)
+        {
+            Assert.Equal(expected, GHGamepadFacing.GetContextMenuSector((int)style));
+        }
+
+        /* A button for no direction is always offered; one for a square only while that square is faced; one that finds
+           its own target only with no facing */
+        [Theory]
+        [InlineData(-1, -1, true)]
+        [InlineData(-1, 3, true)]
+        [InlineData(3, 3, true)]
+        [InlineData(3, 4, false)]
+        [InlineData(0, -1, false)]
+        [InlineData(0, GHGamepadFacing.Self, false)]
+        [InlineData(GHGamepadFacing.ContextSectorNearby, -1, true)]
+        [InlineData(GHGamepadFacing.ContextSectorNearby, 3, false)]
+        [InlineData(GHGamepadFacing.ContextSectorNearby, GHGamepadFacing.Self, false)]
+        public void ContextMenu_OfferedByFacing(int buttonSector, int facedDirection, bool expected)
+        {
+            Assert.Equal(expected, GHGamepadFacing.IsContextButtonOffered(buttonSector, facedDirection));
+        }
     }
 }

@@ -118,6 +118,7 @@ namespace GnollHackX.Pages.Game
         private string _directionPromptObject = null;       /* the object it uses; null for none */
         private GHGamepadSticks _gamepadLastSticks;         /* as of the last UpdateGamepadSticks */
         private readonly GamepadStickDirection _gamepadDPadDirection = new GamepadStickDirection();
+        private string _gamepadHintContextLabel = null;     /* the only context button's label when it is for the faced square, else null */
         private int _gamepadHintContextCount = 0;           /* the context buttons as the hint strip last read them: 0, 1 or 2 for more */
         private int _gamepadLastSentSerial = -1;
         private long _gamepadBusySinceTicks = 0;
@@ -155,6 +156,7 @@ namespace GnollHackX.Pages.Game
         private int _gamepadHintFacingState = -1;           /* the Facing state the hint strip shows: bits for the style, X held, B held, A's Talk label, a compass direction faced, the line switched on and a creature next to the hero */
         /* The facing marker for the map paint; read on the paint thread */
         private int _gamepadFacingShown = -1;               /* the faced direction, -1 for none */
+        private int _gamepadFacedDirectionShown = -1;       /* GetGamepadFacedDirection() for the context buttons on the map */
         private int _gamepadFacingLineShown = 0;            /* X is held with the line switched on and a compass direction faced */
         private long _gamepadDiagonalLockSince = 0;         /* the Stopwatch time the diagonal lock's arrows appeared, 0 while hidden */
         private float _gamepadTurnGridOpacity = 0f;         /* the opacity of the grid of a held X, 0 while hidden */
@@ -589,6 +591,15 @@ namespace GnollHackX.Pages.Game
             get { return GHGamepadFacing.IsDiagonalLockOn(GHApp.GamepadControlStyle, _gamepadLeftModifierHeld, _gamepadRightModifierHeld); }
         }
 
+        /* UI thread: the direction the context commands go by: the faced one, Self, Up and Down included, in the Facing
+           style while the controller is the active input. -1 for no facing: in the Standard style, with any other input
+           or no controller, and in a replay. */
+        private int GetGamepadFacedDirection()
+        {
+            return GHApp.GamepadControlStyle == GHGamepadControlStyle.Facing && GHGamepadService.IsActive && !PlayingReplay
+                ? _gamepadFacing.Direction : -1;
+        }
+
         /* The state of the facing marker, of the diagonal lock's arrows and of the grid of a held X for the map
            paint: shown in the Facing style at the map's command level while the controller is the active input, the
            arrows while the lock is on, and the grid while X is held, unless Grid While Turning is off, and until it
@@ -600,6 +611,7 @@ namespace GnollHackX.Pages.Game
                 && (_gamepadContext == GHGamepadMapContext.Normal || _gamepadContext == GHGamepadMapContext.Busy);
             int direction = _gamepadFacing.Direction;
             Interlocked.Exchange(ref _gamepadFacingShown, shown ? direction : -1);
+            Interlocked.Exchange(ref _gamepadFacedDirectionShown, GetGamepadFacedDirection());
             Interlocked.Exchange(ref _gamepadFacingLineShown,
                 shown && _gamepadTurnHold.IsHeld && GHApp.GamepadFacingLine && GHGamepadFacing.IsCompass(direction) ? 1 : 0);
             if (!shown || !IsGamepadDiagonalLockOn)
@@ -1437,18 +1449,19 @@ namespace GnollHackX.Pages.Game
                 SubmitGamepadKeys(GHGamepadMapContext.Normal, now, dir);
         }
 
-        /* The core's context buttons: none does nothing here, one runs as its radial pick would, and several open the
-           Actions radial on its context page. Returns how many there are. */
+        /* The offered context buttons: none does nothing here, one runs as its radial pick would, and several open the
+           Actions radial on its context page, as does Untrap alone, which can set the trap off. Returns how many there
+           are, or -1 while a direction prompt has replaced them. */
         private int RunGamepadContextCommand(GHGamepadMapContext ctx)
         {
-            int command;
-            int count = CountGamepadContextCommands(GHApp.CurrentGHGame, false, out command);
-            if (count == 1)
+            ContextMenuButton first;
+            int count = CountGamepadContextCommands(GHApp.CurrentGHGame, GetGamepadFacedDirection(), false, out first);
+            if (count == 1 && first.DefCommand != GHUtils.Meta('u'))
             {
                 SignalGamepadBusyInput(ctx);
-                ExecuteRadialCommand(command, GHGamepadMapContext.Normal);
+                ExecuteRadialCommand(first.BtnCommand, GHGamepadMapContext.Normal);
             }
-            else if (count > 1)
+            else if (count > 0)
                 OpenRadialMenu(BuildGamepadActionsRadial(ctx, false));
             return count;
         }
@@ -1461,11 +1474,11 @@ namespace GnollHackX.Pages.Game
                 OpenRadialMenu(BuildGamepadActionsRadial(ctx, true));
         }
 
-        /* The core's context buttons and the first one's command; -1 when tryOnly
-           finds the lock taken */
-        private static int CountGamepadContextCommands(GHGame game, bool tryOnly, out int firstCommand)
+        /* How many context buttons are offered with facedDirection faced, and the first one; -1 when tryOnly finds the
+           lock taken, and while the buttons are those of a direction prompt */
+        private static int CountGamepadContextCommands(GHGame game, int facedDirection, bool tryOnly, out ContextMenuButton first)
         {
-            firstCommand = 0;
+            first = null;
             if (game == null)
                 return 0;
             int count = 0;
@@ -1480,10 +1493,12 @@ namespace GnollHackX.Pages.Game
                     return -1;
                 foreach (ContextMenuButton button in game._contextMenuData)
                 {
-                    if (button == null)
+                    if (button == null || !GHGamepadFacing.IsContextButtonOffered(button.Sector, facedDirection))
                         continue;
+                    if (button.IsDirectionPrompt)
+                        return -1;
                     if (count == 0)
-                        firstCommand = button.BtnCommand;
+                        first = button;
                     count++;
                 }
             }
@@ -2860,11 +2875,12 @@ namespace GnollHackX.Pages.Game
             List<GHRadialItem> contextItems = new List<GHRadialItem>();
             if (game != null)
             {
+                int facedDirection = GetGamepadFacedDirection();
                 lock (game._contextMenuDataLock)
                 {
                     foreach (ContextMenuButton button in game._contextMenuData)
                     {
-                        if (button == null)
+                        if (button == null || !GHGamepadFacing.IsContextButtonOffered(button.Sector, facedDirection))
                             continue;
                         GHRadialSourceItem source = new GHRadialSourceItem();
                         source.Id = GHRadialSlotAssigner.GetContextItemId(button.BtnCommand, button.LblText);
@@ -3148,10 +3164,18 @@ namespace GnollHackX.Pages.Game
                 if (ctx == GHGamepadMapContext.Normal || ctx == GHGamepadMapContext.Busy)
                 {
                     /* A lock the game thread holds keeps the last count */
-                    int firstCommand;
-                    int contextCount = CountGamepadContextCommands(GHApp.CurrentGHGame, true, out firstCommand);
+                    ContextMenuButton firstButton;
+                    int contextCount = CountGamepadContextCommands(GHApp.CurrentGHGame, GetGamepadFacedDirection(), true, out firstButton);
                     if (contextCount >= 0)
+                    {
                         _gamepadHintContextCount = Math.Min(contextCount, 2);
+                        string contextLabel = contextCount == 1 && firstButton.Sector >= 0 ? firstButton.LblText : null;
+                        if (!string.Equals(contextLabel, _gamepadHintContextLabel, StringComparison.Ordinal))
+                        {
+                            _gamepadHintContextLabel = contextLabel;
+                            _gamepadHintsDirty = true;
+                        }
+                    }
                 }
                 /* Settings, the game's role and its quick spell change the triggers' commands */
                 int ltCommand = GHApp.ResolveGamepadCommand(GHApp.GetGamepadTriggerCommand(GHGamepadButton.LT));
@@ -3497,7 +3521,7 @@ namespace GnollHackX.Pages.Game
                         if ((_gamepadHintFacingState & 16) != 0)
                             hints.Add(new GHGamepadHint(GHGamepadButton.A, engageLabel, false));
                         hints.Add(GHGamepadHint.Pair(GHGamepadButton.B, GHGamepadButton.A, "Wait"));
-                        hints.Add(new GHGamepadHint(GHGamepadButton.X,
+                        hints.Add(new GHGamepadHint(GHGamepadButton.X, _gamepadHintContextLabel != null ? _gamepadHintContextLabel :
                             _gamepadHintContextCount == 1 ? "Act" : _gamepadHintContextCount > 1 ? "Actions" : "Commands", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Pick up", false));
                         hints.Add(new GHGamepadHint(GHGamepadButton.B, "Inventory", false));

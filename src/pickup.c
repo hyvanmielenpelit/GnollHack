@@ -2642,6 +2642,57 @@ loot_decoration(int x, int y, int itemnumber, boolean *got_something_ptr)
     }
 }
 
+/* Whether a decoration's item number 1, 2 or 3 is in its holder */
+static boolean
+decoration_has_item(int x, int y, int itemnumber)
+{
+    const struct decoration_type_definition *def = &decoration_type_definitions[levl[x][y].decoration_typ];
+    uchar dflags = levl[x][y].decoration_flags;
+
+    switch (itemnumber)
+    {
+    case 1:
+        return def->lootable_item != STRANGE_OBJECT && (dflags & DECORATION_FLAGS_ITEM_IN_HOLDER) != 0;
+    case 2:
+        return def->lootable_item2 != STRANGE_OBJECT && (dflags & DECORATION_FLAGS_ITEM2_IN_HOLDER) != 0;
+    case 3:
+        return def->lootable_item3 != STRANGE_OBJECT && (dflags & DECORATION_FLAGS_ITEM3_IN_HOLDER) != 0;
+    default:
+        return FALSE;
+    }
+}
+
+/* Whether the hero is on the side of the wall that the decoration at (x, y) is on */
+static boolean
+decoration_faces_hero(int x, int y)
+{
+    if (Passwall || (x == u.ux && y == u.uy))
+        return TRUE;
+    switch (levl[x][y].decoration_dir)
+    {
+    case 0:
+        return u.uy > y;
+    case 1:
+        return u.ux > x;
+    case 2:
+        return u.ux < x;
+    case 3:
+        return u.uy < y;
+    default:
+        return FALSE;
+    }
+}
+
+/* Whether #loot toward (x, y) would find an item in a decoration there */
+boolean
+has_lootable_decoration(int x, int y)
+{
+    return isok(x, y) && levl[x][y].decoration_typ > 0
+        && (decoration_type_definitions[levl[x][y].decoration_typ].dflags & DECORATION_TYPE_FLAGS_LOOTABLE) != 0
+        && decoration_faces_hero(x, y)
+        && (decoration_has_item(x, y, 1) || decoration_has_item(x, y, 2) || decoration_has_item(x, y, 3));
+}
+
 /* loot a container on the floor or loot saddle from mon. */
 int
 doloot(void)
@@ -2871,29 +2922,11 @@ doloot_core(int applymode)
 
         if (levl[cc.x][cc.y].decoration_typ > 0 && (decoration_type_definitions[levl[cc.x][cc.y].decoration_typ].dflags & DECORATION_TYPE_FLAGS_LOOTABLE) != 0)
         {
-            boolean is_lootable_dir = FALSE;
-            switch (levl[cc.x][cc.y].decoration_dir)
+            if (decoration_faces_hero(cc.x, cc.y))
             {
-            case 0:
-                is_lootable_dir = u.uy > cc.y;
-                break;
-            case 1:
-                is_lootable_dir = u.ux > cc.x;
-                break;
-            case 2:
-                is_lootable_dir = u.ux < cc.x;
-                break;
-            case 3:
-                is_lootable_dir = u.uy < cc.y;
-                break;
-            default:
-                break;
-            }
-            if (is_lootable_dir || Passwall || (cc.x == u.ux && cc.y == u.uy))
-            {
-                boolean has_item1 = decoration_type_definitions[levl[cc.x][cc.y].decoration_typ].lootable_item != STRANGE_OBJECT && (levl[cc.x][cc.y].decoration_flags & DECORATION_FLAGS_ITEM_IN_HOLDER) != 0;
-                boolean has_item2 = decoration_type_definitions[levl[cc.x][cc.y].decoration_typ].lootable_item2 != STRANGE_OBJECT && (levl[cc.x][cc.y].decoration_flags & DECORATION_FLAGS_ITEM2_IN_HOLDER) != 0;
-                boolean has_item3 = decoration_type_definitions[levl[cc.x][cc.y].decoration_typ].lootable_item3 != STRANGE_OBJECT && (levl[cc.x][cc.y].decoration_flags & DECORATION_FLAGS_ITEM3_IN_HOLDER) != 0;
+                boolean has_item1 = decoration_has_item(cc.x, cc.y, 1);
+                boolean has_item2 = decoration_has_item(cc.x, cc.y, 2);
+                boolean has_item3 = decoration_has_item(cc.x, cc.y, 3);
 
                 if (has_item1 || has_item2 || has_item3)
                 {

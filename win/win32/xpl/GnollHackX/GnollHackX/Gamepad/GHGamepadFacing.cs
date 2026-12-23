@@ -64,6 +64,36 @@ namespace GnollHackX
             return direction >= 0 && direction <= 7;
         }
 
+        /// <summary>The sector of a context button that is for no direction.</summary>
+        public const int ContextSectorNone = -1;
+        /// <summary>The sector of a context button that finds its own target next to the hero.</summary>
+        public const int ContextSectorNearby = -2;
+
+        /// <summary>
+        /// The compass sector a context button is for, by the style the engine gave it, or ContextSectorNearby or
+        /// ContextSectorNone.
+        /// </summary>
+        public static int GetContextMenuSector(int style)
+        {
+            if (style == (int)context_menu_styles.CONTEXT_MENU_STYLE_NEARBY)
+                return ContextSectorNearby;
+            int sector = style - (int)context_menu_styles.CONTEXT_MENU_STYLE_DIRECTIONAL_N;
+            return IsCompass(sector) ? sector : ContextSectorNone;
+        }
+
+        /// <summary>
+        /// Whether a context button is offered: one for no direction always, one for a neighboring square only while
+        /// the hero faces that square, and one that finds its own target only while there is no facing.
+        /// </summary>
+        /// <param name="buttonSector">The button's sector, by <see cref="GetContextMenuSector"/>.</param>
+        /// <param name="facedDirection">The faced direction, Self, Up and Down included; -1 when there is no facing.</param>
+        public static bool IsContextButtonOffered(int buttonSector, int facedDirection)
+        {
+            if (buttonSector == ContextSectorNearby)
+                return facedDirection < 0;
+            return buttonSector < 0 || buttonSector == facedDirection;
+        }
+
         /// <summary>
         /// The direction <paramref name="steps"/> places on from <paramref name="direction"/> in the order north,
         /// clockwise to northwest, self, up, down, and around; backward for a negative count.

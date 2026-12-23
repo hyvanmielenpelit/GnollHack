@@ -840,12 +840,22 @@ namespace GnollHackX.Pages.Game
                 Monitor.TryEnter(curGame._contextMenuDataLock, ref lockTaken);
                 if (lockTaken)
                 {
-                    _localContextMenuData.Clear();
-                    _localContextMenuData.AddRange(curGame._contextMenuData);
-                    _localContextMenuRects.Clear();
-                    int cbCnt = curGame._contextMenuData.Count;
-                    for (int i = 0; i < cbCnt; i++)
-                        _localContextMenuRects.Add(SKRect.Empty);
+                    int facedDirection = Interlocked.CompareExchange(ref _gamepadFacedDirectionShown, 0, 0);
+                    /* The facing answers a direction prompt that is not shown, and the last buttons stay meanwhile */
+                    bool keepLast = facedDirection >= 0 && !showDirections && curGame._contextMenuData.Count > 0
+                        && curGame._contextMenuData[0] != null && curGame._contextMenuData[0].IsDirectionPrompt;
+                    if (!keepLast)
+                    {
+                        _localContextMenuData.Clear();
+                        _localContextMenuRects.Clear();
+                        foreach (ContextMenuButton cmb in curGame._contextMenuData)
+                        {
+                            if (cmb != null && !GHGamepadFacing.IsContextButtonOffered(cmb.Sector, facedDirection))
+                                continue;
+                            _localContextMenuData.Add(cmb);
+                            _localContextMenuRects.Add(SKRect.Empty);
+                        }
+                    }
                 }
             }
             finally

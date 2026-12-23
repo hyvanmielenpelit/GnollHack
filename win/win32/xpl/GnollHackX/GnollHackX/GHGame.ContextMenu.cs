@@ -38,6 +38,7 @@ namespace GnollHackX
             int DigCmd = GHUtils.Ctrl('g');
             int SitCmd = GHUtils.Ctrl('s');
             int RideCmd = GHUtils.Meta('R');
+            int UntrapCmd = GHUtils.Meta('u');
             //int PrevWepCmd = GHUtils.Meta(16);
             //int PickNStashCmd = ';';
             //if (cmddefchar == PickNStashCmd && !ShowPut2BagContextCommand)
@@ -179,6 +180,12 @@ namespace GnollHackX
                     else
                         icon_string = GHApp.AppResourceName + ".Assets.UI.chat.png";
                     break;
+                case 'o':
+                    icon_string = GHApp.AppResourceName + ".Assets.UI.open.png";
+                    break;
+                case 'c':
+                    icon_string = GHApp.AppResourceName + ".Assets.UI.close.png";
+                    break;
                 case ';':
                     icon_string = GHApp.AppResourceName + ".Assets.UI.picktobag.png";
                     break;
@@ -195,6 +202,8 @@ namespace GnollHackX
                         icon_string = GHApp.AppResourceName + ".Assets.UI.dig.png";
                     else if (cmddefchar == SitCmd)
                         icon_string = GHApp.AppResourceName + ".Assets.UI.sit.png";
+                    else if (cmddefchar == UntrapCmd)
+                        icon_string = GHApp.AppResourceName + ".Assets.UI.untrap.png";
                     else if (cmddefchar == RideCmd)
                     {
                         if (data.cmd_text == "Dismount")
@@ -212,7 +221,7 @@ namespace GnollHackX
             }
 
             string sourcePath = "resource://" + icon_string;
-            ContextMenuButton cmb = new ContextMenuButton(data.cmd_text, sourcePath, GHApp.GetCachedImageSourceBitmap(sourcePath, true), cmdcurchar, cmddefchar, data.target_text);
+            ContextMenuButton cmb = new ContextMenuButton(data.cmd_text, sourcePath, GHApp.GetCachedImageSourceBitmap(sourcePath, true), cmdcurchar, cmddefchar, data.target_text, data.style);
             //cmb.ImgSourcePath = "resource://" + icon_string;
             //cmb.Bitmap = GHApp.GetCachedImageSourceBitmap(cmb.ImgSourcePath, true);
             //cmb.LblText = data.cmd_text;

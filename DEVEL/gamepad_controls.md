@@ -191,7 +191,7 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | B held + L1, L2, R2, L3 or a back grip | Nothing, as if not pressed; L1 and L3 still act while X is held too |
 | Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
-| X | Hold: **turn in place**, at no cost, with the map's grid shown. Tap: the **context command**: runs the only one, opens the Actions radial for several, and opens it on its commands when there is none |
+| X | Hold: **turn in place**, at no cost, with the map's grid shown. Tap: the **context command**, for the hero's own square and the faced one: runs the only one, opens the Actions radial for several or for Untrap alone, and opens it on its commands when there is none |
 | X held + left stick | Face a compass direction; with R1 also held, only the four diagonals |
 | X held + D-pad | Face the D-pad's **compass direction**, two held together their diagonal; each press faces the directions pressed under X, and a release turns nothing |
 | X held + R1 + D-pad Left, Right | **Rotate** the facing one place back or forward through north, clockwise to northwest, yourself, up, down, and around; a held button repeats |
@@ -247,6 +247,16 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   as it does for a typed answer: a kick at yourself does nothing, and a missile fired upward comes
   down again. To act another way, turn first. The ordinary prompt and the direction radial appear
   only when the answer cannot reach the game, or when the controller is not the active input.
+- **The context commands follow the facing.** The faced square adds Open and Close for a door, Untrap for a known
+  trap that can be disarmed, Loot for a wall decoration with something in it, Chat, and Mount. The engine lists the
+  commands of all eight neighboring squares before each command, each with its direction in the style of
+  `add_context_menu()` (`CONTEXT_MENU_STYLE_DIRECTIONAL_N` to `_NW`), and the GUI offers those of the faced square, so
+  the engine never knows the facing. The Chat and Mount that find a creature on any neighboring square
+  (`CONTEXT_MENU_STYLE_NEARBY`) are offered only when there is no facing: in the Traditional style and with touch,
+  mouse or keyboard. `GHGamepadFacing.IsContextButtonOffered` has the rule, for X, the Actions radial and the
+  context buttons on the map. Untrap never runs from the tap alone, because a failed attempt can set the trap off.
+  While the facing answers a direction prompt, the map keeps the buttons it had, so that the prompt's own Upwards,
+  Downwards and Self do not flash.
 - **A engages only a compass direction**: while the hero faces itself, up or down, A does nothing,
   and the hint strip shows no A.
 - **Repeat** (L1 + X) repeats the last command in the direction that command had, whatever the hero faces now.
@@ -407,7 +417,8 @@ squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow aft
 **hold** the button. A long hint strip wraps onto two centered lines; with no modifier held,
 the map strip starts its second line at L1. In the Directional style it starts at the X hold hint: the
 first line has A (Attack, or Talk over a peaceful creature or pet; only while a compass direction is
-faced), B + A Wait, X Act, Actions or Commands, Y Pick up, B Inventory, L1 Fire and the triggers,
+faced), B + A Wait, X Act, Actions or Commands, or the name of the only command when it is for the faced
+square, such as Open, Y Pick up, B Inventory, L1 Fire and the triggers,
 and the second the holds X Turn, B Run, R1 Diagonal and L1 More, then R3, View Minimap and Menu. L3
 Run is left out there, since B covers it. While X or B is held the strip shows that hold's layer;
 under X, L1 Next creature shows only while there is a creature next to the hero.

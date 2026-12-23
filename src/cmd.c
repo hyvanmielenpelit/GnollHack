@@ -11221,6 +11221,77 @@ clear_found_this_turn_at(int x, int y)
 }
 
 
+/* Whether the context menu offers to mount mtmp, a creature next to the hero */
+static boolean
+monster_invokes_context_mount(struct monst *mtmp)
+{
+    return !u.usteed && is_tame(mtmp) && is_steed(mtmp->data) && canspotmon(mtmp) && which_armor(mtmp, W_SADDLE) != 0;
+}
+
+/* Adds a context command that asks for a direction, for the neighboring square in sector */
+static void
+add_directional_command(int sector, int def_char, int (*func)(void), int glyph, const char *cmd_text,
+                        const char *target_text)
+{
+    char cmd_char = nondir_cmd_from_func(func);
+
+    if (cmd_char)
+        add_context_menu(def_char, cmd_char, CONTEXT_MENU_STYLE_DIRECTIONAL_N + sector, glyph, cmd_text, target_text,
+            0, NO_COLOR);
+}
+
+/* The commands that the squares around the hero call for, one entry per square and command, with the direction in its
+   style: 0-7 for N, NE, E, SE, S, SW, W and NW, the GUI's controller sectors. The engine does not know which way the
+   player faces; the GUI offers those of the faced square, or the CONTEXT_MENU_STYLE_NEARBY ones when it has no facing.
+   A door is what the map shows there, so that a mimic or a door that has changed out of sight gives nothing away. */
+static void
+add_directional_context_menu(void)
+{
+    int sector;
+
+    if (u.uswallow)
+        return;
+
+    for (sector = 0; sector < 8; sector++)
+    {
+        int dir = (sector + 2) & 7; /* xdir[] and ydir[] start from west */
+        int x = u.ux + xdir[dir];
+        int y = u.uy + ydir[dir];
+        int glyph, sym;
+        struct trap *t;
+        struct monst *mtmp;
+
+        if (!isok(x, y) || (xdir[dir] && ydir[dir] && NODIAG(u.umonnum)))
+            continue;
+
+        glyph = glyph_at(x, y);
+        sym = glyph_is_cmap_or_cmap_variation(glyph) ? generic_glyph_to_cmap(glyph) : S_unexplored;
+        if (sym == S_vcdoor || sym == S_hcdoor)
+            add_directional_command(sector, 'o', doopen, glyph, "Open", "Door");
+        else if (sym == S_vodoor || sym == S_hodoor)
+            add_directional_command(sector, 'c', doclose, glyph, "Close", "Door");
+
+        t = t_at(x, y);
+        if (t && t->tseen && !(trap_type_definitions[t->ttyp].tdflags & TRAPDEF_FLAGS_NOT_DISARMABLE)
+            && !u.utrap && can_reach_floor(FALSE) && !glyph_is_monster(glyph) && !glyph_is_invisible(glyph))
+            add_directional_command(sector, M('u'), dountrap, glyph, "Untrap", get_trap_explanation(t));
+
+        /* #loot starts with a container under the hero, if there is one */
+        if (has_lootable_decoration(x, y) && layers_at(x, y).layer_glyphs[LAYER_FEATURE_DOODAD] != NO_GLYPH
+            && !container_at(u.ux, u.uy, FALSE))
+            add_directional_command(sector, 'l', doloot, glyph, "Loot", get_decoration_description(x, y));
+
+        mtmp = Hallucination ? (struct monst *) 0 : m_at(x, y);
+        if (mtmp && !DEADMONSTER(mtmp))
+        {
+            if (monster_invokes_context_chat(mtmp))
+                add_directional_command(sector, 'C', dotalk, glyph, "Chat", Monnam(mtmp));
+            if (monster_invokes_context_mount(mtmp))
+                add_directional_command(sector, M('R'), doride, glyph, "Mount", Monnam(mtmp));
+        }
+    }
+}
+
 void
 create_context_menu(enum create_context_menu_types menu_type)
 {
@@ -11460,7 +11531,7 @@ create_context_menu(enum create_context_menu_types menu_type)
                                 chatmtmp = mtmp;
                                 addchatmenu = TRUE;
                             }
-                            if (!u.usteed && is_tame(mtmp) && is_steed(mtmp->data) && canspotmon(mtmp) && which_armor(mtmp, W_SADDLE))
+                            if (monster_invokes_context_mount(mtmp))
                             {
                                 steedmtmp = mtmp;
                                 addridemenu = TRUE;
@@ -11481,11 +11552,11 @@ create_context_menu(enum create_context_menu_types menu_type)
 
         if (addchatmenu && chatmtmp)
         {
-            add_context_menu('C', nondir_cmd_from_func(dotalknearby), CONTEXT_MENU_STYLE_GENERAL, any_mon_to_glyph(chatmtmp, rn2_on_display_rng), "Chat", Monnam(chatmtmp), 0, NO_COLOR);
+            add_context_menu('C', nondir_cmd_from_func(dotalknearby), CONTEXT_MENU_STYLE_NEARBY, any_mon_to_glyph(chatmtmp, rn2_on_display_rng), "Chat", Monnam(chatmtmp), 0, NO_COLOR);
         }
         if (addridemenu && steedmtmp)
         {
-            add_context_menu(M('R'), nondir_cmd_from_func(doridenearby), CONTEXT_MENU_STYLE_GENERAL, any_mon_to_glyph(steedmtmp, rn2_on_display_rng), "Mount", Monnam(steedmtmp), 0, NO_COLOR);
+            add_context_menu(M('R'), nondir_cmd_from_func(doridenearby), CONTEXT_MENU_STYLE_NEARBY, any_mon_to_glyph(steedmtmp, rn2_on_display_rng), "Mount", Monnam(steedmtmp), 0, NO_COLOR);
         }
         //if (addkickmenu)
         //{
@@ -11498,6 +11569,8 @@ create_context_menu(enum create_context_menu_types menu_type)
             add_context_menu(M('R'), nondir_cmd_from_func(doride), CONTEXT_MENU_STYLE_GENERAL, any_mon_to_glyph(u.usteed, rn2_on_display_rng), "Dismount", Monnam(u.usteed), 0, NO_COLOR);
             add_context_menu('C', nondir_cmd_from_func(dotalksteed), CONTEXT_MENU_STYLE_GENERAL, any_mon_to_glyph(u.usteed, rn2_on_display_rng), "Steed", Monnam(u.usteed), 0, NO_COLOR);
         }
+
+        add_directional_context_menu();
 
         break;
     }

@@ -561,6 +561,17 @@ enum context_menu_styles {
     CONTEXT_MENU_STYLE_GETDIR,
     CONTEXT_MENU_STYLE_GETPOS,
     CONTEXT_MENU_STYLE_CLOSE_DISPLAY,
+    /* A command that finds its own target on the neighboring squares, for a GUI with no facing */
+    CONTEXT_MENU_STYLE_NEARBY,
+    /* A command toward a neighboring square, clockwise from north; see add_directional_context_menu() */
+    CONTEXT_MENU_STYLE_DIRECTIONAL_N,
+    CONTEXT_MENU_STYLE_DIRECTIONAL_NE,
+    CONTEXT_MENU_STYLE_DIRECTIONAL_E,
+    CONTEXT_MENU_STYLE_DIRECTIONAL_SE,
+    CONTEXT_MENU_STYLE_DIRECTIONAL_S,
+    CONTEXT_MENU_STYLE_DIRECTIONAL_SW,
+    CONTEXT_MENU_STYLE_DIRECTIONAL_W,
+    CONTEXT_MENU_STYLE_DIRECTIONAL_NW,
 };
 
 
