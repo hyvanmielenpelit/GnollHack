@@ -1035,14 +1035,14 @@ namespace GnollHackX.Pages.Game
         }
 
         /* Normal and Busy. L1 and R1 are hold modifiers sampled when another button goes down: L1 for A, B, X, Y,
-           Menu and the triggers, R1 for the D-pad, the left stick, View and the triggers. A trigger alone, or with
-           both modifiers, runs its command, and with its own side's modifier (L1 + R2, R1 + L2) its secondary
-           command; a direction prompt either raises while the trigger is held opens the direction radial. With the
-           other side's modifier a trigger does nothing. Both shoulders held and released with nothing pressed in
-           between open a Quick radial: Right Quick when L1 went down first, Left Quick when R1 did. L3 arms a run
-           for the next direction, and any other command button disarms it, B doing nothing else. With Aim and Confirm,
-           the left stick aims and A, or R1 + A to run, moves to the aimed square. In Busy, game input signals the
-           game, which the command gate would otherwise hold back unseen.
+           Menu and the triggers, R1 for the D-pad, the left stick, View and the triggers. A trigger alone runs its
+           command, and with its own side's modifier (L1 + R2, R1 + L2) its secondary command; a direction prompt
+           either raises while the trigger is held opens the direction radial. With the other side's modifier, or
+           both, a trigger does nothing, and a back grip does nothing with either. Both shoulders held and released
+           with nothing pressed in between open a Quick radial: Right Quick when L1 went down first, Left Quick when
+           R1 did. L3 arms a run for the next direction, and any other command button disarms it, B doing nothing
+           else. With Aim and Confirm, the left stick aims and A, or R1 + A to run, moves to the aimed square. In Busy,
+           game input signals the game, which the command gate would otherwise hold back unseen.
            The Facing control style changes the unmodified buttons and R1. The hero faces a compass direction, itself,
            up or down; every step, run and attack of the controller faces its way, and every direction prompt is
            answered with the facing. A engages a faced compass square at once: the engine chats with a peaceful
@@ -1067,6 +1067,9 @@ namespace GnollHackX.Pages.Game
             /* An ignored press counts as none, so B's tap stays a tap */
             if (facing && (_gamepadDashHold.IsHeld || _gamepadBClosedOverlay)
                 && GHGamepadFacing.IsIgnoredWithDash(e.Button, _gamepadTurnHold.IsHeld))
+                return;
+            /* Nor does one under L1 or R1 end L1's tap or the shoulders' Quick radial */
+            if (GHGamepadFacing.IsIgnoredWithModifiers(e.Button, mod, rightMod))
                 return;
             if (pressed && _gamepadShoulderChord && e.Button != GHGamepadButton.LB && e.Button != GHGamepadButton.RB)
             {

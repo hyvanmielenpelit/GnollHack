@@ -166,6 +166,27 @@ namespace GnollHackX
             }
         }
 
+        /// <summary>
+        /// Whether a button does nothing because of the shoulders held with it, in both control styles: a back grip
+        /// while L1 or R1 is held, and L2 and R2 while both are.
+        /// </summary>
+        public static bool IsIgnoredWithModifiers(GHGamepadButton button, bool leftModifierHeld, bool rightModifierHeld)
+        {
+            switch (button)
+            {
+                case GHGamepadButton.L4:
+                case GHGamepadButton.L5:
+                case GHGamepadButton.R4:
+                case GHGamepadButton.R5:
+                    return leftModifierHeld || rightModifierHeld;
+                case GHGamepadButton.LT:
+                case GHGamepadButton.RT:
+                    return leftModifierHeld && rightModifierHeld;
+                default:
+                    return false;
+            }
+        }
+
         /// <summary>The opacity of a map overlay that fades in evenly, such as the diagonal lock's arrows.</summary>
         /// <param name="shownSinceTicks">When it started to appear, or 0 while it is hidden.</param>
         /// <param name="nowTicks">The time now, in the same ticks.</param>

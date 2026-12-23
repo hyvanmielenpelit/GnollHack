@@ -238,7 +238,7 @@ namespace GnollHackX.Pages.MainScreen
         private static (string Tooltip, string Description) GamepadGripDescription(string grip, string key)
         {
             return ("The command of the " + grip + " back grip.",
-                "The command the " + grip + " back grip runs. The back grips need the GnollHack Steam Deck layout, or " + grip + " bound to the key " + key + ".");
+                "The command the " + grip + " back grip runs. The back grips need the GnollHack Steam Deck layout, or " + grip + " bound to the key " + key + ". To prevent accidental presses, a grip does nothing while you hold L1 or R1, or B in the Directional play style.");
         }
 
         /* opener is how the radial opens, as a phrase after "by" */

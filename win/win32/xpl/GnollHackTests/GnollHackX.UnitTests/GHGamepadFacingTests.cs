@@ -353,6 +353,45 @@ namespace GnollHackX.UnitTests
         }
 
         [Theory]
+        [InlineData(GHGamepadButton.L4)]
+        [InlineData(GHGamepadButton.L5)]
+        [InlineData(GHGamepadButton.R4)]
+        [InlineData(GHGamepadButton.R5)]
+        public void Modifiers_IgnoreTheBackGrips(GHGamepadButton grip)
+        {
+            Assert.False(GHGamepadFacing.IsIgnoredWithModifiers(grip, false, false));
+            Assert.True(GHGamepadFacing.IsIgnoredWithModifiers(grip, true, false));
+            Assert.True(GHGamepadFacing.IsIgnoredWithModifiers(grip, false, true));
+            Assert.True(GHGamepadFacing.IsIgnoredWithModifiers(grip, true, true));
+        }
+
+        [Theory]
+        [InlineData(GHGamepadButton.LT)]
+        [InlineData(GHGamepadButton.RT)]
+        public void Modifiers_IgnoreTheTriggersOnlyWithBothShoulders(GHGamepadButton trigger)
+        {
+            Assert.False(GHGamepadFacing.IsIgnoredWithModifiers(trigger, false, false));
+            Assert.False(GHGamepadFacing.IsIgnoredWithModifiers(trigger, true, false));
+            Assert.False(GHGamepadFacing.IsIgnoredWithModifiers(trigger, false, true));
+            Assert.True(GHGamepadFacing.IsIgnoredWithModifiers(trigger, true, true));
+        }
+
+        [Fact]
+        public void Modifiers_IgnoreNoOtherButton()
+        {
+            int b;
+            for (b = 0; b < (int)GHGamepadButton.Count; b++)
+            {
+                GHGamepadButton button = (GHGamepadButton)b;
+                bool gripOrTrigger = button == GHGamepadButton.L4 || button == GHGamepadButton.L5
+                    || button == GHGamepadButton.R4 || button == GHGamepadButton.R5
+                    || button == GHGamepadButton.LT || button == GHGamepadButton.RT;
+                if (!gripOrTrigger)
+                    Assert.False(GHGamepadFacing.IsIgnoredWithModifiers(button, true, true));
+            }
+        }
+
+        [Theory]
         [InlineData(0, 1050, 100, 0f)]          /* hidden */
         [InlineData(1000, 1000, 100, 0f)]
         [InlineData(1000, 1050, 100, 0.5f)]

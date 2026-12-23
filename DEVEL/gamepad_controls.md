@@ -116,7 +116,7 @@ the other button is pressed. The hint strip shows the layer while a modifier is 
 held modifier's badge and its outlined up arrow (see Hint badges) in gold. Holding one shoulder,
 pressing the other and releasing either with nothing pressed in between opens a Quick radial: **L1
 then R1** opens Right Quick and **R1 then L1** Left Quick. Any other press while both are held, such as
-Y for Rest, cancels that.
+Y for Rest, cancels that; L2, R2 and the back grips do nothing then and do not cancel it.
 
 | Control | Alone | L1 held | R1 held | L1 + R1 held |
 |---------|-------|---------|---------|--------------|
@@ -124,8 +124,8 @@ Y for Rest, cancels that.
 | B | **Search**; first closes an overlay, and interrupts running and other occupations instead | Search 20 times | -- | -- |
 | X | Pick up | Pick and Stash | -- | -- |
 | Y | **Repeat** | Wait | -- | Rest |
-| R2 | R2's **command** (default By Role: Cast Quick, Polearm or Fire) | **L1 + R2 Action** (default **Cast**, the spell list, shown as the Spells radial) | -- | R2's command |
-| L2 | L2's **command** (default Kick) | -- | **R1 + L2 Action** (default **Throw**) | L2's command |
+| R2 | R2's **command** (default By Role: Cast Quick, Polearm or Fire) | **L1 + R2 Action** (default **Cast**, the spell list, shown as the Spells radial) | -- | -- |
+| L2 | L2's **command** (default Kick) | -- | **R1 + L2 Action** (default **Throw**) | -- |
 | R1 | Modifier | **Right Quick** radial, on release | | |
 | L1 | Modifier | | **Left Quick** radial, on release | |
 | Menu | Open the game menu (Menu again closes it) | Abilities | -- | -- |
@@ -135,11 +135,13 @@ Y for Rest, cancels that.
 | Right stick | Pan the map | Start a **far look** (see Far look) | | |
 | L3 (also the left trackpad's click) | **Run**: the next direction, on the left stick or the D-pad, runs as the keyboard's `G` prefix does | -- | Center the map on the hero | -- |
 | R3 | Open the Toggles radial | | | |
-| L4, L5, R4, R5 (back grips) | Configurable; None by default | | | |
+| L4, L5, R4, R5 (back grips) | Configurable; None by default | -- | -- | -- |
 The grips are set in **Settings, Controller**. Their pickers appear only when the controller
 has grips, and they work only with the GnollHack Steam Input layout or another layout that binds
 them to the same keys (see below); with any other layout they do nothing or act as whatever button
-they are bound to, which the game cannot detect.
+they are bound to, which the game cannot detect. A grip pressed while L1 or R1 is held does nothing, as
+if not pressed, so that an accidental squeeze costs nothing. In the Directional style the same holds
+under B. X held leaves the grips working, so that a turn and a command need no release between them.
 
 **Trigger commands.** R2 Action and L2 Action in **Settings, Controller** take any command the bar
 buttons can hold, None, or By Role, by default By Role and Kick. By Role runs Cast Quick for Healers,
