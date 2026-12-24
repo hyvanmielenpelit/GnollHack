@@ -1673,7 +1673,7 @@ Checks:
 - Package: Microsoft.Maui.Essentials
 - Defective version: Microsoft.Maui.Essentials 11.0.20
 - Platforms: Android
-- Upstream issue: https://github.com/dotnet/maui/pull/41182
+- Upstream issue: https://github.com/dotnet/maui/issues/41483
 - Upstream status when added: fixed-unreleased
 - Upstream status: fixed-unreleased
 - Fixed upstream in: https://github.com/dotnet/maui/pull/41182
