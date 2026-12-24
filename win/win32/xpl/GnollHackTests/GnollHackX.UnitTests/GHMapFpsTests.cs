@@ -160,13 +160,66 @@ namespace GnollHackX.UnitTests
             Assert.Equal(guiMultiplier, GHMapFps.GetGuiAnimationMultiplier(fps), 10);
         }
 
+        /* Frames per tile step at Double, Faster, Normal, Slower and Half; 0 where not offered */
         [Theory]
-        [InlineData(new[] { 48, 50, 55, 60, 72, 75, 80, 90, 144, 150, 165, 180, 240, 360 }, true)]
-        [InlineData(new[] { 20, 24, 25, 30, 33, 36, 40, 45, 100, 120, 200, 300 }, false)]
-        public void CanDoubleAnimationSpeed_NeedsAnEvenNumberOfFramesPerTileStep(int[] fpsValues, bool expected)
+        [InlineData(30, 0, 0, 1, 0, 2)]
+        [InlineData(45, 0, 0, 1, 0, 2)]
+        [InlineData(48, 1, 0, 2, 3, 4)]
+        [InlineData(60, 1, 0, 2, 3, 4)]
+        [InlineData(90, 1, 0, 2, 3, 4)]
+        [InlineData(100, 0, 2, 3, 4, 6)]
+        [InlineData(120, 0, 2, 3, 4, 6)]
+        [InlineData(144, 2, 3, 4, 5, 8)]
+        [InlineData(200, 0, 4, 5, 6, 10)]
+        [InlineData(240, 3, 5, 6, 7, 12)]
+        public void AnimationSpeeds_GiveTheseFramesPerTileStep(int fps, int twice, int faster, int normal, int slower, int half)
         {
-            foreach (int fps in fpsValues)
-                Assert.True(expected == GHMapFps.CanDoubleAnimationSpeed(fps), fps + " FPS");
+            Assert.Equal(new double[] { twice, faster, normal, slower, half }, SpeedsFastestFirst.Select(speed => FramesPerTileStep(speed, fps)));
+        }
+
+        [Fact]
+        public void AnimationSpeeds_At20Fps_AreNormalAndHalf()
+        {
+            Assert.Equal(new[] { 0.0, 0.0, 0.5, 0.0, 1.0 }, SpeedsFastestFirst.Select(speed => FramesPerTileStep(speed, 20)));
+        }
+
+        /* On the map a speed is exact, and no two offered speeds are equal; in menus, which draw at a rate of their own, a
+           step still lasts a whole number of frames */
+        [Fact]
+        public void AnimationSpeeds_AreWholeFramesAndFallFromDoubleToHalf()
+        {
+            foreach (int rate in new[] { 60, 72, 75, 90, 100, 110, 120, 144, 165, 175, 180, 200, 240, 300, 360 })
+            {
+                int auxiliaryFps = GHMapFps.GetAuxiliaryFps(rate, rate, true);
+                foreach (int fps in GHMapFps.GetOfferedFps(rate))
+                {
+                    double previous = double.MaxValue;
+                    foreach (GHAnimationSpeed speed in SpeedsFastestFirst)
+                    {
+                        double factor = GHMapFps.GetAnimationSpeedFactor(speed, fps);
+                        if (factor <= 0.0)
+                            continue;
+                        string message = speed + " at " + fps + " FPS";
+                        Assert.True(factor < previous, message);
+                        previous = factor;
+                        Assert.Equal(GHMapFps.GetTileAnimationFrameSpeed(fps) * factor, GHMapFps.GetTileAnimationFrameSpeed(fps, factor), 10);
+
+                        double menuFrames = 1.0 / GHMapFps.GetTileAnimationFrameSpeed(auxiliaryFps, factor);
+                        Assert.True(menuFrames >= 1.0 && Math.Abs(menuFrames - Math.Round(menuFrames)) < 1e-9, message);
+                    }
+                }
+            }
+        }
+
+        private static readonly GHAnimationSpeed[] SpeedsFastestFirst =
+        {
+            GHAnimationSpeed.Double, GHAnimationSpeed.Faster, GHAnimationSpeed.Normal, GHAnimationSpeed.Slower, GHAnimationSpeed.Half
+        };
+
+        private static double FramesPerTileStep(GHAnimationSpeed speed, int fps)
+        {
+            double factor = GHMapFps.GetAnimationSpeedFactor(speed, fps);
+            return factor > 0.0 ? Math.Round(1.0 / GHMapFps.GetTileAnimationFrameSpeed(fps, factor), 9) : 0.0;
         }
 
         [Theory]
@@ -200,22 +253,6 @@ namespace GnollHackX.UnitTests
         public void GetAuxiliaryFps_FollowsTheMapFpsInTheTimerLoop(int mapFps, int expected)
         {
             Assert.Equal(expected, GHMapFps.GetAuxiliaryFps(mapFps, 120, false));
-        }
-
-        [Fact]
-        public void CanDoubleAnimationSpeed_NeverSkipsATilePicture_OnTheMapOrInMenus()
-        {
-            foreach (int rate in new[] { 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360 })
-            {
-                foreach (int fps in GHMapFps.GetOfferedFps(rate))
-                {
-                    if (!GHMapFps.CanDoubleAnimationSpeed(fps))
-                        continue;
-                    Assert.True(2.0 * GHMapFps.GetTileAnimationFrameSpeed(fps) <= 1.0, fps + " FPS");
-                    int auxiliaryFps = GHMapFps.GetAuxiliaryFps(fps, rate, true);
-                    Assert.True(2.0 * GHMapFps.GetTileAnimationFrameSpeed(auxiliaryFps) <= 1.0, "menus at " + auxiliaryFps + " FPS");
-                }
-            }
         }
 
         /* The retired UIUtils.GetDefaultMapFPS rule */

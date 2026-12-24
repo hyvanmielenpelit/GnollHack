@@ -59,7 +59,7 @@ namespace GnollHackX.Pages.MainScreen
             { "GPU Acceleration", ("Toggle GPU vs CPU rendering. May crash on some systems.", "Enables and disables the GPU acceleration of the game. If disabled, the game uses CPU for rendering graphics. Note that GPU acceleration can cause crashes on some systems.") },
             { "Graphics", ("Switch between 2D tiles and ASCII text.", "Shows the game in 2D tile graphics or in ASCII text.") },
             { "Map FPS", ("Max refresh rate of the game map (typically 60 FPS).", "Determines the max refresh rate of the game. This can be used to save battery or to make the game smoother. The default refresh rate varies by device (typically 60 FPS).") },
-            { "Double Animation Speed", ("Play game animations at twice the normal speed.", "**Off:** Animations play at their normal speed.\n**On:** Attacks, spells, effects and scenery play twice as fast, and the game waits half as long for them. Movement and on-screen texts keep their speed.") },
+            { "Animation Speed", ("Speed of the game's animations.", "Determines how fast attacks, spells, effects and scenery play. The game waits for them accordingly: half as long at Double, and twice as long at Half. Movement and on-screen texts always keep their speed.\n\nThe speeds offered depend on Map FPS, so that no picture of an animation is skipped or shown unevenly.") },
             { "Screen Resolution", ("Rendering resolution of the game map.", "Determines the rendering resolution of the game map.") },
             { "Screen Scale", ("Scale UI components larger or smaller.", "Custom scale to make UI components larger or smaller than normal.") },
             { "Menu and Text Size", ("Text size in menus, text windows and messages.", "Makes the text in menus, text windows and the message window larger, on top of **Screen Scale**, without enlarging the rest of the game screen.") },
@@ -599,10 +599,10 @@ namespace GnollHackX.Pages.MainScreen
                 else
                     description += "\n\nThis device reports rounded corners with a radius of " + cornerRadiusText + ".";
             }
-            else if (title == "Double Animation Speed")
+            else if (title == "Animation Speed")
             {
                 /* Read when the popup opens, since it depends on the selected Map FPS */
-                description += GetDoubleAnimationSpeedHint();
+                description += GetAnimationSpeedHint();
             }
             PopupTitleLabel.TextColor = GHColors.TitleGoldColor;
             PopupTitleLabel.Text = title;
@@ -775,49 +775,91 @@ namespace GnollHackX.Pages.MainScreen
             RefreshRatePicker.ItemsSource = BuildMapRefreshRateItems(roundedRefreshRate, PlatformRenderLoopGrid.IsVisible && PlatformRenderLoopSwitch.IsToggled);
             SelectMapRefreshRateItem(selectedSetting);
             /* The picker raises no event when the index stays the same */
-            UpdateDoubleAnimationSpeedAvailability();
+            UpdateAnimationSpeedItems();
         }
 
         private void RefreshRatePicker_SelectedIndexChanged(object sender, EventArgs e)
         {
-            UpdateDoubleAnimationSpeedAvailability();
+            UpdateAnimationSpeedItems();
         }
 
-        /* Enables Double Animation Speed where the selected Map FPS allows it; the switch keeps its value while disabled */
-        private void UpdateDoubleAnimationSpeedAvailability()
+        private static readonly GHAnimationSpeed[] _animationSpeedsFastestFirst =
         {
-            MapRefreshRateItem selected = RefreshRatePicker.SelectedItem as MapRefreshRateItem;
-            if (selected == null)
+            GHAnimationSpeed.Double, GHAnimationSpeed.Faster, GHAnimationSpeed.Normal, GHAnimationSpeed.Slower, GHAnimationSpeed.Half
+        };
+
+        /* The speed picked last, kept while the page is open even when the selected Map FPS does not offer it */
+        private GHAnimationSpeed _pickedAnimationSpeed = GHMapFps.DefaultAnimationSpeed;
+        private bool _updatingAnimationSpeedItems = false;
+
+        private void AnimationSpeedPicker_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            AnimationSpeedItem item = AnimationSpeedPicker.SelectedItem as AnimationSpeedItem;
+            if (!_updatingAnimationSpeedItems && item != null)
+                _pickedAnimationSpeed = item.Value;
+        }
+
+        /* Lists the speeds the selected Map FPS offers, and selects the one picked last, or Normal when it is not offered */
+        private void UpdateAnimationSpeedItems()
+        {
+            MapRefreshRateItem mapFpsItem = RefreshRatePicker.SelectedItem as MapRefreshRateItem;
+            if (mapFpsItem == null)
                 return;
 
-            bool available = GHMapFps.CanDoubleAnimationSpeed(selected.EffectiveFps);
-            DoubleAnimationSpeedSwitch.IsEnabled = available;
-            DoubleAnimationSpeedLabel.TextColor = available ? (GHApp.DarkMode ? GHColors.White : GHColors.Black) : GHColors.Gray;
+            List<AnimationSpeedItem> items = new List<AnimationSpeedItem>();
+            int normalIndex = 0;
+            int pickedIndex = -1;
+            foreach (GHAnimationSpeed speed in _animationSpeedsFastestFirst)
+            {
+                double factor = GHMapFps.GetAnimationSpeedFactor(speed, mapFpsItem.EffectiveFps);
+                if (factor <= 0.0)
+                    continue;
+                if (speed == GHAnimationSpeed.Normal)
+                    normalIndex = items.Count;
+                if (speed == _pickedAnimationSpeed)
+                    pickedIndex = items.Count;
+                items.Add(new AnimationSpeedItem(speed == GHAnimationSpeed.Normal ? "Normal"
+                    : speed + " (" + (int)Math.Round(100.0 * factor) + "%)", speed));
+            }
+
+            _updatingAnimationSpeedItems = true;
+            try
+            {
+                AnimationSpeedPicker.ItemsSource = items;
+                AnimationSpeedPicker.SelectedIndex = -1; /* The picker keeps its index, but not its text, when its items change */
+                AnimationSpeedPicker.SelectedIndex = pickedIndex >= 0 ? pickedIndex : normalIndex;
+            }
+            finally
+            {
+                _updatingAnimationSpeedItems = false;
+            }
         }
 
-        /* Why Double Animation Speed is unavailable and which offered Map FPS values allow it; empty when it is available */
-        private string GetDoubleAnimationSpeedHint()
+        /* The speeds the selected Map FPS does not offer, with the Map FPS values of this screen that do; empty when there
+           are none */
+        private string GetAnimationSpeedHint()
         {
-            MapRefreshRateItem selected = RefreshRatePicker.SelectedItem as MapRefreshRateItem;
-            if (selected == null || GHMapFps.CanDoubleAnimationSpeed(selected.EffectiveFps))
+            MapRefreshRateItem mapFpsItem = RefreshRatePicker.SelectedItem as MapRefreshRateItem;
+            if (mapFpsItem == null)
                 return "";
 
-            List<string> choices = new List<string>();
-            foreach (object obj in RefreshRatePicker.ItemsSource)
+            List<string> speeds = new List<string>();
+            foreach (GHAnimationSpeed speed in _animationSpeedsFastestFirst)
             {
-                MapRefreshRateItem item = obj as MapRefreshRateItem;
-                if (item != null && !item.IsDefault && GHMapFps.CanDoubleAnimationSpeed(item.EffectiveFps))
-                    choices.Add(item.EffectiveFps.ToString());
-            }
+                if (GHMapFps.GetAnimationSpeedFactor(speed, mapFpsItem.EffectiveFps) > 0.0)
+                    continue;
 
-            string hint = "\n\nNot available at " + selected.EffectiveFps + " FPS.";
-            if (choices.Count > 0)
-            {
-                string last = choices[choices.Count - 1];
-                choices.RemoveAt(choices.Count - 1);
-                hint += " On this screen, set Map FPS to " + (choices.Count > 0 ? string.Join(", ", choices) + " or " : "") + last + " to use it.";
+                string choices = "";
+                foreach (object obj in RefreshRatePicker.ItemsSource)
+                {
+                    MapRefreshRateItem item = obj as MapRefreshRateItem;
+                    if (item != null && !item.IsDefault && GHMapFps.GetAnimationSpeedFactor(speed, item.EffectiveFps) > 0.0)
+                        choices += (choices == "" ? "" : "/") + item.EffectiveFps;
+                }
+                if (choices != "")
+                    speeds.Add(speed + " (needs " + choices + " FPS)");
             }
-            return hint;
+            return speeds.Count > 0 ? "\n\nNot offered at " + mapFpsItem.EffectiveFps + " FPS: " + string.Join(", ", speeds) + "." : "";
         }
 
         /* The refresh rate the Map FPS list is built for. The Windows Avalonia flavor reads the display mode's rate,
@@ -1370,9 +1412,13 @@ namespace GnollHackX.Pages.MainScreen
                 _gamePage.ItemTwinkles = ItemTwinklesSwitch.IsToggled;
             Preferences.Set("ShowItemTwinkles", ItemTwinklesSwitch.IsToggled);
 
-            if (_gamePage != null)
-                _gamePage.DoubleAnimationSpeed = DoubleAnimationSpeedSwitch.IsToggled;
-            Preferences.Set("DoubleAnimationSpeed", DoubleAnimationSpeedSwitch.IsToggled);
+            AnimationSpeedItem animationSpeedItem = AnimationSpeedPicker.SelectedItem as AnimationSpeedItem;
+            if (animationSpeedItem != null)
+            {
+                if (_gamePage != null)
+                    _gamePage.AnimationSpeed = animationSpeedItem.Value;
+                Preferences.Set("AnimationSpeed", (int)animationSpeedItem.Value);
+            }
 
             if (_gamePage != null)
                 _gamePage.LongerMessageHistory = LongerMessageHistorySwitch.IsToggled;
@@ -1814,7 +1860,7 @@ namespace GnollHackX.Pages.MainScreen
             bool mem = false, fps = false, zoom = false, battery = false, lowdiskspace = true, showrecording = true, autoupload = false, gpu = GHApp.IsGPUDefault, disableauxgpu = false, platformloop = false, mipmap = false, simplecmdlayout = GHConstants.DefaultSimpleCmdLayout, showaltzoom = !GHConstants.DefaultSimpleCmdLayout, showtravelmode = !GHConstants.DefaultSimpleCmdLayout, showautodig = false, showignore = false, darkmode = false, windowedmode = false, edge2edge = false, bank = true, navbar = GHConstants.DefaultHideNavigation, statusbar = GHConstants.DefaultHideStatusBar;
             bool allowbones = true, allowpet = true, emptywishisnothing = true, doubleclick = GHApp.IsDesktop, getpositionarrows = false, recordgame = false, gzip = GHConstants.GZipIsDefaultReplayCompression, lighterdarkening = true, xrayvision = true, accuratedrawing = GHConstants.DefaultAlternativeLayerDrawing, html = GHConstants.DefaultHTMLDumpLogs, singledumplog = GHConstants.DefaultUseSingleDumpLog, streamingbanktomemory = false, streamingbanktodisk = false, wallends = GHConstants.DefaultDrawWallEnds;
             bool itemtwinkles = GHConstants.DefaultItemTwinkles;
-            bool doubleanimationspeed = GHConstants.DefaultDoubleAnimationSpeed;
+            GHAnimationSpeed animationspeed = GHMapFps.DefaultAnimationSpeed;
             bool breatheanimations = GHConstants.DefaultBreatheAnimations; //, put2bag = GHConstants.DefaultShowPickNStashContextCommand, prevwep = GHConstants.DefaultShowPrevWepContextCommand;
             bool devmode = GHConstants.DefaultDeveloperMode, logmessages = GHConstants.DefaultLogMessages, lowlevellogging = false, screenlogging = false, frameprofiler = false, framemarker = false, debugpostchannel = GHConstants.DefaultDebugPostChannel, tournament = false, hpbars = false, nhstatusbarclassic = GHConstants.IsDefaultStatusBarClassic, desktopstatusbar = false, rightaligned2ndrow = false, showscore = false, showxp = false, desktopbuttons = false, menufadeeffects = false, menuhighfilterquality = true, menuhighlightedkeys = false, pets = true, orbs = true, orbmaxhp = false, orbmaxmana = false, mapgrid = false, playermark = false, monstertargeting = false, walkarrows = true;
             bool forcemaxmsg = false, showexstatus = false, noclipmode = GHConstants.DefaultMapNoClipMode, silentmode = false, characterclickaction = false, metricsystem = false, diceasranges = true, damageformula = false, wornshowsequipment = true, autodig = false, ignorestopping = false;
@@ -1999,7 +2045,7 @@ namespace GnollHackX.Pages.MainScreen
                 wallends = Preferences.Get("DrawWallEnds", GHConstants.DefaultDrawWallEnds);
                 breatheanimations = Preferences.Get("BreatheAnimations", GHConstants.DefaultBreatheAnimations);
                 itemtwinkles = Preferences.Get("ShowItemTwinkles", GHConstants.DefaultItemTwinkles);
-                doubleanimationspeed = Preferences.Get("DoubleAnimationSpeed", GHConstants.DefaultDoubleAnimationSpeed);
+                animationspeed = GHApp.GetAnimationSpeedPreference();
                 //put2bag = Preferences.Get("ShowPut2BagContextCommand", GHConstants.DefaultShowPickNStashContextCommand);
                 //prevwep = Preferences.Get("ShowPrevWepContextCommand", GHConstants.DefaultShowPrevWepContextCommand);
                 longermsghistory = GHApp.SavedLongerMessageHistory; // Preferences.Get("LongerMessageHistory", false);
@@ -2070,7 +2116,7 @@ namespace GnollHackX.Pages.MainScreen
                 wallends = _gamePage.DrawWallEnds;
                 breatheanimations = _gamePage.BreatheAnimations;
                 itemtwinkles = _gamePage.ItemTwinkles;
-                doubleanimationspeed = _gamePage.DoubleAnimationSpeed;
+                animationspeed = _gamePage.AnimationSpeed;
                 //put2bag = _gamePage.ShowPut2BagContextCommand;
                 //prevwep = _gamePage.ShowPrevWepContextCommand;
                 longermsghistory = _gamePage.LongerMessageHistory;
@@ -2096,8 +2142,8 @@ namespace GnollHackX.Pages.MainScreen
             GridOpacityPicker.SelectedIndex = gridopacity;
             //RefreshRatePicker.SelectedIndex = Math.Min(RefreshRatePicker.Items.Count - 1, maprefresh);
             SelectMapRefreshRateItem(maprefresh);
-            DoubleAnimationSpeedSwitch.IsToggled = doubleanimationspeed;
-            UpdateDoubleAnimationSpeedAvailability();
+            _pickedAnimationSpeed = animationspeed;
+            UpdateAnimationSpeedItems();
 
             if (ScreenScalePicker.ItemsSource != null)
             {
@@ -4065,7 +4111,6 @@ namespace GnollHackX.Pages.MainScreen
                 bkgView.InvalidateSurface();
                 lblHeader.TextColor = e.Value ? GHColors.White : GHColors.Black;
                 SetChildrenDarkModeTextColor(RootLayout, e.Value);
-                UpdateDoubleAnimationSpeedAvailability();
                 if (e.Value)
                 {
                     PopupFrame.BackgroundColor = GHColors.MsgBoxDarkModeBkgColor;

@@ -15,7 +15,7 @@ namespace GnollHackX
         private DisplayScreenTextData _data;
         public long _created_at_count;
         private GamePage _gamePage;
-        private int _animationFrequency; /* the map frame rate, also at double animation speed, so that texts stay readable */
+        private int _animationFrequency; /* the map frame rate, whatever the animation speed, so that texts stay readable */
         public bool HasSuperText { get { return _data.supertext != null; } }
         public bool HasSubText { get { return _data.subtext != null; } }
 

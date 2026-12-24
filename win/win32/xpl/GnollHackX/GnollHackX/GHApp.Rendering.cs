@@ -1120,6 +1120,22 @@ namespace GnollHackX
         }
     }
 
+    public class AnimationSpeedItem
+    {
+        public readonly string DisplayName;
+        public readonly GHAnimationSpeed Value;
+        public AnimationSpeedItem(string displayName, GHAnimationSpeed value)
+        {
+            DisplayName = displayName;
+            Value = value;
+        }
+
+        public override string ToString()
+        {
+            return DisplayName;
+        }
+    }
+
 #if ANDROID
     public class ChoreographerFrameTicker : Java.Lang.Object, Choreographer.IFrameCallback
     {

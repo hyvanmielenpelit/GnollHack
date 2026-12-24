@@ -15,7 +15,7 @@ namespace GnollHackX
         private DisplayConditionTextData _data;
         private long _created_at_count;
         private GamePage _gamePage;
-        private int _animationFrequency; /* the map frame rate, also at double animation speed, so that texts stay readable */
+        private int _animationFrequency; /* the map frame rate, whatever the animation speed, so that texts stay readable */
 
         public GHConditionText(DisplayConditionTextData data, long created_at_count, GamePage gamePage)
         {

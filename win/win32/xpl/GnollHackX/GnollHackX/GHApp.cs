@@ -358,6 +358,13 @@ namespace GnollHackX
             return value > 0 ? value : -1;
         }
 
+        /* The Animation Speed setting. Whether the map frame rate offers it is decided by GamePage.GetAnimationSpeed. */
+        public static GHAnimationSpeed GetAnimationSpeedPreference()
+        {
+            int value = Preferences.Get("AnimationSpeed", (int)GHMapFps.DefaultAnimationSpeed);
+            return Enum.IsDefined(typeof(GHAnimationSpeed), value) ? (GHAnimationSpeed)value : GHMapFps.DefaultAnimationSpeed;
+        }
+
         private static void CheckSaveGameBreakingVersionWarning()
         {
             /* Version warnings */

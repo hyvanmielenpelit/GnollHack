@@ -78,12 +78,24 @@
                                 </Picker>
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                <Label x:Name="DoubleAnimationSpeedLabel" Text="Double Animation Speed"
+                                <Label Text="Animation Speed"
                                             FontFamily="Underwood" TextColor="Black"
                                             FontSize="15"
                                             VerticalOptions="Center"
                                             HorizontalOptions="Start" />
-                                <Switch Grid.Column="1" x:Name="DoubleAnimationSpeedSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                                <Picker Grid.Column="1" x:Name="AnimationSpeedPicker"
+                                            Title="Select animation speed"
+                                            FontFamily="Underwood"
+                                            FontSize="16"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            WidthRequest="175"
+                                            BackgroundColor="Transparent"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End"
+                                            SelectedIndexChanged="AnimationSpeedPicker_SelectedIndexChanged">
+                                </Picker>
                             </Grid>
                             <Grid x:Name="ScreenResolutionGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Screen Resolution"
