@@ -248,7 +248,7 @@ that arrives, and a hold that a prompt or dialog interrupts is still a hold afte
   down again. To act another way, turn first. The ordinary prompt and the direction radial appear
   only when the answer cannot reach the game, or when the controller is not the active input.
 - **The context commands follow the facing.** The faced square adds Open and Close for a door, Untrap for a known
-  trap that can be disarmed, Loot for a wall decoration with something in it, Chat, and Mount. The engine lists the
+  trap that can be disarmed, Chat, and Mount. The engine lists the
   commands of all eight neighboring squares before each command, each with its direction in the style of
   `add_context_menu()` (`CONTEXT_MENU_STYLE_DIRECTIONAL_N` to `_NW`), and the GUI offers those of the faced square, so
   the engine never knows the facing. The Chat and Mount that find a creature on any neighboring square

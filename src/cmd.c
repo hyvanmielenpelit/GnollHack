@@ -11286,11 +11286,6 @@ add_directional_context_menu(void)
             && !u.utrap && can_reach_floor(FALSE) && !glyph_is_monster(glyph) && !glyph_is_invisible(glyph))
             add_directional_command(sector, M('u'), dountrap, glyph, "Untrap", get_trap_explanation(t));
 
-        /* #loot starts with a container under the hero, if there is one */
-        if (has_lootable_decoration(x, y) && layers_at(x, y).layer_glyphs[LAYER_FEATURE_DOODAD] != NO_GLYPH
-            && !container_at(u.ux, u.uy, FALSE))
-            add_directional_command(sector, 'l', doloot, glyph, "Loot", get_decoration_description(x, y));
-
         mtmp = Hallucination ? (struct monst *) 0 : m_at(x, y);
         if (mtmp && !DEADMONSTER(mtmp))
         {
