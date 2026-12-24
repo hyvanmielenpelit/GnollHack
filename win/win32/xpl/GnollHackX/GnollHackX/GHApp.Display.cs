@@ -264,12 +264,41 @@ namespace GnollHackX
 #endif
         }
 
+#if ANDROID
+        private static AndroidDisplayListener _androidDisplayListener = null;
+#else
         private static void DeviceDisplay_MainDisplayInfoChanged(object sender, DisplayInfoChangedEventArgs e)
         {
             if (e == null)
                 return;
-            DisplayDensity = (float)e.DisplayInfo.Density;
-            float rate = e.DisplayInfo.RefreshRate;
+            HandleDisplayChanged((float)e.DisplayInfo.Density, e.DisplayInfo.RefreshRate);
+        }
+#endif
+
+        private static void SubscribeToDisplayChanges()
+        {
+#if ANDROID
+            // WORKAROUND(WA-MAUI-0041): MainDisplayInfoChanged re-reads the display at every tilt sensor event on Android
+            _androidDisplayListener?.Stop();
+            _androidDisplayListener = AndroidDisplayListener.Start(HandleDisplayChanged);
+#else
+            DeviceDisplay.MainDisplayInfoChanged += DeviceDisplay_MainDisplayInfoChanged;
+#endif
+        }
+
+        private static void UnsubscribeFromDisplayChanges()
+        {
+#if ANDROID
+            _androidDisplayListener?.Stop();
+            _androidDisplayListener = null;
+#else
+            DeviceDisplay.MainDisplayInfoChanged -= DeviceDisplay_MainDisplayInfoChanged;
+#endif
+        }
+
+        private static void HandleDisplayChanged(float density, float rate)
+        {
+            DisplayDensity = density;
             /* A platform reporting no rate falls back to 60 Hz */
             DisplayRefreshRate = rate > 0 ? rate : 60.0f;
 #if IOS

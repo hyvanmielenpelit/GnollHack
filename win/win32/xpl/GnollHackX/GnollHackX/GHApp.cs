@@ -276,7 +276,7 @@ namespace GnollHackX
             }
 
             BackButtonPressed += EmptyBackButtonPressed;
-            DeviceDisplay.MainDisplayInfoChanged += DeviceDisplay_MainDisplayInfoChanged;
+            SubscribeToDisplayChanges();
 
             InitializeScreenResolutions();
             CustomScreenResolutionWidth = (uint)Preferences.Get("CustomScreenResolutionWidth", 0);
@@ -499,7 +499,7 @@ namespace GnollHackX
             AddSentryBreadcrumb("UnsubscribeFromEvents", GHConstants.SentryGnollHackGeneralCategoryName);
             Connectivity.ConnectivityChanged -= Connectivity_ConnectivityChanged;
             Battery.BatteryInfoChanged -= Battery_BatteryInfoChanged;
-            DeviceDisplay.MainDisplayInfoChanged -= DeviceDisplay_MainDisplayInfoChanged;
+            UnsubscribeFromDisplayChanges();
         }
 
         public static void BeforeExitApp()

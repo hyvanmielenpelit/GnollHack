@@ -1663,3 +1663,44 @@ A font size set before the handler is created is not affected.
 Checks:
 - 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | Seen on WinUI 3 by the user; cause read in the MAUI source at 11.0.20, and unchanged on main at 3cfb21d362.
 - 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | still-needed | Filed dotnet/maui#42188; repro https://github.com/hyvanmielenpelit/maui-label-lineheight-fontsize. Reproduced on 10.0.120 and 11.0.20; on 9.0.120 the line height is stale too, but the text looks right, because the stacking strategy was MaxHeight before dotnet/maui#31289. The workaround fixes the repro and the popup.
+
+## WA-MAUI-0041: MainDisplayInfoChanged re-reads the display at every tilt sensor event on Android
+
+- Status: active
+- Added: 2026-12-24
+- GnollHack version: 3.65 (465)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Essentials
+- Defective version: Microsoft.Maui.Essentials 11.0.20
+- Platforms: Android
+- Upstream issue: https://github.com/dotnet/maui/pull/41182
+- Upstream status when added: fixed-unreleased
+- Upstream status: fixed-unreleased
+- Fixed upstream in: https://github.com/dotnet/maui/pull/41182
+- Last checked: 2026-12-24
+- Code: `win/win32/xpl/GnollHackM/Platforms/Android/AndroidDisplayListener.cs` (`AndroidDisplayListener`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Display.cs` (`GHApp.SubscribeToDisplayChanges`)
+- Remove when: GnollHack uses a MAUI release whose event leaves no Java object behind per sensor event, and Verify removal passes.
+- Related: KI-RUNTIME-0002
+
+**Symptom.** While a player holds the phone, the app makes about 285 Java peers per second, whatever the player does, and
+about 55 of them wait for a garbage collection. After minutes without a collection, their cleanup can freeze the UI for
+seconds on slow phones (KI-RUNTIME-0002).
+
+**Cause.** Subscribing to `DeviceDisplay.MainDisplayInfoChanged` starts an `OrientationEventListener`, which reads the
+tilt sensor. For every reading, `OnOrientationChanged` waits 500 ms and reads the whole display information again, and only
+then compares it with the previous one. Each round makes five peers, and `GetDefaultDisplay` returns a `Display` that is
+never disposed. PR 41182 caches the display information on main, for .NET 12. It keeps the sensor and the delayed call.
+
+**Workaround.** On Android, GnollHack does not subscribe. `AndroidDisplayListener` registers a
+`DisplayManager.IDisplayListener` and reuses one `Display` and one `DisplayMetrics`.
+
+**Verify removal.** On Android, subscribe to `DeviceDisplay.MainDisplayInfoChanged` again instead of starting the listener.
+Then:
+- Publish the GC benchmark build with `-p:EnableDiagnostics=true` and install it on a phone.
+- Record 3 minutes of play with the phone held in a hand, not lying on a desk, with `dotnet-dsrouter android` and
+  `dotnet-trace collect --providers Microsoft-Windows-DotNETRuntime:0x3:4`.
+- Count the `SetGCHandle` events of kind 11, which are the Java peers. There must be fewer than 20 per second, and none
+  from `DeviceDisplayImplementation` may be left for a collection.
+
+Checks:
+- 2026-12-24 | Microsoft.Maui.Essentials 11.0.20 | still-needed | Measured on a Pixel 6a (Android 17) during 3.1 minutes of play: 49,589 of 52,262 Java peers came from the listener, and 9,825 of 9,825 `Display` peers waited for a collection. Scripted runs with the phone at rest had none. Cause read in the MAUI source at 11.0.20. Analysis: plans repository, 2026-12-24/gc_bridge_object_count.
