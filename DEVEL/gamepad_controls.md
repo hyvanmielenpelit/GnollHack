@@ -877,12 +877,17 @@ debug logging on also to the app log, at startup and on every hot-plug, with lin
 | `GAMEPAD hint: no Steam virtual gamepad (GnollHack's Steam Input layout is not a gamepad layout?)` | A Steam launch with no virtual pad: the layout outputs keyboard and mouse. Select the GnollHack layout or "Gamepad with Mouse Trackpad" |
 | `GAMEPAD hint: only valve-physical device present (Steam Input off?)` | Only the Deck's physical controller is visible. Turn Steam Input on for the game |
 | `GAMEPAD inactive: <cause>` | Controller mode ended, and why: `key <name>`, `key (character)` (a typed character is never named), `pointer move dx,dy`, `pointer press Mouse\|Touch\|Pen` (`Touchpad` too on WinUI) or `Use Controller off`. On Android the cause is `key` or `touch`, and on iOS `key command`, `key press` or `touch` followed by the touch type. Every build writes it, to standard error and as a Sentry breadcrumb, and to the app log with debug logging on |
+| `GAMEPAD active: <button> id=...` | Controller mode started, with the button and the controller that started it. This line and the next three are written by every build, to the same places as `GAMEPAD inactive` |
+| `GAMEPAD gate closed: <reasons>` / `GAMEPAD gate open` | Controller input is discarded, and why, or is accepted again: `useControllerOff`, `windowInactive`, `suspended`, `keyboardHookOff`. On WinUI, `windowInactive` alone means another process owns the foreground window, and `windowUnfocused` is added when `GHApp.WindowFocused` is off. Written when the reasons change |
+| `GAMEPAD controller added id=... backend=... style=...` | A backend registered a controller |
+| `GAMEPAD controller removed id=...` | A backend dropped a controller |
 | `GAMEPAD pointer re-entry ignored dx,dy` | Avalonia: the first pointer move after the pointer left the window, or the window was deactivated, landed away from the old position and was not taken as mouse use |
 
 The hints are written once, 10 s after the backend starts. A frame that throws is
 logged at most once every 10 s, and 30 failed frames in a row stop the gamepad for the session.
 
-The Windows builds log no devices, only failures and `GAMEPAD inactive`.
+The XInput backend of the Windows builds writes no device lines of its own; `GAMEPAD controller added` and
+`GAMEPAD controller removed` show its slots as ids 101-104.
 
 The macOS flavor writes `GAMEPAD gc +connect id=... name=... category=... profile=... style=...`,
 `GAMEPAD gc -disconnect id=...` and `GAMEPAD gc skip ...` (a controller without an extended gamepad

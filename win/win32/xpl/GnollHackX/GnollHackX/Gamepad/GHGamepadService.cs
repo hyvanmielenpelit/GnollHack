@@ -25,6 +25,13 @@ namespace GnollHackX
     {
         private const double ErrorLogIntervalSeconds = 10.0;
 
+        /* Why the gate is closed; GateWindowUnfocused only details GateWindowInactive, on WinUI */
+        private const int GateDisabled = 1;
+        private const int GateWindowInactive = 2;
+        private const int GateWindowUnfocused = 4;
+        private const int GateSuspended = 8;
+        private const int GateKeyboardHookOff = 16;
+
         private struct Edge
         {
             public int ControllerId;
@@ -109,6 +116,7 @@ namespace GnollHackX
 
         /* UI thread */
         private static bool _wasGated = false;
+        private static int _gateReasons = 0;            /* Gate bits of the last Poll; 0: open */
         private static bool _enabledSeen = true;
         private static bool _activeControllerRemoved = false;
         private static long _lastPollTicks = 0;
@@ -299,7 +307,13 @@ namespace GnollHackX
 
             /* Gated frames still pump, so the backends stay drained, but their edges are discarded; entering or
                leaving the gate and a stall resync the backends, and held presses end cancelled */
-            bool gated = !enabled || !IsWindowActive || GHApp.IsSuspended || !GHApp.IsKeyboardHookEnabled;
+            int gateReasons = GetGateReasons(enabled);
+            if (gateReasons != _gateReasons)
+            {
+                _gateReasons = gateReasons;
+                LogGate(gateReasons);
+            }
+            bool gated = gateReasons != 0;
             if (gated || stalled || _wasGated)
             {
                 _edges.Clear();
@@ -347,6 +361,7 @@ namespace GnollHackX
                     if (Interlocked.Exchange(ref _isActive, 1) == 0)
                     {
                         revealsUi = true;
+                        LogState("GAMEPAD active: " + e.Button + " id=" + _selector.ActiveId.ToString(CultureInfo.InvariantCulture));
                         RaiseStateChanged();
                     }
                     break;
@@ -356,6 +371,27 @@ namespace GnollHackX
 
             RouteEvents(revealsUi);
             DeliverSticks(now);
+        }
+
+        /* The Gate bits that close the gate now; 0 when it is open */
+        private static int GetGateReasons(bool enabled)
+        {
+            int reasons = 0;
+            if (!enabled)
+                reasons |= GateDisabled;
+            if (!IsWindowActive)
+            {
+                reasons |= GateWindowInactive;
+#if WINDOWS
+                if (!GHApp.WindowFocused)
+                    reasons |= GateWindowUnfocused;
+#endif
+            }
+            if (GHApp.IsSuspended)
+                reasons |= GateSuspended;
+            if (!GHApp.IsKeyboardHookEnabled)
+                reasons |= GateKeyboardHookOff;
+            return reasons;
         }
 
         /* Controller mode ends when no controller has been connected for GamepadDisconnectSeconds, so that a controller
@@ -549,6 +585,8 @@ namespace GnollHackX
             _selector.Add(info);
             if (!info.IsAuxiliary)
                 _values[info.Id] = new ControllerValues();
+            LogState("GAMEPAD controller added id=" + info.Id.ToString(CultureInfo.InvariantCulture) + " backend=" + info.BackendName
+                + " style=" + info.Style);
             MarkAvailable();
         }
 
@@ -557,6 +595,7 @@ namespace GnollHackX
             if (_selector.Remove(controllerId))
                 _activeControllerRemoved = true;
             _values.Remove(controllerId);
+            LogState("GAMEPAD controller removed id=" + controllerId.ToString(CultureInfo.InvariantCulture));
         }
 
         private static void UpdateControllerState(bool forceRaise)
@@ -790,7 +829,33 @@ namespace GnollHackX
         /* Standard error, a breadcrumb, and the app log with debug logging on */
         private static void LogInactive(string cause)
         {
-            string line = "GAMEPAD inactive: " + (string.IsNullOrEmpty(cause) ? "unknown" : cause);
+            LogState("GAMEPAD inactive: " + (string.IsNullOrEmpty(cause) ? "unknown" : cause));
+        }
+
+        private static void LogGate(int reasons)
+        {
+            if (reasons == 0)
+            {
+                LogState("GAMEPAD gate open");
+                return;
+            }
+            string line = "GAMEPAD gate closed:";
+            if ((reasons & GateDisabled) != 0)
+                line += " useControllerOff";
+            if ((reasons & GateWindowInactive) != 0)
+                line += " windowInactive";
+            if ((reasons & GateWindowUnfocused) != 0)
+                line += " windowUnfocused";
+            if ((reasons & GateSuspended) != 0)
+                line += " suspended";
+            if ((reasons & GateKeyboardHookOff) != 0)
+                line += " keyboardHookOff";
+            LogState(line);
+        }
+
+        /* A change of state: standard error, a breadcrumb, and the app log with debug logging on */
+        private static void LogState(string line)
+        {
             try
             {
                 Console.Error.WriteLine(line);
