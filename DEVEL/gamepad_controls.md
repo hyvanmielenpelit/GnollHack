@@ -445,8 +445,8 @@ the lowest messages, and Settings also shows Bar Commands.
 
 **Stone buttons.** The image buttons in the game page's top-right corner (Menu, Cancel, Auto-Center,
 Minimap, Look Mode and the optional ones) are hidden and come back together with the command bar,
-and likewise keep their space, so nothing moves. The first touch where a hidden button is only
-brings the buttons back; it does not act on the map. Menu, B and the Toggles radial (R3) do what
+and nothing else moves, except that the context buttons may use their area, up to the status bar.
+The first touch where a hidden button is only brings the buttons back; it does not act on the map. Menu, B and the Toggles radial (R3) do what
 the buttons do, and the radial shows which toggles are on. **Settings, Controller, Hide Stone
 Buttons** is on by default; with it off, the buttons stay visible while the controller is active.
 

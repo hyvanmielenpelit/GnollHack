@@ -337,7 +337,9 @@ namespace GnollHackX.Pages.Game
             double stoneButtonGridX = StoneButtonGrid.ThreadSafeX;
             double stoneButtonGridY = StoneButtonGrid.ThreadSafeY;
             double stoneButtonGridWidth = stoneButtonGridVisible ? StoneButtonGrid.ThreadSafeWidth : 0.0;
-            int[] stoneButtonRowSpans = Volatile.Read(ref _stoneButtonRowSpans);
+            bool stoneButtonsHidden = GamepadStoneButtonsHidden;
+            /* Without spans the whole grid is the limit: the context buttons use the area of hidden stone buttons */
+            int[] stoneButtonRowSpans = stoneButtonsHidden ? null : Volatile.Read(ref _stoneButtonRowSpans);
             double gamePageHeight = this.ThreadSafeHeight;
             if (canvasViewWidth == 0.0)
                 canvasViewWidth = 1.0;
@@ -5362,14 +5364,18 @@ namespace GnollHackX.Pages.Game
                         float horizontalPadding = 2f * inverse_canvas_scale;
                         float startLeft = canvaswidth - orbbordersize - horizontalPadding;
                         float topLimit = (float)(stdCmdLayoutHeight + stdCmdLayoutMargin.Top) * inverse_canvas_scale;
+                        /* Columns within the area of hidden stone buttons rise to its top; pets can fill the rows left of it */
+                        float stoneAreaTop = (float)stdCmdLayoutMargin.Top * inverse_canvas_scale;
+                        float stoneAreaLeft = (float)stoneButtonGridX * inverse_canvas_scale;
                         if (!cornerModel.IsEmpty)
                         {
                             /* The columns move in from the rounded corners over the span they can fill */
                             float contextLeftShift, contextRightShift;
-                            GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, Math.Min(topLimit, startBottom), startBottom, horizontalPadding, canvasheight,
+                            GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, Math.Min(stoneButtonsHidden ? stoneAreaTop : topLimit, startBottom), startBottom, horizontalPadding, canvasheight,
                                 out contextLeftShift, out contextRightShift);
                             startLeft -= contextRightShift;
                         }
+                        float columnTopLimit = stoneButtonsHidden && startLeft >= stoneAreaLeft ? stoneAreaTop : topLimit;
                         bool isFirstCmb = true;
                         SKRect contextColumnRect = new SKRect();
                         int contextColumnButtons = 0;
@@ -5380,10 +5386,11 @@ namespace GnollHackX.Pages.Game
                             cbIdx++;
                             SKRect usedRect = new SKRect();
                             startTop -= (orbbordersize + internalPadding + textRowsSize);
-                            if (startTop < topLimit && !isFirstCmb)
+                            if (startTop < columnTopLimit && !isFirstCmb)
                             {
                                 startTop = startBottom - orbbordersize - textRowsSize;
                                 startLeft -= (internalPadding + orbbordersize);
+                                columnTopLimit = stoneButtonsHidden && startLeft >= stoneAreaLeft ? stoneAreaTop : topLimit;
 
                                 /* Every column before the last one is full */
                                 if (contextFirstColumnButtons == 0)

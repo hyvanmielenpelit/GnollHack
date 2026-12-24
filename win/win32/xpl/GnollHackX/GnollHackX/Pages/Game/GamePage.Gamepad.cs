@@ -185,7 +185,8 @@ namespace GnollHackX.Pages.Game
         private GHGamepadHintRenderer _gamepadHintRenderer;
         private float _gamepadHintRowCenterDips = 0f;       /* the bar's center above the hint canvas bottom; 0: bottom */
         private bool _gamepadCommandBarHidden = false;      /* the command bar's buttons are transparent, ignore input */
-        private bool _gamepadStoneButtonsHidden = false;    /* the stone buttons are transparent, ignore input; UI thread */
+        private int _gamepadStoneButtonsHidden = 0;         /* the stone buttons are transparent, ignore input; also read by the paint */
+        private bool GamepadStoneButtonsHidden { get { return Interlocked.CompareExchange(ref _gamepadStoneButtonsHidden, 0, 0) != 0; } }
         private bool _gamepadHintDefaultMarginSaved = false;
         private Thickness _gamepadHintDefaultMargin;        /* the strip's margin from the XAML, used outside the bar */
 
@@ -831,7 +832,7 @@ namespace GnollHackX.Pages.Game
             /* Before the return below, so that a controller that went away leaves no facing marker */
             UpdateGamepadFacingShown();
             if (!GHGamepadService.IsAvailable && _gamepadPending == null && !_gamepadHintShown
-                && !_gamepadCommandBarHidden && !_gamepadStoneButtonsHidden)
+                && !_gamepadCommandBarHidden && !GamepadStoneButtonsHidden)
                 return;
 
             if (!_gamepadStateSubscribed)
@@ -3288,14 +3289,15 @@ namespace GnollHackX.Pages.Game
         }
 
         /* While the gamepad is the active input outside replays and Hide Stone Buttons is on, the stone buttons are
-           transparent and ignore input but keep their space, which the map paint measures. The grid is always
-           input-transparent itself, so the cascade alone decides whether its buttons take input. */
+           transparent and ignore input but keep their space, which the map paint measures and gives to the context
+           buttons. The grid is always input-transparent itself, so the cascade alone decides whether its buttons take
+           input. */
         private void UpdateGamepadStoneButtons()
         {
             bool hide = GHGamepadService.IsActive && !PlayingReplay && GHApp.GamepadHideStoneButtons;
-            if (hide == _gamepadStoneButtonsHidden)
+            if (hide == GamepadStoneButtonsHidden)
                 return;
-            _gamepadStoneButtonsHidden = hide;
+            Interlocked.Exchange(ref _gamepadStoneButtonsHidden, hide ? 1 : 0);
             StoneButtonGrid.Opacity = hide ? 0.0 : 1.0;
             StoneButtonGrid.CascadeInputTransparent = hide;
         }
@@ -3304,7 +3306,7 @@ namespace GnollHackX.Pages.Game
            sees its press, but the buttons return only on the next frame tick, so that press still finds them hidden. */
         private bool IsPointWithinHiddenStoneButtons(SKPoint p)
         {
-            if (!_gamepadStoneButtonsHidden || !UIGrid.IsVisible)
+            if (!GamepadStoneButtonsHidden || !UIGrid.IsVisible)
                 return false;
             SKRect gridRect = GetThreadSafeViewScreenRect(StoneButtonGrid);
             SKRect canvasRect = GetThreadSafeViewScreenRect(MainCanvasView);
