@@ -946,14 +946,14 @@ namespace GnollHackX.Pages.Game
                 fps = UIUtils.GetAuxiliaryCanvasAnimationFrequency(mapRefreshSetting);
             }
 
-            /* At normal speed, tile animations step on every frame up to 45 fps, every other frame up to 90 fps, every third
-               up to 135 fps, and so on, e.g. 30 steps per second at 60 fps and 45 at 45 and 90 fps; at 20 fps they advance
-               two steps a frame to get 40 */
+            /* At normal speed, tile animations take about 30 steps per second, e.g. a step on every other frame at 60 fps,
+               every third at 90 fps and every fourth at 120 fps; every frame at 45 fps for 45 steps, and two steps a frame at
+               20 fps to get 40 */
             return GHMapFps.GetTileAnimationFrameSpeed(fps, GetAnimationSpeed(mapRefreshSetting));
         }
 
         /* Main counter runs at the defined Map FPS rate, e.g. 60 fps, 120 fps or 20 fps. It may, however, run at a different speed if the animation system cannot adhere to the full speed. This case is not considered currently. */
-        /* General animation counter runs at 30-45 fps based on the factor from GetAnimationCounterFrameSpeed applied on the main counter. This counter is intended for tile animations (also found in the legacy Windows version), which are designed to run at this rate so that there are not overly many frames to take memory / to be drawn by the artist. */ 
+        /* General animation counter runs at about 30 fps based on the factor from GetAnimationCounterFrameSpeed applied on the main counter. This counter is intended for tile animations (also found in the legacy Windows version), which are designed to run at this rate so that there are not overly many frames to take memory / to be drawn by the artist. */ 
         /* However, this rate is too low for GUI animations, which need to be run at 60 FPS. Note also that if the main counter runs at a speed different from the intended full speed, then the animation counter runs equally differently as well. */
         
         /* Main counter and general animation counters are incremented on animation system call to UpdateMainCanvas(). Main counter practically measures the calls by the animation system to InvalidateSurface. */

@@ -11,6 +11,8 @@ namespace GnollHackX
         Half = 2,
         Faster = 3,
         Slower = 4,
+        Triple = 5,
+        Quadruple = 6,
     }
 
     /* Map FPS choices derived from the display refresh rate: the rate itself and its exact
@@ -28,7 +30,8 @@ namespace GnollHackX
         public const int MinimumAuxiliaryFps = 50; /* an exact division below this is too slow for menus */
         public const int FallbackAuxiliaryFps = 60;
         public const GHAnimationSpeed DefaultAnimationSpeed = GHAnimationSpeed.Normal;
-        public const int MaximumTileStepFps = 45; /* the most tile animation steps a second at normal speed, above MinimumFps */
+        public const int NormalTileStepsPerSecond = 30; /* half the 60 steps of GUI animations, so that the engine's waits match them */
+        public const int EvenTileStepMinimumFps = 100; /* from this rate a tile step lasts an even number of frames */
 
         private static readonly int[] _standardRates = { 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360 };
 
@@ -134,8 +137,8 @@ namespace GnollHackX
             return GetDefaultFps(refreshRate, platformLoop);
         }
 
-        /* General animation counter steps per frame: tile animations run at 30-45 steps a second
-           at the common rates. 2 at 20 FPS or less, else 1 / ceil(fps / 45). */
+        /* General animation counter steps per frame at normal speed: 2 at 20 FPS or less, else one step per
+           GetFramesPerTileStep frames */
         public static double GetTileAnimationFrameSpeed(int fps)
         {
             return GetTileAnimationFrameSpeed(fps, 1.0);
@@ -149,14 +152,25 @@ namespace GnollHackX
             return 1.0 / Math.Max(1.0, Math.Round(GetFramesPerTileStep(fps) / speedFactor));
         }
 
+        /* The number of frames that brings tile animations nearest to NormalTileStepsPerSecond, the smaller one of two
+           equally near, such as 1 at 45 FPS. From EvenTileStepMinimumFps the nearest even number, so that Double is always
+           offered there. */
         private static int GetFramesPerTileStep(int fps)
         {
-            return (fps + MaximumTileStepFps - 1) / MaximumTileStepFps;
+            if (fps >= EvenTileStepMinimumFps)
+                return 2 * GetNearestDivisor(fps, 2 * NormalTileStepsPerSecond);
+            return GetNearestDivisor(fps, NormalTileStepsPerSecond);
+        }
+
+        /* fps / stepsPerSecond rounded to the nearest whole number, halves down, at least 1 */
+        private static int GetNearestDivisor(int fps, int stepsPerSecond)
+        {
+            return Math.Max(1, (2 * fps + stepsPerSecond - 1) / (2 * stepsPerSecond));
         }
 
         /* How fast animations play at an Animation Speed setting, 1 for Normal, or 0 where the map frame rate does not offer
-           it. Faster and Slower change the frames per tile step by one, and are offered where that differs from Double and
-           Half. */
+           it. Double, Triple and Quadruple need a number of frames per tile step that they divide. Faster and Slower change
+           that number by one, and are offered where the result differs from Double and Half. */
         public static double GetAnimationSpeedFactor(GHAnimationSpeed speed, int fps)
         {
             if (speed == GHAnimationSpeed.Normal)
@@ -173,6 +187,14 @@ namespace GnollHackX
             case GHAnimationSpeed.Double:
                 if (normalFrames % 2 == 0)
                     frames = normalFrames / 2;
+                break;
+            case GHAnimationSpeed.Triple:
+                if (normalFrames % 3 == 0)
+                    frames = normalFrames / 3;
+                break;
+            case GHAnimationSpeed.Quadruple:
+                if (normalFrames % 4 == 0)
+                    frames = normalFrames / 4;
                 break;
             case GHAnimationSpeed.Faster:
                 if (normalFrames >= 3)

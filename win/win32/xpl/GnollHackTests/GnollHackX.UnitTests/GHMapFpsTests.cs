@@ -141,18 +141,18 @@ namespace GnollHackX.UnitTests
             Assert.Equal(expected, GHMapFps.GetEffectiveFps(setting, rate, true));
         }
 
-        /* Tile animations take 30 to 45 steps a second at these rates; GUI animations are scaled to 60 FPS */
+        /* Tile animations take about 30 steps a second, except at 20 and 45 FPS; GUI animations are scaled to 60 FPS */
         [Theory]
         [InlineData(20, 2.0, 3.0)]
         [InlineData(30, 1.0, 2.0)]
         [InlineData(40, 1.0, 1.5)]
         [InlineData(60, 0.5, 1.0)]
         [InlineData(72, 0.5, 5.0 / 6.0)]
-        [InlineData(80, 0.5, 0.75)]
-        [InlineData(90, 0.5, 2.0 / 3.0)]
-        [InlineData(120, 1.0 / 3.0, 0.5)]
+        [InlineData(80, 1.0 / 3.0, 0.75)]
+        [InlineData(90, 1.0 / 3.0, 2.0 / 3.0)]
+        [InlineData(120, 1.0 / 4.0, 0.5)]
         [InlineData(144, 1.0 / 4.0, 5.0 / 12.0)]
-        [InlineData(180, 1.0 / 4.0, 1.0 / 3.0)]
+        [InlineData(180, 1.0 / 6.0, 1.0 / 3.0)]
         [InlineData(45, 1.0, 4.0 / 3.0)]
         public void AnimationFactors_MatchThePerRateValues(int fps, double tileFrameSpeed, double guiMultiplier)
         {
@@ -160,39 +160,46 @@ namespace GnollHackX.UnitTests
             Assert.Equal(guiMultiplier, GHMapFps.GetGuiAnimationMultiplier(fps), 10);
         }
 
-        /* Frames per tile step at Double, Faster, Normal, Slower and Half; 0 where not offered */
+        /* Frames per tile step at each speed; 0 where not offered */
         [Theory]
-        [InlineData(30, 0, 0, 1, 0, 2)]
-        [InlineData(45, 0, 0, 1, 0, 2)]
-        [InlineData(48, 1, 0, 2, 3, 4)]
-        [InlineData(60, 1, 0, 2, 3, 4)]
-        [InlineData(90, 1, 0, 2, 3, 4)]
-        [InlineData(100, 0, 2, 3, 4, 6)]
-        [InlineData(120, 0, 2, 3, 4, 6)]
-        [InlineData(144, 2, 3, 4, 5, 8)]
-        [InlineData(200, 0, 4, 5, 6, 10)]
-        [InlineData(240, 3, 5, 6, 7, 12)]
-        public void AnimationSpeeds_GiveTheseFramesPerTileStep(int fps, int twice, int faster, int normal, int slower, int half)
+        [InlineData(30, 0, 0, 0, 0, 1, 0, 2)]
+        [InlineData(45, 0, 0, 0, 0, 1, 0, 2)]
+        [InlineData(48, 0, 0, 1, 0, 2, 3, 4)]
+        [InlineData(60, 0, 0, 1, 0, 2, 3, 4)]
+        [InlineData(72, 0, 0, 1, 0, 2, 3, 4)]
+        [InlineData(75, 0, 0, 1, 0, 2, 3, 4)]
+        [InlineData(90, 0, 1, 0, 2, 3, 4, 6)]
+        [InlineData(100, 1, 0, 2, 3, 4, 5, 8)]
+        [InlineData(120, 1, 0, 2, 3, 4, 5, 8)]
+        [InlineData(144, 1, 0, 2, 3, 4, 5, 8)]
+        [InlineData(165, 0, 2, 3, 5, 6, 7, 12)]
+        [InlineData(180, 0, 2, 3, 5, 6, 7, 12)]
+        [InlineData(200, 0, 2, 3, 5, 6, 7, 12)]
+        [InlineData(240, 2, 0, 4, 7, 8, 9, 16)]
+        public void AnimationSpeeds_GiveTheseFramesPerTileStep(int fps, int quadruple, int triple, int twice, int faster, int normal,
+            int slower, int half)
         {
-            Assert.Equal(new double[] { twice, faster, normal, slower, half }, SpeedsFastestFirst.Select(speed => FramesPerTileStep(speed, fps)));
+            Assert.Equal(new double[] { quadruple, triple, twice, faster, normal, slower, half }, SpeedsFastestFirst.Select(speed => FramesPerTileStep(speed, fps)));
         }
 
         [Fact]
         public void AnimationSpeeds_At20Fps_AreNormalAndHalf()
         {
-            Assert.Equal(new[] { 0.0, 0.0, 0.5, 0.0, 1.0 }, SpeedsFastestFirst.Select(speed => FramesPerTileStep(speed, 20)));
+            Assert.Equal(new[] { 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 1.0 }, SpeedsFastestFirst.Select(speed => FramesPerTileStep(speed, 20)));
         }
 
         /* On the map a speed is exact, and no two offered speeds are equal; in menus, which draw at a rate of their own, a
            step still lasts a whole number of frames */
         [Fact]
-        public void AnimationSpeeds_AreWholeFramesAndFallFromDoubleToHalf()
+        public void AnimationSpeeds_AreWholeFramesAndFallFromQuadrupleToHalf()
         {
             foreach (int rate in new[] { 60, 72, 75, 90, 100, 110, 120, 144, 165, 175, 180, 200, 240, 300, 360 })
             {
                 int auxiliaryFps = GHMapFps.GetAuxiliaryFps(rate, rate, true);
                 foreach (int fps in GHMapFps.GetOfferedFps(rate))
                 {
+                    if (fps >= GHMapFps.EvenTileStepMinimumFps)
+                        Assert.True(GHMapFps.GetAnimationSpeedFactor(GHAnimationSpeed.Double, fps) > 0.0, "Double at " + fps + " FPS");
                     double previous = double.MaxValue;
                     foreach (GHAnimationSpeed speed in SpeedsFastestFirst)
                     {
@@ -213,7 +220,8 @@ namespace GnollHackX.UnitTests
 
         private static readonly GHAnimationSpeed[] SpeedsFastestFirst =
         {
-            GHAnimationSpeed.Double, GHAnimationSpeed.Faster, GHAnimationSpeed.Normal, GHAnimationSpeed.Slower, GHAnimationSpeed.Half
+            GHAnimationSpeed.Quadruple, GHAnimationSpeed.Triple, GHAnimationSpeed.Double, GHAnimationSpeed.Faster,
+            GHAnimationSpeed.Normal, GHAnimationSpeed.Slower, GHAnimationSpeed.Half
         };
 
         private static double FramesPerTileStep(GHAnimationSpeed speed, int fps)

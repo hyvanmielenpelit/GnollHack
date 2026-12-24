@@ -785,7 +785,8 @@ namespace GnollHackX.Pages.MainScreen
 
         private static readonly GHAnimationSpeed[] _animationSpeedsFastestFirst =
         {
-            GHAnimationSpeed.Double, GHAnimationSpeed.Faster, GHAnimationSpeed.Normal, GHAnimationSpeed.Slower, GHAnimationSpeed.Half
+            GHAnimationSpeed.Quadruple, GHAnimationSpeed.Triple, GHAnimationSpeed.Double, GHAnimationSpeed.Faster,
+            GHAnimationSpeed.Normal, GHAnimationSpeed.Slower, GHAnimationSpeed.Half
         };
 
         /* The speed picked last, kept while the page is open even when the selected Map FPS does not offer it */
