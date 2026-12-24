@@ -445,10 +445,17 @@ the lowest messages, and Settings also shows Bar Commands.
 
 **Stone buttons.** The image buttons in the game page's top-right corner (Menu, Cancel, Auto-Center,
 Minimap, Look Mode and the optional ones) are hidden and come back together with the command bar,
-and nothing else moves, except that the context buttons may use their area, up to the status bar.
-The first touch where a hidden button is only brings the buttons back; it does not act on the map. Menu, B and the Toggles radial (R3) do what
+and other buttons use their area. In landscape, the buttons below the orbs (Monster, Polearm, Effects,
+Wield Last, Skills) move there, up to four of them: in two rows if at least three rows of context
+buttons fit below, otherwise in one row that takes at most half the width beside the orbs but holds at
+least two. The pets and the context buttons always leave them that room. In portrait, or with
+**Settings, Controller, Move Left Buttons** off, those buttons stay below the orbs and the context
+buttons rise to the status bar. The first touch where a hidden button was only brings the buttons
+back; it does not act on the map. Menu, B and the Toggles radial (R3) do what
 the buttons do, and the radial shows which toggles are on. **Settings, Controller, Hide Stone
 Buttons** is on by default; with it off, the buttons stay visible while the controller is active.
+Move Left Buttons, below it, is also on by default. It can be changed on any screen, but only while Hide
+Stone Buttons is on, and matters only in landscape.
 
 **Replays:** A pauses, L1/R1 and L2/R2 change the speed, D-pad Right steps forward, Y opens Go to
 Turn, B quits. In Go to Turn, A confirms and B cancels; the number itself takes no controller input.

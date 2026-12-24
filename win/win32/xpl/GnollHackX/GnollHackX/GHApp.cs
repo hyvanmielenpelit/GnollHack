@@ -1482,6 +1482,7 @@ namespace GnollHackX
         private static int _gamepadEnabled = 1;
         private static int _gamepadHideCommandBar = 1;
         private static int _gamepadHideStoneButtons = 1;
+        private static int _gamepadMoveLeftButtons = 1;
         private static int _gamepadAimAndConfirm = 0;
         private static int _gamepadFacingLine = 0;
         private static int _gamepadTurnGrid = 1;
@@ -1506,6 +1507,8 @@ namespace GnollHackX
         public static bool GamepadHideCommandBar { get { return Interlocked.CompareExchange(ref _gamepadHideCommandBar, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadHideCommandBar, value ? 1 : 0); } }
         /* The Hide Stone Buttons setting */
         public static bool GamepadHideStoneButtons { get { return Interlocked.CompareExchange(ref _gamepadHideStoneButtons, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadHideStoneButtons, value ? 1 : 0); } }
+        /* The Move Left Buttons setting: in landscape, the left-side buttons go to the area of hidden stone buttons */
+        public static bool GamepadMoveLeftButtons { get { return Interlocked.CompareExchange(ref _gamepadMoveLeftButtons, 0, 0) != 0; } set { Interlocked.Exchange(ref _gamepadMoveLeftButtons, value ? 1 : 0); } }
         private static float _gamepadHintScale = 1.0f;
         /* The Hint Size setting: 1 to 2, applied to the controller hints */
         public static float GamepadHintScale

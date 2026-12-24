@@ -856,6 +856,7 @@ namespace GnollHackX.Pages.Game
         private SKRect _uiDashboardPanelToggleRect;
         private SKRect _uiDashboardLogToggleRect;
         private SKRect _uiLeftButtonsDeadZoneRect;
+        private SKRect _uiCornerButtonsDeadZoneRect;
         private SKRect _uiContextFullColumnsDeadZoneRect;
         private SKRect _uiContextPartialColumnDeadZoneRect;
         private int _uiMapCursorX = -1;
@@ -873,6 +874,7 @@ namespace GnollHackX.Pages.Game
         private SKRect _uiLocalDashboardPanelToggleRect;
         private SKRect _uiLocalDashboardLogToggleRect;
         private SKRect _uiLocalLeftButtonsDeadZoneRect;
+        private SKRect _uiLocalCornerButtonsDeadZoneRect;
         private SKRect _uiLocalContextFullColumnsDeadZoneRect;
         private SKRect _uiLocalContextPartialColumnDeadZoneRect;
         private int _uiLocalMapCursorX = -1;
@@ -900,6 +902,7 @@ namespace GnollHackX.Pages.Game
                     _uiLocalDashboardPanelToggleRect = _uiDashboardPanelToggleRect;
                     _uiLocalDashboardLogToggleRect = _uiDashboardLogToggleRect;
                     _uiLocalLeftButtonsDeadZoneRect = _uiLeftButtonsDeadZoneRect;
+                    _uiLocalCornerButtonsDeadZoneRect = _uiCornerButtonsDeadZoneRect;
                     _uiLocalContextFullColumnsDeadZoneRect = _uiContextFullColumnsDeadZoneRect;
                     _uiLocalContextPartialColumnDeadZoneRect = _uiContextPartialColumnDeadZoneRect;
                     _uiLocalMapCursorX = _uiMapCursorX;
@@ -1005,6 +1008,7 @@ namespace GnollHackX.Pages.Game
                             }
                             else if (!ShowDirections && !ShowNumberPad
                                 && (_uiLocalLeftButtonsDeadZoneRect.Contains(e.Location)
+                                    || _uiLocalCornerButtonsDeadZoneRect.Contains(e.Location)
                                     || _uiLocalContextFullColumnsDeadZoneRect.Contains(e.Location)
                                     || _uiLocalContextPartialColumnDeadZoneRect.Contains(e.Location)))
                             {
@@ -1768,6 +1772,7 @@ namespace GnollHackX.Pages.Game
             if (ShowPets && PetRectContains(p) != 0)
                 return true;
             return _uiLocalLeftButtonsDeadZoneRect.Contains(p)
+                || _uiLocalCornerButtonsDeadZoneRect.Contains(p)
                 || _uiLocalContextFullColumnsDeadZoneRect.Contains(p)
                 || _uiLocalContextPartialColumnDeadZoneRect.Contains(p);
         }

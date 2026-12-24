@@ -11,6 +11,7 @@ GnollHack's graphical client is a .NET MAUI application targeting Android, iOS, 
 - **UI Thread Safety**: All UI updates must be marshaled to the main thread via `MainThread.BeginInvokeOnMainThread()`.
 - **Do NOT block the UI Thread**: Long-running native calls or file I/O must run asynchronously.
 - **Cross-Platform XAML**: Use `OnPlatform` in XAML to handle differences between iOS/Android/Windows.
+- **Every setting has a description**: adding a row to the Settings page, or renaming one, is not finished until `_settingDescriptions` in `SettingsPage.xaml.cs` has an entry whose key is exactly the row's label text. Nothing fails when it is missing: the build passes, and the label silently has no tooltip and no info popup. See [Adding or Renaming a Setting](#adding-or-renaming-a-setting).
 - **Workarounds are registered**: a workaround for a MAUI, SkiaSharp, WinUI, Avalonia, Android or iOS defect gets a `WORKAROUND(WA-...)` tag and an entry in `DEVEL/workarounds/` in the same change. See `client_workarounds`.
 - **Gamepad code is shared**: `GnollHackX/Gamepad/`, `Radial/` and the pages' controller navigation compile into every flavor and run in all of them: the Avalonia, WinUI 3, Android and iOS builds. A build proves only that they compile. Which device tests such a change is in `client_gamepad_testing`.
 - **XAML `WidthRequest` / `HeightRequest` → `MaximumWidthRequest` / `MaximumHeightRequest` Convention**:
@@ -258,6 +259,32 @@ AboutPage, AchievementsDisplayPage, AchievementsPage, DisplayFilePage, EditorPag
 
 ### Custom Controls
 `SwitchableCanvasView`, `OverlayCanvasView`, `LabeledImageButton`, `SimpleImageButton`, `CustomImageButton`, `RowImageButton`, `MeasurableGrid`, `MeasurableStackLayout`, `CustomLabel`, `GHCachedImage`, `ImageCarousel`.
+
+---
+
+## Adding or Renaming a Setting
+
+A setting on the Settings page has all of these parts. The compiler catches a missing one only for the XAML names, so go
+through the list.
+
+1. **State** in `GHApp.cs`: a static field with the default, and a property that uses `Interlocked`.
+2. **Load** the preference with the same default, at startup, beside the settings of its section.
+3. **The row** in the **GnollHackX** `SettingsPage.xaml`, with an `x:Name` on the label and the control. Regenerate the MAUI
+   XAML afterward.
+4. **`SettingsPage.xaml.cs`**: show the current value when the page opens, and store it in `GHApp` and `Preferences` when the
+   page saves.
+5. **The description**, in the `_settingDescriptions` dictionary at the top of `SettingsPage.xaml.cs`. **Do not skip this.**
+   - The **key is the label's text**, letter for letter, without the leading spaces that indent some labels. When a label is
+     renamed, rename the key too.
+   - The value is a short **tooltip** and a longer **description**, which a click or tap on the label shows. Say what On and
+     Off do, in the form the neighboring entries use, and when the setting has no effect: only in landscape, only with a
+     controller, only while another setting is on.
+   - The label needs the font size of the other setting labels, or `SetupSettingLabels` ignores it.
+   - When the change makes another setting's description incomplete, update that one as well.
+6. **A setting that depends on another** is disabled with a gray label while the other is off, and keeps its value.
+7. **The wiki's `Settings.md`** lists every setting. It is another repository, so hand that step over.
+
+To check step 5, search `SettingsPage.xaml.cs` for the label text in quotes: it must be a key of the dictionary.
 
 ---
 

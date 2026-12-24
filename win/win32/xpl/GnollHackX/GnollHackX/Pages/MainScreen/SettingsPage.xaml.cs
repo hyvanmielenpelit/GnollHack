@@ -203,7 +203,9 @@ namespace GnollHackX.Pages.MainScreen
             { "Game Actions", ("Let Gnoll Overseer suggest and perform in-game actions.", "When enabled, the Gnoll Overseer can suggest and perform in-game actions on your behalf. All actions require your confirmation. (Unavailable in this version.)") },
             { "Data Consent", ("Manage AI data processing consent.", "Shows whether you have accepted the AI data processing disclosure. Press Revoke to withdraw your consent; the disclosure will appear again the next time you open Overseer.") },
             { "Use Controller", ("Play with a game controller.", "Play with a game controller or the Steam Deck's built-in controls.\n**Off:** The game ignores the controller, and the keys F2 to F5 act as ordinary keys.") },
-            { "Hide Command Bar", ("Hide the command bar while playing with the controller.", "**On:** The command bar and the menus' OK and Cancel buttons are hidden while you play with the controller. Touch, the mouse or a key brings them back.\n**Off:** They stay, the controller hints show above the bar and can cover the lowest messages, and Settings also shows Bar Commands.") },
+            { "Hide Command Bar", ("Hide the command bar while playing with the controller.", "**On:** The command bar and the menus' OK and Cancel buttons are hidden while you play with the controller. Touch, the mouse, a key or disconnecting the controller brings them back.\n**Off:** They stay, the controller hints show above the bar and can cover the lowest messages, and Settings also shows Bar Commands.") },
+            { "Hide Stone Buttons", ("Hide the top-right buttons while playing with the controller.", "**On:** The stone buttons in the top-right corner of the game screen, such as Menu, Cancel and Minimap, are hidden while you play with the controller. Touch, the mouse, a key or disconnecting the controller brings them back.\n**Off:** They stay.") },
+            { "Move Left Buttons", ("On a landscape screen, move the buttons below the orbs to the top-right corner.", "This affects only a landscape screen, while you play with the controller, and needs Hide Stone Buttons.\n**On:** The buttons below the health and mana orbs (Monster, Polearm, Effects, Wield Last and Skills) move to the top-right corner, where the hidden stone buttons were, so that they do not cover the messages. At most four of them show there.\n**Off:** They stay below the orbs. On a portrait screen they always do.") },
             { "Hint Size", ("Size of the controller hints.", "The size of the controller button hints: the strip at the bottom of the game screen, the hints in the Wiki, Overseer and file dialogs, and the hints below radial menus. Menus, text windows and messages also follow Menu and Text Size; the rest of the game's text follows Screen Scale.") },
             { "Play Style", ("Directional or Traditional: how the controller moves and attacks.", "**Traditional:** The left stick moves, and A does what is possible on your square, or opens the commands when nothing is. With L1 and R1 held, A shows what you can do on your square.\n**Directional:** You face the way you last moved, and a marker shows it. A attacks the square in front of you, or talks to a peaceful creature there. Walking toward a creature you can see turns you to face it instead of attacking it; walking toward a peaceful one again moves it out of your way, and your pets swap places with you as usual. Holding B and pressing A waits a turn, and keeping both held keeps waiting. Holding B and pressing Y shows or hides the message history. Holding X and tilting turns you without taking a turn; with X held, the D-pad faces its direction, two buttons together a diagonal, and with R1 also held its Left and Right rotate the facing through the eight directions, yourself, up and down, and its Up and Down face upward and downward; L1 faces the next creature beside you, L3 faces yourself, and View shows or hides a line ahead. Every command that asks for a direction goes the way you face. Holding B and tilting runs, and holding R1 moves, or with X turns, only diagonally, with arrows around you showing the four directions. Tapping L1 fires, tapping X does what is possible on your square or opens the commands, tapping B opens the inventory, and Y picks up. View toggles the minimap, R1 + View the alternative zoom, and L1 + View shows your equipment. With L1 held, A opens the commands, B searches, X repeats the last command in the direction it had, and Y picks up and stashes; with L1 and R1 held, A shows what you can do on your square, B searches 20 times, X rests, and Y waits a turn. Aim and Confirm is not used.") },
             { "Grid While Turning", ("Show the map's grid while you hold X to turn.", "**On:** While you hold X to turn in the Directional play style, the map shows its grid, which helps you line up a direction and count squares. Grid Opacity sets how strong the grid is.\n**Off:** The grid shows only when Grid is on.\nThe grid is not drawn in ASCII graphics.") },
@@ -2691,6 +2693,8 @@ namespace GnollHackX.Pages.MainScreen
             GamepadEnabledSwitch.IsToggled = GHApp.GamepadEnabled;
             GamepadHideCommandBarSwitch.IsToggled = GHApp.GamepadHideCommandBar;
             GamepadHideStoneButtonsSwitch.IsToggled = GHApp.GamepadHideStoneButtons;
+            GamepadMoveLeftButtonsSwitch.IsToggled = GHApp.GamepadMoveLeftButtons;
+            UpdateGamepadMoveLeftButtonsRow();
             GamepadAimAndConfirmSwitch.IsToggled = GHApp.GamepadAimAndConfirm;
             GamepadTurnGridSwitch.IsToggled = GHApp.GamepadTurnGrid;
             UpdateCommandSectionVisibility();
@@ -2755,6 +2759,19 @@ namespace GnollHackX.Pages.MainScreen
             UpdateCommandSectionVisibility();
         }
 
+        private void GamepadHideStoneButtonsSwitch_Toggled(object sender, ToggledEventArgs e)
+        {
+            UpdateGamepadMoveLeftButtonsRow();
+        }
+
+        /* Move Left Buttons needs the stone buttons' area; while they are not hidden, it is disabled and keeps its value */
+        private void UpdateGamepadMoveLeftButtonsRow()
+        {
+            bool enabled = GamepadHideStoneButtonsSwitch.IsToggled;
+            GamepadMoveLeftButtonsSwitch.IsEnabled = enabled;
+            GamepadMoveLeftButtonsLabel.TextColor = enabled ? (GHApp.DarkMode ? GHColors.White : GHColors.Black) : GHColors.Gray;
+        }
+
         private void GamepadControlStylePicker_SelectedIndexChanged(object sender, EventArgs e)
         {
             UpdateGamepadControlStyleRows();
@@ -2778,6 +2795,8 @@ namespace GnollHackX.Pages.MainScreen
             Preferences.Set("GamepadHideCommandBar", GamepadHideCommandBarSwitch.IsToggled);
             GHApp.GamepadHideStoneButtons = GamepadHideStoneButtonsSwitch.IsToggled;
             Preferences.Set("GamepadHideStoneButtons", GamepadHideStoneButtonsSwitch.IsToggled);
+            GHApp.GamepadMoveLeftButtons = GamepadMoveLeftButtonsSwitch.IsToggled;
+            Preferences.Set("GamepadMoveLeftButtons", GamepadMoveLeftButtonsSwitch.IsToggled);
             ScreenScaleItem hintSizeItem = GamepadHintSizePicker.SelectedItem as ScreenScaleItem;
             if (hintSizeItem != null)
             {
