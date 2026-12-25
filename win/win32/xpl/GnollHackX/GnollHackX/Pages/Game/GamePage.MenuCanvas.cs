@@ -642,7 +642,6 @@ namespace GnollHackX.Pages.Game
 
             RefreshMenuRowCounts = true;
             _unselectOnTap = false;
-            _unstashAllOnTap = false;
 
             MenuDrawOnlyClear = false;
             MenuRefresh = true;
@@ -3781,7 +3780,25 @@ namespace GnollHackX.Pages.Game
             return false;
         }
 
-        /* Stash all: every row selected and marked, or every row unselected with its mark at the menu's default */
+        /* At least one row is selected, and every selected row is marked to be stashed */
+        private bool AreSelectedMenuItemsStashed(out bool anySelected)
+        {
+            anySelected = false;
+            var menuItems = MenuCanvas.MenuItems;
+            if (menuItems == null)
+                return false;
+            foreach (GHMenuItem o in menuItems)
+            {
+                if (!o.IsTapSelectable || !o.Selected)
+                    continue;
+                anySelected = true;
+                if (!o.IsStashMarked)
+                    return false;
+            }
+            return anySelected;
+        }
+
+        /* Stash all: marks every selected row, or unmarks them if all are marked; with none selected, selects and marks every row */
         private void ToggleMenuStashAll()
         {
             if (PlayingReplay || !MenuShowsStashToggles)
@@ -3789,30 +3806,21 @@ namespace GnollHackX.Pages.Game
             var menuItems = MenuCanvas.MenuItems;
             if (menuItems == null)
                 return;
-            bool turnOn = !_unstashAllOnTap;
-            bool markDefault = MenuStashMarkDefault;
+            bool turnOn = !AreSelectedMenuItemsStashed(out bool anySelected);
             foreach (GHMenuItem o in menuItems)
             {
                 if (!o.IsTapSelectable)
                     continue;
-                if (turnOn)
+                if (!anySelected)
                 {
-                    if (!o.Selected)
-                    {
-                        o.Selected = true;
-                        o.Count = -1;
-                    }
-                    o.IsStashMarked = true;
+                    o.Selected = true;
+                    o.Count = -1;
                 }
-                else
-                {
-                    o.Selected = false;
-                    o.Count = 0;
-                    o.IsStashMarked = markDefault;
-                }
+                if (o.Selected)
+                    o.IsStashMarked = turnOn;
             }
-            _unstashAllOnTap = turnOn;
-            _unselectOnTap = turnOn;
+            if (!anySelected)
+                _unselectOnTap = true;
             _menuCountNumber = -1;
             MenuCanvas.InvalidateSurface();
         }
@@ -4409,8 +4417,6 @@ namespace GnollHackX.Pages.Game
         //        }
 
         private bool _unselectOnTap = false;
-        /* The next Stash all turns every row off */
-        private bool _unstashAllOnTap = false;
 
 #if GNH_MAUI
         private void MenuTapGestureRecognizer_Tapped(object sender, TappedEventArgs e)
@@ -4444,7 +4450,6 @@ namespace GnollHackX.Pages.Game
                         }
                     }
                     _unselectOnTap = !_unselectOnTap;
-                    _unstashAllOnTap = false;
                 }
                 MenuCanvas.InvalidateSurface();
             }

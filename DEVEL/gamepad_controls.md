@@ -573,7 +573,7 @@ menu follow the same rules:
 | L1 / R1 | Menus: jump between sections, or page in a menu without section headings. Text windows: page. Count dialog: -10 / +10 |
 | L2 / R2 | Menus: first or last row. Text windows: top or end. Count dialog: -100 / +100 |
 | Menu | Pick up, Pick & Stash and Take out menus: stash the focused item or not (toggle its stash mark) |
-| View | Pick up, Pick & Stash and Take out menus: Stash all / None (select every item to be stashed, or unselect every item). Inventory menus: close |
+| View | Pick up, Pick & Stash and Take out menus: Stash all / Unstash all (mark every selected item to be stashed, or unmark them if all are marked; with nothing selected, select and mark every item). Inventory menus: close |
 
 A y/n prompt starts with the focus on its default answer, or on the leftmost button when it
 has none; Y answers Yes and X answers No when the prompt offers them. In an inventory or

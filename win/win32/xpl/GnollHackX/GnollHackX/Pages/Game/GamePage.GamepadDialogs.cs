@@ -1353,7 +1353,7 @@ namespace GnollHackX.Pages.Game
                     signature = (signature * 31 + MenuGamepadFocusIndex) * 128
                         + (MenuOKButton.IsEnabled ? 1 : 0) + (_unselectOnTap ? 2 : 0)
                         + (MenuEquipmentSideShown ? 4 : 0) + (MenuFlipButton.IsVisible ? 8 : 0)
-                        + (MenuShowsStashToggles ? 16 : 0) + (_unstashAllOnTap ? 32 : 0)
+                        + (MenuShowsStashToggles ? 16 : 0) + (MenuShowsStashToggles && AreSelectedMenuItemsStashed(out _) ? 32 : 0)
                         + (IsMenuGamepadContentOverflowing() ? 64 : 0);
                     break;
                 case GHGamepadDialogContext.Text:
@@ -1480,7 +1480,7 @@ namespace GnollHackX.Pages.Game
                 {
                     if (focused != null && focused.IsTapSelectable)
                         hints.Add(new GHGamepadHint(GHGamepadButton.Menu, "Stash", false));
-                    hints.Add(new GHGamepadHint(GHGamepadButton.View, _unstashAllOnTap ? "None" : "Stash all", false));
+                    hints.Add(new GHGamepadHint(GHGamepadButton.View, AreSelectedMenuItemsStashed(out _) ? "Unstash all" : "Stash all", false));
                 }
                 if (canCount)
                     hints.Add(new GHGamepadHint(GHGamepadButton.A, "Count", true));
