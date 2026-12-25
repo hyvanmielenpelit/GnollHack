@@ -776,6 +776,7 @@ drop_ball(xchar x, xchar y)
         static const char *pullmsg = "The ball pulls you out of the %s!";
         struct trap *t;
         int64_t side;
+        int oldux = u.ux, olduy = u.uy;
 
         if (u.utrap
             && u.utraptype != TT_INFLOOR && u.utraptype != TT_BURIEDBALL) {
@@ -805,6 +806,9 @@ drop_ball(xchar x, xchar y)
                 }
                 break;
             }
+            /* a revival has taken the hero, the ball and the chain elsewhere */
+            if (u.ux != oldux || u.uy != olduy)
+                return;
             reset_utrap(TRUE);
             fill_pit(u.ux, u.uy);
         }

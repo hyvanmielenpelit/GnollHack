@@ -263,13 +263,13 @@ teleok(int x, int y, boolean trapok, boolean verbose)
     return TRUE;
 }
 
+/* the first half of teleds(): moves the hero, but leaves the effects of landing,
+   spoteffects(), to the caller */
 void
-teleds(int nux, int nuy, boolean allow_drag, boolean keep_effect_glyphs)
+teleds_without_landing(int nux, int nuy, boolean allow_drag, boolean keep_effect_glyphs)
 {
     boolean ball_active, ball_still_in_range;
     struct monst *vault_guard = vault_occupied(u.urooms) ? findgd() : 0;
-    int x = nux, y = nuy;
-    struct layer_info layers = layers_at(x, y);
 
     if (u.utraptype == TT_BURIEDBALL) {
         /* unearth it */
@@ -389,6 +389,15 @@ teleds(int nux, int nuy, boolean allow_drag, boolean keep_effect_glyphs)
             uleftvault(vault_guard);
         Strcpy(u.urooms, save_urooms); /* reset prior to spoteffects() */
     }
+}
+
+void
+teleds(int nux, int nuy, boolean allow_drag, boolean keep_effect_glyphs)
+{
+    int x = nux, y = nuy;
+    struct layer_info layers = layers_at(x, y);
+
+    teleds_without_landing(nux, nuy, allow_drag, keep_effect_glyphs);
     /* possible shop entry message comes after guard's shrill whistle */
     spoteffects(TRUE);
     invocation_message();
@@ -1373,8 +1382,9 @@ random_levtport:
 
     schedule_goto(&newlevel, FALSE, FALSE, TRUE, !!(tele_flags & 1), 0, (char*)0, (char*)0);
     /* in case player just read a scroll and is about to be asked to
-       call it something, we can't defer until the end of the turn */
-    if (u.utotype && !context.mon_moving)
+       call it something, we can't defer until the end of the turn;
+       but an arrival in progress has to finish first */
+    if (u.utotype && !context.mon_moving && on_level(&u.uz, &u.uz0))
         deferred_goto();
 
     if (isok(u.ux, u.uy))

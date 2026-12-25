@@ -8295,7 +8295,10 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
     }
     else if ((at_location & 2) && !In_endgame(&u.uz))
     {
-        revival_at_altar(wakeupbuf);
+        int x, y;
+
+        revival_at_altar(wakeupbuf, &x, &y);
+        u_on_newpos(x, y);
     }
     else 
     { /* trap door or level_tele or In_endgame */
@@ -8788,8 +8791,13 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
 }
 
 
+/*
+ * Parameters:
+ *   wakeupbuf: receives the message for revival_popup_message()
+ *   xp, yp: receive the place where the hero wakes up; the caller moves the hero there
+ */
 void
-revival_at_altar(char *wakeupbuf)
+revival_at_altar(char *wakeupbuf, int *xp, int *yp)
 {
     int altar_x = 0, altar_y = 0;
 
@@ -8819,27 +8827,33 @@ revival_at_altar(char *wakeupbuf)
 
     set_itimeout(&HInvulnerable, 0L);
     heal_ailments_upon_revival();
+    *xp = u.ux;
+    *yp = u.uy;
     if (wakeupbuf)
     {
-        int ux = u.ux, uy = u.uy;
         if (isok(altar_x, altar_y))
         {
             if (MON_AT(altar_x, altar_y))
                 mnexto(m_at(altar_x, altar_y));
-            u_on_newpos(altar_x, altar_y);
-            if (MON_AT(u.ux, u.uy))
-                mnexto(m_at(u.ux, u.uy));
+            *xp = altar_x;
+            *yp = altar_y;
             Sprintf(wakeupbuf, "After being dead for a while, you suddenly feel the saving grace of %s, and wake up at %s altar.", u_gname(), u_ghisher());
         }
         else
         {
+            int ux = u.ux, uy = u.uy;
+
             debugprint_pos();
             u_on_rndspot(FALSE);
             if (MON_AT(u.ux, u.uy))
                 mnexto(m_at(u.ux, u.uy));
+            *xp = u.ux;
+            *yp = u.uy;
+            /* u_on_rndspot() moves the hero, but only the place is wanted */
+            u.ux = ux;
+            u.uy = uy;
             Sprintf(wakeupbuf, "After being dead for a while, you suddenly feel the saving grace of %s, and wake up.", u_gname());
         }
-        newsym(ux, uy);
     }
 }
 

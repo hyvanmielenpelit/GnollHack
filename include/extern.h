@@ -695,7 +695,7 @@ E void goto_level(d_level *, uchar, boolean, boolean, xchar);
 E void schedule_goto(d_level *, uchar, boolean, boolean, boolean, int64_t,
                              const char *, const char *);
 E void deferred_goto(void);
-E void revival_at_altar(char*);
+E void revival_at_altar(char*, int*, int*);
 E void revival_popup_message(char*);
 E boolean revive_corpse(struct obj *);
 E boolean animate_corpse(struct obj*, int);
@@ -3903,6 +3903,7 @@ E boolean enexto(coord *, xchar, xchar, struct permonst *);
 E boolean enexto_core(coord *, xchar, xchar,
                               struct permonst *, uint64_t);
 E void teleds(int, int, boolean, boolean);
+E void teleds_without_landing(int, int, boolean, boolean);
 E boolean safe_teleds(boolean, boolean);
 E void teleds_with_effects(int, int, boolean, boolean);
 E boolean safe_teleds_with_effects(boolean, boolean);

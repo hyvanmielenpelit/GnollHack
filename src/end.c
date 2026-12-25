@@ -2257,18 +2257,28 @@ done(int how)
             if (teleinstead)
             {
                 char wakeupbuf[BUFSZ] = "";
+                int x, y;
+
                 context.reviving = TRUE;
-                revival_at_altar(wakeupbuf);
-                char* ptr;
-                for (ptr = &u.urooms[0]; *ptr; ptr++) {
-                    int roomno = *ptr - ROOMOFFSET, rt = rooms[roomno].rtype;
-                    if (rt == NPCROOM)
-                    {
-                        in_npc_room(roomno + ROOMOFFSET, TRUE);
-                        break;
+                revival_at_altar(wakeupbuf, &x, &y);
+                /* the hero wakes up in the new place, and only then lands there */
+                teleds_without_landing(x, y, FALSE, FALSE);
+                reset_monster_origin_coordinates(&youmonst);
+                revival_popup_message(wakeupbuf);
+                spoteffects(TRUE);
+                /* the hero may have died in the same room */
+                if (npc_room_occupied(u.urooms0))
+                {
+                    char* ptr;
+                    for (ptr = &u.urooms[0]; *ptr; ptr++) {
+                        int roomno = *ptr - ROOMOFFSET, rt = rooms[roomno].rtype;
+                        if (rt == NPCROOM)
+                        {
+                            in_npc_room(roomno + ROOMOFFSET, TRUE);
+                            break;
+                        }
                     }
                 }
-                revival_popup_message(wakeupbuf);
                 context.reviving = FALSE;
             }
             death_hint();
