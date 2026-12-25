@@ -1206,6 +1206,7 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
     boolean was_flying = !!Flying;
     boolean was_levitating = !!Levitating;
     boolean had_flight = (HFlying || EFlying);
+    boolean had_levitation = (Levitation || Levitation_from_spell);
     boolean had_hallucination = !!Hallucination;
     boolean was_blind = !!Blind;
     boolean was_deaf = !!Deaf;
@@ -1259,6 +1260,12 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
         else
             pline("You stop flying%s.", !Is_airlevel(&u.uz) ? " and land down" : "");
     }
+    else if (was_levitating && !Levitating)
+    {
+        /* flight takes over */
+        state_change_detected = TRUE;
+        float_down(0, 0);
+    }
     else if (!(was_flying || was_levitating) && (Levitating || Flying))
     {
         /* float_vs_flight() blocks both while the hero is held in place */
@@ -1276,6 +1283,18 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
         {
             You1("start flying.");
         }
+    }
+    else if (!was_levitating && Levitating)
+    {
+        /* levitation overrides flight */
+        state_change_detected = TRUE;
+        float_up();
+    }
+    else if (had_levitation && !Levitation && !Levitation_from_spell && u.utrap && HBlocks_Levitation == I_SPECIAL)
+    {
+        /* the hero has been pulling upward while held in place */
+        state_change_detected = TRUE;
+        float_down(0, 0);
     }
 
     /* Flight gained while something blocks it; float_up() has already spoken if levitation came with it */

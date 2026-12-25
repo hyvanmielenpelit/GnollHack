@@ -220,6 +220,12 @@ dig_check(struct monst *madeby, boolean verbose, int x, int y)
             pline_The_ex(ATR_NONE, CLR_MSG_FAIL, "anvil is too hard to break apart.");
         return FALSE;
     }
+    else if (IS_BRAZIER(levl[x][y].typ) || IS_SIGNPOST(levl[x][y].typ))
+    {
+        if (verbose)
+            pline_The_ex(ATR_NONE, CLR_MSG_FAIL, "%s is too hard to break apart.", IS_BRAZIER(levl[x][y].typ) ? "brazier" : "signpost");
+        return FALSE;
+    }
     else if (IS_ALTAR(levl[x][y].typ)
                && (madeby != BY_OBJECT || Is_astralevel(&u.uz)
                    || Is_sanctum(&u.uz))) 
@@ -1041,6 +1047,12 @@ dighole(boolean pit_only, boolean by_magic, coord *cc)
         pline_The_ex(ATR_NONE, CLR_MSG_FAIL, "anvil is too hard to break apart.");
 
     } 
+    else if (IS_BRAZIER(lev->typ) || IS_SIGNPOST(lev->typ))
+    {
+        play_sfx_sound(SFX_GENERAL_TRIED_ACTION_BUT_IT_FAILED);
+        pline_The_ex(ATR_NONE, CLR_MSG_FAIL, "%s is too hard to break apart.", IS_BRAZIER(lev->typ) ? "brazier" : "signpost");
+
+    }
     else if (IS_ALTAR(lev->typ)) 
     {
         play_sfx_sound(SFX_GENERAL_TRIED_ACTION_BUT_IT_FAILED);
@@ -1113,7 +1125,7 @@ dig_up_grave(coord *cc)
         You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "have violated the sanctity of this grave!");
     }
 
-    int itemsfound = unearth_objs(&youmonst, u.ux, u.uy, TRUE, FALSE);
+    int itemsfound = unearth_objs(&youmonst, dig_x, dig_y, TRUE, FALSE);
     boolean doautopickup = itemsfound > 0;
     if (!itemsfound)
     {
@@ -1175,7 +1187,7 @@ dig_up_grave(coord *cc)
     int subtyp = levl[dig_x][dig_y].floorsubtyp ? levl[dig_x][dig_y].floorsubtyp : get_initial_location_subtype(typ);
     int vartyp = levl[dig_x][dig_y].floorvartyp ? levl[dig_x][dig_y].floorvartyp : get_initial_location_vartype(typ, subtyp);
     create_simple_location(dig_x, dig_y, typ, subtyp, vartyp, 0, back_to_broken_glyph(dig_x, dig_y), 0, 0, 0, TRUE);
-    if (doautopickup)
+    if (doautopickup && dig_x == u.ux && dig_y == u.uy)
         (void)pickup(1, FALSE);
     return;
 }
@@ -2799,6 +2811,10 @@ adj_pit_checks(coord *cc, char *msg)
             supporting = "altar";
         else if (IS_ANVIL(ltyp))
             supporting = "anvil";
+        else if (IS_BRAZIER(ltyp))
+            supporting = "brazier";
+        else if (IS_SIGNPOST(ltyp))
+            supporting = "signpost";
         else if ((cc->x == xupstair && cc->y == yupstair)
                  || (cc->x == sstairs.sx && cc->y == sstairs.sy
                      && sstairs.up))

@@ -742,6 +742,9 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
 
         if ((!Upolyd && u.uhp <= 0) || (Upolyd && u.mh <= 0) || (instadeath && uhurt == 2))
         {
+            /* a hallucinatory name is not the cause of death; killer.name may be empty after another explosion */
+            if (str == hallu_buf)
+                str = killr_buf;
             if (olet == MON_EXPLODE)
             {
                 if (generic) /* explosion was unseen; str=="explosion", */

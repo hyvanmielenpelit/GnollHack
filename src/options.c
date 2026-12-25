@@ -686,6 +686,7 @@ static boolean initial, from_file;
 
 static void nmcpy(char *, const char *, int);
 static void escapes(const char *, char *);
+static int64_t get_utf8_char(const char *, int *);
 static void escapes_ex(const char*, void*, boolean);
 static void rejectoption(const char *);
 static char *string_for_opt(char *, boolean);
@@ -1203,6 +1204,31 @@ escapes(const char *cp, char *tp)
 
 /*
  * Parameters:
+ *   len_ptr: the number of its bytes, if there is one
+ */
+/* the character of several bytes that a UTF-8 text starts with, or 0 if there is none */
+static int64_t
+get_utf8_char(const char *cp, int *len_ptr)
+{
+    const uchar *up = (const uchar *) cp;
+    int len = (up[0] & 0xE0) == 0xC0 ? 2 : (up[0] & 0xF0) == 0xE0 ? 3 : (up[0] & 0xF8) == 0xF0 ? 4 : 0;
+    int64_t ch = up[0] & (0x7F >> len);
+    int i;
+
+    if (!len)
+        return 0;
+    for (i = 1; i < len; i++)
+    {
+        if ((up[i] & 0xC0) != 0x80)
+            return 0;
+        ch = (ch << 6) | (up[i] & 0x3F);
+    }
+    *len_ptr = len;
+    return ch;
+}
+
+/*
+ * Parameters:
  *   cp: might be 'tp', updating in place
  *   tp: result is never longer than 'cp'
  */
@@ -1213,7 +1239,7 @@ escapes_ex(const char *cp, void *tp, boolean tp_is_nhsym)
                                hex[] = "00112233445566778899aAbBcCdDeEfF";
     const char *dp;
     int64_t cval, dcount;
-    int meta;
+    int meta, len = 0;
     nhsym* tp_nhsym = (nhsym*)tp;
     char* tp_char = (char*)tp;
 
@@ -1227,7 +1253,10 @@ escapes_ex(const char *cp, void *tp, boolean tp_is_nhsym)
         cval = dcount = 0; /* for decimal, octal, hexadecimal cases */
         if ((*cp != '\\' && *cp != '^') || !cp[1]) {
             /* simple character, or nothing left for \ or ^ to escape */
-            cval = *cp++;
+            if (tp_is_nhsym && (cval = get_utf8_char(cp, &len)) != 0)
+                cp += len;
+            else
+                cval = *cp++;
         } else if (*cp == '^') { /* expand control-character syntax */
             cval = (*++cp & 0x1f);
             ++cp;
@@ -8154,7 +8183,11 @@ parsesymbols(char *opts)
     char *op, *symname, *strval, *equals;
     struct symparse *symp;
 
-    if ((op = index(opts, ',')) != 0) {
+    /* a comma separates symbols, but "','" is a symbol's value */
+    for (op = index(opts, ','); op; op = index(op + 1, ','))
+        if (op == opts || op[-1] != '\'' || op[1] != '\'')
+            break;
+    if (op) {
         *op++ = 0;
         if (!parsesymbols(op))
             return FALSE;

@@ -528,8 +528,13 @@ maketrap(int x, int y, int typ, int permonstid, uint64_t mkflags)
 
             lsubtype = get_initial_location_subtype(ltype);
         }
+        boolean was_blocking = (does_block(x, y, lev) != 0);
+
         create_basic_floor_location(x, y, ltype, lsubtype, lflags, FALSE);
         unearth_objs(&youmonst, x, y, FALSE, FALSE);
+        /* rock or a wall that has become a pit no longer blocks the view */
+        if (was_blocking && !in_mklev && !does_block(x, y, lev))
+            unblock_vision_and_hearing_at_point(x, y);
         break;
     }
 

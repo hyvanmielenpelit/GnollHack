@@ -7986,7 +7986,11 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
 
     fd = currentlevel_rewrite();
     if (fd < 0)
+    {
+        if (play_arrival_teleport_effect)
+            level_teleport_effect_in(u.ux, u.uy);
         return;
+    }
 
     /* Fade to black */
     issue_simple_gui_command(GUI_CMD_FADE_TO_BLACK);
@@ -8214,12 +8218,14 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
         {
             impossible("goto_level: no corresponding portal, portal type=%d. from: %d/%d, to: %d/%d.", (int)portal, fromlevel.dnum, fromlevel.dlevel, u.uz.dnum, u.uz.dlevel);
             u_on_rndspot((up ? 1 : 0) | (was_in_W_tower ? 2 : 0));
-            return;
         }
-        /* Activate the other end */
-        ttrap->tflags |= TRAPFLAGS_ACTIVATED;
-        seetrap(ttrap);
-        u_on_newpos(ttrap->tx, ttrap->ty);
+        else
+        {
+            /* Activate the other end */
+            ttrap->tflags |= TRAPFLAGS_ACTIVATED;
+            seetrap(ttrap);
+            u_on_newpos(ttrap->tx, ttrap->ty);
+        }
     }
     else if ((at_location & 1) && !In_endgame(&u.uz))
     {
