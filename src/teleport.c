@@ -1543,8 +1543,12 @@ static boolean
 rloc_pos_ok(int x, int y, struct monst *mtmp)
 {
     int xx, yy;
+    struct trap *t;
 
     if (!goodpos(x, y, mtmp, 0))
+        return FALSE;
+    /* a mimic posing as a boulder would hide the hole */
+    if (In_sokoban(&u.uz) && (t = t_at(x, y)) != 0 && is_hole(t->ttyp))
         return FALSE;
     /*
      * Check for restricted areas present in some special levels.

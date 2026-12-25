@@ -1908,42 +1908,10 @@ create_monster(monster *m, struct mkroom *croom)
                 } 
                 else
                 {
-                    set_mimic_new_mobj(mtmp, i);
-                    //mtmp->m_ap_type = M_AP_OBJECT;
-                    //mtmp->mappearance = i;
-                    //struct obj* otmp = mksobj(i, TRUE, FALSE, 0);
-                    //if (otmp)
-                    //{
-                    //    if (has_mobj(mtmp))
-                    //        free_mobj(mtmp);
-                    //    if (!has_mobj(mtmp))
-                    //        newmobj(mtmp);
-                    //    if (has_mobj(mtmp))
-                    //    {
-                    //        *MOBJ(mtmp) = *otmp;
-                    //        MOBJ(mtmp)->oextra = 0;
-                    //        MOBJ(mtmp)->nobj = 0;
-                    //        MOBJ(mtmp)->nexthere = 0;
-                    //        MOBJ(mtmp)->cobj = 0;
-                    //        MOBJ(mtmp)->o_id = context.ident++;
-                    //        if (!MOBJ(mtmp)->o_id) /* ident overflowed */
-                    //            MOBJ(mtmp)->o_id = context.ident++;
-                    //        if (otmp->oextra)
-                    //            copy_oextra(MOBJ(mtmp), otmp);
-                    //        MOBJ(mtmp)->timed = 0;
-                    //        set_obj_lamplit(MOBJ(mtmp), 0);
-                    //        set_obj_makingsoundMOBJ((mtmp), 0);
-                    //        MOBJ(mtmp)->ox = mtmp->mx;
-                    //        MOBJ(mtmp)->oy = mtmp->my;
-                    //        //MOBJ(mtmp)->where = OBJ_FLOOR;
-                    //    }
-                    //    /* make sure container contents are free'ed */
-                    //    debugprint("create_monster: %d", otmp->otyp);
-                    //    obfree(otmp, (struct obj*)0);
-                    //}
+                    boolean found_spot = TRUE;
 
                     /* try to avoid placing mimic boulder on a trap */
-                    if (i == BOULDER && m->x < 0
+                    if (i == BOULDER && (m->coord & SP_COORD_IS_RANDOM)
                         && m_bad_boulder_spot(x, y))
                     {
                         int retrylimit = 10;
@@ -1951,22 +1919,27 @@ create_monster(monster *m, struct mkroom *croom)
                         remove_monster(x, y);
                         do
                         {
-                            x = m->x;
-                            y = m->y;
+                            x = y = -1; /* any random place */
                             get_location(&x, &y, DRY, croom);
-                            if (MON_AT(x, y) && enexto(&cc, x, y, pm))
+                            if (MON_AT(x, y) && enexto(&cc, x, y, mtmp->data))
                                 x = cc.x, y = cc.y;
+                            found_spot = !m_bad_boulder_spot(x, y);
                         }
-                        while (m_bad_boulder_spot(x, y)
-                                 && --retrylimit > 0);
+                        while (!found_spot && --retrylimit > 0);
 
                         debugprint_pos();
                         place_monster(mtmp, x, y);
-                        /* if we didn't find a good spot
-                           then mimic something else */
-                        if (!retrylimit)
-                            set_mimic_sym(mtmp);
+                        m->x = x, m->y = y;
                     }
+
+                    /* the disguise depends on the final place;
+                       if we didn't find a good spot
+                       then mimic something else */
+                    if (found_spot)
+                        set_mimic_new_mobj(mtmp, i);
+                    else
+                        set_mimic_sym(mtmp);
+
                 }
                 break;
 
