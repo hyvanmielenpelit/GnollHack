@@ -48,10 +48,160 @@
 
 const char regex_id[] = "posixregex";
 
+/* the longest that a pattern may be when its repetitions are written out: "(ab){3}" is 6 characters */
+#define MAX_REGEX_LENGTH 5000L
+#define MAX_REGEX_DEPTH 100
+/* what a part that can match nothing counts for right after another one, as in "\\b\\b" or "a?b?" */
+#define EMPTY_AFTER_EMPTY_LENGTH 200L
+
+#ifdef REG_ESIZE
+#define REGEX_TOO_BIG REG_ESIZE
+#else
+#define REGEX_TOO_BIG REG_ESPACE
+#endif
+
 struct nhregex {
     regex_t re;
     int err;
 };
+
+/*
+ * Parameters:
+ *   sp: the start of the pattern or group; on return, its end
+ *   length_ptr: its length with the repetitions written out
+ *   empty_ptr: whether it can match nothing at all, like "a*"
+ */
+/* regcomp() can use up gigabytes of memory for a short pattern; returns an error code for such a pattern, or 0 */
+static int
+check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr)
+{
+    const char *s = *sp;
+    long length = 0L, part, most, n;
+    boolean empty = TRUE, any_empty = FALSE, after_empty = FALSE, part_empty, can_skip;
+    int err;
+
+    if (depth > MAX_REGEX_DEPTH)
+        return REGEX_TOO_BIG;
+
+    while (*s && !(*s == ')' && depth > 0))
+    {
+        /* one character, set or group */
+        part = 1L;
+        part_empty = FALSE;
+        if (*s == '|')
+        {
+            any_empty |= empty;
+            empty = TRUE;
+            after_empty = FALSE;
+            length++;
+            s++;
+            continue;
+        }
+        else if (*s == '(')
+        {
+            s++;
+            if ((err = check_regex(&s, depth + 1, &part, &part_empty)) != 0)
+                return err;
+            part++;
+            if (*s)
+                s++;
+        }
+        else if (*s == '[')
+        {
+            s++;
+            if (*s == '^')
+                s++;
+            if (*s == ']')
+                s++;
+            while (*s && *s != ']')
+            {
+                /* a class in the set, such as "[:alpha:]" */
+                if (*s == '[' && (s[1] == ':' || s[1] == '.' || s[1] == '='))
+                {
+                    char c = s[1];
+
+                    for (s += 2; *s && !(*s == c && s[1] == ']'); s++)
+                        continue;
+                    if (*s)
+                        s++;
+                }
+                if (*s)
+                    s++;
+            }
+            if (*s)
+                s++;
+        }
+        else
+        {
+            if (*s == '^' || *s == '$')
+                part_empty = TRUE;
+            else if (*s == '\\' && s[1])
+            {
+                s++;
+                /* the start or end of a word or line, or a reference to a group */
+                part_empty = index("bB<>`'123456789", *s) != 0;
+            }
+            s++;
+        }
+
+        /* its repetitions */
+        while (*s == '*' || *s == '+' || *s == '?' || (*s == '{' && (digit(s[1]) || s[1] == ',')))
+        {
+            most = 1L;
+            can_skip = (*s == '*' || *s == '?');
+            if (*s == '{')
+            {
+                s++;
+                for (n = 0L; digit(*s); s++)
+                    n = min(n * 10L + (long) (*s - '0'), MAX_REGEX_LENGTH);
+                can_skip = (n == 0L);
+                most = n;
+                if (*s == ',')
+                {
+                    s++;
+                    /* "{2,}" is written out as "aaa*" */
+                    if (!digit(*s))
+                        most = n + 1L;
+                    else
+                        for (most = 0L; digit(*s); s++)
+                            most = min(most * 10L + (long) (*s - '0'), MAX_REGEX_LENGTH);
+                }
+                while (*s && *s != '}')
+                    s++;
+                /* there are very many ways to match nothing many times */
+                if (part_empty && most > 1L)
+                    return REG_BADRPT;
+            }
+            else if (*s != '?')
+            {
+                if (part_empty)
+                    return REG_BADRPT;
+                /* "a+" is written out as "aa*" */
+                if (*s == '+')
+                    most = 2L;
+            }
+            if (*s)
+                s++;
+            part = part * max(most, 1L) + 1L;
+            if (part > MAX_REGEX_LENGTH)
+                return REGEX_TOO_BIG;
+            part_empty |= can_skip;
+        }
+
+        if (part_empty && after_empty)
+            part += EMPTY_AFTER_EMPTY_LENGTH;
+        after_empty = part_empty;
+        empty &= part_empty;
+        length += part;
+        if (length > MAX_REGEX_LENGTH)
+            return REGEX_TOO_BIG;
+    }
+
+    *sp = s;
+    *length_ptr = length;
+    *empty_ptr = empty || any_empty;
+    return 0;
+}
 
 struct nhregex *
 regex_init(void)
@@ -62,8 +212,17 @@ regex_init(void)
 boolean
 regex_compile(const char *s, struct nhregex *re)
 {
+    const char *pattern = s;
+    long length;
+    boolean empty;
+
     if (!re)
         return FALSE;
+    if ((re->err = check_regex(&pattern, 0, &length, &empty)) != 0)
+    {
+        (void) memset((genericptr_t) &re->re, 0, sizeof re->re); /* regex_free() may be called next */
+        return FALSE;
+    }
     if ((re->err = regcomp(&re->re, s, REG_EXTENDED | REG_NOSUB)))
         return FALSE;
     return TRUE;
