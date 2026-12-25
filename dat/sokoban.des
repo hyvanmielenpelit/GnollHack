@@ -521,9 +521,6 @@ TRAP:"hole",(21,01)
 TRAP:"hole",(22,01)
 TRAP:"hole",(23,01)
 
-MONSTER:('m',"giant mimic"), random, m_object "boulder"
-MONSTER:('m',"giant mimic"), random, m_object "boulder"
-
 # Random objects
 OBJECT:'%',random
 OBJECT:'%',random
@@ -551,6 +548,10 @@ OBJECT:('?', "scare monster"),$place[0],cursed
 REGION:(18,06,22,08),lit,"npcroom"
 DOOR:locked,(20,09)
 NPC:npc_artificer, (20,07)
+
+# Mimics come last, when the doors are closed and the artificer is in place
+MONSTER:('m',"giant mimic"), random, m_object "boulder"
+MONSTER:('m',"giant mimic"), random, m_object "boulder"
 
 MAZE:"soko1-2",' '
 FLAGS:noteleport,premapped,solidify
@@ -630,9 +631,6 @@ TRAP:"hole",(20,01)
 TRAP:"hole",(21,01)
 TRAP:"hole",(22,01)
 
-MONSTER:('m',"giant mimic"), random, m_object "boulder"
-MONSTER:('m',"giant mimic"), random, m_object "boulder"
-
 # Random objects
 OBJECT:'%',random
 OBJECT:'%',random
@@ -660,5 +658,9 @@ ENGRAVING:$place[0],burn,"Gilthoniel"
 REGION:(18,05,22,07),lit,"npcroom"
 DOOR:locked,(20,08)
 NPC:npc_artificer,(20,06)
+
+# Mimics come last, when the doors are closed and the artificer is in place
+MONSTER:('m',"giant mimic"), random, m_object "boulder"
+MONSTER:('m',"giant mimic"), random, m_object "boulder"
 
 
