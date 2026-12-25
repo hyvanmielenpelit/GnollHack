@@ -8403,10 +8403,20 @@ fruitadd(char *str, struct fruit *replace_fruit)
                    || !strncmp(pl_fruit, "large ", 6)) ? 6
                   : (!strncmp(pl_fruit, "very large ", 11)) ? 11
                     : 0;
-        for (i = bases[FOOD_CLASS]; objects[i].oc_class == FOOD_CLASS; i++) {
-            if (!strcmp(OBJ_NAME(objects[i]), pl_fruit)
-                || (globpfx > 0
-                    && !strcmp(OBJ_NAME(objects[i]), &pl_fruit[globpfx]))) {
+        /* bases[] and OBJ_NAME() cannot be used here, because the options are
+           read before init_objects() */
+        for (i = STRANGE_OBJECT + 1; i < NUM_OBJECTS; i++)
+        {
+            const char *foodname;
+
+            if (objects[i].oc_class != FOOD_CLASS)
+                continue;
+            /* the slime mold is the named fruit itself; its own entry becomes
+               "fruit" when the options have been read */
+            foodname = (i == SLIME_MOLD) ? "fruit" : obj_descr[i].oc_name;
+            if (!strcmp(foodname, pl_fruit)
+                || (globpfx > 0 && !strcmp(foodname, &pl_fruit[globpfx])))
+            {
                 found = TRUE;
                 break;
             }

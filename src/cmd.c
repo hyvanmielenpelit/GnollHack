@@ -9698,6 +9698,22 @@ here_cmd_menu(boolean doit)
 }
 
 
+/* convert a MAP window position into a direction key; the hero's own square means self */
+static char
+click_to_dirkey(int x, int y)
+{
+    x -= u.ux;
+    y -= u.uy;
+    if (!x && !y)
+        return Cmd.spkeys[NHKF_GETDIR_SELF];
+    /* the nearest of the eight directions */
+    if (abs(y) <= (max(0, abs(x) - 1) / 2))
+        y = 0;
+    if (abs(x) <= (max(0, abs(y) - 1) / 2))
+        x = 0;
+    return Cmd.dirchars[xytod(sgn(x), sgn(y))];
+}
+
 /*
  * convert a MAP window position into a movecmd
  */
@@ -10691,8 +10707,16 @@ readchar(void)
         return randomkey();
     if (*readchar_queue)
         sym = *readchar_queue++;
+    else if (in_doagain)
+        sym = pgetchar();
     else
-        sym = in_doagain ? pgetchar() : nh_poskey(&x, &y, &mod);
+    {
+        /* a map click gives a command or a direction; it does not answer any other question */
+        do
+        {
+            sym = nh_poskey(&x, &y, &mod);
+        } while (sym == 0 && !iflags.in_parse && !iflags.in_getdir);
+    }
 
 #ifdef NR_OF_EOFS
     if (sym == EOF) {
@@ -10767,6 +10791,9 @@ readchar(void)
             sym = '\033';
         }
 #endif
+    } else if (sym == 0 && iflags.in_getdir) {
+        /* click event while a direction is asked */
+        sym = click_to_dirkey(x, y);
     } else if (sym == 0) {
         /* click event */
         readchar_queue = click_to_cmd(x, y, mod);
