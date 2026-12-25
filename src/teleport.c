@@ -1550,6 +1550,9 @@ rloc_pos_ok(int x, int y, struct monst *mtmp)
     /* a mimic posing as a boulder would hide the hole */
     if (In_sokoban(&u.uz) && (t = t_at(x, y)) != 0 && is_hole(t->ttyp))
         return FALSE;
+    /* goodpos() lets an amorphous mimic under a closed door, where a boulder looks wrong */
+    if (is_obj_mappear(mtmp, BOULDER) && closed_door(x, y))
+        return FALSE;
     /*
      * Check for restricted areas present in some special levels.
      *

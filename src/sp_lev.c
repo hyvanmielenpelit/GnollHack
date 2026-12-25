@@ -1922,14 +1922,18 @@ create_monster(monster *m, struct mkroom *croom)
                             x = y = -1; /* any random place */
                             get_location(&x, &y, DRY, croom);
                             if (MON_AT(x, y) && enexto(&cc, x, y, mtmp->data))
-                                x = cc.x, y = cc.y;
+                            {
+                                x = cc.x;
+                                y = cc.y;
+                            }
                             found_spot = !m_bad_boulder_spot(x, y);
                         }
                         while (!found_spot && --retrylimit > 0);
 
                         debugprint_pos();
                         place_monster(mtmp, x, y);
-                        m->x = x, m->y = y;
+                        m->x = x;
+                        m->y = y;
                     }
 
                     /* the disguise depends on the final place;
@@ -1939,7 +1943,6 @@ create_monster(monster *m, struct mkroom *croom)
                         set_mimic_new_mobj(mtmp, i);
                     else
                         set_mimic_sym(mtmp);
-
                 }
                 break;
 
