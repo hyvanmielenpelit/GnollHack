@@ -16,7 +16,7 @@ namespace GnollHackM
 {
     /* IBattery for the Avalonia desktop target. On Linux it polls the system battery in
        /sys/class/power_supply, on macOS the internal battery through IOKit's power sources, on Windows
-       GetSystemPowerStatus, every 60 s, and raises BatteryInfoChanged on the Avalonia UI thread when the
+       GetSystemPowerStatus, every 5 s, and raises BatteryInfoChanged on the Avalonia UI thread when the
        level, state or power source changes. Without a battery it reports a full charge on AC with State
        NotPresent, which keeps GHApp's battery-dependent saving enabled. Energy saver follows Windows's
        battery saver, raising EnergySaverStatusChanged on the Avalonia UI thread; elsewhere it is always Off. */
@@ -29,7 +29,7 @@ namespace GnollHackM
         private EnergySaverStatus _energySaverStatus = EnergySaverStatus.Off;
 
 #if LINUX || MACOS || WINDOWS_AVALONIA
-        private const int PollIntervalMilliseconds = 60000;
+        private const int PollIntervalMilliseconds = 5000;
         private readonly System.Threading.Timer _pollTimer = null;
 #endif
 #if LINUX

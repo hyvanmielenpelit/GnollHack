@@ -577,6 +577,15 @@ namespace GnollHackX.Pages.Game
                 MenuStashAllButton.IsVisible = true;
             }
 
+            /* Menus that select several items: the Select all corner, where the flip button is in inventory menus */
+            bool showSelectAll = menuinfo.SelectionHow == SelectionMode.Multiple && !MenuFlipButton.IsVisible
+                && MenuBackground.BorderStyle != BorderStyles.None;
+            MenuBackground.ShowSelectAllCorner = showSelectAll;
+            if (showSelectAll)
+                MenuSelectAllButton.WidthRequest = UIUtils.GetBorderCornerWidth(MenuBackground.BorderStyle, CurrentPageWidth, CurrentPageHeight);
+            MenuSelectAllButton.IsEnabled = showSelectAll;
+            MenuSelectAllButton.IsVisible = showSelectAll;
+
             if (MenuCanvas.ClickOKOnSelection && !MenuCanvas.MenuButtonStyle)
             {
                 MenuOKButton.Text = "Auto";
@@ -4443,6 +4452,18 @@ namespace GnollHackX.Pages.Game
             //{
             //    await FlipMenuCanvasAsync();
             //}
+        }
+
+        private void MenuSelectAllButton_Clicked(object sender, EventArgs e)
+        {
+            try
+            {
+                MenuTapGestureRecognizer_Tapped(null, null);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private async void MenuFlipButton_Clicked(object sender, EventArgs e)

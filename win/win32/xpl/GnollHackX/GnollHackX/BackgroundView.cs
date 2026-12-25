@@ -78,6 +78,34 @@ namespace GnollHackX
             set { SetValue(BorderStyleProperty, value); InvalidateSurface(); }
         }
 
+        public static readonly BindableProperty ShowSelectAllCornerProperty = BindableProperty.Create(
+            "ShowSelectAllCorner", typeof(bool), typeof(BackgroundView), false);
+
+        /* The top left corner has the select all icon; for the Simple and SimpleAlternative borders and their variants */
+        public bool ShowSelectAllCorner
+        {
+            get { return (bool)GetValue(ShowSelectAllCornerProperty); }
+            set { SetValue(ShowSelectAllCornerProperty, value); InvalidateSurface(); }
+        }
+
+        /* The select all corner that matches the border's color, or null for a border without one */
+        private static SKImage GetSelectAllCornerBitmap(BorderStyles borderStyle, bool darkMode)
+        {
+            switch (borderStyle)
+            {
+                case BorderStyles.Simple:
+                case BorderStyles.SimpleTransformTopRight:
+                case BorderStyles.SimpleStashTopRight:
+                    return darkMode ? GHApp.DarkModeSimpleFrameSelectAllBitmap : GHApp.SimpleFrameSelectAllBitmap;
+                case BorderStyles.SimpleAlternative:
+                case BorderStyles.SimpleAlternativeTransformTopRight:
+                case BorderStyles.SimpleAlternativeStashTopRight:
+                    return darkMode ? GHApp.DarkModeSimpleFrame2SelectAllBitmap : GHApp.SimpleFrame2SelectAllBitmap;
+                default:
+                    return null;
+            }
+        }
+
         private void Base_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
         {
             SKImageInfo info = e.Info;
@@ -271,6 +299,8 @@ namespace GnollHackX
                     }
                 }
 
+                SKImage borderselectall = ShowSelectAllCorner ? GetSelectAllCornerBitmap(BorderStyle, GHApp.DarkMode) : null;
+
                 BackgroundStyles bkgStyle = BackgroundStyle;
                 if (bkgStyle == BackgroundStyles.Automatic)
                 {
@@ -386,6 +416,7 @@ namespace GnollHackX
                         float tx = 0, ty = 0;
                         bool hflip = false, vflip = false;
                         bool specialMatch = i == borderspecialloc && bordertlspecial != null;
+                        SKImage cornerbmp = specialMatch ? bordertlspecial : i == 0 && borderselectall != null ? borderselectall : bordertl;
                         canvas.Save();
                         try
                         {
@@ -421,7 +452,7 @@ namespace GnollHackX
                             target_rect.Bottom = bordertl.Height * borderscale;
                             canvas.Translate(tx + (hflip ? target_rect.Width : 0), ty + (vflip ? target_rect.Height : 0));
                             canvas.Scale(hflip ? -1 : 1, vflip ? -1 : 1, 0, 0);
-                            canvas.DrawImage(specialMatch ? bordertlspecial : bordertl, target_rect,
+                            canvas.DrawImage(cornerbmp, target_rect,
 #if GNH_MAUI
                                 new SKSamplingOptions(SKFilterMode.Linear),
 #endif

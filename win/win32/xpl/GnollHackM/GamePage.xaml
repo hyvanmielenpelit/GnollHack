@@ -201,6 +201,8 @@
                         </Grid>
                         <gnh:NoTabStopButton x:Name="MenuFlipButton" Text="" BackgroundColor="Transparent" IsVisible="False" 
                                          HorizontalOptions="Start" VerticalOptions="Fill" Clicked="MenuFlipButton_Clicked" />
+                        <gnh:NoTabStopButton x:Name="MenuSelectAllButton" Text="" BackgroundColor="Transparent" IsVisible="False"
+                                         HorizontalOptions="Start" VerticalOptions="Fill" Clicked="MenuSelectAllButton_Clicked" />
                         <gnh:NoTabStopButton x:Name="MenuStashAllButton" Text="" BackgroundColor="Transparent" IsVisible="False"
                                          HorizontalOptions="End" VerticalOptions="Fill" Clicked="MenuStashAllButton_Clicked" />
                     </Grid>

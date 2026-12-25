@@ -216,6 +216,46 @@ namespace GnollHackX.Pages.Game
             return stoneButtonsHidden && columnLeft >= stoneAreaLeft ? stoneAreaTop : defaultLimit;
         }
 
+        /* The charging sign on the battery whose top left corner is at x, y: a white bolt whose black outline
+           keeps it visible on every level color */
+        private static void DrawBatteryBolt(SKCanvas canvas, GHSkiaFontPaint textPaint, float x, float y, float scale)
+        {
+            SKPath path = GHApp._batteryBoltPath;
+            if (path == null)
+                return;
+
+            SKPaint paint = textPaint.Paint;
+            SKColor oldColor = paint.Color;
+            SKPaintStyle oldStyle = paint.Style;
+            float oldStrokeWidth = paint.StrokeWidth;
+            SKStrokeJoin oldStrokeJoin = paint.StrokeJoin;
+            bool oldAntialias = paint.IsAntialias;
+            canvas.Save();
+            try
+            {
+                canvas.Translate(x, y);
+                canvas.Scale(scale);
+                paint.IsAntialias = true;
+                paint.StrokeJoin = SKStrokeJoin.Round;
+                paint.StrokeWidth = 4f;
+                paint.Style = SKPaintStyle.Stroke;
+                paint.Color = SKColors.Black;
+                canvas.DrawPath(path, paint);
+                paint.Style = SKPaintStyle.Fill;
+                paint.Color = SKColors.White;
+                canvas.DrawPath(path, paint);
+            }
+            finally
+            {
+                canvas.Restore();
+                paint.Color = oldColor;
+                paint.Style = oldStyle;
+                paint.StrokeWidth = oldStrokeWidth;
+                paint.StrokeJoin = oldStrokeJoin;
+                paint.IsAntialias = oldAntialias;
+            }
+        }
+
         /* A modern status bar text row's shifts, measured from the top of its glyphs and the bar's side margin */
         private static void GetStatusBarRowCornerShiftPx(GHScreenCornerModel model, float scale, float rowTopPx, float rowHeightPx, float canvasHeight,
             out float leftPx, out float rightPx)
@@ -4632,6 +4672,7 @@ namespace GnollHackX.Pages.Game
 
                                 double chargeLevel = GHApp.BatteryChargeLevel;
                                 float chargePercentage = (float)chargeLevel / 100;
+                                bool isBatteryCharging = GHApp.IsBatteryCharging;
                                 if (ShowBattery || chargePercentage <= GHConstants.CriticalBatteryChargeLevel)
                                 {
                                     target_width = target_scale * GHApp._batteryFrameBitmap.Width;
@@ -4646,7 +4687,7 @@ namespace GnollHackX.Pages.Game
                                     desktopleft = curx;
 
                                     int alen = _shineAnimation.Length;
-                                    if (chargePercentage <= GHConstants.CriticalBatteryChargeLevel)
+                                    if (chargePercentage <= GHConstants.CriticalBatteryChargeLevel && !isBatteryCharging)
                                     {
                                         textPaint.Color = _magicShineOutlineColor.WithAlpha((byte)(_shineAnimation[generalcountervalue % alen] * 255));
                                         canvas.DrawImage(GHApp._batteryRedFrameBitmap, statusDest
@@ -4658,7 +4699,7 @@ namespace GnollHackX.Pages.Game
 
                                     const int topMargin = 12, bottomMargin = 5, hMargin = 6;
 
-                                    if (chargeLevel <= 9)
+                                    if (chargeLevel <= 9 && !isBatteryCharging)
                                     {
                                         string drawtext = ((int)chargeLevel).ToString();
                                         textPaint.TextSize = diffontsize;
@@ -4686,6 +4727,8 @@ namespace GnollHackX.Pages.Game
 
                                     statusDest = new SKRect(curx + hMargin * target_scale, cury + (topMargin + addedFillTop) * target_scale, curx + target_width - hMargin * target_scale, cury + target_height - bottomMargin * target_scale);
                                     canvas.DrawRect(statusDest, textPaint.Paint);
+                                    if (isBatteryCharging)
+                                        DrawBatteryBolt(canvas, textPaint, curx, cury, target_scale);
                                     textPaint.Color = SKColors.White;
 
                                     curx += target_width;

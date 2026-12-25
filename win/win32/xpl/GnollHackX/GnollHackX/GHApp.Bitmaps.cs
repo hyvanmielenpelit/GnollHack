@@ -40,6 +40,7 @@ namespace GnollHackX
         public static SKImage SimpleFrameLeftVerticalBitmap;
         public static SKImage SimpleFrameTransformBitmap;
         public static SKImage SimpleFrameStashAllBitmap;
+        public static SKImage SimpleFrameSelectAllBitmap;
 
         public static SKImage SimpleFrame2TopLeftCornerBitmap;
         public static SKImage SimpleFrame2SmallTopLeftCornerBitmap;
@@ -47,6 +48,7 @@ namespace GnollHackX
         public static SKImage SimpleFrame2LeftVerticalBitmap;
         public static SKImage SimpleFrame2TransformBitmap;
         public static SKImage SimpleFrame2StashAllBitmap;
+        public static SKImage SimpleFrame2SelectAllBitmap;
 
         public static SKImage DarkModeSimpleFrameTopLeftCornerBitmap;
         public static SKImage DarkModeSimpleFrameSmallTopLeftCornerBitmap;
@@ -54,6 +56,7 @@ namespace GnollHackX
         public static SKImage DarkModeSimpleFrameLeftVerticalBitmap;
         public static SKImage DarkModeSimpleFrameTransformBitmap;
         public static SKImage DarkModeSimpleFrameStashAllBitmap;
+        public static SKImage DarkModeSimpleFrameSelectAllBitmap;
 
         public static SKImage DarkModeSimpleFrame2TopLeftCornerBitmap;
         public static SKImage DarkModeSimpleFrame2SmallTopLeftCornerBitmap;
@@ -61,6 +64,7 @@ namespace GnollHackX
         public static SKImage DarkModeSimpleFrame2LeftVerticalBitmap;
         public static SKImage DarkModeSimpleFrame2TransformBitmap;
         public static SKImage DarkModeSimpleFrame2StashAllBitmap;
+        public static SKImage DarkModeSimpleFrame2SelectAllBitmap;
 
         public static SKImage ScrollBitmap;
         public static SKImage YouBitmap;
@@ -145,6 +149,7 @@ namespace GnollHackX
             SimpleFrameLeftVerticalBitmap = LoadEmbeddedUIBitmap("frame-vertical.png");
             SimpleFrameTransformBitmap = LoadEmbeddedUIBitmap("frame-transform.png");
             SimpleFrameStashAllBitmap = LoadEmbeddedUIBitmap("frame-stashall.png");
+            SimpleFrameSelectAllBitmap = LoadEmbeddedUIBitmap("frame-selectall.png");
 
             SimpleFrame2TopLeftCornerBitmap = LoadEmbeddedUIBitmap("frame2-topleft.png");
             SimpleFrame2SmallTopLeftCornerBitmap = LoadEmbeddedUIBitmap("frame2-topleft-small.png");
@@ -152,6 +157,7 @@ namespace GnollHackX
             SimpleFrame2LeftVerticalBitmap = LoadEmbeddedUIBitmap("frame2-vertical.png");
             SimpleFrame2TransformBitmap = LoadEmbeddedUIBitmap("frame2-transform.png");
             SimpleFrame2StashAllBitmap = LoadEmbeddedUIBitmap("frame2-stashall.png");
+            SimpleFrame2SelectAllBitmap = LoadEmbeddedUIBitmap("frame2-selectall.png");
 
             DarkModeSimpleFrameTopLeftCornerBitmap = LoadEmbeddedUIBitmap("frame-darkmode-topleft.png");
             DarkModeSimpleFrameSmallTopLeftCornerBitmap = LoadEmbeddedUIBitmap("frame-darkmode-topleft-small.png");
@@ -159,6 +165,7 @@ namespace GnollHackX
             DarkModeSimpleFrameLeftVerticalBitmap = LoadEmbeddedUIBitmap("frame-darkmode-vertical.png");
             DarkModeSimpleFrameTransformBitmap = LoadEmbeddedUIBitmap("frame-darkmode-transform.png");
             DarkModeSimpleFrameStashAllBitmap = LoadEmbeddedUIBitmap("frame-darkmode-stashall.png");
+            DarkModeSimpleFrameSelectAllBitmap = LoadEmbeddedUIBitmap("frame-darkmode-selectall.png");
 
             DarkModeSimpleFrame2TopLeftCornerBitmap = LoadEmbeddedUIBitmap("frame2-darkmode-topleft.png");
             DarkModeSimpleFrame2SmallTopLeftCornerBitmap = LoadEmbeddedUIBitmap("frame2-darkmode-topleft-small.png");
@@ -166,6 +173,7 @@ namespace GnollHackX
             DarkModeSimpleFrame2LeftVerticalBitmap = LoadEmbeddedUIBitmap("frame2-darkmode-vertical.png");
             DarkModeSimpleFrame2TransformBitmap = LoadEmbeddedUIBitmap("frame2-darkmode-transform.png");
             DarkModeSimpleFrame2StashAllBitmap = LoadEmbeddedUIBitmap("frame2-darkmode-stashall.png");
+            DarkModeSimpleFrame2SelectAllBitmap = LoadEmbeddedUIBitmap("frame2-darkmode-selectall.png");
 
             ScrollBitmap = LoadEmbeddedUIBitmap("scroll.png");
             YouBitmap = LoadEmbeddedUIBitmap("you.png");
@@ -235,6 +243,7 @@ namespace GnollHackX
 
         public static SKImage _batteryFrameBitmap;
         public static SKImage _batteryRedFrameBitmap;
+        public static SKPath _batteryBoltPath; /* In the pixels of _batteryFrameBitmap */
         public static SKImage _diskBitmap;
         public static SKImage _diskYellowBitmap;
         public static SKImage _diskRedBitmap;
@@ -304,6 +313,27 @@ namespace GnollHackX
             _arrowBitmap[8] = LoadEmbeddedUIBitmap("arrow_downleft.png");
         }
 
+        /* A lightning bolt centered in the level area of battery-frame.png (32 x 64) */
+        private static SKPath BuildBatteryBoltPath()
+        {
+            SKPoint[] points = new SKPoint[]
+            {
+                new SKPoint(18.5f, 20f), new SKPoint(8f, 37.5f), new SKPoint(15f, 37.5f),
+                new SKPoint(13.5f, 51f), new SKPoint(24f, 33.5f), new SKPoint(17f, 33.5f)
+            };
+#if GNH_MAUI && !SKIASHARP_3119
+            using (SKPathBuilder builder = new SKPathBuilder())
+            {
+                builder.AddPoly(points, true);
+                return builder.Snapshot();
+            }
+#else
+            SKPath path = new SKPath();
+            path.AddPoly(points, true);
+            return path;
+#endif
+        }
+
         public static void InitializeUIBitmaps()
         {
             _orbBorderBitmap = LoadEmbeddedUIBitmap("orb_border.png");
@@ -357,6 +387,8 @@ namespace GnollHackX
 
             _orbGlassBitmap = LoadEmbeddedUIBitmap("orb_glass.png");
             _batteryFrameBitmap = LoadEmbeddedUIBitmap("battery-frame.png");
+            if (_batteryBoltPath == null)
+                _batteryBoltPath = BuildBatteryBoltPath();
             _diskBitmap = LoadEmbeddedUIBitmap("disk.png");
             _fpsBitmap = LoadEmbeddedUIBitmap("fps.png");
             _memoryBitmap = LoadEmbeddedUIBitmap("memory.png");

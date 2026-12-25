@@ -18,10 +18,13 @@ namespace GnollHackX
             try
             {
                 Battery.BatteryInfoChanged += Battery_BatteryInfoChanged;
+                double chargeLevel = Battery.ChargeLevel;
+                bool isCharging = IsChargingState(Battery.State, Battery.PowerSource);
                 lock (_batteryLock)
                 {
-                    _batteryChargeLevel = Battery.ChargeLevel;
+                    _batteryChargeLevel = chargeLevel;
                     _batteryChargeLevelTimeStamp = DateTime.Now;
+                    _isBatteryCharging = isCharging;
                 }
             }
             catch (Exception ex)
@@ -30,7 +33,16 @@ namespace GnollHackX
             }
         }
 
+        /* Whether the charging sign is shown: the battery is charging, or full with external power connected.
+           NotCharging, such as a charge limit holding the level, is not charging. */
+        private static bool IsChargingState(BatteryState state, BatteryPowerSource powerSource)
+        {
+            return state == BatteryState.Charging
+                || (state == BatteryState.Full && powerSource != BatteryPowerSource.Battery);
+        }
+
         private static double _batteryChargeLevel = -1;
+        private static bool _isBatteryCharging = false;
         private static double _previousBatteryChargeLevel = -1;
         private static double _previousBatteryCheckPointChargeLevel = 2; /* Dummy initial value of 200% */
         private static DateTime _batteryChargeLevelTimeStamp;
@@ -49,6 +61,7 @@ namespace GnollHackX
                     _previousBatteryChargeLevel = _batteryChargeLevel;
                     _previousBatteryChargeLevelTimeStamp = _batteryChargeLevelTimeStamp;
                     _batteryChargeLevel = e.ChargeLevel;
+                    _isBatteryCharging = IsChargingState(e.State, e.PowerSource);
                     _batteryChargeLevelTimeStamp = DateTime.Now;
                     chargediff = _batteryChargeLevel - _previousBatteryChargeLevel;
                 }
@@ -69,6 +82,7 @@ namespace GnollHackX
         }
 
         public static double BatteryChargeLevel { get { lock (_batteryLock) { return _batteryChargeLevel * 100.0; } } }
+        public static bool IsBatteryCharging { get { lock (_batteryLock) { return _isBatteryCharging; } } }
         public static double BatteryConsumption
         {
             get

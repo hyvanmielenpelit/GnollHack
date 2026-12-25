@@ -69,7 +69,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Cursor Style", ("(ASCII only) How the player character is indicated.", "*(ASCII graphics only)* Determines the way how the player character is indicated in the game.") },
             { "Hide Navigation", ("Hide OS navigation buttons at the bottom of the screen.", "Determines whether to hide the operating system navigation buttons in the bottom of the screen.") },
             { "Hide Status Bar", ("Hide OS status bar at the top of the screen.", "Determines if the top status bar of the operating system is hidden.") },
-            { "Show Battery", ("Display a battery icon in the status bar.", "Displays a battery icon in the status bar indicating the current battery level.") },
+            { "Show Battery", ("Display a battery icon in the status bar.", "Displays a battery icon in the status bar indicating the current battery level. A lightning bolt on the icon means that the device is charging.") },
             { "Show FPS", ("Display refresh rate (FPS) in the status bar.", "Displays a frames-per-second icon in the status bar indicating the current refresh rate of the game.") },
             { "Show Zoom", ("Display current zoom level in the status bar.", "Displays a zoom icon in the status bar indicating the current zoom level of the map.") },
             { "Silent Mode", ("Mute all game sounds and music.", "Game sounds and music are not played if turned on.") },

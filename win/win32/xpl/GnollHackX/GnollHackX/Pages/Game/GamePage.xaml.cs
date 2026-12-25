@@ -1645,6 +1645,7 @@ namespace GnollHackX.Pages.Game
             MenuFlipButton.WidthRequest = buttonSize;
             //MenuFlipButton.HeightRequest = buttonSize;
             MenuStashAllButton.WidthRequest = buttonSize;
+            MenuSelectAllButton.WidthRequest = buttonSize;
 
             lock (_statusOffsetLock)
             {

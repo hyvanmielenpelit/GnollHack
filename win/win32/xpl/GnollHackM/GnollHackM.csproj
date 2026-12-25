@@ -612,6 +612,10 @@
     <None Remove="Assets\UI\frame-darkmode-stashall.png" />
     <None Remove="Assets\UI\frame2-stashall.png" />
     <None Remove="Assets\UI\frame2-darkmode-stashall.png" />
+    <None Remove="Assets\UI\frame-selectall.png" />
+    <None Remove="Assets\UI\frame-darkmode-selectall.png" />
+    <None Remove="Assets\UI\frame2-selectall.png" />
+    <None Remove="Assets\UI\frame2-darkmode-selectall.png" />
     <None Remove="Assets\UI\frame2-darkmode-horizontal.png" />
     <None Remove="Assets\UI\frame2-darkmode-topleft-small.png" />
     <None Remove="Assets\UI\frame2-darkmode-topleft.png" />
@@ -1531,6 +1535,10 @@
     <EmbeddedResource Include="Assets\UI\frame-darkmode-stashall.png" />
     <EmbeddedResource Include="Assets\UI\frame2-stashall.png" />
     <EmbeddedResource Include="Assets\UI\frame2-darkmode-stashall.png" />
+    <EmbeddedResource Include="Assets\UI\frame-selectall.png" />
+    <EmbeddedResource Include="Assets\UI\frame-darkmode-selectall.png" />
+    <EmbeddedResource Include="Assets\UI\frame2-selectall.png" />
+    <EmbeddedResource Include="Assets\UI\frame2-darkmode-selectall.png" />
     <EmbeddedResource Include="Assets\UI\frame2-darkmode-transform.png" />
     <EmbeddedResource Include="Assets\UI\frame2-transform.png" />
     <EmbeddedResource Include="Assets\UI\inventory-icon-amulet.png" />
