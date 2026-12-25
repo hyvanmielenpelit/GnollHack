@@ -8902,6 +8902,10 @@ schedule_goto(d_level *tolev, uchar at_location, boolean falling, boolean telepo
     short typmask = UTOFLAGS_DEFERRED_GOTO; /* non-zero triggers `deferred_goto' */
     debugprint("schedule_goto: dnum=%d, dlevel=%d, portal_flag=%lld", tolev ? tolev->dnum : -1, tolev ? tolev->dlevel : -1, (long long)portal_flag);
 
+    /* a hero who is about to be revived goes nowhere else first */
+    if ((u.utotype & UTOFLAGS_DEFERRED_GOTO) && (u.utotype & UTOFLAGS_AT_ALTAR) && at_location != 2)
+        return;
+
     /* destination flags (`goto_level' args) */
     if (at_location == 1)
         typmask |= UTOFLAGS_AT_STAIRS;
@@ -8938,20 +8942,29 @@ schedule_goto(d_level *tolev, uchar at_location, boolean falling, boolean telepo
     /* destination level */
     assign_level(&u.utolev, tolev);
 
+    /* the messages of a trip that this one replaces are not given */
+    if (dfr_pre_msg)
+        free((genericptr_t) dfr_pre_msg), dfr_pre_msg = 0;
+    if (dfr_post_msg)
+        free((genericptr_t) dfr_post_msg), dfr_post_msg = 0;
     if (pre_msg)
         dfr_pre_msg = dupstr(pre_msg);
     if (post_msg)
         dfr_post_msg = dupstr(post_msg);
 }
 
-/* handle something like portal ejection */
-void
-deferred_goto(void)
+/* make the level change that schedule_goto() has asked for */
+static void
+make_deferred_goto(void)
 {
+    short typmask = u.utotype; /* save it; goto_level zeroes u.utotype */
+
+    /* from here on, only a new schedule_goto() sets this; goto_level() reads the other flags */
+    u.utotype &= ~UTOFLAGS_DEFERRED_GOTO;
+
     if (!on_level(&u.uz, &u.utolev))
     {
         d_level dest;
-        short typmask = u.utotype; /* save it; goto_level zeroes u.utotype */
         debugprint("deferred_goto: dnum=%d, dlevel=%d, typmask=%d", (int)u.utolev.dnum, (int)u.utolev.dlevel, typmask);
 
         assign_level(&dest, &u.utolev);
@@ -8979,6 +8992,10 @@ deferred_goto(void)
             }
         }
 
+        /* the messages are those of the next level change now */
+        if (u.utotype & UTOFLAGS_DEFERRED_GOTO)
+            return;
+
         if (dfr_post_msg)
             pline1(dfr_post_msg);
     }
@@ -8988,6 +9005,17 @@ deferred_goto(void)
         free((genericptr_t) dfr_pre_msg), dfr_pre_msg = 0;
     if (dfr_post_msg)
         free((genericptr_t) dfr_post_msg), dfr_post_msg = 0;
+}
+
+/* handle something like portal ejection */
+void
+deferred_goto(void)
+{
+    /* arriving can ask for another level change, such as the revival of a hero who dies */
+    do
+    {
+        make_deferred_goto();
+    } while (u.utotype);
 }
 
 static void

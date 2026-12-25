@@ -5011,7 +5011,11 @@ crawl:
         if (!strcmp(pool_of_water, "water"))
             pool_of_water = "deep water", killer.format = KILLED_BY;
         Strcpy(killer.name, pool_of_water);
+        x = u.ux;
+        y = u.uy;
         done(DROWNING);
+        if (u.ux != x || u.uy != y)
+            break; /* revived elsewhere on this level */
         /* oops, we're still alive.  better get out of the water. */
         if (safe_teleds(TRUE, FALSE))
             break; /* successful life-save */
@@ -7537,6 +7541,8 @@ lava_effects(void)
                      || u.umonnum == PM_FOG_CLOUD);
         for (;;)
         {
+            int x = u.ux, y = u.uy;
+
             u.uhp = -1;
             /* killer format and name are reconstructed every iteration
                because lifesaving resets them */
@@ -7544,12 +7550,17 @@ lava_effects(void)
             Strcpy(killer.name, lava_killer);
             You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s...", boil_away ? "boil away" : "burn to a crisp");
             done(BURNING);
+            if (u.ux != x || u.uy != y)
+                break; /* revived elsewhere on this level */
             if (safe_teleds(TRUE, FALSE))
-                break; /* successful life-save */
+            {
+                /* successful life-save */
+                You_ex(ATR_NONE, CLR_MSG_SUCCESS, "find yourself back on solid %s.", surface(u.ux, u.uy));
+                break;
+            }
             /* nowhere safe to land; repeat burning loop */
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "You're still burning.");
         }
-        You_ex(ATR_NONE, CLR_MSG_SUCCESS, "find yourself back on solid %s.", surface(u.ux, u.uy));
         
         /* Set in_use to zero in the case something did not get destroyed and you survived */
         for (obj = invent; obj; obj = obj->nobj)
