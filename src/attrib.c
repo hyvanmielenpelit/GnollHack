@@ -2773,6 +2773,7 @@ uchangealign(int newalign, int reason)
                 : "back in sync with your body");
         }
     }
+    reset_rndmonst(NON_PM); /* some monsters appear only to a hero who has strayed */
     if (u.ualign.type != oldalign) {
         u.ualign.record = 0; /* slate is wiped clean */
         retouch_equipment(0);

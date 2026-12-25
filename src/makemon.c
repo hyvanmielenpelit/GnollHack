@@ -3496,11 +3496,89 @@ align_shift(struct permonst *ptr)
     return alshift;
 }
 
-static NEARDATA struct {
+struct rndmonst_table {
     int choice_count;
     char mchoices[SPECIAL_PM]; /* value range is 0..127 */
-} rndmonst_state = { -1, { 0 } };
+};
 
+/* the table for ordinary picks; it stays the same until reset_rndmonst() */
+static NEARDATA struct rndmonst_table rndmonst_state = { -1, { 0 } };
+
+
+/* calculate how likely each monster type is; the parameters are those of rndmonst_core() */
+static void
+fill_rndmonst_table(struct rndmonst_table *table, int level_limit, int rnd_type)
+{
+    int minmlev = 0, maxmlev = 0;
+    boolean upper;
+    struct permonst *ptr;
+    int mndx, ct;
+
+    for (int i = 1; i <= 3; i++)
+    {
+        table->choice_count = 0;
+        /* look for first common monster */
+        for (mndx = LOW_PM; mndx < SPECIAL_PM; mndx++) 
+        {
+            if (!ungeneratable_monster_type(mndx))
+                break;
+            table->mchoices[mndx] = 0;
+        }
+        if (mndx == SPECIAL_PM) 
+        {
+            /* evidently they've all been exterminated */
+            debugpline0("rndmonst: no common mons!");
+            return;
+        } /* else `mndx' now ready for use below */
+        /* determine the level of the weakest monster to make. */
+        /* determine the level of the strongest monster to make. */
+        /* few monsters look friendly, so a disguise may be of any level up to the maximum. */
+        get_generated_monster_minmax_levels(rnd_type == MONRNDTYPE_RAKSHASA ? 3 : i, &minmlev, &maxmlev, 0, rnd_type);
+
+        if (level_limit > 0)
+        {
+            if (maxmlev > level_limit)
+                maxmlev = level_limit;
+            if (minmlev > (int)((double)level_limit / 2.5))
+                minmlev = (int)((double)level_limit / 2.5);
+        }
+
+        upper = Is_really_rogue_level(&u.uz);
+
+        /*
+         * Find out how many monsters exist in the range we have selected.
+         */
+        for ( ; mndx < SPECIAL_PM; mndx++)
+        { /* (`mndx' initialized above) */
+            ptr = &mons[mndx];
+            table->mchoices[mndx] = 0;
+            if (tooweak(mndx, minmlev) || toostrong(mndx, maxmlev))
+                continue;
+            if (upper && !isupper((uchar) def_monsyms[(int) ptr->mlet].sym)) /* Left here, because influences the whole class; you can thus force lower case monsters with mkclass on rogue level */
+                continue;
+            if (ungeneratable_monster_type(mndx))
+                continue;
+            if (rnd_type == MONRNDTYPE_RAKSHASA && i < 2 && !peace_minded(&mons[mndx], FALSE))
+                continue;
+            if (rnd_type == MONRNDTYPE_RAKSHASA && i < 3 && !humanoid(&mons[mndx]))
+                continue;
+            ct = (int) (ptr->geno & G_FREQ) + align_shift(ptr);
+            if (ct < 0 || ct > 127)
+            {
+                panic("rndmonst: bad count [#%d: %d]", mndx, ct);
+                return;
+            }
+            table->choice_count += ct;
+            table->mchoices[mndx] = (char) ct;
+        }
+        /*
+         *      Possible modification:  if choice_count is "too low",
+         *      expand minmlev..maxmlev range and try again.
+         */
+        if (table->choice_count > 0)
+            break;
+    }
+}
 
 /* select a random monster type */
 struct permonst*
@@ -3526,6 +3604,8 @@ rndmonst_core(int level_limit, int rnd_type)
 {
     struct permonst *ptr;
     int mndx, ct;
+    struct rndmonst_table own_table;
+    struct rndmonst_table *table = &rndmonst_state;
 
     /* Special dungeons; note that these influence only wand of create monster, summon monster spells, and shapeshifters; random monster generation is handled in create_monster_or_encounter */
     if (rnd_type != MONRNDTYPE_RAKSHASA && u.uz.dnum == quest_dnum && rn2(7) && (ptr = qt_montype()) != 0)
@@ -3551,89 +3631,32 @@ rndmonst_core(int level_limit, int rnd_type)
     }
 
     /* Normal case */
-    if (rndmonst_state.choice_count < 0) 
-    { /* need to recalculate */
-        int minmlev = 0, maxmlev = 0;
-        boolean upper;
+    if (level_limit > 0 || rnd_type == MONRNDTYPE_RAKSHASA
+        || (rnd_type == MONRNDTYPE_TAME && Luck > 0) || (rnd_type == MONRNDTYPE_HOSTILE && Luck < 0))
+    {
+        /* this pick has its own criteria */
+        table = &own_table;
+        fill_rndmonst_table(table, level_limit, rnd_type);
+    }
+    else if (table->choice_count < 0)
+    {
+        /* need to recalculate */
+        fill_rndmonst_table(table, 0, MONRNDTYPE_NORMAL);
+    }
 
-        for (int i = 1; i <= 3; i++)
-        {
-            rndmonst_state.choice_count = 0;
-            /* look for first common monster */
-            for (mndx = LOW_PM; mndx < SPECIAL_PM; mndx++) 
-            {
-                if (!ungeneratable_monster_type(mndx))
-                    break;
-                rndmonst_state.mchoices[mndx] = 0;
-            }
-            if (mndx == SPECIAL_PM) 
-            {
-                /* evidently they've all been exterminated */
-                debugpline0("rndmonst: no common mons!");
-                return (struct permonst *) 0;
-            } /* else `mndx' now ready for use below */
-            /* determine the level of the weakest monster to make. */
-            /* determine the level of the strongest monster to make. */
-            get_generated_monster_minmax_levels(i, &minmlev, &maxmlev, 0, rnd_type);
-
-            if (level_limit > 0)
-            {
-                if (maxmlev > level_limit)
-                    maxmlev = level_limit;
-                if (minmlev > (int)((double)level_limit / 2.5))
-                    minmlev = (int)((double)level_limit / 2.5);
-            }
-
-            upper = Is_really_rogue_level(&u.uz);
-
-            /*
-             * Find out how many monsters exist in the range we have selected.
-             */
-            for ( ; mndx < SPECIAL_PM; mndx++)
-            { /* (`mndx' initialized above) */
-                ptr = &mons[mndx];
-                rndmonst_state.mchoices[mndx] = 0;
-                if (tooweak(mndx, minmlev) || toostrong(mndx, maxmlev))
-                    continue;
-                if (upper && !isupper((uchar) def_monsyms[(int) ptr->mlet].sym)) /* Left here, because influences the whole class; you can thus force lower case monsters with mkclass on rogue level */
-                    continue;
-                if (ungeneratable_monster_type(mndx))
-                    continue;
-                if (rnd_type == MONRNDTYPE_RAKSHASA && i < 2 && !peace_minded(&mons[mndx], FALSE))
-                    continue;
-                if (rnd_type == MONRNDTYPE_RAKSHASA && i < 3 && !humanoid(&mons[mndx]))
-                    continue;
-                ct = (int) (ptr->geno & G_FREQ) + align_shift(ptr);
-                if (ct < 0 || ct > 127)
-                {
-                    panic("rndmonst: bad count [#%d: %d]", mndx, ct);
-                    return (struct permonst*) 0;
-                }
-                rndmonst_state.choice_count += ct;
-                rndmonst_state.mchoices[mndx] = (char) ct;
-            }
-            /*
-             *      Possible modification:  if choice_count is "too low",
-             *      expand minmlev..maxmlev range and try again.
-             */
-            if (rndmonst_state.choice_count > 0)
-                break;
-        }
-    } /* choice_count+mchoices[] recalc */
-
-    if (rndmonst_state.choice_count <= 0) 
+    if (table->choice_count <= 0) 
     {
         /* maybe no common mons left, or all are too weak or too strong */
-        debugpline1("rndmonst: choice_count=%d", rndmonst_state.choice_count);
+        debugpline1("rndmonst: choice_count=%d", table->choice_count);
         return (struct permonst *) 0;
     }
 
     /*
      *  Now, select a monster at random.
      */
-    ct = rnd(rndmonst_state.choice_count);
+    ct = rnd(table->choice_count);
     for (mndx = LOW_PM; mndx < SPECIAL_PM; mndx++)
-        if ((ct -= (int) rndmonst_state.mchoices[mndx]) <= 0)
+        if ((ct -= (int) table->mchoices[mndx]) <= 0)
             break;
 
     if (mndx < LOW_PM || mndx >= SPECIAL_PM || ungeneratable_monster_type(mndx))
