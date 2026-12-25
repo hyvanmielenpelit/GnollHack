@@ -2387,6 +2387,7 @@ newdogpos:
             /* an incredible kludge, but the only way to keep pooch near
              * after it spends time eating or in a trap, etc.
              */
+            static const int turns[4] = { 7, 1, 6, 2 }; /* one and two turns to either side */
             coord cc;
 
             nx = sgn(omx - u.ux);
@@ -2397,22 +2398,18 @@ newdogpos:
                 goto dognext;
 
             i = xytod(nx, ny);
-            for (j = (i + 7) % 8; j < (i + 1) % 8; j++) 
+            for (j = 0; j < SIZE(turns); j++)
             {
-                dtoxy(&cc, j);
-                if (goodpos(cc.x, cc.y, mtmp, 0))
-                    goto dognext;
-            }
-            for (j = (i + 6) % 8; j < (i + 2) % 8; j++)
-            {
-                dtoxy(&cc, j);
+                dtoxy(&cc, (i + turns[j]) % 8);
+                cc.x += u.ux;
+                cc.y += u.uy;
                 if (goodpos(cc.x, cc.y, mtmp, 0))
                     goto dognext;
             }
             cc.x = mtmp->mx;
             cc.y = mtmp->my;
         dognext:
-            if (!m_in_out_region(mtmp, nix, niy))
+            if (!m_in_out_region(mtmp, cc.x, cc.y))
                 return 1;
             debugprint("dog_move2: mnum=%d, mx=%d, my=%d, cc.x=%d, cc.y=%d", mtmp->mnum, mtmp->mx, mtmp->my, cc.x, cc.y);
             remove_monster(mtmp->mx, mtmp->my);
