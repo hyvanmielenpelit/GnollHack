@@ -607,7 +607,7 @@ mattacku(struct monst *mtmp)
             if (obj && is_hard_helmet(obj)) {
                 Your("blow glances off %s.", mon_nam_possessive_ex(mtmp, helm_simple_name(obj), "worn by"));
             } else {
-                if (3 + find_mac(mtmp) <= rnd(20)) {
+                if (3 + find_mac(mtmp) > rnd(20)) {
                     pline("%s is hit by a falling piercer (you)!",
                           Monnam(mtmp));
                     if (deduct_monster_hp(mtmp, adjust_damage(d(3, 6), &youmonst, mtmp, AD_PHYS, ADFLAGS_NONE)) < 1)

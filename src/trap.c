@@ -7310,9 +7310,9 @@ thitm(int tlev, struct monst *mon, struct obj *obj, int d_override, boolean noco
     if (d_override)
         strike = 1;
     else if (obj)
-        strike = (find_mac(mon) + tlev + obj->enchantment <= rnd(20));
+        strike = (find_mac(mon) + tlev + obj->enchantment > rnd(20));
     else
-        strike = (find_mac(mon) + tlev <= rnd(20));
+        strike = (find_mac(mon) + tlev > rnd(20));
 
     /* Actually more accurate than thitu, which doesn't take
      * obj->enchantment into account.
