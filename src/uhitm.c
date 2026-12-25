@@ -476,8 +476,8 @@ attack(struct monst *mtmp)
     override_confirmation = FALSE;
     /* attack_checks() used to use <u.ux+u.dx,u.uy+u.dy> directly, now
        it uses bhitpos instead; it might map an invisible monster there */
-    bhitpos.x = u.ux + u.dx;
-    bhitpos.y = u.uy + u.dy;
+    bhitpos.x = atkx;
+    bhitpos.y = atky;
     notonhead = (bhitpos.x != mtmp->mx || bhitpos.y != mtmp->my);
     if (attack_checks(mtmp, uwep))
         return TRUE;
@@ -610,8 +610,8 @@ attack(struct monst *mtmp)
     if (mdat->mlet == S_LEPRECHAUN && mon_can_move(mtmp)
         && !is_confused(mtmp) && !is_blinded(mtmp) && !rn2(7)
         && (m_move(mtmp, 0) == 2 /* it died */
-            || mtmp->mx != u.ux + u.dx
-            || mtmp->my != u.uy + u.dy)) { /* it moved */
+            || mtmp->mx != atkx
+            || mtmp->my != atky)) { /* it moved */
         You("miss wildly and stumble forwards.");
         return FALSE;
     }
@@ -629,8 +629,9 @@ attack(struct monst *mtmp)
      * evade.
      */
     if (context.forcefight && !DEADMONSTER(mtmp) && !canspotmon(mtmp)
-        && !glyph_is_invisible(levl[atkx][atky].hero_memory_layers.glyph)
-        && !(u.uswallow && mtmp == u.ustuck))
+        && !(u.uswallow && mtmp == u.ustuck)
+        && isok(atkx, atky)
+        && !glyph_is_invisible(levl[atkx][atky].hero_memory_layers.glyph))
     {
         map_invisible(atkx, atky);
     }
