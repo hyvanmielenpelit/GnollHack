@@ -48,7 +48,6 @@
         boolean         online2         (int, int)
         boolean         pmatch          (const char *, const char *)
         boolean         pmatchi         (const char *, const char *)
-        boolean         pmatchz         (const char *, const char *)
         int             strncmpi        (const char *, const char *, int)
         char *          strstri         (const char *, const char *)
         boolean         fuzzymatch      (const char *, const char *,
@@ -80,7 +79,7 @@
 #endif
 
 static boolean pmatch_internal(const char *, const char *,
-                                       boolean, const char *);
+                                       boolean);
 
 
 const nhsym cp437toUnicode[256] = {
@@ -550,6 +549,8 @@ strNsubst(char *inoutbuf, const char* orig, const char* replacement, int n)
             }
         }
         /* no match (or len==0) so retain current character */
+        if (op >= &workbuf[BUFSZ - 1])
+            break; /* the replacement has used up the buffer */
         *op++ = *bp++;
     }
     if (!len && n == ocount + 1) {
@@ -681,10 +682,10 @@ online2(int x0, int y0, int x1, int y1)
     return (boolean) (!dy || !dx || dy == dx || dy == -dx);
 }
 
-/* guts of pmatch(), pmatchi(), and pmatchz();
+/* guts of pmatch() and pmatchi();
    match a string against a pattern */
 static boolean
-pmatch_internal(const char *patrn, const char *strng, boolean ci, const char *sk)
+pmatch_internal(const char *patrn, const char *strng, boolean ci)
 {
     char s, p;
     /*
@@ -692,30 +693,20 @@ pmatch_internal(const char *patrn, const char *strng, boolean ci, const char *sk
      *  any single character.  Returns TRUE if 'strng' matches 'patrn'.
      */
 pmatch_top:
-    if (!sk) {
-        s = *strng++;
-        p = *patrn++; /* get next chars and pre-advance */
-    } else {
-        /* fuzzy match variant of pmatch; particular characters are ignored */
-        do {
-            s = *strng++;
-        } while (index(sk, s));
-        do {
-            p = *patrn++;
-        } while (index(sk, p));
-    }
+    s = *strng++;
+    p = *patrn++; /* get next chars and pre-advance */
     if (!p)                           /* end of pattern */
         return (boolean) (s == '\0'); /* matches iff end of string too */
     else if (p == '*')                /* wildcard reached */
         return (boolean) ((!*patrn
-                           || pmatch_internal(patrn, strng - 1, ci, sk))
+                           || pmatch_internal(patrn, strng - 1, ci))
                           ? TRUE
-                          : s ? pmatch_internal(patrn - 1, strng, ci, sk)
+                          : s ? pmatch_internal(patrn - 1, strng, ci)
                               : FALSE);
     else if ((ci ? lowc(p) != lowc(s) : p != s) /* check single character */
              && (p != '?' || !s))               /* & single-char wildcard */
         return FALSE;                           /* doesn't match */
-    else                 /* return pmatch_internal(patrn, strng, ci, sk); */
+    else                 /* return pmatch_internal(patrn, strng, ci); */
         goto pmatch_top; /* optimize tail recursion */
 }
 
@@ -723,24 +714,14 @@ pmatch_top:
 boolean
 pmatch(const char *patrn, const char *strng)
 {
-    return pmatch_internal(patrn, strng, FALSE, (const char *) 0);
+    return pmatch_internal(patrn, strng, FALSE);
 }
 
 /* case-insensitive wildcard match */
 boolean
 pmatchi(const char *patrn, const char *strng)
 {
-    return pmatch_internal(patrn, strng, TRUE, (const char *) 0);
-}
-
-/* case-insensitive wildcard fuzzymatch */
-boolean
-pmatchz(const char *patrn, const char *strng)
-{
-    /* ignore spaces, tabs (just in case), dashes, and underscores */
-    static const char fuzzychars[] = " \t-_";
-
-    return pmatch_internal(patrn, strng, TRUE, fuzzychars);
+    return pmatch_internal(patrn, strng, TRUE);
 }
 
 #ifndef STRNCMPI

@@ -5865,6 +5865,8 @@ selection_do_line(schar x1, schar y1, schar x2, schar y2, struct opvar *ov)
     }
 
     selection_setpoint(x1, y1, ov, 1);
+    if (!dx && !dy)
+        return; /* a single point */
 
     if (dx > dy) {
         ai = (dy - dx) * 2;
@@ -5904,6 +5906,12 @@ selection_do_randline(schar x1, schar y1, schar x2, schar y2, schar rough, schar
     if (rec < 1) {
         return;
     }
+
+    /* the search for a point in the middle ends only if both ends are on the map */
+    x1 = max(0, min(x1, COLNO - 1));
+    y1 = max(0, min(y1, ROWNO - 1));
+    x2 = max(0, min(x2, COLNO - 1));
+    y2 = max(0, min(y2, ROWNO - 1));
 
     if ((x2 == x1) && (y2 == y1)) {
         selection_setpoint(x1, y1, ov, 1);

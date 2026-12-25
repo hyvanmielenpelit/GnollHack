@@ -1594,7 +1594,6 @@ E int distmin(int, int, int, int);
 E boolean online2(int, int, int, int);
 E boolean pmatch(const char *, const char *);
 E boolean pmatchi(const char *, const char *);
-E boolean pmatchz(const char *, const char *);
 #ifndef STRNCMPI
 E int strncmpi(const char *, const char *, size_t);
 #endif

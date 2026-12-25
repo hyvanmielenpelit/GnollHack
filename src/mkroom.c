@@ -2752,9 +2752,12 @@ rest_room(int fd, struct mkroom *r)
 
     mread(fd, (genericptr_t) r, sizeof(struct mkroom));
     for (i = 0; i < r->nsubrooms; i++) {
-        r->sbrooms[i] = &subrooms[nsubroom];
-        rest_room(fd, &subrooms[nsubroom]);
-        subrooms[nsubroom++].resident = (struct monst *) 0;
+        /* count it first, because it can have subrooms of its own */
+        struct mkroom *sroom = &subrooms[nsubroom++];
+
+        r->sbrooms[i] = sroom;
+        rest_room(fd, sroom);
+        sroom->resident = (struct monst *) 0;
     }
 }
 
