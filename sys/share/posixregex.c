@@ -70,14 +70,17 @@ struct nhregex {
  *   sp: the start of the pattern or group; on return, its end
  *   length_ptr: its length with the repetitions written out
  *   empty_ptr: whether it can match nothing at all, like "a*"
+ *   copies_ptr: how many times regcomp() builds what comes right after it; more than once after "^" or "\\b"
+ *   front_ptr: how much of it regcomp() builds that often after such a part: what can come first in it
  */
 /* regcomp() can use up gigabytes of memory for a short pattern; returns an error code for such a pattern, or 0 */
 static int
-check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr)
+check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr, long *copies_ptr, long *front_ptr)
 {
     const char *s = *sp;
     long length = 0L, part, most, n;
-    boolean empty = TRUE, any_empty = FALSE, after_empty = FALSE, part_empty, can_skip;
+    long copies = 1L, other_copies = 0L, part_copies, front = 0L, other_front = 0L, part_front;
+    boolean empty = TRUE, any_empty = FALSE, after_empty = FALSE, part_empty, can_skip, again;
     int err;
 
     if (depth > MAX_REGEX_DEPTH)
@@ -88,11 +91,17 @@ check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr)
         /* one character, set or group */
         part = 1L;
         part_empty = FALSE;
+        part_copies = 1L;
+        part_front = 1L;
         if (*s == '|')
         {
+            other_front = min(other_front + front + 1L, MAX_REGEX_LENGTH);
+            front = 0L;
             any_empty |= empty;
             empty = TRUE;
             after_empty = FALSE;
+            other_copies = min(other_copies + copies - 1L, MAX_REGEX_LENGTH);
+            copies = 1L;
             length++;
             s++;
             continue;
@@ -100,9 +109,10 @@ check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr)
         else if (*s == '(')
         {
             s++;
-            if ((err = check_regex(&s, depth + 1, &part, &part_empty)) != 0)
+            if ((err = check_regex(&s, depth + 1, &part, &part_empty, &part_copies, &part_front)) != 0)
                 return err;
             part++;
+            part_front++;
             if (*s)
                 s++;
         }
@@ -134,14 +144,29 @@ check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr)
         else
         {
             if (*s == '^' || *s == '$')
+            {
                 part_empty = TRUE;
+                part_copies = 2L;
+            }
             else if (*s == '\\' && s[1])
             {
                 s++;
-                /* the start or end of a word or line, or a reference to a group */
-                part_empty = index("bB<>`'123456789", *s) != 0;
+                /* a reference to a group can take minutes to match */
+                if (*s >= '1' && *s <= '9')
+                    return REG_ESUBREG;
+                /* the start or end of a word or line */
+                part_empty = index("bB<>`'", *s) != 0;
+                /* regcomp() makes two parts of "\\b" and of "\\B" */
+                if (index("bB", *s) != 0)
+                    part_copies = 3L;
+                else if (index("<>`'", *s) != 0)
+                    part_copies = 2L;
             }
             s++;
+            /* the other bytes of a character of several bytes; a repetition is for all of them */
+            if (!part_empty)
+                for (; ((uchar) *s & 0xC0) == 0x80; s++)
+                    part++;
         }
 
         /* its repetitions */
@@ -149,6 +174,8 @@ check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr)
         {
             most = 1L;
             can_skip = (*s == '*' || *s == '?');
+            /* whether the part can come right after itself */
+            again = (*s == '*' || *s == '+');
             if (*s == '{')
             {
                 s++;
@@ -161,35 +188,48 @@ check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr)
                     s++;
                     /* "{2,}" is written out as "aaa*" */
                     if (!digit(*s))
+                    {
                         most = n + 1L;
+                        again = TRUE;
+                    }
                     else
                         for (most = 0L; digit(*s); s++)
                             most = min(most * 10L + (long) (*s - '0'), MAX_REGEX_LENGTH);
                 }
                 while (*s && *s != '}')
                     s++;
-                /* there are very many ways to match nothing many times */
-                if (part_empty && most > 1L)
-                    return REG_BADRPT;
+                if (most > 1L)
+                    again = TRUE;
             }
-            else if (*s != '?')
-            {
-                if (part_empty)
-                    return REG_BADRPT;
-                /* "a+" is written out as "aa*" */
-                if (*s == '+')
-                    most = 2L;
-            }
+            /* "a+" is written out as "aa*" */
+            else if (*s == '+')
+                most = 2L;
+            /* there are very many ways to match nothing many times */
+            if (part_empty && again)
+                return REG_BADRPT;
             if (*s)
                 s++;
             part = part * max(most, 1L) + 1L;
             if (part > MAX_REGEX_LENGTH)
                 return REGEX_TOO_BIG;
+            if (again)
+                part *= part_copies;
+            if (part > MAX_REGEX_LENGTH)
+                return REGEX_TOO_BIG;
             part_empty |= can_skip;
+            part_front++;
         }
 
+        /* the front of this part is built once more for each way to reach it past a "^", "\\b" or the like */
+        part_front = min(part_front, part);
+        part += (copies - 1L) * part_front;
+        if (part > MAX_REGEX_LENGTH)
+            return REGEX_TOO_BIG;
+        if (empty)
+            front = min(front + part_front, MAX_REGEX_LENGTH);
         if (part_empty && after_empty)
             part += EMPTY_AFTER_EMPTY_LENGTH;
+        copies = part_empty ? min(copies * part_copies, MAX_REGEX_LENGTH) : part_copies;
         after_empty = part_empty;
         empty &= part_empty;
         length += part;
@@ -200,6 +240,8 @@ check_regex(const char **sp, int depth, long *length_ptr, boolean *empty_ptr)
     *sp = s;
     *length_ptr = length;
     *empty_ptr = empty || any_empty;
+    *copies_ptr = min(copies + other_copies, MAX_REGEX_LENGTH);
+    *front_ptr = min(front + other_front, MAX_REGEX_LENGTH);
     return 0;
 }
 
@@ -213,12 +255,12 @@ boolean
 regex_compile(const char *s, struct nhregex *re)
 {
     const char *pattern = s;
-    long length;
+    long length, copies, front;
     boolean empty;
 
     if (!re)
         return FALSE;
-    if ((re->err = check_regex(&pattern, 0, &length, &empty)) != 0)
+    if ((re->err = check_regex(&pattern, 0, &length, &empty, &copies, &front)) != 0)
     {
         (void) memset((genericptr_t) &re->re, 0, sizeof re->re); /* regex_free() may be called next */
         return FALSE;
