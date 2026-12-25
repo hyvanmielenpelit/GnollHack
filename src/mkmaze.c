@@ -28,7 +28,7 @@ static void baalz_fixup(void);
 static void setup_waterlevel(void);
 static void unsetup_waterlevel(void);
 static void check_ransacked(char *);
-static void migr_booty_item(int, const char *);
+static struct obj *migr_booty_item(int, const char *);
 static void migrate_orc(struct monst *, uint64_t);
 static void stolen_booty(void);
 
@@ -709,7 +709,7 @@ shiny_orc_stuff(struct monst *mtmp)
             (void)add_to_minv(mtmp, otmp);
     }
 }
-void
+static struct obj *
 migr_booty_item(int otyp, const char *gang)
 {
     struct obj *otmp;
@@ -726,6 +726,7 @@ migr_booty_item(int otyp, const char *gang)
             otmp->owt = weight(otmp);
         }
     }
+    return otmp;
 }
 
 void
@@ -756,12 +757,12 @@ stolen_booty(void)
     /* create the stuff that the gang took */
     cnt = rnd(4);
     for (i = 0; i < cnt; ++i)
-        migr_booty_item(rn2(4) ? TALLOW_CANDLE : WAX_CANDLE, lootlabel);
+        (void) migr_booty_item(rn2(4) ? TALLOW_CANDLE : WAX_CANDLE, lootlabel);
     cnt = rnd(3);
     for (i = 0; i < cnt; ++i)
-        migr_booty_item(SKELETON_KEY, lootlabel);
+        (void) migr_booty_item(SKELETON_KEY, lootlabel);
     otyp = rn2((GAUNTLETS_OF_DEXTERITY - LEATHER_GLOVES) + 1) + LEATHER_GLOVES;
-    migr_booty_item(otyp, lootlabel);
+    (void) migr_booty_item(otyp, lootlabel);
     cnt = rnd(10);
     for (i = 0; i < cnt; ++i) {
         /* Food items - but no lembas! (or some other weird things) */
@@ -771,9 +772,9 @@ stolen_booty(void)
             && otyp != GLOB_OF_BLACK_PUDDING && otyp != MEAT_STICK
             && otyp != MEATBALL && otyp != MEAT_STICK && otyp != MEAT_RING
             && otyp != HUGE_CHUNK_OF_MEAT && otyp != CORPSE)
-            migr_booty_item(otyp, lootlabel);
+            (void) migr_booty_item(otyp, lootlabel);
     }
-    migr_booty_item(rn2(2) ? LONG_SWORD : SILVER_SABER, lootlabel);
+    (void) migr_booty_item(rn2(2) ? LONG_SWORD : SILVER_SABER, lootlabel);
     /* create the leader of the orc gang */
     mtmp = makemon(&mons[PM_ORC_CAPTAIN], 0, 0, MM_NONAME | MM_ANGRY);
     if (mtmp) {
@@ -819,6 +820,22 @@ stolen_booty(void)
             shiny_orc_stuff(mtmp);
             migrate_orc(mtmp, 0UL);
         }
+    }
+    /* Some goods have already been sold on to smugglers outside the Mines;
+     * deliver_obj_to_mon() keeps what is marked as for sale from the gang.
+     * There are no candles among them, because those stay in the Mines.
+     */
+    int smuggled_goods[3];
+
+    smuggled_goods[0] = !rn2(8) ? MAGIC_LAMP : rn2(2) ? OIL_LAMP : SKELETON_KEY;
+    smuggled_goods[1] = rn2((GAUNTLETS_OF_DEXTERITY - LEATHER_GLOVES) + 1) + LEATHER_GLOVES;
+    smuggled_goods[2] = rn2((LONG_SWORD - AXE) + 1) + AXE;
+    for (i = 0; i < SIZE(smuggled_goods); i++)
+    {
+        struct obj *otmp = migr_booty_item(smuggled_goods[i], lootlabel);
+
+        if (otmp)
+            otmp->speflags |= SPEFLAGS_INTENDED_FOR_SALE;
     }
     ransacked = 0;
 }

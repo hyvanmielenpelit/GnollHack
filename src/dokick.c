@@ -2426,6 +2426,8 @@ deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
     struct obj *otmp, *otmp2;
     int where, maxobj = 1;
     boolean at_crime_scene = In_mines(&u.uz);
+    /* every second orc outside the Mines deals in stolen goods */
+    boolean can_smuggle = !at_crime_scene && can_take_gang_name(mtmp) && !rn2(2);
 
     if ((deliverflags & DF_RANDOM) && cnt > 1)
         maxobj = rnd(cnt);
@@ -2439,6 +2441,13 @@ deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
         otmp2 = otmp->nobj;
         where = (int) (otmp->owornmask & 0x7fffL); /* destination code */
         if ((where & MIGR_TO_SPECIES) == 0)
+            continue;
+
+        /* goods for smugglers wait for one, out of the reach of the gang and its leader */
+        if ((otmp->speflags & SPEFLAGS_INTENDED_FOR_SALE) != 0 && !can_smuggle)
+            continue;
+        /* candles stay in the Mines; the gang's leader takes those that are left */
+        if (is_candle(otmp) && !at_crime_scene)
             continue;
 
         if ((mtmp->data->mflags2 & otmp->corpsenm) != 0) {
@@ -2458,7 +2467,7 @@ deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
                     mtmp = christen_orc(mtmp, UONAME(otmp) + sizeof GANG_LOOT_LABEL - 1, "");
                     set_mon_u_know_mname(mtmp, TRUE);
                 }
-                else if (!rn2(4))
+                else if (can_smuggle)
                 {
                     /* bought the stolen goods */
                     mtmp->mon_flags |= MON_FLAGS_SMUGGLER;
