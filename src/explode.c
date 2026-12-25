@@ -45,7 +45,11 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
     double idamres = 0, idamnonres= 0;
     struct monst *mtmp, *mdef = 0;
     uchar adtyp = AD_PHYS;
-    int explmask[3][3]; /* 0=normal explosion, 1=do shieldeff, 2=do nothing */
+    int explmask[3][3]; /* the square: 0=normal explosion, 1=do shieldeff, 2=do nothing, 4=draw only */
+    /* the hero, and the monster on each square: 0=hit, 1=immune, 3=unaffected, 4=dead;
+       kept apart, because a steed or an engulfer shares the hero's square */
+    int heromask = 0, monmask[3][3];
+    boolean hero_here = FALSE;
     boolean shopdamage = FALSE, generic = FALSE,
             do_hallu = FALSE, inside_engulfer, grabbed, grabbing;
     coord grabxy;
@@ -176,41 +180,43 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
             else
                 explmask[i][j] = 0;
 
-            if (i + x - 1 == u.ux && j + y - 1 == u.uy) 
+            monmask[i][j] = 0;
+            hero_here = (i + x - 1 == u.ux && j + y - 1 == u.uy);
+            if (hero_here)
             {
                 switch (adtyp) {
                 case AD_PHYS:
-                    explmask[i][j] = 0;
+                    heromask = 0;
                     break;
                 case AD_MAGM:
-                    explmask[i][j] = !!Magic_missile_immunity;
+                    heromask = !!Magic_missile_immunity;
                     break;
                 case AD_FIRE:
-                    explmask[i][j] = !!Fire_immunity;
+                    heromask = !!Fire_immunity;
                     break;
                 case AD_COLD:
-                    explmask[i][j] = !!Cold_immunity;
+                    heromask = !!Cold_immunity;
                     break;
                 case AD_DISN:
-                    explmask[i][j] = !!Disint_resistance;
+                    heromask = !!Disint_resistance;
                     break;
                 case AD_ELEC:
-                    explmask[i][j] = !!Shock_immunity;
+                    heromask = !!Shock_immunity;
                     break;
                 case AD_DRAY:
-                    explmask[i][j] = !!Death_resistance;
+                    heromask = !!Death_resistance;
                     break;
                 case AD_WERE:
-                    explmask[i][j] = !!Lycanthropy_resistance;
+                    heromask = !!Lycanthropy_resistance;
                     break;
                 case AD_DRST:
-                    explmask[i][j] = !!Poison_resistance;
+                    heromask = !!Poison_resistance;
                     break;
                 case AD_ACID:
-                    explmask[i][j] = !!Acid_immunity;
+                    heromask = !!Acid_immunity;
                     break;
                 case AD_CLRC:
-                    explmask[i][j] = 3 * !(is_demon(youmonst.data) || is_undead(youmonst.data) || is_were(youmonst.data) || hates_light(youmonst.data));
+                    heromask = 3 * !(is_demon(youmonst.data) || is_undead(youmonst.data) || is_were(youmonst.data) || hates_light(youmonst.data));
                     break;
                 default:
                     impossible("explosion type %d?", adtyp);
@@ -219,55 +225,55 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
             }
             /* can be both you and mtmp if you're swallowed or riding */
             mtmp = m_at(i + x - 1, j + y - 1);
-            if (!mtmp && i + x - 1 == u.ux && j + y - 1 == u.uy)
+            if (!mtmp && hero_here)
                 mtmp = u.usteed;
 
             if (mtmp) 
             {
                 if (DEADMONSTER(mtmp))
-                    explmask[i][j] = 4;
+                    monmask[i][j] = 4;
                 else
                     switch (adtyp)
                     {
                     case AD_PHYS:
                         break;
                     case AD_MAGM:
-                        explmask[i][j] |= is_mon_immune_to_magic_missile(mtmp);
+                        monmask[i][j] = is_mon_immune_to_magic_missile(mtmp);
                         break;
                     case AD_FIRE:
-                        explmask[i][j] |= is_mon_immune_to_fire(mtmp);
+                        monmask[i][j] = is_mon_immune_to_fire(mtmp);
                         break;
                     case AD_COLD:
-                        explmask[i][j] |= is_mon_immune_to_cold(mtmp);
+                        monmask[i][j] = is_mon_immune_to_cold(mtmp);
                         break;
                     case AD_DISN:
-                        explmask[i][j] |= resists_disint(mtmp);
+                        monmask[i][j] = resists_disint(mtmp);
                         break;
                     case AD_DRAY:
-                        explmask[i][j] |= resists_death(mtmp);
+                        monmask[i][j] = resists_death(mtmp);
                         break;
                     case AD_ELEC:
-                        explmask[i][j] |= is_mon_immune_to_elec(mtmp);
+                        monmask[i][j] = is_mon_immune_to_elec(mtmp);
                         break;
                     case AD_DRST:
-                        explmask[i][j] |= resists_poison(mtmp);
+                        monmask[i][j] = resists_poison(mtmp);
                         break;
                     case AD_ACID:
-                        explmask[i][j] |= is_mon_immune_to_acid(mtmp);
+                        monmask[i][j] = is_mon_immune_to_acid(mtmp);
                         break;
                     case AD_CLRC:
-                        explmask[i][j] |= 3 * !(is_demon(mtmp->data) || is_undead(mtmp->data) || is_were(mtmp->data) || is_vampshifter(mtmp) || hates_light(mtmp->data)); /* Hide shield effect */
+                        monmask[i][j] = 3 * !(is_demon(mtmp->data) || is_undead(mtmp->data) || is_were(mtmp->data) || is_vampshifter(mtmp) || hates_light(mtmp->data)); /* Hide shield effect */
                         break;
                     default:
                         impossible("explosion type %d?", adtyp);
                         break;
                     }
             }
-            else
-            {
-                if(adtyp == AD_CLRC && !(i + x - 1 == u.ux && j + y - 1 == u.uy))
-                    explmask[i][j] = 4; /* No floor effects for celestial spells */
-            }
+
+            if (!hero_here && (mtmp ? monmask[i][j] == 4 : adtyp == AD_CLRC))
+                explmask[i][j] = 4; /* No floor effects for celestial spells */
+            else if ((hero_here && heromask == 1) || monmask[i][j] == 1)
+                explmask[i][j] = 1;
 
             if (mtmp && cansee(i + x - 1, j + y - 1) && !canspotmon(mtmp))
                 map_invisible(i + x - 1, j + y - 1);
@@ -399,18 +405,25 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                 if (explmask[i][j] == 2 || explmask[i][j] == 4)
                     continue;
 
-                if (explmask[i][j] == 3)
+                hero_here = (i + x - 1 == u.ux && j + y - 1 == u.uy);
+                if (monmask[i][j] == 3)
                 {
                     mtmp = m_at(i + x - 1, j + y - 1);
-                    if (!mtmp && i + x - 1 == u.ux && j + y - 1 == u.uy)
+                    if (!mtmp && hero_here)
                         mtmp = u.usteed;
                     if (mtmp)
                         pline("%s is unaffected.", Monnam(mtmp));
-                    continue;
+                    if (!hero_here)
+                        continue;
                 }
 
-                if (i + x - 1 == u.ux && j + y - 1 == u.uy)
-                    uhurt = (explmask[i][j] == 1) ? 1 : 2;
+                if (hero_here)
+                {
+                    if (heromask != 3)
+                        uhurt = (heromask == 1) ? 1 : 2;
+                    else if (monmask[i][j] >= 3 || (!m_at(u.ux, u.uy) && !u.usteed))
+                        continue; /* nobody here is affected */
+                }
                 /* for inside_engulfer, only <u.ux,u.uy> is affected */
                 else if (inside_engulfer)
                     continue;
@@ -421,13 +434,13 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                                           &shopdamage, exploding_wand_typ);
 
                 mtmp = m_at(i + x - 1, j + y - 1);
-                if (!mtmp && i + x - 1 == u.ux && j + y - 1 == u.uy)
+                if (!mtmp && hero_here)
                     mtmp = u.usteed;
-                if (!mtmp)
+                if (!mtmp || monmask[i][j] >= 3)
                     continue;
 
                 /* an immune target does not protect the others */
-                boolean mon_instadeath = instadeath && explmask[i][j] != 1;
+                boolean mon_instadeath = instadeath && monmask[i][j] != 1;
 
                 if (do_hallu) 
                 {
@@ -535,7 +548,7 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                     ddami = 0;
                 double ddam = adjust_damage(ddami, origmonst, mtmp, adtyp, ADFLAGS_NONE);
 
-                if (explmask[i][j] == 1) 
+                if (monmask[i][j] == 1) 
                 {
                     golemeffects(mtmp, (int) adtyp, ddam + idamres);
                     deduct_monster_hp(mtmp, idamnonres);
