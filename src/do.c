@@ -8266,9 +8266,14 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
                        || Punished || Fumbling) 
             {
                 You_ex(ATR_NONE, CLR_MSG_ATTENTION, "fall down the %s.", at_ladder ? "ladder" : "stairs");
-                if (Punished) {
+                if (Punished)
+                {
                     drag_down();
                     ballrelease(FALSE);
+                    /* a thrown rider moves and may set off a trap, both of
+                       which need the ball and chain on the floor */
+                    if (u.usteed)
+                        placebc();
                 }
                 /* falling off steed has its own losehp() call */
                 if (u.usteed)
@@ -8306,7 +8311,7 @@ goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside
         }
     }
 
-    if (Punished)
+    if (Punished && uchain && uchain->where == OBJ_FREE)
         placebc();
     issue_breadcrumb2("goto_level", 4);
     obj_delivery(FALSE);
