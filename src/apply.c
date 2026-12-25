@@ -4382,13 +4382,22 @@ use_wand_on_object(struct obj *obj)
                     place_object(otmp, u.ux, u.uy);
                     char tbuf[BUFSZ * 2];
                     Strcpy(tbuf, Tobjnam(otmp, "vanish"));
-                    boolean stillexists = rloco(otmp);
+                    boolean stillexists = rloco_core(otmp, FALSE);
                     play_sfx_sound(SFX_TELEPORT);
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s from your person%s.", tbuf, !stillexists ? "" :
                         otmp->ox == u.ux && otmp->oy == u.uy ? " and then appears at your feet" :
                         cansee(otmp->ox, otmp->oy) && dist2(u.ux, u.uy, otmp->ox, otmp->oy) <= 9 ? " and then appears near you" :
                         cansee(otmp->ox, otmp->oy) ? " and then appears at a distance from you" :
                         "");
+                    /* landing in a shop is like dropping it there without selling it;
+                       unpaid goods in another shop stay on the bill */
+                    if (stillexists && costly_spot(otmp->ox, otmp->oy)
+                        && (!is_unpaid(otmp) || *in_rooms(otmp->ox, otmp->oy, SHOPBASE) == *u.ushops))
+                    {
+                        sellobj_state(SELL_DONTSELL);
+                        sellobj(otmp, otmp->ox, otmp->oy);
+                        sellobj_state(SELL_NORMAL);
+                    }
                     res = 1;
                 }
                 break;

@@ -3931,6 +3931,7 @@ E void mtele_trap(struct monst *, struct trap *, int);
 E int mlevel_tele_trap(struct monst *, struct trap *,
                                boolean, int);
 E boolean rloco(struct obj *);
+E boolean rloco_core(struct obj *, boolean);
 E int random_teleport_level(void);
 E boolean u_teleport_mon(struct monst *, boolean);
 E void reset_teleport(void);

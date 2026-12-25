@@ -2035,6 +2035,17 @@ mlevel_tele_trap(struct monst *mtmp, struct trap *trap, boolean force_it, int in
 boolean
 rloco(struct obj *obj)
 {
+    return rloco_core(obj, TRUE);
+}
+
+/*
+ * Parameters:
+ *   from_floor: FALSE if the hero carried the object until now; then it is not
+ *               shop goods, even if it has been put on the floor of a shop
+ */
+boolean
+rloco_core(struct obj *obj, boolean from_floor)
+{
     xchar tx, ty, otx, oty;
     boolean restricted_fall;
     int try_limit = 4000;
@@ -2081,7 +2092,7 @@ rloco(struct obj *obj)
         /* in_rooms() returns the same buffer each time */
         char oroom = *in_rooms(otx, oty, 0);
 
-        if (costly_spot(otx, oty)
+        if (from_floor && costly_spot(otx, oty)
             && (!costly_spot(tx, ty)
                 || !index(in_rooms(tx, ty, 0), oroom))) {
             if (costly_spot(u.ux, u.uy)
