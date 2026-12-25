@@ -234,6 +234,7 @@ loot_xname(struct obj *obj)
 {
     struct obj saveo;
     boolean save_debug;
+    int save_worth_saving = program_state.something_worth_saving;
     char *res, /* *save_oname,*/ * save_uoname;
 
     /*
@@ -289,7 +290,7 @@ loot_xname(struct obj *obj)
 
     if (save_debug) {
         flags.debug = TRUE;
-        program_state.something_worth_saving = 1;
+        program_state.something_worth_saving = save_worth_saving;
     }
     /* restore the object */
     if (obj->oclass == POTION_CLASS) {
@@ -4576,7 +4577,7 @@ display_item_command_menu(struct obj *otmp, int64_t pickcnt, boolean *return_to_
         char buf[BUFSZ * 2] = "";
         char cmdbuf[BUFSZ] = "";
         char shortcutbuf[BUFSZ] = "";
-        char headerbuf[BUFSZ] = "";
+        char headerbuf[QBUFSZ] = "";
         const struct ext_func_tab* efp;
         int actioncount = 0;
         char class_list[BUFSZ] = "";
@@ -4756,12 +4757,10 @@ display_item_command_menu(struct obj *otmp, int64_t pickcnt, boolean *return_to_
             }
         }
 
-        char obuf[BUFSZ];
         struct obj otmp_cnt = *otmp;
         if (pickcnt > 0 && pickcnt < otmp->quan)
             otmp_cnt.quan = pickcnt;
-        Strcpy(obuf, short_oname(&otmp_cnt, doname, thesimpleoname, BUFSZ));
-        Sprintf(headerbuf, "What do you want to do with %s?", obuf);
+        (void) safe_qbuf(headerbuf, "What do you want to do with ", "?", &otmp_cnt, doname, thesimpleoname, "this item");
 
         end_menu(win, headerbuf);
 

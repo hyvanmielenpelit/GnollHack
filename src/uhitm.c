@@ -408,6 +408,7 @@ attack(struct monst *mtmp)
     update_u_facing(TRUE);
 
     struct permonst *mdat = mtmp->data;
+    int atkx = u.ux + u.dx, atky = u.uy + u.dy; /* the hero may be moved during the attack */
 
     /* This section of code provides protection against accidentally
      * hitting peaceful (like '@') and tame (like 'd') monsters.
@@ -628,10 +629,10 @@ attack(struct monst *mtmp)
      * evade.
      */
     if (context.forcefight && !DEADMONSTER(mtmp) && !canspotmon(mtmp)
-        && !glyph_is_invisible(levl[u.ux + u.dx][u.uy + u.dy].hero_memory_layers.glyph)
+        && !glyph_is_invisible(levl[atkx][atky].hero_memory_layers.glyph)
         && !(u.uswallow && mtmp == u.ustuck))
     {
-        map_invisible(u.ux + u.dx, u.uy + u.dy);
+        map_invisible(atkx, atky);
     }
 
     return TRUE;

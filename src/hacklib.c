@@ -1114,6 +1114,7 @@ time_from_yyyymmddhhmmss(char *buf)
             t.tm_hour = atoi(h);
             t.tm_min = atoi(mi);
             t.tm_sec = atoi(s);
+            t.tm_isdst = -1; /* mktime() finds out from the date */
             timeresult = mktime(&t);
         }
         if ((int) timeresult == -1)

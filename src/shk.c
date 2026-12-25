@@ -545,8 +545,7 @@ u_entered_shop(char *enterstring)
     debugprint_pos();
     if (!(shkp = shop_keeper(*enterstring))) {
         if (!index(empty_shops, *enterstring)
-            && in_rooms(u.ux, u.uy, SHOPBASE)
-                   != in_rooms(u.ux0, u.uy0, SHOPBASE))
+            && !index(in_rooms(u.ux0, u.uy0, SHOPBASE), *enterstring))
             deserted_shop(enterstring);
         Strcpy(empty_shops, u.ushops);
         u.ushops[0] = '\0';
@@ -2681,14 +2680,14 @@ gem_learned(int oindx)
          shkp = next_shkp(shkp->nmon, TRUE)) {
         ct = ESHK(shkp)->billct;
         bp = ESHK(shkp)->bill;
-        while (--ct >= 0) {
+        for (; ct > 0; ct--, bp++)
+        {
             obj = find_oid(bp->bo_id);
-            if (!obj) /* shouldn't happen */
+            if (!obj) /* used up */
                 continue;
             if ((oindx != STRANGE_OBJECT) ? (obj->otyp == oindx)
                                           : (obj->oclass == GEM_CLASS))
                 bp->price = get_cost(obj, shkp);
-            ++bp;
         }
     }
 }
@@ -3493,8 +3492,8 @@ sellobj(struct obj *obj, xchar x, xchar y)
             play_voice_shopkeeper_simple_line(shkp, SHOPKEEPER_LINE_THANK_YOU_FOR_YOUR_CONTRIBUTION);
             verbalize_ex(ATR_NONE, CLR_MSG_TALK_NORMAL, 
                 "Thank you for your contribution to restock this recently plundered shop.");
-            subfrombill(obj, shkp);
         }
+        subfrombill(obj, shkp);
         return;
     }
 

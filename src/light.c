@@ -958,7 +958,7 @@ obj_light_maximum_burn_time(struct obj *obj)
         maxburntime = torch_maximum_burn_time(obj);
     else if (is_obj_candelabrum(obj))
         maxburntime = candlelabrum_maximum_burn_time(obj);
-    else if (obj->otyp == POTION_CLASS) //Potion of oil
+    else if (obj->otyp == POT_OIL) //Potion of oil
         maxburntime = potion_maximum_burn_time(obj);
     else
         maxburntime = lamp_maximum_burn_time(obj);
@@ -979,7 +979,7 @@ obj_light_radius(struct obj *obj)
     int radius = 3; //Normal lamps and torches
     if (is_candle(obj) || is_obj_candelabrum(obj))
         radius = candle_light_range(obj);
-    else if (obj->otyp == POTION_CLASS) //Potion of oil
+    else if (obj->otyp == POT_OIL) //Potion of oil
         radius = 1;
     else if (artifact_light(obj) || (obj_shines_magical_light(obj) || has_obj_mythic_magical_light(obj)))
         radius = artifact_light_range(obj);

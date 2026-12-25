@@ -172,7 +172,7 @@ dosit(void)
     else if (IS_ANVIL(typ))
     {
         play_sfx_sound(SFX_SIT);
-        You(sit_message, defsyms[S_altar].explanation);
+        You(sit_message, defsyms[S_anvil].explanation);
         pline("The anvil feels cold.");
     }
     else if (IS_GRAVE(typ))
@@ -183,7 +183,7 @@ dosit(void)
     else if (IS_SIGNPOST(typ))
     {
         play_sfx_sound(SFX_SIT);
-        You("sit in the front of the %s.", defsyms[S_signpost].explanation);
+        You("sit in front of the %s.", defsyms[S_signpost].explanation);
     }
     else if (IS_BRAZIER(typ))
     {

@@ -1718,6 +1718,7 @@ do_look(int mode, coord *click_cc)
     do {
         /* Reset some variables. */
         pm = (struct permonst *) 0;
+        supplemental_pm = (struct permonst *) 0;
         found = 0;
         out_str[0] = '\0';
 

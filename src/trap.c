@@ -3732,7 +3732,7 @@ float_up(void)
             You("feel lighter, but your %s is still chained to the %s.",
                 body_part(LEG),
                 IS_ROOM(levl[cc.x][cc.y].typ) ? "floor" : "ground");
-        } else if (u.utraptype == WEB) {
+        } else if (u.utraptype == TT_WEB) {
             You("float up slightly, but you are still stuck in the web.");
         } else { /* bear trap */
             You("float up slightly, but your %s is still stuck.",

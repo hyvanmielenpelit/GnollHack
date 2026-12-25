@@ -1485,6 +1485,9 @@ rest_engravings(int fd)
         ep->nxt_engr = head_engr;
         head_engr = ep;
         ep->engr_txt = (char *) (ep + 1); /* Andreas Bormann */
+        /* the text starts after the characters which have worn off */
+        while (ep->engr_txt[0] == ' ')
+            ep->engr_txt++;
         /* Mark as finished for bones levels -- no problem for
          * normal levels as the player must have finished engraving
          * to be able to move again.

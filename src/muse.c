@@ -92,10 +92,13 @@ precheck(struct monst *mon, struct obj *obj)
                     boolean frightened = !(is_not_living(mon->data) || is_demon(mon->data) || is_angel(mon->data) || mindless(mon->data) || is_fearless(mon->data));
                     if (vis) 
                     {
+                        /* before rndmonnam(), whose buffer mon_nam() may use */
+                        const char *opener = mon_nam(mon);
+
                         play_sfx_sound(SFX_SURPRISE_ATTACK);
                         pline_ex(ATR_NONE, CLR_MSG_WARNING,
                             "As %s opens the bottle, an enormous %s emerges!",
-                              mon_nam(mon),
+                              opener,
                               Hallucination ? rndmonnam(NULL)
                                             : (const char *) "ghost");
                         pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s %s.",

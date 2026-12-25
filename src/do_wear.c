@@ -1326,6 +1326,8 @@ stop_donning(struct obj *stolenobj)
 
     /* donning() returns True when doffing too; doffing() is more specific */
     putting_on = !doffing(otmp);
+    /* cancel_don() clears multi */
+    int delay_left = -multi;
     /* cancel_don() looks at afternmv; it can also cancel doffing */
     cancel_don();
     /* don't want <armor>_on() or <armor>_off() being called
@@ -1337,7 +1339,7 @@ stop_donning(struct obj *stolenobj)
                 thesimpleoname(otmp));
     } else {
         buf[0] = '\0';   /* silently stop doffing stolenobj */
-        result = -multi; /* remember this before calling unmul() */
+        result = delay_left;
     }
     unmul_ex(ATR_NONE, CLR_MSG_WARNING, buf);
     if (buf[0])

@@ -3874,6 +3874,8 @@ parseoptions(char *opts, boolean tinitial, boolean tfrom_file)
         while (*op == ' ')
             op++;
         if (*op != 'a' && *op != 'A') {
+            const char *classes = op;
+
             num = 0;
             while (*op) {
                 oc_sym = def_char_to_objclass(*op);
@@ -3887,7 +3889,7 @@ parseoptions(char *opts, boolean tinitial, boolean tfrom_file)
                 op++;
             }
             if (badopt) {
-                config_error_add("Unknown %s parameter '%s'", fullname, op);
+                config_error_add("Unknown %s parameter '%s'", fullname, classes);
                 return FALSE;
             }
         }
@@ -8160,7 +8162,7 @@ boolean
 parsesymbols(char *opts)
 {
     nhsym val;
-    char *op, *symname, *strval;
+    char *op, *symname, *strval, *equals;
     struct symparse *symp;
 
     if ((op = index(opts, ',')) != 0) {
@@ -8172,8 +8174,9 @@ parsesymbols(char *opts)
     /* S_sample:string */
     symname = opts;
     strval = index(opts, ':');
-    if (!strval)
-        strval = index(opts, '=');
+    equals = index(opts, '=');
+    if (!strval || (equals && equals < strval))
+        strval = equals; /* the first of them separates, as in match_sym() */
     if (!strval)
         return FALSE;
     *strval++ = '\0';

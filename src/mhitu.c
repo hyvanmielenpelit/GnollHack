@@ -4139,7 +4139,9 @@ gazemu(struct monst *mtmp, struct attack *mattk)
             }
             else
             {
-                set_itimeout(&HCancelled, max(HCancelled & TIMEOUT, d(2, 4)));
+                int64_t duration = d(2, 4); /* max() evaluates an argument twice */
+
+                set_itimeout(&HCancelled, max(HCancelled & TIMEOUT, duration));
                 set_itimeout(&HCancellation_resistance, max(HCancellation_resistance& TIMEOUT, 10));
                 refresh_u_tile_gui_info(TRUE);
                 context.botl = context.botlx = 1;

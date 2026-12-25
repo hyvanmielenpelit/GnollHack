@@ -2455,8 +2455,13 @@ stuff_prevents_passage(struct monst *mtmp)
     {
         int typ = obj->otyp;
 
-        if (typ == COIN_CLASS && obj->quan > 100L)
-            return TRUE;
+        /* up to 100 gold pieces fit under a door */
+        if (obj->oclass == COIN_CLASS)
+        {
+            if (obj->quan > 100L)
+                return TRUE;
+            continue;
+        }
         if (obj->oclass != GEM_CLASS && !(typ >= ARROW && typ <= BOOMERANG)
             && !(typ >= DAGGER && typ <= CRYSKNIFE) && typ != SLING
             && !is_cloak(obj) && typ != FEDORA && !is_gloves(obj)

@@ -12,6 +12,7 @@ static int in_trouble(void);
 static void fix_worst_trouble(int);
 static void angrygods(aligntyp);
 static void at_your_feet(const char *);
+static void enchant_crowning_gift(struct obj *);
 static void gcrownu(void);
 static void pleased(aligntyp);
 static void godvoice(aligntyp, const char *);
@@ -908,6 +909,15 @@ at_your_feet(const char *str)
     }
 }
 
+/* raise the enchantment of an item improved at crowning by 2 to 4, to at least +1 */
+static void
+enchant_crowning_gift(struct obj *obj)
+{
+    int newench = obj->enchantment + 1 + rnd(3); /* max() evaluates an argument twice */
+
+    obj->enchantment = max(1, newench);
+}
+
 static void
 gcrownu(void)
 {
@@ -1613,7 +1623,7 @@ gcrownu(void)
                     pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s shines brightly for a while!", Yname2(obj));
                     if (!is_obj_blessed(obj))
                         bless(obj);
-                    obj->enchantment = max(1, obj->enchantment + 1 + rnd(3));
+                    enchant_crowning_gift(obj);
                     obj->exceptionality = max(obj->exceptionality, EXCEPTIONALITY_ELITE);
                     set_obj_oerodeproof(obj, 1);
                     class_gift = gifttype;
@@ -1623,7 +1633,7 @@ gcrownu(void)
                     pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s shines brightly for a while!", Yname2(obj2));
                     if (!is_obj_blessed(obj2))
                         bless(obj2);
-                    obj2->enchantment = max(1, obj2->enchantment + 1 + rnd(3));
+                    enchant_crowning_gift(obj2);
                     obj2->exceptionality = max(obj2->exceptionality, EXCEPTIONALITY_ELITE);
                     set_obj_oerodeproof(obj2, 1);
                     class_gift = gifttype2;
@@ -1734,7 +1744,7 @@ gcrownu(void)
             {
                 class_gift = RUNED_FLAIL;
                 Your("%s hums ominously!", flailbuf);
-                obj->enchantment = max(1, obj->enchantment + rnd(3) + 1);
+                enchant_crowning_gift(obj);
                 set_obj_dknown(obj, TRUE);
                 set_obj_aknown(obj, TRUE);
                 set_obj_nknown(obj, TRUE);
@@ -1744,7 +1754,7 @@ gcrownu(void)
             {
                 class_gift = RUNED_FLAIL;
                 Your("%s hums ominously!", flailbuf);
-                obj2->enchantment = max(1, obj2->enchantment + rnd(3) + 1);
+                enchant_crowning_gift(obj2);
                 set_obj_dknown(obj2, TRUE);
                 set_obj_aknown(obj2, TRUE);
                 set_obj_nknown(obj2, TRUE);
@@ -1786,7 +1796,7 @@ gcrownu(void)
                 {
                     class_gift = KATANA;
                     Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s shines white for a while!", xname(obj));
-                    obj->enchantment = max(1, obj->enchantment + rnd(3) + 1);
+                    enchant_crowning_gift(obj);
                     set_obj_dknown(obj, TRUE);
                     set_obj_aknown(obj, TRUE);
                     set_obj_nknown(obj, TRUE);
@@ -1795,7 +1805,7 @@ gcrownu(void)
                 {
                     class_gift = KATANA;
                     Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s shines white for a while!", xname(obj2));
-                    obj2->enchantment = max(1, obj2->enchantment + rnd(3) + 1);
+                    enchant_crowning_gift(obj2);
                     set_obj_dknown(obj2, TRUE);
                     set_obj_aknown(obj2, TRUE);
                     set_obj_nknown(obj2, TRUE);
@@ -1893,7 +1903,7 @@ gcrownu(void)
                 {
                     class_gift = LONG_SWORD;
                     Your("%s goes snicker-snack!", xname(obj));
-                    obj->enchantment = max(1, obj->enchantment + rnd(3) + 1);
+                    enchant_crowning_gift(obj);
                     set_obj_dknown(obj, TRUE);
                     set_obj_aknown(obj, TRUE);
                     set_obj_nknown(obj, TRUE);
@@ -1902,7 +1912,7 @@ gcrownu(void)
                 {
                     class_gift = LONG_SWORD;
                     Your("%s goes snicker-snack!", xname(obj2));
-                    obj2->enchantment = max(1, obj2->enchantment + rnd(3) + 1);
+                    enchant_crowning_gift(obj2);
                     set_obj_dknown(obj2, TRUE);
                     set_obj_aknown(obj2, TRUE);
                     set_obj_nknown(obj2, TRUE);
@@ -1961,7 +1971,7 @@ gcrownu(void)
                 {
                     class_gift = RUNESWORD;
                     Your("%s hums ominously!", swordbuf);
-                    obj->enchantment = max(1, obj->enchantment + rnd(3) + 1);
+                    enchant_crowning_gift(obj);
                     set_obj_dknown(obj, TRUE);
                     set_obj_aknown(obj, TRUE);
                     set_obj_nknown(obj, TRUE);
@@ -1970,7 +1980,7 @@ gcrownu(void)
                 {
                     class_gift = RUNESWORD;
                     Your("%s hums ominously!", swordbuf);
-                    obj2->enchantment = max(1, obj2->enchantment + rnd(3) + 1);
+                    enchant_crowning_gift(obj2);
                     set_obj_dknown(obj2, TRUE);
                     set_obj_aknown(obj2, TRUE);
                     set_obj_nknown(obj2, TRUE);
@@ -3539,7 +3549,9 @@ dosacrifice(void)
                                 otmp->enchantment = 1; 
                             if (otmp->enchantment < maxench)
                                 otmp->enchantment++;
-                            otmp->enchantment = min(maxench, max(otmp->enchantment, rnd(max(2, maxench))));
+                            int newench = rnd(max(2, maxench)); /* min() and max() evaluate an argument twice */
+                            newench = max(otmp->enchantment, newench);
+                            otmp->enchantment = min(maxench, newench);
                         }
                     }
                 }

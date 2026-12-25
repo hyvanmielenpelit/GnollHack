@@ -1412,6 +1412,13 @@ domagicportal(struct trap *ttmp)
         return;
     }
 
+    /* a wished-for portal leads nowhere */
+    if (ttmp->ttyp == MAGIC_PORTAL && ttmp->dst.dnum < 0)
+    {
+        You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "dizzy for a moment, but nothing happens...");
+        return;
+    }
+
     int portal_tele_type = (ttmp->ttyp == MODRON_PORTAL ? 
         ((ttmp->tflags & TRAPFLAGS_LEVEL_TELEPORT_NO_OTHER_END) != 0 ? 4 : 
         (ttmp->tflags & TRAPFLAGS_LEVEL_TELEPORT_UP) != 0 ? 3 : 
@@ -1942,6 +1949,9 @@ mlevel_tele_trap(struct monst *mtmp, struct trap *trap, boolean force_it, int in
                 else
                     migrate_typ = MIGR_PORTAL;
 
+                /* a wished-for portal leads nowhere */
+                if (tt == MAGIC_PORTAL && trap->dst.dnum < 0)
+                    return 0;
                 assign_level(&tolevel, &trap->dst);
             }
             if(cansee(mtmp->mx, mtmp->my))
@@ -2051,11 +2061,14 @@ rloco(struct obj *obj)
     } else if (otx == 0 && oty == 0) {
         ; /* fell through a trap door; no update of old loc needed */
     } else {
+        /* in_rooms() returns the same buffer each time */
+        char oroom = *in_rooms(otx, oty, 0);
+
         if (costly_spot(otx, oty)
             && (!costly_spot(tx, ty)
-                || !index(in_rooms(tx, ty, 0), *in_rooms(otx, oty, 0)))) {
+                || !index(in_rooms(tx, ty, 0), oroom))) {
             if (costly_spot(u.ux, u.uy)
-                && index(u.urooms, *in_rooms(otx, oty, 0)))
+                && index(u.urooms, oroom))
                 addtobill(obj, FALSE, FALSE, FALSE);
             else
                 (void) stolen_value(obj, otx, oty, FALSE, FALSE);

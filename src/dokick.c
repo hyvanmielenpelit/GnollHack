@@ -1670,7 +1670,9 @@ dokick_indir(boolean has_dir)
             {
                 if (maploc->special_quality > 0)
                 {
-                    int64_t nfruit = (int64_t)min(maploc->special_quality, max(0, d(tree_subtype_definitions[maploc->subtyp].fruit_drop_d, tree_subtype_definitions[maploc->subtyp].fruit_drop_n) + tree_subtype_definitions[maploc->subtyp].fruit_drop_p));
+                    /* min() and max() evaluate an argument twice */
+                    int dropped = d(tree_subtype_definitions[maploc->subtyp].fruit_drop_d, tree_subtype_definitions[maploc->subtyp].fruit_drop_n) + tree_subtype_definitions[maploc->subtyp].fruit_drop_p;
+                    int64_t nfruit = (int64_t)min(maploc->special_quality, max(0, dropped));
                     int64_t nfall;
                     if (nfruit > 0)
                     {
