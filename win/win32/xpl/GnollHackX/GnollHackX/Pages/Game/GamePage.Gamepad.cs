@@ -98,12 +98,13 @@ namespace GnollHackX.Pages.Game
         private readonly GHGamepadMapContext[] _gamepadButtonOwner = new GHGamepadMapContext[(int)GHGamepadButton.Count];
         private GHGamepadMapContext _gamepadContext = GHGamepadMapContext.Inactive;
         private bool _gamepadLeftModifierHeld = false;     /* L1: the layer of A, B, X, Y, Menu and the triggers */
-        private bool _gamepadRightModifierHeld = false;    /* R1: the layer of the D-pad, the left stick, View and the triggers */
+        private bool _gamepadRightModifierHeld = false;    /* R1: the layer of the D-pad, the left stick, View and the triggers, and of B's tap in the Facing style */
         private GHGamepadButton _gamepadFirstShoulder = GHGamepadButton.Count; /* the shoulder that went down while the other was up; Count for none */
         private bool _gamepadShoulderChord = false;         /* both shoulders are down and nothing else was pressed since */
         private bool _gamepadViewWithRightModifier = false; /* R1 was held when View went down */
         private bool _gamepadViewWithLeftModifier = false;  /* L1 was held when View went down */
         private bool _gamepadViewTogglesLine = false;       /* View went down while X was held: it switched the facing line, and its tap does nothing */
+        private bool _gamepadBWithRightModifier = false;    /* Facing: R1 was held when B went down, so its tap opens the equipment */
         private bool _gamepadRunArmed = false;              /* L3 was pressed: the next direction runs */
         private int _gamepadDPadHeld = 0;                   /* walking D-pad directions pressed in Normal or Busy */
         private int _gamepadDPadPrevHeld = 0;               /* _gamepadDPadHeld at the previous UpdateGamepadDPadWalk */
@@ -140,7 +141,7 @@ namespace GnollHackX.Pages.Game
            UI thread */
         private readonly GHGamepadFacing _gamepadFacing = new GHGamepadFacing();
         private readonly GHGamepadHoldTap _gamepadTurnHold = new GHGamepadHoldTap();    /* X: turns in place; a tap repeats */
-        private readonly GHGamepadHoldTap _gamepadDashHold = new GHGamepadHoldTap();    /* B: runs; a tap opens the inventory */
+        private readonly GHGamepadHoldTap _gamepadDashHold = new GHGamepadHoldTap();    /* B: runs; a tap opens the inventory, or with R1 the equipment */
         private readonly GHGamepadHoldTap _gamepadFireTap = new GHGamepadHoldTap();     /* L1: its layer; a tap fires */
         private long _gamepadEngageWaitingSince = 0;        /* the Stopwatch time of an A press that waits for a turn to the next creature; 0 for none */
         private bool _gamepadBClosedOverlay = false;        /* the B press still down closed an overlay; A and Y alone, and what B held ignores, then do nothing */
@@ -310,6 +311,7 @@ namespace GnollHackX.Pages.Game
                 _gamepadViewWithRightModifier = false;
                 _gamepadViewWithLeftModifier = false;
                 _gamepadViewTogglesLine = false;
+                _gamepadBWithRightModifier = false;
                 _gamepadRunArmed = false;
                 _gamepadDPadZoomHeld = 0;
                 ClearGamepadDPadWalk();
@@ -349,6 +351,7 @@ namespace GnollHackX.Pages.Game
             _gamepadViewWithRightModifier = false;
             _gamepadViewWithLeftModifier = false;
             _gamepadViewTogglesLine = false;
+            _gamepadBWithRightModifier = false;
             _gamepadRunArmed = false;
             _gamepadDPadZoomHeld = 0;
             _gamepadDirectionRadialTrigger = GHGamepadButton.Count;
@@ -1064,13 +1067,13 @@ namespace GnollHackX.Pages.Game
            Y shows or hides the message history, and L1, L2, R2, L3 and the grips do nothing. Y alone picks up. X, B
            and L1 are holds that act as a tap when released within the long-press time with nothing done meanwhile:
            X held turns in place with the stick at no cost, and its tap runs the context action, or opens the Actions
-           radial on its commands; B held runs and its tap opens the inventory; and L1's tap fires the way the hero
-           faces. While X is held, L1 faces the next creature beside the hero, L3, or L1
-           with R1, the hero itself, the D-pad faces up and down and rotates through every facing, and View switches
-           the facing line. Under L1, A opens the commands, B searches, X repeats and Y is Pick and Stash; under
-           L1 + R1, A opens the context page, B is Search 20, X rests and Y waits. View's tap toggles the minimap, R1 + View the alternative zoom, and L1 + View
-           shows the equipment. R1 held locks the stick and the D-pad to diagonals, and the D-pad zooms with
-           L1 + R1. R1 + A does nothing. */
+           radial on its commands; B held runs and its tap opens the inventory, or the equipment when R1 was held at
+           the press; and L1's tap fires the way the hero faces. While X is held, L1 faces the next creature beside
+           the hero, L3, or L1 with R1, the hero itself, the D-pad faces up and down and rotates through every facing,
+           and View switches the facing line. Under L1, A opens the commands, B searches, X repeats and Y is Pick and
+           Stash; under L1 + R1, A opens the context page, B is Search 20, X rests and Y waits. View's tap toggles the
+           minimap, and R1 + View the alternative zoom. R1 held locks the stick and the D-pad to diagonals, and the
+           D-pad zooms with L1 + R1. R1 + A does nothing. */
         private void HandleNormalGamepadButton(GHGamepadMapContext ctx, GHGamepadButtonEvent e, long now)
         {
             bool pressed = e.Kind == GHGamepadButtonEventKind.Pressed;
@@ -1191,7 +1194,7 @@ namespace GnollHackX.Pages.Game
                         if (facing && e.Kind == GHGamepadButtonEventKind.ShortPressed && _gamepadDashHold.TakeTap())
                         {
                             SignalGamepadBusyInput(ctx);
-                            SubmitGamepadKeys(normal, now, GHApp.MapCommand('i'));
+                            SubmitGamepadKeys(normal, now, GHApp.MapCommand(_gamepadBWithRightModifier ? ']' : 'i')); /* Equipment or Inventory */
                         }
                         break;
                     }
@@ -1218,6 +1221,7 @@ namespace GnollHackX.Pages.Game
                     }
                     else if (facing && !mod)
                     {
+                        _gamepadBWithRightModifier = rightMod;
                         if (ctx == GHGamepadMapContext.Busy)
                         {
                             /* A press that interrupted is no tap; one in a busy moment too short to interrupt is */
@@ -1318,8 +1322,8 @@ namespace GnollHackX.Pages.Game
                 case GHGamepadButton.View:
                     /* A tap acts on release; L1 and R1 count as they were when View went down. With X held in the
                        Facing style View switches the facing line at its press, and its tap does nothing. In the
-                       Facing style its tap toggles the minimap, with R1 the alternative zoom, and with L1 shows the
-                       equipment. */
+                       Facing style its tap toggles the minimap, or with R1 the alternative zoom, and does nothing
+                       with L1. */
                     if (pressed)
                     {
                         _gamepadViewTogglesLine = facing && _gamepadTurnHold.IsHeld;
@@ -1341,14 +1345,13 @@ namespace GnollHackX.Pages.Game
                             SignalGamepadBusyInput(ctx);
                             SubmitGamepadKeys(normal, now, GHApp.MapCommand(_gamepadViewWithRightModifier ? ']' : 'i'));
                         }
-                        else if (_gamepadViewWithLeftModifier && !_gamepadViewWithRightModifier)
+                        else if (_gamepadViewWithLeftModifier)
                         {
-                            SignalGamepadBusyInput(ctx);
-                            SubmitGamepadKeys(normal, now, GHApp.MapCommand(']')); /* Equipment */
+                            /* Unused */
                         }
-                        else if (_gamepadViewWithRightModifier && !_gamepadViewWithLeftModifier)
+                        else if (_gamepadViewWithRightModifier)
                             ToggleZoomAlternateButton_Clicked(ToggleZoomAlternateButton, EventArgs.Empty);
-                        else if (!_gamepadViewWithRightModifier)
+                        else
                             ToggleZoomMiniButton_Clicked(ToggleZoomMiniButton, EventArgs.Empty);
                     }
                     break;
@@ -3465,7 +3468,6 @@ namespace GnollHackX.Pages.Game
                             hints.Add(new GHGamepadHint(GHGamepadButton.B, "Search", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.X, "Repeat", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.Y, "Stash", false));
-                            hints.Add(new GHGamepadHint(GHGamepadButton.View, "Equipment", false));
                         }
                         else
                         {
@@ -3502,6 +3504,8 @@ namespace GnollHackX.Pages.Game
                             AddGamepadHeldModifierHint(hints, new GHGamepadHint(GHGamepadButton.RB, null, true));
                             hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.LeftStick, "Diagonal"));
                             hints.Add(GHGamepadHint.ForSymbol(GHGamepadHintSymbol.DPad, "Diagonal"));
+                            if (!_gamepadDashHold.IsHeld)
+                                hints.Add(new GHGamepadHint(GHGamepadButton.B, "Equipment", false));
                             hints.Add(new GHGamepadHint(GHGamepadButton.View, "Zoom", false));
                             if (!_gamepadDashHold.IsHeld)
                             {

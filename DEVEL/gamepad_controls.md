@@ -178,7 +178,7 @@ are unchanged. The chevron is orange while the hero is confused and red while st
 manner of console roguelikes such as Shiren the Wanderer: the hero faces a direction, and A acts on
 the square in front; or **Traditional**, the layout above. Aim and Confirm belongs to the Traditional style,
 and its row is hidden while Directional is chosen, as the row of Grid While Turning is while Traditional is.
-The Directional style changes the unmodified buttons, R1, and A, B, X and Y under L1 and under L1 + R1;
+The Directional style changes the unmodified buttons, R1, View under L1, and A, B, X and Y under L1 and under L1 + R1;
 everything it does not name works as in the table above.
 In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 `GHGamepadControlStyle.Standard` (Traditional), and the setting is stored as `GamepadControlStyle`.
@@ -191,6 +191,7 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | B held + L1, L2, R2, L3 or a back grip | Nothing, as if not pressed; L1 and L3 still act while X is held too |
 | Left stick or D-pad toward a creature you know is there, or a remembered unseen one | **Turns to face it**, at no cost, and stops until the stick is let go or the D-pad pressed again. A pet swaps places as usual. A peaceful creature is displaced by the next push. A hostile monster stops every push: only A attacks |
 | B | Tap: **Inventory**. Hold with a direction: **run**. It first closes an overlay, and interrupts a busy game instead; a press that interrupted is no tap |
+| R1 + B | Tap: **Equipment** (the equipment screen). Hold with a direction: **run** diagonally. R1 counts as it was when B went down |
 | X | Hold: **turn in place**, at no cost, with the map's grid shown. Tap: the **context command**, for the hero's own square and the faced one: runs the only one, opens the Actions radial for several or for Untrap alone, and opens it on its commands when there is none |
 | X held + left stick | Face a compass direction; with R1 also held, only the four diagonals |
 | X held + D-pad | Face the D-pad's **compass direction**, two held together their diagonal; each press faces the directions pressed under X, and a release turns nothing |
@@ -201,7 +202,7 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | X held + View | Show or hide the **facing line**; off by default, and remembered |
 | View | Tap: **minimap** on or off |
 | R1 + View | **Alternative zoom** on or off |
-| L1 + View | **Equipment** |
+| L1 + View | Nothing |
 | Y | **Pick up**, at once |
 | L1 + Y | **Pick and Stash** |
 | L1 + X | **Repeat** |
