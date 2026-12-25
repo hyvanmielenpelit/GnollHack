@@ -137,7 +137,7 @@ internal static class GHiOSGamepad
                 UIWindow touchWindow = touch.Window;
                 if (window != null && (touchWindow == null || touchWindow.Handle != window.Handle))
                     continue;
-                GHGamepadService.NoteNonGamepadInput("touch " + touch.Type);
+                GHGamepadService.NotePointerPress("touch " + touch.Type);
                 return;
             }
         }

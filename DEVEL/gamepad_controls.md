@@ -436,9 +436,10 @@ and file dialogs' hint rows grow with it.
 bar's buttons and its dimmed background are hidden but keep their space, so the map, the messages
 and the context buttons stay where they are, and the hint strip (with its own backing) is
 centered vertically in the bar's area. Menus likewise hide their OK and Cancel buttons, keeping
-the space; the hints show X OK and B Cancel. Touch, the mouse or a keyboard key brings the
-buttons back, and so does disconnecting the last controller, after about 2 seconds. The first touch
-on the bar only brings them back. Keys typed on Steam's on-screen keyboard
+the space; the hints show X OK and B Cancel. A touch (except on a button drawn on the map; see
+Taps and controller mode below), the mouse or a keyboard key brings the buttons back, and so does
+disconnecting the last controller, after about 2 seconds. The first touch on the bar only brings
+them back. Keys typed on Steam's on-screen keyboard
 do not, and neither does the first pointer move after the pointer re-enters the window, as it does
 when Steam's overlay (a screenshot, for example) goes away. **Settings, Controller, Hide Command Bar**
 is on by default. With it off, the bar and the menus' OK and Cancel stay while the controller is
@@ -458,6 +459,16 @@ the buttons do, and the radial shows which toggles are on. **Settings, Controlle
 Buttons** is on by default; with it off, the buttons stay visible while the controller is active.
 Move Left Buttons, below it, is also on by default. It can be changed on any screen, but only while Hide
 Stone Buttons is on, and matters only in landscape.
+
+**Taps and controller mode.** On the game screen, a tap or click on a visible button drawn on the map canvas
+(the left-side buttons, the context buttons, the orbs, the status bar, the pets, the Status Screen's
+You button) does what the button does, and the controller stays the active input; so does a near miss, in
+the narrow margin around a group of buttons where a tap does nothing. Any other press on the game screen ends
+controller mode and does what it always does, and so does every press in a menu, a dialog, a radial, a
+replay or on another page. A pointer move ends controller mode only when no press follows it within
+`GamepadPointerMoveHoldMs`, because Gaming Mode on the Steam Deck reports a tap as a mouse move and then a press; a
+move with a button or finger down does not count. `GHGamepadPointerGate` has the logic, and the canvas
+resolves each press with `GHGamepadService.ResolvePointerPress`.
 
 **Replays:** A pauses, L1/R1 and L2/R2 change the speed, D-pad Right steps forward, Y opens Go to
 Turn, B quits. In Go to Turn, A confirms and B cancels; the number itself takes no controller input.
@@ -578,7 +589,7 @@ menu follow the same rules:
 A y/n prompt starts with the focus on its default answer, or on the leftmost button when it
 has none; Y answers Yes and X answers No when the prompt offers them. In an inventory or
 equipment menu, Menu flips between the item list and the equipment view, like the flip button;
-on the equipment view B closes the menu, and no other button does anything. Touch, moving the mouse or pressing a keyboard key leaves controller mode until the
+on the equipment view B closes the menu, and no other button does anything. Touch, moving the mouse or pressing a keyboard key in a menu leaves controller mode until the
 controller is used again; tapping a menu row moves the focus there.
 
 A menu with section headings shows L1/R1 Section in its hint strip. When a menu or text window is taller than its
@@ -878,7 +889,7 @@ debug logging on also to the app log, at startup and on every hot-plug, with lin
 | `SCREENKEYBOARD available (...)` / `not available (GNOLLHACK_STEAM_KEYBOARD=..., XDG_CURRENT_DESKTOP=..., SteamGamepadUI=..., steamLaunch=..., deck=...)` | Whether GnollHack opens Steam's keyboard for text fields, and what decided it. Written once, the first time a text field or prompt asks with the controller in use; also in the app log |
 | `GAMEPAD hint: no Steam virtual gamepad (GnollHack's Steam Input layout is not a gamepad layout?)` | A Steam launch with no virtual pad: the layout outputs keyboard and mouse. Select the GnollHack layout or "Gamepad with Mouse Trackpad" |
 | `GAMEPAD hint: only valve-physical device present (Steam Input off?)` | Only the Deck's physical controller is visible. Turn Steam Input on for the game |
-| `GAMEPAD inactive: <cause>` | Controller mode ended, and why: `key <name>`, `key (character)` (a typed character is never named), `pointer move dx,dy`, `pointer press Mouse\|Touch\|Pen` (`Touchpad` too on WinUI) or `Use Controller off`. On Android the cause is `key` or `touch`, and on iOS `key command`, `key press` or `touch` followed by the touch type. Every build writes it, to standard error and as a Sentry breadcrumb, and to the app log with debug logging on |
+| `GAMEPAD inactive: <cause>` | Controller mode ended, and why: `key <name>`, `key (character)` (a typed character is never named), `pointer move dx,dy`, `pointer press Mouse\|Touch\|Pen` (`Touchpad` too on WinUI) or `Use Controller off`. A pointer move is written once no press has followed it, and a tap that keeps controller mode writes nothing. On Android the cause is `key` or `touch`, and on iOS `key command`, `key press` or `touch` followed by the touch type. Every build writes it, to standard error and as a Sentry breadcrumb, and to the app log with debug logging on |
 | `GAMEPAD active: <button> id=...` | Controller mode started, with the button and the controller that started it. This line and the next three are written by every build, to the same places as `GAMEPAD inactive` |
 | `GAMEPAD gate closed: <reasons>` / `GAMEPAD gate open` | Controller input is discarded, and why, or is accepted again: `useControllerOff`, `windowInactive`, `suspended`, `keyboardHookOff`. On WinUI, `windowInactive` alone means another process owns the foreground window, and `windowUnfocused` is added when `GHApp.WindowFocused` is off. Written when the reasons change |
 | `GAMEPAD controller added id=... backend=... style=...` | A backend registered a controller |
@@ -1020,7 +1031,8 @@ Menu for their two small buttons; they map to View and Menu.
 
 **What the game consumes.** With **Use Controller** on, the game consumes a controller's mapped
 keys and its joystick motion, and every other input reaches Android as usual; a touch ends
-controller mode. With Use Controller off it consumes nothing. Android then generates fallback keys
+controller mode, except on a button drawn on the map (Taps and controller mode, above). With Use
+Controller off it consumes nothing. Android then generates fallback keys
 for the controller's buttons, which the backend ignores, so the buttons work as Android's own:
 
 | Button | With Use Controller off |
@@ -1100,7 +1112,8 @@ opens in the in-app browser, as on Android, so the controller can browse it. Oth
 system browser (`WA-MAUI-0011` in `DEVEL/workarounds/maui.md`). Every other web link opens the
 system browser.
 
-**Touch and keys.** A touch in the game's window or a hardware key ends controller mode. A modifier
+**Touch and keys.** A touch in the game's window, except on a button drawn on the map (Taps and controller
+mode, above), or a hardware key ends controller mode. A modifier
 key or Caps Lock alone does not, and neither does typing on the iOS keyboard.
 
 **Text fields.** A on a text field makes it first responder, which opens the iOS keyboard; with a

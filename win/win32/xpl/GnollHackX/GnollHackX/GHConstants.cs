@@ -653,6 +653,7 @@ namespace GnollHackX
         public const int GamepadInterruptMinBusyMs = 150;           /* B interrupts only a busy period at least this long */
         public const int GamepadDirectionRadialWindowMs = 1000;     /* a trigger's press opens the direction radial for a prompt within this time */
         public const double GamepadDisconnectSeconds = 2.0; /* without a controller, controller mode ends after this */
+        public const int GamepadPointerMoveHoldMs = 100;            /* a pointer move ends controller mode after this, unless a press follows it */
         public const int GamepadLookStartTimeoutMs = 1000;          /* L1 + right stick's look key waits this long for the look prompt */
         public const int GamepadLookWalkExitHoldMs = 200;           /* a left-stick push that ends that look walks only when held this long */
         public const double GamepadDiagonalLockAxisDeadDegrees = 15.0; /* Facing style: R1's diagonal lock ignores a push this close to an axis */

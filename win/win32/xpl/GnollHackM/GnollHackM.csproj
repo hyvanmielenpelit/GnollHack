@@ -368,6 +368,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadStateDiffer.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHEvdevDecoder.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadPressRouter.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadPointerGate.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadKeyMap.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadKeyBridge.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Gamepad\GHGamepadService.cs" />
@@ -812,6 +813,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadStateDiffer.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHEvdevDecoder.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadPressRouter.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadPointerGate.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadKeyMap.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadKeyBridge.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Gamepad\GHGamepadService.cs" />

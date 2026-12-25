@@ -87,6 +87,7 @@
     <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadStateDiffer.cs" Link="Shared\GHGamepadStateDiffer.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHEvdevDecoder.cs" Link="Shared\GHEvdevDecoder.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadPressRouter.cs" Link="Shared\GHGamepadPressRouter.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadPointerGate.cs" Link="Shared\GHGamepadPointerGate.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadKeyMap.cs" Link="Shared\GHGamepadKeyMap.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadKeyBridge.cs" Link="Shared\GHGamepadKeyBridge.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHWebSpatialNavigation.cs" Link="Shared\GHWebSpatialNavigation.cs" />

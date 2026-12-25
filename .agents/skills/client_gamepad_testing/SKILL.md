@@ -92,7 +92,7 @@ On Android:
 3. Walk Settings to the bottom, and close it with B.
 4. Start a game: walk, open a radial, open the inventory and pick an item, answer a y/n prompt.
 5. Swipe home while holding a direction, and return: nothing moves or repeats.
-6. Touch the status bar: focus and hints go. Press a button: they return.
+6. Touch the map: focus and hints go. Press a button: they return.
 7. Open the Wiki: the ring moves, and A follows a link.
 8. Open the Overseer: Menu leaves.
 
@@ -103,7 +103,7 @@ On iOS:
 3. Walk Settings to the bottom, and close it with B.
 4. Start a game: walk, open a radial, open the inventory with View and pick an item, answer a y/n prompt.
 5. Open Control Center while holding a direction, and close it: nothing moves or repeats.
-6. Touch the status bar: focus and hints go. Press a button: they return.
+6. Touch the map: focus and hints go. Press a button: they return.
 7. Open the Wiki from the game menu: it opens in the app, the ring moves, and A follows a link. Then open a link on the About page: the buttons do nothing while the system browser is up, and work again after it is closed.
 8. Open the Overseer: the ring moves, and Menu leaves.
 

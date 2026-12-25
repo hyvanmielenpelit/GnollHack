@@ -12,7 +12,7 @@ namespace GnollHackM
        it registers the backends with GHGamepadService: evdev on Linux, GameController on macOS, XInput on
        Windows, and the back-grip key bridge when GNOLLHACK_GAMEPAD_KEYS allows it. OnFrame runs first in every
        frame callback and polls the service with immediate canvas paints deferred until after the poll. Window
-       activation goes to the service, and pointer movement or presses clear its gamepad-active state. A frame
+       activation goes to the service, and so do pointer movement and presses, which can end controller mode. A frame
        that throws is logged at most once per 10 s, and 30 such frames in a row stop the backends for the
        session. UI thread only. */
     internal static class GHAvaloniaGamepad
@@ -261,8 +261,10 @@ namespace GnollHackM
         }
 
         /* While the gamepad is active, a move of more than PointerMoveThreshold from the last position the
-           pointer had in mouse use switches back to the mouse. The base is forgotten when the pointer leaves
-           the window or the window is deactivated, so the next move only records a new one. */
+           pointer had in mouse use or at a press switches back to the mouse, unless a press follows it at once:
+           the Steam Deck's Gaming Mode reports a tap as a mouse move and a press. A move with a button or finger
+           down only records a new base, because the press has decided. The base is forgotten when the pointer
+           leaves the window or the window is deactivated, so the next move only records a new one. */
         private static void OnPointerMoved(object sender, Avalonia.Input.PointerEventArgs e)
         {
             if (_window == null)
@@ -283,12 +285,18 @@ namespace GnollHackM
                 _hasPointerBase = true;
                 return;
             }
+            PointerPointProperties properties = e.GetCurrentPoint(_window).Properties;
+            if (properties.IsLeftButtonPressed || properties.IsRightButtonPressed || properties.IsMiddleButtonPressed)
+            {
+                _pointerBase = position;
+                return;
+            }
             dx = position.X - _pointerBase.X;
             dy = position.Y - _pointerBase.Y;
             if (dx * dx + dy * dy > PointerMoveThreshold * PointerMoveThreshold)
             {
                 _pointerBase = position;
-                GHGamepadService.NoteNonGamepadInput(string.Format(CultureInfo.InvariantCulture, "pointer move {0:0},{1:0}", dx, dy));
+                GHGamepadService.NotePointerMove(string.Format(CultureInfo.InvariantCulture, "pointer move {0:0},{1:0}", dx, dy));
             }
         }
 
@@ -309,8 +317,11 @@ namespace GnollHackM
 
         private static void OnPointerPressed(object sender, PointerPressedEventArgs e)
         {
-            if (GHGamepadService.IsActive)
-                GHGamepadService.NoteNonGamepadInput("pointer press " + e.Pointer.Type);
+            if (_window == null || !GHGamepadService.IsActive)
+                return;
+            _pointerBase = e.GetPosition(_window);
+            _hasPointerBase = true;
+            GHGamepadService.NotePointerPress("pointer press " + e.Pointer.Type);
         }
 
         private static void WriteLog(string line)

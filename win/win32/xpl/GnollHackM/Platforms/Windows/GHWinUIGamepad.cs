@@ -130,14 +130,15 @@ namespace GnollHackM
             }
         }
 
-        /* A move of more than PointerMoveThreshold from where the pointer first moved switches back to the mouse */
+        /* A move of more than PointerMoveThreshold from where the pointer first moved or last pressed switches back to the
+           mouse, unless a press follows it at once. A move with a button or finger down only records a new position. */
         private static void OnPointerMoved(object sender, PointerRoutedEventArgs e)
         {
             UIElement root = _pointerRoot;
             if (root == null)
                 return;
             Windows.Foundation.Point position = e.GetCurrentPoint(root).Position;
-            if (!_hasPointerBase)
+            if (!_hasPointerBase || e.Pointer.IsInContact)
             {
                 _pointerBase = position;
                 _hasPointerBase = true;
@@ -146,12 +147,18 @@ namespace GnollHackM
             double dx = position.X - _pointerBase.X;
             double dy = position.Y - _pointerBase.Y;
             if (dx * dx + dy * dy > PointerMoveThreshold * PointerMoveThreshold)
-                GHGamepadService.NoteNonGamepadInput(string.Format(CultureInfo.InvariantCulture, "pointer move {0:0},{1:0}", dx, dy));
+                GHGamepadService.NotePointerMove(string.Format(CultureInfo.InvariantCulture, "pointer move {0:0},{1:0}", dx, dy));
         }
 
         private static void OnPointerPressed(object sender, PointerRoutedEventArgs e)
         {
-            GHGamepadService.NoteNonGamepadInput("pointer press " + e.Pointer.PointerDeviceType);
+            UIElement root = _pointerRoot;
+            if (root != null)
+            {
+                _pointerBase = e.GetCurrentPoint(root).Position;
+                _hasPointerBase = true;
+            }
+            GHGamepadService.NotePointerPress("pointer press " + e.Pointer.PointerDeviceType);
         }
     }
 }

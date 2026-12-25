@@ -221,6 +221,12 @@ namespace GnollHackX
         void GamepadFrameTick(long nowTicks);
     }
 
+    /* Implemented by a page whose canvas resolves pointer presses with GHGamepadService.ResolvePointerPress */
+    public interface IGHGamepadPointerPage
+    {
+        bool MayClaimPointerPress { get; }
+    }
+
     /* The service's side of a backend; all calls on the UI thread */
     public interface IGHGamepadInputSink
     {

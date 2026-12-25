@@ -105,6 +105,8 @@ namespace GnollHackX
         private static readonly GHGamepadControllerSelector _selector = new GHGamepadControllerSelector();
         private static readonly GHGamepadButtonTracker _tracker = new GHGamepadButtonTracker(_timing, Stopwatch.Frequency);
         private static readonly GHGamepadPressRouter _router = new GHGamepadPressRouter();
+        private static readonly GHGamepadPointerGate _pointerGate =
+            new GHGamepadPointerGate(GHConstants.GamepadPointerMoveHoldMs * Stopwatch.Frequency / 1000);
         private static readonly Dictionary<int, ControllerValues> _values = new Dictionary<int, ControllerValues>();
         private static readonly List<Edge> _edges = new List<Edge>();
         private static readonly List<GHGamepadButtonEvent> _events = new List<GHGamepadButtonEvent>();
@@ -165,14 +167,46 @@ namespace GnollHackX
             Interlocked.Exchange(ref _isWindowActive, active ? 1 : 0);
         }
 
-        /* Mouse movement, a pointer press, a non-grip key or no controller left; cause is logged when this ends controller mode; UI thread */
+        /* A non-grip key, no controller left, or pointer input the methods below let through; cause is logged when this ends
+           controller mode; UI thread */
         public static void NoteNonGamepadInput(string cause)
         {
+            _pointerGate.Clear();
             if (Interlocked.Exchange(ref _isActive, 0) != 0)
             {
                 LogInactive(cause);
                 RaiseStateChanged();
             }
+        }
+
+        /* A pointer move that counts as mouse use, with no button or finger down; ends controller mode after
+           GHConstants.GamepadPointerMoveHoldMs unless a press or a controller button comes first; UI thread */
+        public static void NotePointerMove(string cause)
+        {
+            if (IsActive)
+                _pointerGate.NoteMove(cause, Stopwatch.GetTimestamp());
+        }
+
+        /* A press of the mouse, a finger or a pen; on the game map the canvas decides whether it ends controller mode; UI thread */
+        public static void NotePointerPress(string cause)
+        {
+            if (!IsActive)
+                return;
+            IGHGamepadPointerPage page = GHApp.CurrentGamePage as IGHGamepadPointerPage;
+            EndActiveByPointer(_pointerGate.NotePress(cause, page != null && page.MayClaimPointerPress));
+        }
+
+        /* From the game canvas for every press: keep is true when it hit a visible canvas button; UI thread */
+        public static void ResolvePointerPress(bool keep)
+        {
+            if (IsActive)
+                EndActiveByPointer(_pointerGate.ResolvePress(keep));
+        }
+
+        private static void EndActiveByPointer(string cause)
+        {
+            if (cause != null)
+                NoteNonGamepadInput(cause);
         }
 
         /* Starts the backend on the UI thread; a backend that fails to start is not kept */
@@ -241,6 +275,7 @@ namespace GnollHackX
             SendNeutralSticks();
             Interlocked.Exchange(ref _isAvailable, 0);
             Interlocked.Exchange(ref _isActive, 0);
+            _pointerGate.Clear();
             UpdateControllerState(true);
         }
 
@@ -278,6 +313,7 @@ namespace GnollHackX
             _edges.Clear();
             bool stalled = _lastPollTicks != 0 && now - _lastPollTicks > (long)(_timing.StallSeconds * Stopwatch.Frequency);
             _lastPollTicks = now;
+            EndActiveByPointer(_pointerGate.Poll(now));
             if (_backends.Count == 0)
                 return;
 
@@ -300,6 +336,7 @@ namespace GnollHackX
                 _enabledSeen = enabled;
                 if (!enabled && Interlocked.Exchange(ref _isActive, 0) != 0)
                 {
+                    _pointerGate.Clear();
                     LogInactive("Use Controller off");
                     RaiseStateChanged();
                 }
@@ -358,6 +395,7 @@ namespace GnollHackX
             {
                 if (e.Kind == GHGamepadButtonEventKind.Pressed)
                 {
+                    _pointerGate.NoteControllerPress();
                     if (Interlocked.Exchange(ref _isActive, 1) == 0)
                     {
                         revealsUi = true;

@@ -944,6 +944,7 @@ namespace GnollHackX.Pages.Game
                         _touchWithinButtonDeadZone = false;
                         _touchWithinDashboardToggle = false;
                         _touchWithinDashboardLogToggle = false;
+                        bool hiddenStoneArea = false;
 
                         if (TouchDictionary.ContainsKey(e.Id))
                             TouchDictionary[e.Id] = new TouchEntry(e.Location, DateTime.Now);
@@ -1018,6 +1019,7 @@ namespace GnollHackX.Pages.Game
                             {
                                 /* Also during a direction prompt, which a press on the map would answer */
                                 _touchWithinButtonDeadZone = true;
+                                hiddenStoneArea = true;
                             }
                             else if (!MapLookMode && !MapTravelMode)
                             {
@@ -1054,6 +1056,8 @@ namespace GnollHackX.Pages.Game
                                 _messageScrollSpeedRecords.Clear();
                             }
                         }
+                        /* A press on a visible canvas button, or just beside one, keeps controller mode */
+                        GHGamepadService.ResolvePointerPress(TouchDictionary.Count <= 1 && !hiddenStoneArea && IsTouchWithinCanvasButton());
                         e.Handled = true;
                         break;
                     case SKTouchAction.Moved:
@@ -2284,6 +2288,15 @@ namespace GnollHackX.Pages.Game
 
         /* A gesture that ends without a release leaves no pending press: the hold-to-move
            and long-tap timers stop once the saved event is null */
+        /* Whether the current press began on a canvas button or in the dead zone around a group of them */
+        private bool IsTouchWithinCanvasButton()
+        {
+            return _touchWithinSkillButton || _touchWithinPoleButton || _touchWithinPrevWepButton || _touchWithinMonsterButton
+                || _touchWithinEffectsButton || _touchWithinHealthOrb || _touchWithinManaOrb || _touchWithinStatusBar
+                || _touchWithinPet > 0 || _touchWithinYouButton || _touchWithinContextButton != 0 || _touchWithinButtonDeadZone
+                || _touchWithinDashboardToggle || _touchWithinDashboardLogToggle;
+        }
+
         private void ResetMainCanvasTouchState()
         {
             TouchDictionary.Clear();

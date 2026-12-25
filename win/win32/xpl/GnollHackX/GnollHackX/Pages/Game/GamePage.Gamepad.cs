@@ -33,7 +33,7 @@ namespace GnollHackX.Pages.Game
        left-stick and D-pad walking, D-pad zoom, getpos cursor, the getdir radial, right-stick panning and overlay
        scrolling, the button tables, the Actions, Toggles, Quick and direction radial definitions and the hint strip's
        content. Everything runs on the UI thread. */
-    public partial class GamePage : IGHGamepadHandlingPage, IGHGamepadPopupPage, IGHGamepadFrameTickPage
+    public partial class GamePage : IGHGamepadHandlingPage, IGHGamepadPopupPage, IGHGamepadFrameTickPage, IGHGamepadPointerPage
     {
         /* A discrete command for the game: keys, the first tagged and the rest continuations */
         private sealed class GamepadCommand
@@ -690,7 +690,17 @@ namespace GnollHackX.Pages.Game
             return (bits & ((1L << (int)bl_conditions.BL_COND_CONF) | (1L << (int)bl_conditions.BL_COND_STUN))) != 0;
         }
 
-        /* IGHGamepadHandlingPage, IGHGamepadPopupPage, IGHGamepadFrameTickPage */
+        /* IGHGamepadHandlingPage, IGHGamepadPopupPage, IGHGamepadFrameTickPage, IGHGamepadPointerPage */
+
+        /* The map is in front and takes the presses. A replay's canvas buttons do nothing, so there a press ends controller mode. */
+        public bool MayClaimPointerPress
+        {
+            get
+            {
+                GHGamepadMapContext ctx = ResolveGamepadContext();
+                return IsGamepadMapLevel(ctx) && ctx != GHGamepadMapContext.Replay;
+            }
+        }
 
         public bool HandleGamepadButton(GHGamepadButtonEvent e)
         {
@@ -3307,8 +3317,8 @@ namespace GnollHackX.Pages.Game
             StoneButtonGrid.CascadeInputTransparent = hide;
         }
 
-        /* Whether a canvas point is in the area of hidden stone buttons. A touch ends controller mode before the canvas
-           sees its press, but the buttons return only on the next frame tick, so that press still finds them hidden. */
+        /* Whether a canvas point is in the area of hidden stone buttons. The canvas resolves a press before it ends
+           controller mode, so that press still finds the buttons hidden. */
         private bool IsPointWithinHiddenStoneButtons(SKPoint p)
         {
             if (!GamepadStoneButtonsHidden || !UIGrid.IsVisible)

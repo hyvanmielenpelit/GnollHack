@@ -133,7 +133,7 @@ internal static class GHAndroidGamepad
             if (!GHGamepadService.IsActive)
                 return;
             if (e != null && e.ActionMasked == MotionEventActions.Down)
-                GHGamepadService.NoteNonGamepadInput("touch");
+                GHGamepadService.NotePointerPress("touch");
         }
         catch (Exception ex)
         {
