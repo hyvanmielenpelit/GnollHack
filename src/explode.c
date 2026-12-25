@@ -425,6 +425,10 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                     mtmp = u.usteed;
                 if (!mtmp)
                     continue;
+
+                /* an immune target does not protect the others */
+                boolean mon_instadeath = instadeath && explmask[i][j] != 1;
+
                 if (do_hallu) 
                 {
                     /* replace "gas spore" with a different description
@@ -535,7 +539,6 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                 {
                     golemeffects(mtmp, (int) adtyp, ddam + idamres);
                     deduct_monster_hp(mtmp, idamnonres);
-                    instadeath = FALSE;
                 } 
                 else
                 {
@@ -567,7 +570,7 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                     if (grabbed && mtmp == u.ustuck && distu(x, y) <= 2)
                         mdam *= 2;
 
-                    if (instadeath)
+                    if (mon_instadeath)
                     {
                         if (adtyp == AD_DRAY)
                         {
@@ -593,7 +596,7 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                     }
                 }
 
-                if (instadeath && adtyp == AD_DISN)
+                if (mon_instadeath && adtyp == AD_DISN)
                 {
                     maybe_disintegrate_mon(mtmp, 0 , str);
                 }

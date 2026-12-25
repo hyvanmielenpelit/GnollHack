@@ -503,7 +503,7 @@ print_xlog_entry(char *buffer, struct toptenentry *tt, int how)
     Sprintf(eos(buffer), "%cconductX=%s", XLOG_SEP, encode_extended_conducts());
     Sprintf(eos(buffer), "%crealtime=%lld%cstarttime=%lld%cendtime=%lld%cstarttimeUTC=%lld%cendtimeUTC=%lld", XLOG_SEP,
         (long long)urealtime.realtime, XLOG_SEP,
-        (long long)ubirthday, XLOG_SEP, (long long)urealtime.finish_time, XLOG_SEP, (long long)convert2UTC(ubirthday), XLOG_SEP, (long long)convert2UTC(urealtime.finish_time));
+        (long long)ubirthday, XLOG_SEP, (long long)urealtime.finish_time, XLOG_SEP, (long long)ubirthday, XLOG_SEP, (long long)urealtime.finish_time); /* a time_t is in UTC */
     Sprintf(eos(buffer), "%cgender0=%s%calign0=%s", XLOG_SEP,
         genders[flags.initgend].filecode, XLOG_SEP,
         aligns[1 - u.ualignbase[A_ORIGINAL]].filecode);

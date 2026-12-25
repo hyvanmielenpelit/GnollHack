@@ -932,17 +932,6 @@ init_options(void)
 #endif
     }
 #endif /* UNIX && TTY_GRAPHICS */
-#if (defined(UNIX) || defined(VMS)) && defined (TTY_GRAPHICS)
-    /* detect whether a "vt" terminal can handle alternate charsets */
-    if ((opts = nh_getenv("TERM"))
-        /* [could also check "xterm" which emulates vtXXX by default] */
-        && !strncmpi(opts, "vt", 2)
-        && AS && AE && index(AS, '\016') && index(AE, '\017')) {
-        if (!symset[PRIMARY].name)
-            load_symset("DECGraphics", PRIMARY);
-        switch_symbols(TRUE);
-    }
-#endif /* (UNIX || VMS) && TTY_GRAPHICS */
 
 #if defined(MSDOS) || defined(WIN32)
     /* Use IBM defaults. Can be overridden via config file */

@@ -1605,8 +1605,6 @@ fuzzymatch(const char *, const char *, const char *, boolean);
 E void init_random(int (*fn)(int));
 E void reseed_random(int (*fn)(int));
 E time_t getnow(void);
-E time_t convert2UTC(time_t);
-E time_t getUTC(void);
 E int getyear(void);
 #if 0
 E char *yymmdd(time_t);

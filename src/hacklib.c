@@ -940,19 +940,6 @@ getnow(void)
     return datetime;
 }
 
-time_t
-convert2UTC(time_t raw_time)
-{
-    struct tm* utctm = gmtime((TIME_type)&raw_time);
-    return mktime(utctm);
-}
-
-time_t
-getUTC(void)
-{
-    return convert2UTC(getnow());
-}
-
 static struct tm *
 getlt(void)
 {

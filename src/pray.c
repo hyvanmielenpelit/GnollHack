@@ -3721,7 +3721,8 @@ can_pray(boolean praying)
     p_aligntyp = on_altar() ? a_align(u.ux, u.uy) : u.ualign.type;
     p_trouble = in_trouble();
 
-    if (is_demon(youmonst.data) && (p_aligntyp != A_CHAOTIC)) 
+    /* a demon may pray to a chaotic god and to Moloch */
+    if (is_demon(youmonst.data) && (p_aligntyp == A_LAWFUL || p_aligntyp == A_NEUTRAL))
     {
         if (praying)
             pline_The("very idea of praying to a %s god is repugnant to you.",
