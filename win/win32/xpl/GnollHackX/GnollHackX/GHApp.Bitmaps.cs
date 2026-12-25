@@ -244,6 +244,7 @@ namespace GnollHackX
         public static SKImage _batteryFrameBitmap;
         public static SKImage _batteryRedFrameBitmap;
         public static SKPath _batteryBoltPath; /* In the pixels of _batteryFrameBitmap */
+        public static SKPath _batteryPlugPath; /* In the pixels of _batteryFrameBitmap */
         public static SKImage _diskBitmap;
         public static SKImage _diskYellowBitmap;
         public static SKImage _diskRedBitmap;
@@ -316,11 +317,29 @@ namespace GnollHackX
         /* A lightning bolt centered in the level area of battery-frame.png (32 x 64) */
         private static SKPath BuildBatteryBoltPath()
         {
-            SKPoint[] points = new SKPoint[]
+            return BuildPolygonPath(new SKPoint[]
             {
                 new SKPoint(18.5f, 20f), new SKPoint(8f, 37.5f), new SKPoint(15f, 37.5f),
                 new SKPoint(13.5f, 51f), new SKPoint(24f, 33.5f), new SKPoint(17f, 33.5f)
-            };
+            });
+        }
+
+        /* A power plug centered in the level area of battery-frame.png: two prongs, a body and a cord */
+        private static SKPath BuildBatteryPlugPath()
+        {
+            return BuildPolygonPath(new SKPoint[]
+            {
+                new SKPoint(10.5f, 21f), new SKPoint(13.5f, 21f), new SKPoint(13.5f, 29f),
+                new SKPoint(18.5f, 29f), new SKPoint(18.5f, 21f), new SKPoint(21.5f, 21f),
+                new SKPoint(21.5f, 29f), new SKPoint(24f, 29f), new SKPoint(24f, 37f),
+                new SKPoint(20f, 42f), new SKPoint(17.75f, 42f), new SKPoint(17.75f, 50f),
+                new SKPoint(14.25f, 50f), new SKPoint(14.25f, 42f), new SKPoint(12f, 42f),
+                new SKPoint(8f, 37f), new SKPoint(8f, 29f), new SKPoint(10.5f, 29f)
+            });
+        }
+
+        private static SKPath BuildPolygonPath(SKPoint[] points)
+        {
 #if GNH_MAUI && !SKIASHARP_3119
             using (SKPathBuilder builder = new SKPathBuilder())
             {
@@ -389,6 +408,8 @@ namespace GnollHackX
             _batteryFrameBitmap = LoadEmbeddedUIBitmap("battery-frame.png");
             if (_batteryBoltPath == null)
                 _batteryBoltPath = BuildBatteryBoltPath();
+            if (_batteryPlugPath == null)
+                _batteryPlugPath = BuildBatteryPlugPath();
             _diskBitmap = LoadEmbeddedUIBitmap("disk.png");
             _fpsBitmap = LoadEmbeddedUIBitmap("fps.png");
             _memoryBitmap = LoadEmbeddedUIBitmap("memory.png");

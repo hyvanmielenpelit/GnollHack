@@ -16,7 +16,7 @@ namespace GnollHackM
 {
     /* IBattery for the Avalonia desktop target. On Linux it polls the system battery in
        /sys/class/power_supply, on macOS the internal battery through IOKit's power sources, on Windows
-       GetSystemPowerStatus, every 5 s, and raises BatteryInfoChanged on the Avalonia UI thread when the
+       GetSystemPowerStatus, every second, and raises BatteryInfoChanged on the Avalonia UI thread when the
        level, state or power source changes. Without a battery it reports a full charge on AC with State
        NotPresent, which keeps GHApp's battery-dependent saving enabled. Energy saver follows Windows's
        battery saver, raising EnergySaverStatusChanged on the Avalonia UI thread; elsewhere it is always Off. */
@@ -29,7 +29,7 @@ namespace GnollHackM
         private EnergySaverStatus _energySaverStatus = EnergySaverStatus.Off;
 
 #if LINUX || MACOS || WINDOWS_AVALONIA
-        private const int PollIntervalMilliseconds = 5000;
+        private const int PollIntervalMilliseconds = 1000;
         private readonly System.Threading.Timer _pollTimer = null;
 #endif
 #if LINUX
@@ -250,16 +250,10 @@ namespace GnollHackM
 
                 level = Math.Clamp(capacity / 100.0, 0.0, 1.0);
                 state = MapStatus(ReadValue(supply, "status"));
-                if (state == BatteryState.Discharging)
-                {
-                    source = BatteryPowerSource.Battery;
-                }
-                else
-                {
-                    source = ReadExternalPowerSource(supplies);
-                    if (source == BatteryPowerSource.Unknown && state != BatteryState.Unknown)
-                        source = BatteryPowerSource.AC;
-                }
+                /* The battery's status can still be Discharging just after external power is connected */
+                source = ReadExternalPowerSource(supplies);
+                if (source == BatteryPowerSource.Unknown && state != BatteryState.Unknown)
+                    source = state == BatteryState.Discharging ? BatteryPowerSource.Battery : BatteryPowerSource.AC;
                 return true;
             }
             return false;

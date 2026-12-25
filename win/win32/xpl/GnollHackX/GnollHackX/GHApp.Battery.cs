@@ -9,6 +9,14 @@ using Xamarin.Essentials;
 
 namespace GnollHackX
 {
+    /* The sign drawn inside the status bar's battery */
+    public enum GHBatterySign
+    {
+        None,   /* On battery power, or no battery */
+        Plug,   /* External power is connected, but the battery is not charging: full, or held by a charge limit */
+        Bolt    /* Charging */
+    }
+
     /* Battery: the battery charge level and its consumption rate. The battery saving setting is in
        GHApp.cs */
     public static partial class GHApp
@@ -19,12 +27,12 @@ namespace GnollHackX
             {
                 Battery.BatteryInfoChanged += Battery_BatteryInfoChanged;
                 double chargeLevel = Battery.ChargeLevel;
-                bool isCharging = IsChargingState(Battery.State, Battery.PowerSource);
+                GHBatterySign batterySign = GetBatterySign(Battery.State, Battery.PowerSource);
                 lock (_batteryLock)
                 {
                     _batteryChargeLevel = chargeLevel;
                     _batteryChargeLevelTimeStamp = DateTime.Now;
-                    _isBatteryCharging = isCharging;
+                    _batterySign = batterySign;
                 }
             }
             catch (Exception ex)
@@ -33,16 +41,23 @@ namespace GnollHackX
             }
         }
 
-        /* Whether the charging sign is shown: the battery is charging, or full with external power connected.
-           NotCharging, such as a charge limit holding the level, is not charging. */
-        private static bool IsChargingState(BatteryState state, BatteryPowerSource powerSource)
+        private static GHBatterySign GetBatterySign(BatteryState state, BatteryPowerSource powerSource)
         {
-            return state == BatteryState.Charging
-                || (state == BatteryState.Full && powerSource != BatteryPowerSource.Battery);
+            if (state == BatteryState.NotPresent)
+                return GHBatterySign.None;
+            if (state == BatteryState.Charging)
+                return GHBatterySign.Bolt;
+#if WINDOWS
+            // WORKAROUND(WA-MAUI-0042): PowerSource is Battery when a plugged-in battery is not charging on Windows
+            if (state == BatteryState.NotCharging)
+                return GHBatterySign.Plug;
+#endif
+            return powerSource == BatteryPowerSource.AC || powerSource == BatteryPowerSource.Usb
+                || powerSource == BatteryPowerSource.Wireless ? GHBatterySign.Plug : GHBatterySign.None;
         }
 
         private static double _batteryChargeLevel = -1;
-        private static bool _isBatteryCharging = false;
+        private static GHBatterySign _batterySign = GHBatterySign.None;
         private static double _previousBatteryChargeLevel = -1;
         private static double _previousBatteryCheckPointChargeLevel = 2; /* Dummy initial value of 200% */
         private static DateTime _batteryChargeLevelTimeStamp;
@@ -61,7 +76,7 @@ namespace GnollHackX
                     _previousBatteryChargeLevel = _batteryChargeLevel;
                     _previousBatteryChargeLevelTimeStamp = _batteryChargeLevelTimeStamp;
                     _batteryChargeLevel = e.ChargeLevel;
-                    _isBatteryCharging = IsChargingState(e.State, e.PowerSource);
+                    _batterySign = GetBatterySign(e.State, e.PowerSource);
                     _batteryChargeLevelTimeStamp = DateTime.Now;
                     chargediff = _batteryChargeLevel - _previousBatteryChargeLevel;
                 }
@@ -82,7 +97,7 @@ namespace GnollHackX
         }
 
         public static double BatteryChargeLevel { get { lock (_batteryLock) { return _batteryChargeLevel * 100.0; } } }
-        public static bool IsBatteryCharging { get { lock (_batteryLock) { return _isBatteryCharging; } } }
+        public static GHBatterySign BatterySign { get { lock (_batteryLock) { return _batterySign; } } }
         public static double BatteryConsumption
         {
             get

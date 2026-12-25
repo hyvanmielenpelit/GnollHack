@@ -1704,3 +1704,34 @@ Then:
 
 Checks:
 - 2026-12-24 | Microsoft.Maui.Essentials 11.0.20 | still-needed | Measured on a Pixel 6a (Android 17) during 3.1 minutes of play: 49,589 of 52,262 Java peers came from the listener, and 9,825 of 9,825 `Display` peers waited for a collection. Scripted runs with the phone at rest had none. Cause read in the MAUI source at 11.0.20. Analysis: plans repository, 2026-12-24/gc_bridge_object_count.
+
+## WA-MAUI-0042: PowerSource is Battery when a plugged-in battery is not charging on Windows
+
+- Status: active
+- Added: 2026-12-25
+- GnollHack version: 3.66 (466)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Essentials
+- Defective version: Microsoft.Maui.Essentials 11.0.20
+- Platforms: Windows (MAUI)
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-25
+- Code: `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Battery.cs` (`GHApp.GetBatterySign`)
+- Remove when: `Battery.PowerSource` reports external power for an idle battery in a MAUI release GnollHack uses, and Verify removal passes.
+
+**Symptom.** On a laptop that is plugged in but holds its battery below full, `Battery.PowerSource` is `Battery`, so the
+status bar's battery had no sign of the charger.
+
+**Cause.** On Windows, MAUI derives `PowerSource` from `State`. An idle battery below 100 % is `NotCharging`, which falls
+into the default case and becomes `Battery`, although Windows reports external power.
+
+**Workaround.** In the WinUI build, `NotCharging` counts as plugged in.
+
+**Verify removal.** Remove the `#if WINDOWS` block, and build the WinUI flavor. On a laptop plugged in with charging held
+below 100 % (`Windows.System.Power.PowerManager.BatteryStatus` is `Idle`), turn on **Show Battery** and start a game. The
+battery in the status bar must have the plug.
+
+Checks:
+- 2026-12-25 | Microsoft.Maui.Essentials 11.0.20 | still-needed | Seen by the user on WinUI 3 with the battery held at 95 %, where Windows reported Idle and an adequate supply. Cause read in the MAUI source at 11.0.20.

@@ -216,11 +216,11 @@ namespace GnollHackX.Pages.Game
             return stoneButtonsHidden && columnLeft >= stoneAreaLeft ? stoneAreaTop : defaultLimit;
         }
 
-        /* The charging sign on the battery whose top left corner is at x, y: a white bolt whose black outline
+        /* The bolt or plug on the battery whose top left corner is at x, y: white, with a black outline that
            keeps it visible on every level color */
-        private static void DrawBatteryBolt(SKCanvas canvas, GHSkiaFontPaint textPaint, float x, float y, float scale)
+        private static void DrawBatterySign(SKCanvas canvas, GHSkiaFontPaint textPaint, GHBatterySign sign, float x, float y, float scale)
         {
-            SKPath path = GHApp._batteryBoltPath;
+            SKPath path = sign == GHBatterySign.Bolt ? GHApp._batteryBoltPath : sign == GHBatterySign.Plug ? GHApp._batteryPlugPath : null;
             if (path == null)
                 return;
 
@@ -4672,7 +4672,7 @@ namespace GnollHackX.Pages.Game
 
                                 double chargeLevel = GHApp.BatteryChargeLevel;
                                 float chargePercentage = (float)chargeLevel / 100;
-                                bool isBatteryCharging = GHApp.IsBatteryCharging;
+                                GHBatterySign batterySign = GHApp.BatterySign;
                                 if (ShowBattery || chargePercentage <= GHConstants.CriticalBatteryChargeLevel)
                                 {
                                     target_width = target_scale * GHApp._batteryFrameBitmap.Width;
@@ -4687,7 +4687,7 @@ namespace GnollHackX.Pages.Game
                                     desktopleft = curx;
 
                                     int alen = _shineAnimation.Length;
-                                    if (chargePercentage <= GHConstants.CriticalBatteryChargeLevel && !isBatteryCharging)
+                                    if (chargePercentage <= GHConstants.CriticalBatteryChargeLevel && batterySign == GHBatterySign.None)
                                     {
                                         textPaint.Color = _magicShineOutlineColor.WithAlpha((byte)(_shineAnimation[generalcountervalue % alen] * 255));
                                         canvas.DrawImage(GHApp._batteryRedFrameBitmap, statusDest
@@ -4699,7 +4699,7 @@ namespace GnollHackX.Pages.Game
 
                                     const int topMargin = 12, bottomMargin = 5, hMargin = 6;
 
-                                    if (chargeLevel <= 9 && !isBatteryCharging)
+                                    if (chargeLevel <= 9 && batterySign == GHBatterySign.None)
                                     {
                                         string drawtext = ((int)chargeLevel).ToString();
                                         textPaint.TextSize = diffontsize;
@@ -4727,8 +4727,8 @@ namespace GnollHackX.Pages.Game
 
                                     statusDest = new SKRect(curx + hMargin * target_scale, cury + (topMargin + addedFillTop) * target_scale, curx + target_width - hMargin * target_scale, cury + target_height - bottomMargin * target_scale);
                                     canvas.DrawRect(statusDest, textPaint.Paint);
-                                    if (isBatteryCharging)
-                                        DrawBatteryBolt(canvas, textPaint, curx, cury, target_scale);
+                                    if (batterySign != GHBatterySign.None)
+                                        DrawBatterySign(canvas, textPaint, batterySign, curx, cury, target_scale);
                                     textPaint.Color = SKColors.White;
 
                                     curx += target_width;
