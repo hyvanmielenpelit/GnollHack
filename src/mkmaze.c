@@ -713,8 +713,16 @@ static struct obj *
 migr_booty_item(int otyp, const char *gang)
 {
     struct obj *otmp;
+    /* candles and oil lamps need their burning time, and magic lamps their djinni */
+    boolean init = otyp == TALLOW_CANDLE || otyp == WAX_CANDLE || otyp == OIL_LAMP || otyp == MAGIC_LAMP;
 
-    otmp = mksobj_migr_to_species(otyp, (uint64_t) M2_ORC, FALSE, FALSE);
+    otmp = mksobj_migr_to_species(otyp, (uint64_t) M2_ORC, init, FALSE);
+    if (otmp && otmp->quan > 1L)
+    {
+        /* candles come one at a time */
+        otmp->quan = 1L;
+        otmp->owt = weight(otmp);
+    }
     if (otmp && gang) {
         new_uoname(otmp, strlen(gang) + 1); /* removes old name if present */
         Strcpy(UONAME(otmp), gang);
