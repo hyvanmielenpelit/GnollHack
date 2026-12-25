@@ -205,6 +205,69 @@ mon_yells(struct monst *mon, const char *shout, const char *verb, const char *ad
 }
 
 
+/*
+ * Parameters:
+ *   buf: the text of the line; BUFSZ characters
+ */
+/* play the line with which a monster offers its items for sale; returns the way in which the monster says it */
+const char *
+play_sales_greeting(struct monst *mon, char *buf)
+{
+    const char *adverb = "politely";
+    int cnt = count_sellable_items(mon);
+    char itembuf[BUFSZ];
+    char someitembuf[BUFSZ];
+    struct obj *otmp;
+
+    *buf = '\0';
+    if (cnt == 1 && !iflags.using_gui_sounds && (otmp = get_first_sellable_item(mon)) != 0)
+    {
+        Strcpy(itembuf, cxname(otmp));
+        Strcpy(someitembuf, otmp->quan == 1 ? acxname(otmp) : itembuf);
+    }
+    else if (cnt == 1)
+    {
+        Strcpy(itembuf, "item");
+        Strcpy(someitembuf, "an item");
+    }
+    else
+    {
+        Strcpy(itembuf, "items");
+        Strcpy(someitembuf, "some items");
+    }
+
+    switch (mon->talkstate_item_trading)
+    {
+    case 0:
+        play_monster_item_trading_line(mon, cnt == 1 ? MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_HOW_ARE_YOU_I_HAVE_AN_ITEM_FOR_SALE : MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_HOW_ARE_YOU_I_HAVE_SOME_ITEMS_FOR_SALE);
+        Sprintf(buf, "Hello, adventurer! How are you? I have %s for sale.", someitembuf);
+        break;
+    case 1:
+        play_monster_item_trading_line(mon, cnt == 1 ? MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_AGAIN_I_STILL_HAVE_AN_ITEM_FOR_SALE : MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_AGAIN_I_STILL_HAVE_SOME_ITEMS_FOR_SALE);
+        Sprintf(buf, "Hello again, I still have %s for sale.", someitembuf);
+        break;
+    case 2:
+        play_monster_item_trading_line(mon, cnt == 1 ? MONSTER_ITEM_TRADING_LINE_TRADING_HOW_IS_YOUR_ADVENTURING_GOING_WOULD_YOU_PERHAPS_HAVE_NOW_INTEREST_IN_BUYING_AN_ITEM : MONSTER_ITEM_TRADING_LINE_TRADING_HOW_IS_YOUR_ADVENTURING_GOING_WOULD_YOU_PERHAPS_HAVE_NOW_INTEREST_IN_BUYING_SOME_ITEMS);
+        Sprintf(buf, "How is your adventuring going? Would you perhaps have now interest in buying %s?", someitembuf);
+        adverb = "inquisitively";
+        break;
+    case 3:
+        play_monster_item_trading_line(mon, cnt == 1 ? MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_THERE_AGAIN_ANY_INTEREST_IN_MY_ITEM : MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_THERE_AGAIN_ANY_INTEREST_IN_MY_ITEMS);
+        Sprintf(buf, "Hello there again! Any interest in my %s?", itembuf);
+        break;
+    default:
+        break;
+    }
+
+    /* the next time, it says something else */
+    if (mon->talkstate_item_trading == 3)
+        mon->talkstate_item_trading--;
+    else
+        mon->talkstate_item_trading++;
+
+    return adverb;
+}
+
 void
 check_mon_talk(struct monst *mon)
 {
@@ -267,51 +330,9 @@ check_mon_talk(struct monst *mon)
                     }
                     else if(cnt > 0)
                     {
-                        char itembuf[BUFSZ];
-                        char someitembuf[BUFSZ];
-                        struct obj* otmp;
-                        if (cnt == 1 && !iflags.using_gui_sounds && (otmp = get_first_sellable_item(mon)) != 0)
-                        {
-                            Strcpy(itembuf, otmp->quan == 1 ? acxname(otmp) : cxname(otmp));
-                            Strcpy(someitembuf, itembuf);
-                        }
-                        else if (cnt == 1)
-                        {
-                            Strcpy(itembuf, "item");
-                            Strcpy(someitembuf, "an item");
-                        }
-                        else
-                        {
-                            Strcpy(itembuf, "items");
-                            Strcpy(someitembuf, "some items");
-                        }
+                        const char *adverb = play_sales_greeting(mon, yellbuf);
 
-                        switch (mon->talkstate_item_trading)
-                        {
-                        case 0:
-                            play_monster_item_trading_line(mon, cnt == 1 ? MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_HOW_ARE_YOU_I_HAVE_AN_ITEM_FOR_SALE : MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_HOW_ARE_YOU_I_HAVE_SOME_ITEMS_FOR_SALE);
-                            Sprintf(yellbuf, "Hello, adventurer! How are you? I have %s for sale.", someitembuf);
-                            mon_yells(mon, yellbuf, "say", "politely", TRUE, FALSE);
-                            break;
-                        case 1:
-                            play_monster_item_trading_line(mon, cnt == 1 ? MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_AGAIN_I_STILL_HAVE_AN_ITEM_FOR_SALE : MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_AGAIN_I_STILL_HAVE_SOME_ITEMS_FOR_SALE);
-                            Sprintf(yellbuf, "Hello again, I still have %s for sale.", someitembuf);
-                            mon_yells(mon, yellbuf, "say", "politely", TRUE, FALSE);
-                            break;
-                        case 2:
-                            play_monster_item_trading_line(mon, cnt == 1 ? MONSTER_ITEM_TRADING_LINE_TRADING_HOW_IS_YOUR_ADVENTURING_GOING_WOULD_YOU_PERHAPS_HAVE_NOW_INTEREST_IN_BUYING_AN_ITEM : MONSTER_ITEM_TRADING_LINE_TRADING_HOW_IS_YOUR_ADVENTURING_GOING_WOULD_YOU_PERHAPS_HAVE_NOW_INTEREST_IN_BUYING_SOME_ITEMS);
-                            Sprintf(yellbuf, "How is your adventuring going? Would you perhaps have now interest in buying %s?", someitembuf);
-                            mon_yells(mon, yellbuf, "say", "inquisitively", TRUE, FALSE);
-                            break;
-                        case 3:
-                            play_monster_item_trading_line(mon, cnt == 1 ? MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_THERE_AGAIN_ANY_INTEREST_IN_MY_ITEM : MONSTER_ITEM_TRADING_LINE_TRADING_HELLO_THERE_AGAIN_ANY_INTEREST_IN_MY_ITEMS);
-                            Sprintf(yellbuf, "Hello there again! Any interest in my %s?", itembuf);
-                            mon_yells(mon, yellbuf, "say", "politely", TRUE, FALSE);
-                            break;
-                        default:
-                            break;
-                        }
-
+                        mon_yells(mon, yellbuf, "say", adverb, TRUE, FALSE);
                         if (canseemon(mon))
                             talkeff(mon->mx, mon->my);
 
@@ -324,11 +345,6 @@ check_mon_talk(struct monst *mon)
 
     if (mon_talked)
     {
-        if (mon->talkstate_item_trading == 3)
-            mon->talkstate_item_trading--;
-        else
-            mon->talkstate_item_trading++;
-
         mon->notalktimer = 100 + rnd(200);
         context.mon_talking = TRUE;
     }

@@ -1083,6 +1083,15 @@ domonnoise(struct monst *mtmp, boolean dopopup, boolean fromchatmenu, boolean di
     else if (is_mon_ispriest(mtmp))
         msound = MS_PRIEST;
 
+    /* a smuggler offers goods instead of grunting */
+    if (msound != MS_SILENT && is_smuggler(mtmp) && is_speaking(ptr) && !is_tame(mtmp)
+        && !is_stunned(mtmp) && !is_confused(mtmp) && count_sellable_items(mtmp) > 0)
+    {
+        (void) play_sales_greeting(mtmp, verbuf);
+        popup_talk_line(mtmp, verbuf);
+        return 1;
+    }
+
     int chat_line = -1;
 
     switch (msound) {
@@ -3471,8 +3480,8 @@ dochatmon(struct monst *mtmp)
         }
 
 
-        /* Peaceful monster with sellable items */
-        if (is_peaceful(mtmp) && !(is_tame(mtmp) && !is_mon_ispartymember(mtmp))
+        /* Peaceful monster or a smuggler with sellable items */
+        if ((is_peaceful(mtmp) || is_hostile_smuggler(mtmp)) && !(is_tame(mtmp) && !is_mon_ispartymember(mtmp))
             && !is_mon_isgd(mtmp)
             //&& !is_mon_ispriest(mtmp)
             && !is_watch(mtmp->data)
@@ -6757,7 +6766,7 @@ do_chat_explain_statistics(struct monst *mtmp)
 static int
 do_chat_buy_items(struct monst *mtmp)
 {
-    if (!m_general_talk_check(mtmp, "doing any business") || !m_speak_check(mtmp))
+    if ((!is_hostile_smuggler(mtmp) && !m_general_talk_check(mtmp, "doing any business")) || !m_speak_check(mtmp))
         return 0;
 
     int sellable_item_count = 0;
@@ -6978,6 +6987,15 @@ do_chat_buy_items(struct monst *mtmp)
         destroy_nhwindow(win);
         if(!itemized)
             bot();
+
+        if (buy_count > 0 && is_hostile_smuggler(mtmp))
+        {
+            /* a customer is left alone */
+            set_mon_mpeaceful(mtmp, 1);
+            set_mhostility(mtmp);
+            newsym(mtmp->mx, mtmp->my);
+            pline("%s calms down.", noittame_Monnam(mtmp));
+        }
 
         if (is_peaceful(mtmp) && buy_count > 0) 
         {

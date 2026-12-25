@@ -521,6 +521,10 @@
     (is_charmed_or_controlled(mon) || is_mon_mpeaceful((mon)))
 
 
+/* an orc that has bought loot from the gang that raided Orcish Town; it does business also with those it fights */
+#define is_smuggler(mon) (((mon)->mon_flags & MON_FLAGS_SMUGGLER) != 0)
+#define is_hostile_smuggler(mon) (is_smuggler(mon) && !is_peaceful(mon))
+
 #define is_mon_protecting(mtmp) (is_protector(mtmp) && is_peaceful(mtmp))
 
 /* fearful and fleeing */

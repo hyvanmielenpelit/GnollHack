@@ -922,6 +922,8 @@ oselect_with_exceptionality(struct monst *mtmp, int otyp, int exceptionality)
             && (!otmp->oartifact || touch_artifact(otmp, mtmp))
             && !(otmp->material == MAT_SILVER && mon_hates_silver(mtmp))
             && !inappropriate_exceptionality(mtmp, otmp)
+            /* smugglers do not use their goods */
+            && !(is_smuggler(mtmp) && (otmp->speflags & SPEFLAGS_INTENDED_FOR_SALE) != 0)
             )
             return otmp;
     }

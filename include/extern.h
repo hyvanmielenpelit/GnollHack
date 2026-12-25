@@ -2395,6 +2395,7 @@ E boolean onnopickup(int, int, struct monst*);
 E void monflee(struct monst *, int, boolean, boolean);
 E void make_mon_fearful(struct monst*, int);
 E void mon_yells(struct monst *, const char *, const char *, const char*, boolean, boolean);
+E const char *play_sales_greeting(struct monst *, char *);
 E void check_mon_talk(struct monst*);
 E int dochug(struct monst *);
 E boolean m_digweapon_check(struct monst *, xchar, xchar);

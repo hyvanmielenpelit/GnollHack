@@ -2468,6 +2468,8 @@ deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
             otmp->corpsenm = NON_PM; /* held the species while migrating */
             if (otmp->otyp == TIN)
                 set_random_tin_contents(otmp);
+            if (is_smuggler(mtmp))
+                otmp->speflags |= SPEFLAGS_INTENDED_FOR_SALE;
             (void) add_to_minv(mtmp, otmp);
             cnt++;
             if (maxobj && cnt >= maxobj)

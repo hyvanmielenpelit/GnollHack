@@ -1602,7 +1602,7 @@ m_dowear_type(struct monst *mon, int64_t flag, boolean creation, boolean raciale
 
     for (obj = mon->minvent; obj; obj = obj->nobj) 
     {
-        if (ispeaceful && (obj->speflags & SPEFLAGS_INTENDED_FOR_SALE) != 0)
+        if ((ispeaceful || is_smuggler(mon)) && (obj->speflags & SPEFLAGS_INTENDED_FOR_SALE) != 0)
             continue;
 
         switch (flag)
