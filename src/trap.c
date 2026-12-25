@@ -7620,11 +7620,15 @@ sink_into_lava(void)
 
         u.utrap -= (1 << 8);
         if (u.utrap < (1 << 8)) {
+            int x = u.ux, y = u.uy;
+
             killer.format = KILLED_BY;
             Strcpy(killer.name, "molten lava");
             You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "sink below the surface and die.");
             burn_away_slime(); /* add insult to injury? */
             done(DISSOLVED);
+            if (u.ux != x || u.uy != y)
+                return; /* revived elsewhere on this level */
             /* can only get here via life-saving; try to get away from lava */
             reset_utrap(TRUE);
             /* levitation or flight have become unblocked, otherwise Tport */
