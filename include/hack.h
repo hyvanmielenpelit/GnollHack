@@ -449,6 +449,9 @@ extern short tile2enlargement[MAX_TILES];
 #define DF_RANDOM   0x01
 #define DF_ALL      0x04
 
+/* label of the goods taken by the gang that raided Orcish Town; the gang's name follows */
+#define GANG_LOOT_LABEL "loot of "
+
 /* special mhpmax value when loading bones monster to flag as extinct or
  * genocided */
 #define DEFUNCT_MONSTER (-100)

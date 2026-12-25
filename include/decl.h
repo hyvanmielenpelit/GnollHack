@@ -550,6 +550,7 @@ E struct c_common_strings {
 #define SUPPRESS_NAME 0x10
 #define SUPPRESS_POLYMORPH 0x20
 #define ADD_HALLUCINATION_DISTORTED 0x40
+#define SUPPRESS_TYPE 0x80 /* a known name without the monster's type */
 
 /* Vision */
 E NEARDATA boolean vision_full_recalc; /* TRUE if need vision recalc */

@@ -2096,6 +2096,7 @@ rndghostname(void)
   /* SUPPRESS_IT, SUPPRESS_INVISIBLE, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE.
    * EXACT_NAME: combination of all the above
    * SUPPRESS_NAME: omit monster's assigned name (unless uniq w/ pname).
+   * SUPPRESS_TYPE: "Snaga" and not "Snaga the hill orc", for a name the hero knows.
    */
 
 
@@ -2192,7 +2193,7 @@ x_monnam(struct monst *mtmp, int article, const char *adjective, int suppress, b
             return buf;
         }
         Strcat(buf, shkname(mtmp));
-        if (mdat == &mons[PM_SHOPKEEPER] && !do_invis)
+        if ((mdat == &mons[PM_SHOPKEEPER] || (suppress & SUPPRESS_TYPE)) && !do_invis)
             return buf;
         Strcat(buf, " the ");
         if (do_invis)
@@ -2268,14 +2269,15 @@ x_monnam(struct monst *mtmp, int article, const char *adjective, int suppress, b
             char tmpbuf[BUFSZ * 2];
             Strcpy(tmpbuf, buf);
             boolean npc_with_name_only = has_enpc(mtmp) && is_mon_isnpc(mtmp) && (npc_subtype_definitions[ENPC(mtmp)->npc_typ].general_flags & NPC_FLAGS_DISPLAY_NAME_ONLY) != 0;
-            if (!is_tame(mtmp) && !npc_with_name_only)
+            if (!is_tame(mtmp) && !npc_with_name_only && !(suppress & SUPPRESS_TYPE))
             {
                 if ((bp = strstri(name, " the ")) != 0)
                     Sprintf(buf, "%s%s %s", tmpbuf, pm_name, name);
                 else
                 {
                     boolean is_high_level = is_mon_high_level(mtmp);
-                    Sprintf(buf, "%s%s the %s%s", tmpbuf, name, is_high_level ? "high-level " : "", pm_name);
+                    Sprintf(buf, "%s%s the %s%s%s", tmpbuf, name, is_high_level ? "high-level " : "", pm_name,
+                            (mtmp->mon_flags & MON_FLAGS_SMUGGLER) != 0 ? " smuggler" : "");
                 }
             }
             else
@@ -2468,6 +2470,16 @@ Amonnam(struct monst *mtmp)
 char *
 distant_monnam(struct monst *mon, int article, char *outbuf)
 {
+    return distant_monnam_core(mon, article, 0, outbuf);
+}
+
+/*
+ * Parameters:
+ *   suppress: as in x_monnam()
+ */
+char *
+distant_monnam_core(struct monst *mon, int article, int suppress, char *outbuf)
+{
     /* high priest(ess)'s identity is concealed on the Astral Plane,
        unless you're adjacent (overridden for hallucination which does
        its own obfuscation) */
@@ -2476,7 +2488,7 @@ distant_monnam(struct monst *mon, int article, char *outbuf)
         Strcpy(outbuf, article == ARTICLE_THE ? "the " : "");
         Strcat(outbuf, is_mon_female(mon) ? "high priestess" : "high priest");
     } else {
-        Strcpy(outbuf, x_monnam(mon, article, (char *) 0, 0, TRUE));
+        Strcpy(outbuf, x_monnam(mon, article, (char *) 0, suppress, TRUE));
     }
 
     if (mon->data->mtitle && strcmp(mon->data->mtitle, ""))

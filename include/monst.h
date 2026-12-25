@@ -178,6 +178,7 @@ struct monst {
 #define MON_FLAGS_SLIMER_PEACEFUL               0x00010000UL
 #define MON_FLAGS_SLIMER_TAME                   0x00020000UL
 #define MON_FLAGS_REVERT_POLYMORPH              0x00040000UL /* Polymorph expired while off-level; revert once placed on a complete map */
+#define MON_FLAGS_SMUGGLER                      0x00080000UL /* Orc that has bought loot from the gang that raided Orcish Town */
 
     uint64_t mstrategy; /* for monsters with mflag3: current strategy */
 

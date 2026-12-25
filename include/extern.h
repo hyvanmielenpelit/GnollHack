@@ -799,6 +799,7 @@ E char *Adjmonnam(struct monst *, const char *);
 E char *Amonnam(struct monst *);
 E char *a_monnam(struct monst *);
 E char *distant_monnam(struct monst *, int, char *);
+E char *distant_monnam_core(struct monst *, int, int, char *);
 E char *name_possessive_ex(const char *, const char *, boolean, const char *);
 E char *rndmonnam(char *);
 E const char *hcolor(const char *);

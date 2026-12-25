@@ -21,7 +21,7 @@ static void checkfile(char *, struct permonst *,
                                   boolean, boolean, char *);
 static void look_all(boolean,boolean);
 static void do_supplemental_info(char *, struct permonst *,
-                                             boolean);
+                                             boolean, boolean);
 static void print_decoration_ending(char*, int, int);
 static void whatdoes_help(void);
 static void docontact(void);
@@ -359,7 +359,7 @@ look_at_monster(char *buf, char *simplebuf, char *extrabuf, struct monst *mtmp, 
 
     name = (pm == &mons[PM_COYOTE] && accurate)
               ? coyotename(mtmp, monnambuf)
-              : distant_monnam(mtmp, ARTICLE_NONE, monnambuf);
+              : distant_monnam_core(mtmp, ARTICLE_NONE, show_monster_type ? SUPPRESS_TYPE : 0, monnambuf);
 
     if (simplebuf)
     {
@@ -394,7 +394,15 @@ look_at_monster(char *buf, char *simplebuf, char *extrabuf, struct monst *mtmp, 
         (mtmp->mx != x || mtmp->my != y) && !((is_mon_isshk(mtmp) || has_umname(mtmp) || (has_mname(mtmp) && is_mon_u_know_mname(mtmp)) || (is_mplayer(pm) && strstri(name, " the ") != 0) || is_mname_proper_name(pm)) && accurate) ? an(tmpbuf) : tmpbuf);
 
     if (show_monster_type)
-        Sprintf(eos(buf), ", %s", an(pm_monster_name(pm, is_mon_female(mtmp))));
+    {
+        char typebuf[BUFSZ];
+
+        Sprintf(typebuf, "%s%s", !is_tame(mtmp) && !has_umname(mtmp) && has_mname(mtmp) && is_mon_high_level(mtmp) ? "high-level " : "",
+                pm_monster_name(pm, is_mon_female(mtmp)));
+        Sprintf(eos(buf), ", %s", an(typebuf));
+    }
+    if (accurate && (mtmp->mon_flags & MON_FLAGS_SMUGGLER) != 0 && M_AP_TYPE(mtmp) != M_AP_MONSTER)
+        Strcat(buf, ", smuggler");
 
     if (u.ustuck == mtmp) {
         if (u.uswallow || iflags.save_uswallow) /* monster detection */
@@ -1771,8 +1779,21 @@ do_look(int mode, coord *click_cc)
                 checkfile(temp_buf, pm, FALSE,
                           (boolean) (ans == LOOK_VERBOSE), supplemental_name);
                 if (supplemental_pm)
+                {
+                    struct monst *mtmp = m_at(cc.x, cc.y);
+                    boolean smuggler = FALSE;
+
+                    /* a known name is shown before the monster's type,
+                       and checkfile() only gets the type */
+                    if (!*supplemental_name && mtmp && !Hallucination && canspotmon(mtmp)
+                        && has_mname(mtmp) && is_mon_u_know_mname(mtmp))
+                    {
+                        copynchars(supplemental_name, MNAME(mtmp), BUFSZ - 1);
+                        smuggler = (mtmp->mon_flags & MON_FLAGS_SMUGGLER) != 0;
+                    }
                     do_supplemental_info(supplemental_name, supplemental_pm,
-                                         (boolean) (ans == LOOK_VERBOSE));
+                                         (boolean) (ans == LOOK_VERBOSE), smuggler);
+                }
             }
         } else {
             pline("I've never heard of such things.");
@@ -1898,11 +1919,11 @@ static const char *suptext2[] = {
 };
 
 void
-do_supplemental_info(char *name, struct permonst *pm, boolean without_asking)
+do_supplemental_info(char *name, struct permonst *pm, boolean without_asking, boolean smuggler)
 {
     const char **textp;
     winid datawin = WIN_ERR;
-    char *entrytext = name, *bp = (char *) 0, *bp2 = (char *) 0;
+    char *entrytext = name, *bp = (char *) 0;
     char question[QBUFSZ];
     boolean yes_to_moreinfo = FALSE;
     boolean is_marauder = (name && pm && is_orc(pm));
@@ -1915,10 +1936,12 @@ do_supplemental_info(char *name, struct permonst *pm, boolean without_asking)
     if (is_marauder && (strlen(name) < (BUFSZ - 1))) {
         char fullname[BUFSZ];
 
-        bp = strstri(name, " of ");
-        bp2 = strstri(name, " the Fence");
+        /* christen_orc() makes "<orc> of the <gang> clan" */
+        bp = strstri(name, " of the ");
+        if (bp && !strstri(bp, " clan"))
+            bp = (char *) 0;
 
-        if (bp || bp2) {
+        if (bp || smuggler) {
             Strcpy(fullname, name);
             if (!without_asking) {
                 Strcpy(question, "More info about \"");
@@ -1929,14 +1952,14 @@ do_supplemental_info(char *name, struct permonst *pm, boolean without_asking)
                 if (yn_query(question) == 'y')
                 yes_to_moreinfo = TRUE;
             }
-            if (yes_to_moreinfo) {
+            if (without_asking || yes_to_moreinfo) {
                 int i, subs = 0;
                 const char *gang = (char *) 0;
 
                 if (bp) {
                     textp = suptext1;
-                    gang = bp + 4;
-                    *bp = '\0';
+                    gang = bp + 8;
+                    *strstri(bp, " clan") = '\0';
                 } else {
                     textp = suptext2;
                     gang = "";

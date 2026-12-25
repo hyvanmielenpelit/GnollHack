@@ -751,7 +751,7 @@ stolen_booty(void)
 
     gang = rndorcname(gang_name);
     *gang = highc(*gang);
-    Sprintf(lootlabel, "loot of %s", gang);
+    Sprintf(lootlabel, "%s%s", GANG_LOOT_LABEL, gang);
 
     /* create the stuff that the gang took */
     cnt = rnd(4);

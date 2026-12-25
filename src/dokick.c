@@ -2408,6 +2408,18 @@ obj_delivery(boolean near_hero)
     }
 }
 
+/* can this monster be a member of the gang that raided the town, or have bought
+   the loot? the gang's leader and the captains of other gangs keep their names */
+static boolean
+can_take_gang_name(struct monst *mtmp)
+{
+    return is_orc(mtmp->data) && !is_undead(mtmp->data)
+           && !(mtmp->data->geno & G_UNIQ)
+           && mtmp->data != &mons[PM_ORC_CAPTAIN] && mtmp->data != &mons[PM_ORC_KING]
+           && !is_tame(mtmp) && !has_umname(mtmp)
+           && !has_enpc(mtmp) && !has_eshk(mtmp) && !has_epri(mtmp) && !has_esmi(mtmp) && !has_emin(mtmp);
+}
+
 void
 deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
 {
@@ -2436,16 +2448,22 @@ deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
             otmp->ox = otmp->oy = 0;
 
             /* special treatment for orcs and their kind */
-            if ((otmp->corpsenm & M2_ORC) != 0 && has_oname(otmp)) {
-                if (!has_mname(mtmp)) {
-                    if (at_crime_scene || !rn2(2))
-                        mtmp = christen_orc(mtmp,
-                                            at_crime_scene ? ONAME(otmp)
-                                                           : (char *) 0,
-                                            /* bought the stolen goods */
-                                            " the Fence");
+            if ((otmp->corpsenm & M2_ORC) != 0 && has_uoname(otmp)
+                && !strncmp(UONAME(otmp), GANG_LOOT_LABEL, sizeof GANG_LOOT_LABEL - 1)
+                && can_take_gang_name(mtmp))
+            {
+                if (at_crime_scene)
+                {
+                    /* this replaces the name that every orc gets when it is created */
+                    mtmp = christen_orc(mtmp, UONAME(otmp) + sizeof GANG_LOOT_LABEL - 1, "");
+                    set_mon_u_know_mname(mtmp, TRUE);
                 }
-                free_oname(otmp);
+                else if (!rn2(4))
+                {
+                    /* bought the stolen goods */
+                    mtmp->mon_flags |= MON_FLAGS_SMUGGLER;
+                    set_mon_u_know_mname(mtmp, TRUE);
+                }
             }
             otmp->corpsenm = NON_PM; /* held the species while migrating */
             if (otmp->otyp == TIN)
