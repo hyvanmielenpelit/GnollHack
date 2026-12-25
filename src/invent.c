@@ -1113,6 +1113,41 @@ invocation_ritual_quest_update(boolean dodelay)
     }
 }
 
+/* tell what keeps the hero from flying; returns FALSE if nothing known does */
+static boolean
+explain_blocked_flight(void)
+{
+    struct trap *t;
+
+    if (Levitating)
+    {
+        You_cant("fly while you are levitating.");
+    }
+    else if (HBlocks_Flying & FROM_ACQUIRED)
+    {
+        You_cant("fly in here.");
+    }
+    else if (!u.utrap || u.utraptype == TT_PIT)
+    {
+        return FALSE;
+    }
+    else if (u.utraptype == TT_BURIEDBALL)
+    {
+        pline("Being chained to the buried ball prevents you from flying.");
+    }
+    else if (u.utraptype == TT_LAVA || u.utraptype == TT_INFLOOR)
+    {
+        pline("Being stuck in %s prevents you from flying.", the(surface(u.ux, u.uy)));
+    }
+    else
+    {
+        t = t_at(u.ux, u.uy);
+        pline("Being stuck in %s prevents you from flying.",
+            t ? an(get_trap_explanation(t)) : u.utraptype == TT_WEB ? "a web" : "a bear trap");
+    }
+    return TRUE;
+}
+
 /*
  * Parameters:
  *   otmp: object to be identified if any state change happens
@@ -1170,6 +1205,7 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
     /* Conditions */
     boolean was_flying = !!Flying;
     boolean was_levitating = !!Levitating;
+    boolean had_flight = (HFlying || EFlying);
     boolean had_hallucination = !!Hallucination;
     boolean was_blind = !!Blind;
     boolean was_deaf = !!Deaf;
@@ -1225,18 +1261,27 @@ update_all_character_properties(struct obj *otmp, boolean verbose)
     }
     else if (!(was_flying || was_levitating) && (Levitating || Flying))
     {
+        /* float_vs_flight() blocks both while the hero is held in place */
+        boolean starts_levitating = Levitating;
+
         float_vs_flight();
         state_change_detected = TRUE;
-        if (Levitating)
+        if (starts_levitating)
         {
             float_up();
-            spoteffects(FALSE);
+            if (Levitating)
+                spoteffects(FALSE);
         }
-        else
+        else if (Flying)
         {
             You1("start flying.");
         }
     }
+
+    /* Flight gained while something blocks it; float_up() has already spoken if levitation came with it */
+    if (!had_flight && (HFlying || EFlying) && !Flying && (was_levitating || !Levitating)
+        && explain_blocked_flight())
+        state_change_detected = TRUE;
 
     /* Blindness */
     if (Blind && !was_blind)
@@ -4313,10 +4358,10 @@ prinv_ex(const char *prefix, struct obj *obj, int64_t quan, int prefix_attr, int
     boolean dot = TRUE;
 #ifdef LINT /* handle static char li[BUFSZ]; */
     char li[BUFSZ];
-    char li2[BUFSZ];
+    char li2[OBUFSZ + BUFSZ];
 #else
     static char li[BUFSZ];
-    static char li2[BUFSZ];
+    static char li2[OBUFSZ + BUFSZ]; /* a full object name and its price */
 #endif
     boolean use_invlet = (flags.invlet_constant
         && let != CONTAINED_SYM && let != HANDS_SYM);
@@ -4377,10 +4422,10 @@ prinv_ex(const char *prefix, struct obj *obj, int64_t quan, int prefix_attr, int
 char *
 xprname(struct obj *obj, const char *txt, char let, boolean dot, int64_t cost, int64_t quan)
 {
-#ifdef LINT /* handle static char li[BUFSZ]; */
-    char li[BUFSZ];
+#ifdef LINT /* handle static char li[]; */
+    char li[OBUFSZ + BUFSZ];
 #else
-    static char li[BUFSZ];
+    static char li[OBUFSZ + BUFSZ]; /* a full object name and its price */
 #endif
     boolean use_invlet = (flags.invlet_constant
                           && let != CONTAINED_SYM && let != HANDS_SYM);

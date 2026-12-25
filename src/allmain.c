@@ -1559,7 +1559,7 @@ newgame(void)
     mklev();
     u_on_upstairs();
     if (wizard)
-        obj_delivery(FALSE); /* finish wizkit */
+        obj_delivery(TRUE); /* finish wizkit */
     vision_reset();          /* set up internals for level (after mklev) */
     
     if (MON_AT(u.ux, u.uy))

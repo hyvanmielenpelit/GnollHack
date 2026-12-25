@@ -1474,6 +1474,31 @@ static const char dknowns[] = { WAND_CLASS,   RING_CLASS, POTION_CLASS, ARMOR_CL
                                 SCROLL_CLASS, GEM_CLASS,  SPBOOK_CLASS,
                                 WEAPON_CLASS, TOOL_CLASS, FOOD_CLASS, 0 };
 
+/* fill a tin with spinach or the meat of a random monster */
+void
+set_random_tin_contents(struct obj *otmp)
+{
+    int tryct, mndx;
+
+    otmp->corpsenm = NON_PM; /* empty (so far) */
+    if (!rn2(6))
+    {
+        set_tin_variety(otmp, SPINACH_TIN);
+        return;
+    }
+    for (tryct = 200; tryct > 0; --tryct)
+    {
+        mndx = undead_to_corpse(rndmonnum());
+        if (mndx >= LOW_PM && mons[mndx].cnutrit
+            && !(mvitals[mndx].mvflags & MV_NOCORPSE))
+        {
+            otmp->corpsenm = mndx;
+            set_tin_variety(otmp, RANDOM_TIN);
+            break;
+        }
+    }
+}
+
 /* mksobj(): create a specific type of object */
 /* mkobj_type = 0 making contents on the floor, = 1 making box contents, = 2 wishing, = 3 forging */
 struct obj*
@@ -1695,21 +1720,7 @@ mksobj_with_flags(int otyp, boolean init, boolean artif, int mkobj_type, struct 
                 /* timer set below */
                 break;
             case TIN:
-                otmp->corpsenm = NON_PM; /* empty (so far) */
-                if (!rn2(6))
-                    set_tin_variety(otmp, SPINACH_TIN);
-                else
-                    for (tryct = 200; tryct > 0; --tryct) 
-                    {
-                        mndx = undead_to_corpse(rndmonnum());
-                        if (mndx >= LOW_PM && mons[mndx].cnutrit
-                            && !(mvitals[mndx].mvflags & MV_NOCORPSE))
-                        {
-                            otmp->corpsenm = mndx;
-                            set_tin_variety(otmp, RANDOM_TIN);
-                            break;
-                        }
-                    }
+                set_random_tin_contents(otmp);
                 blessorcurse(otmp, 10);
                 break;
             case SLIME_MOLD:

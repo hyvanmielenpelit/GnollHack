@@ -2116,6 +2116,7 @@ E struct obj *mksobj_at(int, int, int, boolean, boolean);
 E struct obj* mksobj_found_at(int, int, int, boolean, boolean);
 E struct obj* mksobj_at_with_flags(int, int, int, boolean, boolean, int, struct monst*, uchar, int64_t, int64_t, uint64_t);
 E struct obj *mksobj_migr_to_species(int, unsigned, boolean, boolean);
+E void set_random_tin_contents(struct obj *);
 E struct obj *mkobj(char, boolean, int);
 E struct obj* mkobj_with_flags(char, boolean, boolean, int, struct monst*, uchar, int64_t, int64_t, uint64_t);
 E int random_objectid_from_class(char, struct monst*, uint64_t);

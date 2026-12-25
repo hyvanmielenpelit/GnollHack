@@ -2352,7 +2352,7 @@ obj_delivery(boolean near_hero)
         noscatter = (where & MIGR_NOSCATTER) != 0;
         where &= ~(MIGR_NOBREAK | MIGR_NOSCATTER);
 
-        if (!near_hero ^ (where == MIGR_WITH_HERO))
+        if (near_hero ^ (where == MIGR_WITH_HERO))
             continue;
 
         debugprint("obj_delivery: %d", otmp->otyp);
@@ -2447,7 +2447,9 @@ deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
                 }
                 free_oname(otmp);
             }
-            otmp->corpsenm = 0;
+            otmp->corpsenm = NON_PM; /* held the species while migrating */
+            if (otmp->otyp == TIN)
+                set_random_tin_contents(otmp);
             (void) add_to_minv(mtmp, otmp);
             cnt++;
             if (maxobj && cnt >= maxobj)
