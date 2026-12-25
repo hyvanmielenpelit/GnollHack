@@ -212,14 +212,15 @@ In the code the styles are `GHGamepadControlStyle.Facing` (Directional) and
 | L1 + B | **Search**, as B alone in the Traditional style: it first closes an overlay, and interrupts a busy game instead |
 | L1 + R1 + A | The Actions radial on its **context page**, as in the Traditional style |
 | L1 + R1 + B | **Search 20**, as L1 + B in the Traditional style |
-| L1 tap | **Fire** the way the hero faces |
+| L1 tap, under 0.2 s | **Fire** the way the hero faces |
 | Any command that asks for a direction, from any button, trigger, radial or menu | Goes the way the hero faces, with no direction radial and no arrows |
 | R1 + left stick or D-pad | **Diagonal lock**: only the four diagonals step. A stick push within 15 degrees of an axis, or one D-pad direction, does nothing. Four white arrows around the hero show the lock on the map |
 | L1 + R1 + D-pad | **Zoom** and the minimap, moved from R1 + D-pad |
 | R1 + A | Nothing |
 
 A tap is a press released within the long-press time (0.5 s) during which nothing else was done; a
-longer press that did nothing does nothing. A hold ends at its button's release in whatever context
+longer press that did nothing does nothing. L1's Fire tap has a shorter limit, 0.2 s, so that holding
+L1 to look at its hints and letting go does not fire. A hold ends at its button's release in whatever context
 that arrives, and a hold that a prompt or dialog interrupts is still a hold afterward.
 
 - **The facing** is one of the eleven answers a direction prompt takes: the eight compass

@@ -649,6 +649,7 @@ namespace GnollHackX
         public const float GamepadMessageScrollUnitsPerSecond = 1200.0f; /* ScrollMessages units at full push; 1200 is one canvas height */
         public const int GamepadMessageScrollStep = 120;            /* D-pad Up and Down while all messages are shown */
         public const int GamepadPendingCommandMs = 350;             /* a refused discrete button waits this long for the game */
+        public const int GamepadFireTapMaxMs = 200;                 /* Facing style: L1 fires only when released sooner than this */
         public const int GamepadInterruptMinBusyMs = 150;           /* B interrupts only a busy period at least this long */
         public const int GamepadDirectionRadialWindowMs = 1000;     /* a trigger's press opens the direction radial for a prompt within this time */
         public const double GamepadDisconnectSeconds = 2.0; /* without a controller, controller mode ends after this */

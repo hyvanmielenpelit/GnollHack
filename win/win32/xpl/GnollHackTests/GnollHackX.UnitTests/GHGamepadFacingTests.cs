@@ -534,6 +534,31 @@ namespace GnollHackX.UnitTests
             Assert.False(h.TakeTap());
         }
 
+        [Theory]
+        [InlineData(0.05, true)]
+        [InlineData(0.199, true)]
+        [InlineData(0.2, false)]
+        [InlineData(0.3, false)]
+        public void HoldTap_TimeLimit(double heldSeconds, bool expected)
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            h.Press();
+            h.Release();
+            Assert.Equal(expected, h.TakeTap(heldSeconds, 200));
+            /* Taken or dropped, it is gone */
+            Assert.False(h.TakeTap());
+        }
+
+        [Fact]
+        public void HoldTap_UsedHoldIsNoTapHoweverShort()
+        {
+            GHGamepadHoldTap h = new GHGamepadHoldTap();
+            h.Press();
+            h.NoteUsed();
+            h.Release();
+            Assert.False(h.TakeTap(0.05, 200));
+        }
+
         [Fact]
         public void HoldRepeat_FirstDelayThenInterval()
         {

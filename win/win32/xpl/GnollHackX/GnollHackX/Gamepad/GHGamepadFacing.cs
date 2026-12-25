@@ -371,6 +371,15 @@ namespace GnollHackX
             return tap;
         }
 
+        /// <summary>Takes the pending tap, which counts only when the button was held for less than a limit.</summary>
+        /// <param name="heldSeconds">How long the button was down.</param>
+        /// <param name="limitMs">The limit in milliseconds; a press exactly this long is no tap.</param>
+        /// <returns>True once for a pending tap that was short enough. A longer one is dropped.</returns>
+        public bool TakeTap(double heldSeconds, int limitMs)
+        {
+            return TakeTap() && heldSeconds * 1000.0 < limitMs;
+        }
+
         /// <summary>Ends the hold with no tap pending.</summary>
         public void Cancel()
         {

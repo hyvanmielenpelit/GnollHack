@@ -1065,7 +1065,8 @@ namespace GnollHackX.Pages.Game
            answered with the facing. A engages a faced compass square at once: the engine chats with a peaceful
            creature it sees there and attacks anything else. With B held, A waits a turn, and held keeps doing so,
            Y shows or hides the message history, and L1, L2, R2, L3 and the grips do nothing. Y alone picks up. X, B
-           and L1 are holds that act as a tap when released within the long-press time with nothing done meanwhile:
+           and L1 are holds that act as a tap when released within the long-press time, L1 within
+           GamepadFireTapMaxMs, with nothing done meanwhile:
            X held turns in place with the stick at no cost, and its tap runs the context action, or opens the Actions
            radial on its commands; B held runs and its tap opens the inventory, or the equipment when R1 was held at
            the press; and L1's tap fires the way the hero faces. While X is held, L1 faces the next creature beside
@@ -1131,7 +1132,8 @@ namespace GnollHackX.Pages.Game
                         if (facing && !rightMod)
                             _gamepadFireTap.Press();
                     }
-                    else if (facing && e.Kind == GHGamepadButtonEventKind.ShortPressed && _gamepadFireTap.TakeTap())
+                    else if (facing && e.Kind == GHGamepadButtonEventKind.ShortPressed
+                        && _gamepadFireTap.TakeTap(e.HeldSeconds, GHConstants.GamepadFireTapMaxMs))
                     {
                         /* Fire may first ask which item to fire, where a direction key would pick an inventory
                            letter: its direction prompt, when it comes, gets the facing as every prompt does */

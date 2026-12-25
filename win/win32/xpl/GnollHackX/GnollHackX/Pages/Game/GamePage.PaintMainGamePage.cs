@@ -4687,7 +4687,8 @@ namespace GnollHackX.Pages.Game
                                     desktopleft = curx;
 
                                     int alen = _shineAnimation.Length;
-                                    if (chargePercentage <= GHConstants.CriticalBatteryChargeLevel && batterySign == GHBatterySign.None)
+                                    /* A plug does not raise the level, so only charging stops the warning */
+                                    if (chargePercentage <= GHConstants.CriticalBatteryChargeLevel && batterySign != GHBatterySign.Bolt)
                                     {
                                         textPaint.Color = _magicShineOutlineColor.WithAlpha((byte)(_shineAnimation[generalcountervalue % alen] * 255));
                                         canvas.DrawImage(GHApp._batteryRedFrameBitmap, statusDest
