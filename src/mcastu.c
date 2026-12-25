@@ -397,7 +397,7 @@ castmu(struct monst *mtmp, struct attack *mattk, boolean thinks_it_foundyou, boo
         }
     } 
     else
-        damage = adjust_damage(max(0, d(mattk->damn > 0 ? mattk->damn : (int) ((ml / 4) + 1), mattk->damn > 0 ? mattk->damn : 6) + mattk->damp), mtmp, &youmonst, mattk->adtyp, ADFLAGS_SPELL_DAMAGE);
+        damage = adjust_damage(max(0, d(mattk->damn > 0 ? mattk->damn : (int) ((ml / 4) + 1), mattk->damd > 0 ? mattk->damd : 6) + mattk->damp), mtmp, &youmonst, mattk->adtyp, ADFLAGS_SPELL_DAMAGE);
 
     ret = 1;
 
