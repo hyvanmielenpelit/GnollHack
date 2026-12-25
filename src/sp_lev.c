@@ -1678,6 +1678,9 @@ m_bad_boulder_spot(int x, int y)
     lev = &levl[x][y];
     if (IS_DOOR(lev->typ) && (lev->doormask & (D_CLOSED | D_LOCKED)) != 0)
         return TRUE;
+    /* avoid stairs and ladders */
+    if (lev->typ == STAIRS || lev->typ == LADDER)
+        return TRUE;
     /* spot is ok */
     return FALSE;
 }
