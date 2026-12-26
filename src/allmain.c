@@ -63,26 +63,29 @@ moveloop(uchar resuming)
     if (resuming && iflags.deferred_X)
         (void) enter_explore_mode();
 
-    if (resuming < 2)
-    {
-        /* side-effects from the real world */
-        flags.moonphase = phase_of_the_moon();
-        if (flags.moonphase == FULL_MOON)
-        {
-            You_ex(ATR_NONE, CLR_MSG_POSITIVE, "are lucky!  Full moon tonight.");
-            change_luck(1, FALSE);
-        }
-        else if (flags.moonphase == NEW_MOON)
-        {
-            pline_ex(ATR_NONE, CLR_MSG_WARNING, "Be careful!  New moon tonight.");
-        }
+    /* side-effects from the real world; dosave0() undoes the luck adjustments,
+       so they apply on every start, but only a full start announces them */
+    boolean announce = (resuming < 2);
 
-        flags.friday13 = friday_13th();
-        if (flags.friday13)
-        {
+    flags.moonphase = phase_of_the_moon();
+    if (flags.moonphase == FULL_MOON)
+    {
+        if (announce)
+            You_ex(ATR_NONE, CLR_MSG_POSITIVE, "are lucky!  Full moon tonight.");
+        change_luck(1, FALSE);
+    }
+    else if (flags.moonphase == NEW_MOON)
+    {
+        if (announce)
+            pline_ex(ATR_NONE, CLR_MSG_WARNING, "Be careful!  New moon tonight.");
+    }
+
+    flags.friday13 = friday_13th();
+    if (flags.friday13)
+    {
+        if (announce)
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "Watch out!  Bad things can happen on Friday the 13th.");
-            change_luck(-1, FALSE);
-        }
+        change_luck(-1, FALSE);
     }
 
     if (!resuming)
