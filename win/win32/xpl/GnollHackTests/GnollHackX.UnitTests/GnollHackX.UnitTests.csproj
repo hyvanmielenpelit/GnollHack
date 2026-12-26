@@ -140,6 +140,7 @@
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingResolver.cs" Link="Shared\GHKeyBindingResolver.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingEditor.cs" Link="Shared\GHKeyBindingEditor.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingTemplates.cs" Link="Shared\GHKeyBindingTemplates.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingPresetStatus.cs" Link="Shared\GHKeyBindingPresetStatus.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingUserTemplateFile.cs" Link="Shared\GHKeyBindingUserTemplateFile.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingUserTemplateStore.cs" Link="Shared\GHKeyBindingUserTemplateStore.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyBindingCommandText.cs" Link="Shared\GHKeyBindingCommandText.cs" />

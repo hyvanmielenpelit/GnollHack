@@ -948,6 +948,22 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
+        public void ResolveStoredActiveTemplateId_DefaultAndViKeysFollowTheMovementKeys()
+        {
+            const string Default = GHKeyBindingTemplates.GnollHackDefaultActiveId;
+            const string ViKeys = GHKeyBindingTemplates.ViKeysActiveId;
+            Assert.Equal(ViKeys, GHKeyBindingEditor.ResolveStoredActiveTemplateId(Default, true, null, null));
+            Assert.Equal(Default, GHKeyBindingEditor.ResolveStoredActiveTemplateId(ViKeys, false, null, null));
+
+            GHOptionsFileBindings numberPad = GHKeyBindingFile.ParseOptionsFileBindings("OPTIONS=number_pad:2\n", Catalog);
+            Assert.Equal(Default, GHKeyBindingEditor.ResolveStoredActiveTemplateId(Default, true, null, null, numberPad));
+
+            GHEngineBindings engine = new GHEngineBindings();
+            engine.SetCommand('K', "kick", false);
+            Assert.Equal(Default, GHKeyBindingEditor.ResolveStoredActiveTemplateId(Default, true, engine, null));
+        }
+
+        [Fact]
         public void SnapshotFromBuiltIn_IsTheSameWhateverTheMovementKeys()
         {
             GHKeyBindingEditor np = NewEditor();

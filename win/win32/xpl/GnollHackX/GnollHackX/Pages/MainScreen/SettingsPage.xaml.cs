@@ -191,7 +191,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Disable Windows Key", ("Prevent Windows key from opening Start menu in-game.", "Prevents the Windows key from opening the Start menu, to avoid accidental focus loss during gameplay.") },
             { "Allow Option Keys", ("Type the characters your keyboard layout puts on Option keys.", "**Off:** Option works as Alt: Option and a key is that key's Alt command, such as Option+P for #pray.\n**On:** Option and a key types the character your keyboard layout puts there when it is a regular character, such as @ on Option+2 in Finnish or Option+L in German. Other Option combinations remain Alt commands.\nText fields always accept the characters Option types.") },
             { "Application Menu Entry", ("Show GnollHack in your desktop's application menu.", "**On:** GnollHack has an entry with its icon in your desktop's application menu, which starts this AppImage file. If you move the AppImage, the entry follows it the next time you start the game from the new place.\n**Off:** The entry and its icon are removed. Other menu entries are not affected.\nShown only when GnollHack runs from an AppImage. The switch is disabled when an AppImage manager, such as Gear Lever or AppImageLauncher, already has an entry for this file; the entry is then left to that tool.") },
-            { "Key Bindings", ("Change the game's keys on a drawn keyboard.", "Opens the Key Bindings screen, where you can give game commands, movement and interface actions keys of your own, apply presets such as WASD, save your own presets, and undo or reset your changes. Key bindings in your options file are shown there, and a key you change there overrides them; the options file itself is edited with Options on the main menu. Changes that a running game cannot take at once take effect when you next start or load a game.") },
+            { "Key Bindings", ("Change the game's keys on a drawn keyboard.", "Opens the Key Bindings screen, where you can give game commands, movement and interface actions keys of your own, apply presets such as WASD, save your own presets, and undo or reset your changes. Key bindings in your options file are shown there, and a key you change there overrides them; the options file itself is edited with Options on the main menu. The blue text shows the preset in use, or Custom when you use a preset of your own or have changed keys. Changes that a running game cannot take at once take effect when you next start or load a game.") },
             { "Default Vi-Keys", ("Use vi-keys (hjklyubn) as default for movement.", "**Off**: The default setting for the `number_pad` option is `2` (numbers for movement).\n**On**: The default setting is `0` (vi-keys for movement).") },
             { "On Switching Apps", ("Save game or create checkpoint when switching apps.", "**Save Game**: The game is automatically saved and restored when the player returns. Menus close.\n**Checkpoint**: The game creates a checkpoint and doesn't close menus, but recovers to checkpoint if terminated.") },
             { "Map GPU Cache", ("Cache size for Skia GPU map rendering.", "Determines the cache size for Skia GPU rendering for the map. Large numbers can lead to out of memory.") },
@@ -3507,6 +3507,55 @@ namespace GnollHackX.Pages.MainScreen
             KeyBindingsGrid.IsVisible = GHApp.KeyBindingsEngineSupport && (GHApp.IsDesktop || GHApp.IsKeyboardConnected);
         }
 
+        /* Null until the binding files are read, and when they cannot be */
+        private GHKeyBindingPresetStatus _keyBindingsPreset = null;
+        private int _keyBindingsPresetSerial = 0;
+
+        /* Reads the preset in use on a worker thread, as reading the binding files can wait and retry */
+        private async void RefreshKeyBindingsPreset()
+        {
+            try
+            {
+                int serial = ++_keyBindingsPresetSerial;
+                if (!KeyBindingsGrid.IsVisible)
+                    return;
+                string storedId = Preferences.Get(KeyBindingsPage.ActiveTemplatePreferenceKey, "");
+                GHKeyBindingTemplate template;
+                GHKeyBindingTemplateOptions options;
+                GHKeyboardLayout layout = GHKeyBindingTemplates.TryParseActiveId(storedId, out template, out options)
+                    && template.Kind == GHKeyBindingTemplateKind.Wasd ? KeyBindingsPage.ReadChosenLayout() : null;
+                GHKeyBindingPlatform platform = KeyBindingsPage.CurrentPlatform();
+                bool gripBridgeActive = GHGamepadKeyMap.BridgeActive;
+                GHKeyBindingPresetStatus status = await Task.Run(() =>
+                {
+                    GHKeyBindingCatalog catalog = GHApp.KeyBindingCatalog;
+                    if (catalog == null)
+                        return null;
+                    GHKeyBindingFilesReadResult files = GHKeyBindingFile.ReadAll(GHApp.OptionsFilePath, GHApp.KeyBindingsFilePath,
+                        GHApp.KeymapFilePath, GHApp.MacrosFilePath, catalog);
+                    return GHKeyBindingPresetStatus.Create(files, catalog, storedId, layout, platform, gripBridgeActive, GHApp.IsSteam);
+                });
+                if (serial != _keyBindingsPresetSerial)
+                    return;
+                _keyBindingsPreset = status;
+                UpdateKeyBindingsPresetText();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        private void UpdateKeyBindingsPresetText()
+        {
+            KeyBindingsPresetLabel.Text = _keyBindingsPreset != null ? _keyBindingsPreset.Text(DefaultVIKeysSwitch.IsToggled) : "";
+        }
+
+        private void DefaultVIKeysSwitch_Toggled(object sender, ToggledEventArgs e)
+        {
+            UpdateKeyBindingsPresetText();
+        }
+
         private async void KeyBindingsButton_Clicked(object sender, EventArgs e)
         {
             try
@@ -3557,6 +3606,7 @@ namespace GnollHackX.Pages.MainScreen
                 DefaultVIKeysSwitch.IsToggled = Preferences.Get("DefaultVIKeys", false);
             }
             UpdateKeyBindingsRowVisibility();
+            RefreshKeyBindingsPreset();
 #if GNH_MAUI && IOS
             // WORKAROUND(WA-IOS-0001): Liquid Glass flex pan recognizers lose taps on switches
             GnollHackM.Platforms.iOS.FlexGestureSuppressor.SetActive(true);

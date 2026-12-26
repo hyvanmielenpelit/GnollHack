@@ -342,21 +342,28 @@ namespace GnollHackX
             get { return _state.ActiveTemplateId; }
         }
 
-        /* The active template id to start the screen with: the stored one; with none stored, GnollHack default or
-           Vi-keys (by the Movement keys) when the screen has no bindings, else null */
+        /* The active template id to start the screen with. When the screen has no bindings and none, GnollHack default or
+           Vi-keys is stored, it is GnollHack default or Vi-keys by the Movement keys; a stored one of the two is kept when
+           the options file sets number_pad. Else it is the stored one, or null. */
         public static string ResolveStoredActiveTemplateId(string storedId, bool viKeys, GHEngineBindings engine,
-            IEnumerable<GHKeyMapEntry> frontend)
+            IEnumerable<GHKeyMapEntry> frontend, GHOptionsFileBindings optionsFile = null)
         {
-            if (!string.IsNullOrEmpty(storedId))
-                return storedId;
+            string stored = string.IsNullOrEmpty(storedId) ? null : storedId;
+            if (stored != null)
+            {
+                bool followsMovementKeys = stored == GHKeyBindingTemplates.GnollHackDefaultActiveId
+                    || stored == GHKeyBindingTemplates.ViKeysActiveId;
+                if (!followsMovementKeys || (optionsFile != null && optionsFile.HasNumberPad))
+                    return stored;
+            }
             if (engine != null && !engine.IsEmpty)
-                return null;
+                return stored;
             if (frontend != null)
             {
                 foreach (GHKeyMapEntry e in frontend)
                 {
                     if (e != null)
-                        return null;
+                        return stored;
                 }
             }
             return viKeys ? GHKeyBindingTemplates.ViKeysActiveId : GHKeyBindingTemplates.GnollHackDefaultActiveId;

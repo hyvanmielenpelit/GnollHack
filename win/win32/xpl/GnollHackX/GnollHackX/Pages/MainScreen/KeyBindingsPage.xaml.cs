@@ -857,7 +857,7 @@ namespace GnollHackX.Pages.MainScreen
                     isRunningGame ? state.Scheme : null, inputs.RunningEngineBindings, inputs.Platform,
                     inputs.GamepadBridgeActive, inputs.Steam,
                     GHKeyBindingEditor.ResolveStoredActiveTemplateId(inputs.ActiveTemplateId, inputs.DefaultViKeys, engine,
-                        entries), read.KeyBindings.NeedsRewrite, read.Keymap.NeedsRewrite, read.Macros.Macros,
+                        entries, optionsFile), read.KeyBindings.NeedsRewrite, read.Keymap.NeedsRewrite, read.Macros.Macros,
                     read.Macros.NeedsRewrite);
             }
             catch (Exception ex)
@@ -894,7 +894,7 @@ namespace GnollHackX.Pages.MainScreen
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: " + fileName + ": " + diagnostic);
         }
 
-        private static GHKeyBindingPlatform CurrentPlatform()
+        internal static GHKeyBindingPlatform CurrentPlatform()
         {
             if (GHApp.IsMacOS)
                 return GHKeyBindingPlatform.MacOS;
@@ -1561,17 +1561,7 @@ namespace GnollHackX.Pages.MainScreen
 
         private void InitializeLayouts()
         {
-            try
-            {
-                _detectedLayout = GHKeyboardLayout.DetectCurrent();
-            }
-            catch (Exception ex)
-            {
-                GHApp.MaybeWriteGHLog("KeyBindingsPage: layout detection: " + ex.Message);
-                _detectedLayout = null;
-            }
-            if (_detectedLayout == null)
-                _detectedLayout = GHKeyboardLayout.EnglishUs;
+            _detectedLayout = DetectLayout();
 
             _layoutChoices.Clear();
             _layoutChoices.Add(_detectedLayout);
@@ -1618,26 +1608,65 @@ namespace GnollHackX.Pages.MainScreen
 
         private static bool UsesLearnedKeys { get { return !GHApp.IsLinux && !GHApp.IsMacOS; } }
 
+        /* The characters learned for a layout; empty when there are none */
+        private static GHKeyboardLayoutOverrides ReadLearnedKeys(string id)
+        {
+            GHKeyboardLayoutOverrides overrides = null;
+            try
+            {
+                string json = UsesLearnedKeys ? Preferences.Get(LearnedLayoutPreferencePrefix + id, "") : "";
+                if (!string.IsNullOrEmpty(json))
+                    overrides = GHKeyboardLayoutOverrides.Deserialize(id, json);
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: learned layout: " + ex.Message);
+                overrides = null;
+            }
+            return overrides ?? new GHKeyboardLayoutOverrides(id);
+        }
+
+        private static GHKeyboardLayout DetectLayout()
+        {
+            try
+            {
+                return GHKeyboardLayout.DetectCurrent() ?? GHKeyboardLayout.EnglishUs;
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("KeyBindingsPage: layout detection: " + ex.Message);
+                return GHKeyboardLayout.EnglishUs;
+            }
+        }
+
+        /* UI thread: the layout the screen would open with, with the characters learned for it */
+        internal static GHKeyboardLayout ReadChosenLayout()
+        {
+            string choiceId = Preferences.Get(LayoutPreferenceKey, AutoLayoutId);
+            GHKeyboardLayout layout = null;
+            if (!string.Equals(choiceId, AutoLayoutId, StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (GHKeyboardLayout builtIn in GHKeyboardLayout.BuiltInLayouts)
+                {
+                    if (string.Equals(builtIn.Id, choiceId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        layout = builtIn;
+                        break;
+                    }
+                }
+            }
+            if (layout == null)
+                layout = DetectLayout();
+            GHKeyboardLayoutOverrides overrides = ReadLearnedKeys(layout.Id ?? "");
+            return overrides.Count > 0 ? layout.WithOverrides(overrides) : layout;
+        }
+
         /* The chosen layout with the characters learned for it */
         private void ApplyLayoutChoice(int index)
         {
             _layoutChoiceIndex = index >= 0 && index < _layoutChoices.Count ? index : 0;
             GHKeyboardLayout baseLayout = index >= 0 && index < _layoutChoices.Count ? _layoutChoices[index] : _detectedLayout;
-            string id = baseLayout.Id ?? "";
-            _overrides = null;
-            try
-            {
-                string json = UsesLearnedKeys ? Preferences.Get(LearnedLayoutPreferencePrefix + id, "") : "";
-                if (!string.IsNullOrEmpty(json))
-                    _overrides = GHKeyboardLayoutOverrides.Deserialize(id, json);
-            }
-            catch (Exception ex)
-            {
-                GHApp.MaybeWriteGHLog("KeyBindingsPage: learned layout: " + ex.Message);
-                _overrides = null;
-            }
-            if (_overrides == null)
-                _overrides = new GHKeyboardLayoutOverrides(id);
+            _overrides = ReadLearnedKeys(baseLayout.Id ?? "");
             _layout = _overrides.Count > 0 ? baseLayout.WithOverrides(_overrides) : baseLayout;
             UpdateGeometry();
         }

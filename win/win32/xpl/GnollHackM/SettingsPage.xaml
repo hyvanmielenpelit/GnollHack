@@ -880,18 +880,26 @@
                             </Grid>
 
                             <Label Text="Keyboard" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
-                            <Grid x:Name="KeyBindingsGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                            <Grid x:Name="KeyBindingsGrid" ColumnSpacing="6" ColumnDefinitions="Auto,*" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
                                 <Label Text="Key Bindings"
                                     x:Name="KeyBindingsLabel"
                                     FontFamily="Underwood" TextColor="Black"
                                     FontSize="15"
                                     VerticalOptions="Center"
                                     HorizontalOptions="Start" />
-                                <controls:CustomImageButton Grid.Column="1" x:Name="KeyBindingsButton" Text="Edit" FontSize="13" WidthRequest="90" HeightRequest="35" FontFamily="Diablo"
-                                    BackgroundColor="Transparent" TextColor="White"
-                                    Clicked="KeyBindingsButton_Clicked"
-                                    VerticalOptions="Center"
-                                    HorizontalOptions="End" />
+                                <StackLayout Grid.Column="1" Spacing="6" Orientation="Horizontal" HeightRequest="40" HorizontalOptions="End">
+                                    <Label x:Name="KeyBindingsPresetLabel"
+                                        Text=""
+                                        FontFamily="Underwood" TextColor="Blue"
+                                        FontSize="14"
+                                        VerticalOptions="Center"
+                                        HorizontalOptions="End" />
+                                    <controls:CustomImageButton x:Name="KeyBindingsButton" Text="Edit" FontSize="13" WidthRequest="90" HeightRequest="35" FontFamily="Diablo"
+                                        BackgroundColor="Transparent" TextColor="White"
+                                        Clicked="KeyBindingsButton_Clicked"
+                                        VerticalOptions="Center"
+                                        HorizontalOptions="End" />
+                                </StackLayout>
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Default Vi-Keys"
@@ -899,7 +907,7 @@
                                     FontSize="15"
                                     VerticalOptions="Center" 
                                     HorizontalOptions="Start" />
-                                <Switch Grid.Column="1" x:Name="DefaultVIKeysSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                                <Switch Grid.Column="1" x:Name="DefaultVIKeysSwitch" Toggled="DefaultVIKeysSwitch_Toggled" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Show Keyboard Shortcuts"
