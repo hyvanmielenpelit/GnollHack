@@ -70,7 +70,9 @@ namespace GnollHackX.UnitTests
         [InlineData(90, 2)]
         [InlineData(99, 2)]
         [InlineData(100, 2)]
-        [InlineData(149, 2)]
+        [InlineData(143, 2)]
+        [InlineData(144, 3)]
+        [InlineData(149, 3)]
         [InlineData(150, 3)]
         [InlineData(199, 3)]
         [InlineData(200, 4)]
@@ -79,7 +81,7 @@ namespace GnollHackX.UnitTests
         [InlineData(299, 5)]
         [InlineData(300, 6)]
         [InlineData(480, 6)]
-        public void GetDefaultDivisor_HalvesFrom80AndStepsEvery50HzFrom150(int rate, int expected)
+        public void GetDefaultDivisor_HalvesFrom80ThirdsFrom144AndStepsEvery50HzFrom200(int rate, int expected)
         {
             Assert.Equal(expected, GHMapFps.GetDefaultDivisor(rate));
         }
@@ -98,7 +100,7 @@ namespace GnollHackX.UnitTests
         [InlineData(100, 50, 50)]
         [InlineData(101, 101, 101)]
         [InlineData(120, 60, 60)]
-        [InlineData(144, 72, 48)]
+        [InlineData(144, 48, 48)]
         [InlineData(150, 50, 50)]
         [InlineData(165, 55, 55)]
         [InlineData(180, 60, 60)]
@@ -128,9 +130,10 @@ namespace GnollHackX.UnitTests
 
         [Theory]
         [InlineData(45, 90, 45)]
-        [InlineData(60, 144, 72)]
+        [InlineData(60, 144, 48)]
+        [InlineData(48, 144, 48)]
         [InlineData(72, 144, 72)]
-        [InlineData(-1, 144, 72)]
+        [InlineData(-1, 144, 48)]
         [InlineData(-1, 90, 45)]
         [InlineData(1000, 60, 60)]
         [InlineData(90, 0, 60)]
@@ -141,7 +144,7 @@ namespace GnollHackX.UnitTests
             Assert.Equal(expected, GHMapFps.GetEffectiveFps(setting, rate, true));
         }
 
-        /* Tile animations take about 30 steps a second, except at 20 and 45 FPS; GUI animations are scaled to 60 FPS */
+        /* Tile animations take about 30 steps a second, except at 20, 40, 45 and 48 FPS; GUI animations are scaled to 60 FPS */
         [Theory]
         [InlineData(20, 2.0, 3.0)]
         [InlineData(30, 1.0, 2.0)]
@@ -154,6 +157,8 @@ namespace GnollHackX.UnitTests
         [InlineData(144, 1.0 / 4.0, 5.0 / 12.0)]
         [InlineData(180, 1.0 / 6.0, 1.0 / 3.0)]
         [InlineData(45, 1.0, 4.0 / 3.0)]
+        [InlineData(48, 1.0, 1.25)]
+        [InlineData(50, 0.5, 1.2)]
         public void AnimationFactors_MatchThePerRateValues(int fps, double tileFrameSpeed, double guiMultiplier)
         {
             Assert.Equal(tileFrameSpeed, GHMapFps.GetTileAnimationFrameSpeed(fps), 10);
@@ -164,7 +169,8 @@ namespace GnollHackX.UnitTests
         [Theory]
         [InlineData(30, 0, 0, 0, 0, 1, 0, 2)]
         [InlineData(45, 0, 0, 0, 0, 1, 0, 2)]
-        [InlineData(48, 0, 0, 1, 0, 2, 3, 4)]
+        [InlineData(48, 0, 0, 0, 0, 1, 0, 2)]
+        [InlineData(50, 0, 0, 1, 0, 2, 3, 4)]
         [InlineData(60, 0, 0, 1, 0, 2, 3, 4)]
         [InlineData(72, 0, 0, 1, 0, 2, 3, 4)]
         [InlineData(75, 0, 0, 1, 0, 2, 3, 4)]

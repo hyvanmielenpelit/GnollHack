@@ -22,7 +22,8 @@ namespace GnollHackX
     {
         public const int MinimumFps = 20;
         public const int HalvedDefaultMinimumHz = 80; /* the default divisor is at least 2 from this rate */
-        public const int DefaultDivisorStepHz = 50; /* the default divisor rises by one per step from 150 Hz */
+        public const int ThirdedDefaultMinimumHz = 144; /* the default divisor is at least 3 from this rate */
+        public const int DefaultDivisorStepHz = 50; /* the default divisor rises by one per step from 200 Hz */
         public const int MaximumDefaultDivisor = 6;
         public const int TimerLoopDefaultMaxFps = 60;
         public const int UnknownRateFps = 60;
@@ -31,6 +32,7 @@ namespace GnollHackX
         public const int FallbackAuxiliaryFps = 60;
         public const GHAnimationSpeed DefaultAnimationSpeed = GHAnimationSpeed.Normal;
         public const int NormalTileStepsPerSecond = 30; /* half the 60 steps of GUI animations, so that the engine's waits match them */
+        public const int SingleFrameTileStepMaximumFps = 48; /* up to this rate a tile step lasts one frame */
         public const int EvenTileStepMinimumFps = 100; /* from this rate a tile step lasts an even number of frames */
 
         private static readonly int[] _standardRates = { 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360 };
@@ -47,13 +49,14 @@ namespace GnollHackX
             return roundedRefreshRate;
         }
 
-        /* 1 below HalvedDefaultMinimumHz, else refreshRate / DefaultDivisorStepHz, at least 2 and at most
-           MaximumDefaultDivisor */
+        /* 1 below HalvedDefaultMinimumHz, else refreshRate / DefaultDivisorStepHz, at least 2, or 3 from
+           ThirdedDefaultMinimumHz, and at most MaximumDefaultDivisor */
         public static int GetDefaultDivisor(int refreshRate)
         {
             if (refreshRate < HalvedDefaultMinimumHz)
                 return 1;
-            return Math.Max(2, Math.Min(MaximumDefaultDivisor, refreshRate / DefaultDivisorStepHz));
+            int minimumDivisor = refreshRate < ThirdedDefaultMinimumHz ? 2 : 3;
+            return Math.Max(minimumDivisor, Math.Min(MaximumDefaultDivisor, refreshRate / DefaultDivisorStepHz));
         }
 
         /* Ascending: every exact division refreshRate / n >= MinimumFps for n = 2, 3, ..., then the
@@ -152,11 +155,13 @@ namespace GnollHackX
             return 1.0 / Math.Max(1.0, Math.Round(GetFramesPerTileStep(fps) / speedFactor));
         }
 
-        /* The number of frames that brings tile animations nearest to NormalTileStepsPerSecond, the smaller one of two
-           equally near, such as 1 at 45 FPS. From EvenTileStepMinimumFps the nearest even number, so that Double is always
-           offered there. */
+        /* One frame up to SingleFrameTileStepMaximumFps, so 45 and 48 steps a second at 45 and 48 FPS. Above it the number of
+           frames that brings tile animations nearest to NormalTileStepsPerSecond, the smaller one of two equally near. From
+           EvenTileStepMinimumFps the nearest even number, so that Double is always offered there. */
         private static int GetFramesPerTileStep(int fps)
         {
+            if (fps <= SingleFrameTileStepMaximumFps)
+                return 1;
             if (fps >= EvenTileStepMinimumFps)
                 return 2 * GetNearestDivisor(fps, 2 * NormalTileStepsPerSecond);
             return GetNearestDivisor(fps, NormalTileStepsPerSecond);

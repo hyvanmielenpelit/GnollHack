@@ -959,8 +959,8 @@ namespace GnollHackX.Pages.Game
             }
 
             /* At normal speed, tile animations take about 30 steps per second, e.g. a step on every other frame at 60 fps,
-               every third at 90 fps and every fourth at 120 fps; every frame at 45 fps for 45 steps, and two steps a frame at
-               20 fps to get 40 */
+               every third at 90 fps and every fourth at 120 fps; every frame up to 48 fps, for 45 steps at 45 fps, and two
+               steps a frame at 20 fps to get 40 */
             return GHMapFps.GetTileAnimationFrameSpeed(fps, GetAnimationSpeed(mapRefreshSetting));
         }
 
