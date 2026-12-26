@@ -1149,6 +1149,7 @@ calculate_mana_regeneration(boolean *known_props)
 void
 stop_occupation(void)
 {
+    issue_simple_gui_command(GUI_CMD_REPORT_INTERRUPTION);
     if (occupation) {
         if (!maybe_finished_meal(TRUE))
             You_ex(occattr, occclr, "stop %s.", occtxt);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 
 namespace GnollHackX
 {
@@ -16,6 +17,7 @@ namespace GnollHackX
         Info,
         Game,
         Interface,
+        Macros,
         Debug,
         Other,
     }
@@ -50,6 +52,26 @@ namespace GnollHackX
         public static IReadOnlyCollection<string> DeliberatelyOther
         {
             get { return _deliberatelyOther; }
+        }
+
+        /* The name of a macro the set of macros lacks */
+        public const string MissingMacroText = "Missing macro";
+
+        private static GHMacroSet _macros = null;
+
+        /* The macros that names are shown from: the Key Bindings screen's while it sets them, else GHMacroSet.Current.
+           Setting null returns to GHMacroSet.Current. */
+        public static GHMacroSet Macros
+        {
+            get { return Interlocked.CompareExchange(ref _macros, null, null) ?? GHMacroSet.Current; }
+            set { Interlocked.Exchange(ref _macros, value); }
+        }
+
+        /* The name of the macro of a "macro.<id>" name in a set; MissingMacroText when the set lacks it */
+        public static string MacroDisplayName(string targetName, GHMacroSet macros)
+        {
+            GHMacro macro = macros != null ? macros.FindByTargetName(targetName) : null;
+            return macro != null ? macro.Name : MissingMacroText;
         }
 
         private static void Add(Dictionary<string, CommandText> d, string name, string display, string shortName, GHKeyBindingCategory category)
@@ -314,18 +336,24 @@ namespace GnollHackX
 
         /* ---------- Commands ---------- */
 
-        /* A command's name as the screen lists it; the engine name for a command the table does not know */
+        /* A command's name as the screen lists it, or a macro's name; the engine name for a command the table does not
+           know */
         public static string DisplayName(string commandName)
         {
+            if (GHMacro.IsMacroName(commandName))
+                return MacroDisplayName(commandName, Macros);
             CommandText t;
             if (commandName != null && _commands.TryGetValue(commandName, out t))
                 return t.DisplayName;
             return commandName ?? "";
         }
 
-        /* The name on a keycap */
+        /* The name on a keycap; a macro has only the name the player gave it, which can be longer than
+           MaxShortNameLength */
         public static string ShortName(string commandName)
         {
+            if (GHMacro.IsMacroName(commandName))
+                return MacroDisplayName(commandName, Macros);
             CommandText t;
             if (commandName != null && _commands.TryGetValue(commandName, out t))
                 return t.ShortName;
@@ -350,6 +378,8 @@ namespace GnollHackX
 
         public static GHKeyBindingCategory Category(string commandName)
         {
+            if (GHMacro.IsMacroName(commandName))
+                return GHKeyBindingCategory.Macros;
             CommandText t;
             return commandName != null && _commands.TryGetValue(commandName, out t) ? t.Category : GHKeyBindingCategory.Other;
         }
@@ -375,6 +405,7 @@ namespace GnollHackX
             case GHKeyBindingCategory.Info: return "Info";
             case GHKeyBindingCategory.Game: return "Game";
             case GHKeyBindingCategory.Interface: return "Interface";
+            case GHKeyBindingCategory.Macros: return "Macros";
             case GHKeyBindingCategory.Debug: return "Debug";
             default: return "Other";
             }
@@ -456,7 +487,7 @@ namespace GnollHackX
             }
         }
 
-        /* The name of any action: a command or special key, a movement, an interface action, a key code or nothing */
+        /* The name of any action: a command, special key or macro, a movement, an interface action, a key code or nothing */
         public static string ActionDisplayName(GHKeyTarget action, bool mac)
         {
             switch (action.Kind)
@@ -536,7 +567,7 @@ namespace GnollHackX
             }
         }
 
-        /* The longest keycap name of the commands, special keys and actions the screen shows */
+        /* The longest keycap name of the commands, special keys and actions the screen shows, except the player's macros */
         public const int MaxShortNameLength = 9;
 
         /* The keycap name of any action; a key code is shown as the key itself, such as "+" for a keypad operator */

@@ -312,6 +312,16 @@ namespace GnollHackX
            A pass-through key gives its own byte, except main Enter, which gives none. */
         public int Resolve(GHKeyIdentity id, GHKeyReadKind kind, byte[] state24, bool engineSupport, IGHKeyResolveLookups lookups, int[] codes)
         {
+            string macroName;
+            return Resolve(id, kind, state24, engineSupport, lookups, codes, out macroName);
+        }
+
+        /* As the overload above, for a caller that runs macros: when the key's entry while playing is a macro and the read
+           is one of play, returns 0 and sets macroName to its "macro.<id>" name; null in every other case */
+        public int Resolve(GHKeyIdentity id, GHKeyReadKind kind, byte[] state24, bool engineSupport, IGHKeyResolveLookups lookups, int[] codes,
+            out string macroName)
+        {
+            macroName = null;
             if (codes == null || codes.Length < 2)
                 throw new ArgumentException("The code buffer must hold at least two codes.", nameof(codes));
             if (id.IsEmpty)
@@ -340,6 +350,11 @@ namespace GnollHackX
                 {
                     GHKeyMapEntry nameEntry = context == GHKeyContextKind.Play ? s.Play
                         : context == GHKeyContextKind.Location ? s.Location : s.Direction;
+                    if (nameEntry != null && context == GHKeyContextKind.Play && GHMacro.IsMacroName(nameEntry.Target.Name))
+                    {
+                        macroName = nameEntry.Target.Name;
+                        return 0;
+                    }
                     if (nameEntry != null)
                         return ResolveName(nameEntry.Target.Name, context, lookups, codes);
                     if (s.Move != null)
@@ -355,7 +370,7 @@ namespace GnollHackX
 
             GHKeyIdentity positional = PositionalKey(id);
             if (!positional.IsEmpty)
-                return Resolve(positional, kind, state24, engineSupport, lookups, codes);
+                return Resolve(positional, kind, state24, engineSupport, lookups, codes, out macroName);
 
             GHKeyMapDefault d;
             if (GHKeyMapDefaults.TryGetDefault(id, out d))
@@ -395,7 +410,7 @@ namespace GnollHackX
 
         /* A special key of the context sends -100 - NHKF; a command while playing sends its usable byte; anything
            else does nothing */
-        private static int ResolveName(string name, GHKeyContextKind context, IGHKeyResolveLookups lookups, int[] codes)
+        internal static int ResolveName(string name, GHKeyContextKind context, IGHKeyResolveLookups lookups, int[] codes)
         {
             if (lookups == null || string.IsNullOrEmpty(name))
                 return 0;
@@ -425,7 +440,7 @@ namespace GnollHackX
            the eight-square key in a location prompt (the step code when there is none) and the step code in a
            direction prompt; run sends the run prefix and the step code while playing, and is as far elsewhere
            except the direction prompt; up and down send dirchars[9] ('<') and [8] ('>') except in a location prompt */
-        private static int ResolveMove(GHKeyTarget target, GHKeyContextKind context, byte[] state24, int[] codes)
+        internal static int ResolveMove(GHKeyTarget target, GHKeyContextKind context, byte[] state24, int[] codes)
         {
             GHMovementScheme scheme = GHMovementScheme.FromInputState(state24);
             if (scheme == null)

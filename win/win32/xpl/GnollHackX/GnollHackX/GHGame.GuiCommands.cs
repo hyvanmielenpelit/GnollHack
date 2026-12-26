@@ -35,7 +35,8 @@ namespace GnollHackX
             if (cmd_id != (int)gui_command_types.GUI_CMD_LOAD_GLYPHS
                 && cmd_id != (int)gui_command_types.GUI_CMD_CALLBACK_WARM_UP_START
                 && cmd_id != (int)gui_command_types.GUI_CMD_CALLBACK_WARM_UP_END
-                && cmd_id != (int)gui_command_types.GUI_CMD_REPORT_NEIGHBOR)
+                && cmd_id != (int)gui_command_types.GUI_CMD_REPORT_NEIGHBOR
+                && cmd_id != (int)gui_command_types.GUI_CMD_REPORT_INTERRUPTION)
             {
                 if (IsRecording)
                 {
@@ -720,6 +721,14 @@ namespace GnollHackX
                     break;
                 case (int)gui_command_types.GUI_CMD_REPORT_CURSOR_DESCRIPTION:
                     SetCursorDescription(cmd_param, cmd_param2, cmd_str);
+                    break;
+                case (int)gui_command_types.GUI_CMD_REPORT_INTERRUPTION:
+                    if (!PlayingReplay)
+                        _macroRunner.StopByInterruption();
+                    break;
+                case (int)gui_command_types.GUI_CMD_REPORT_HIT_POINT_LOSS:
+                    if (!PlayingReplay)
+                        _macroRunner.StopByHitPointLoss();
                     break;
                 case (int)gui_command_types.GUI_CMD_REPORT_ENGRAVE_QUICK_TEXT:
                     if (!PlayingReplay)

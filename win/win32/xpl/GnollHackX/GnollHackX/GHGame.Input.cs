@@ -64,6 +64,7 @@ namespace GnollHackX
             int savedKeyWait = BeginKeyWait(kind);
             try
             {
+                FeedMacro(kind);
                 /* A keyboard key that resolves to no code is dropped, and the wait goes on */
                 do
                 {
@@ -99,7 +100,7 @@ namespace GnollHackX
 
         /* Game thread: takes the first entry of the input buffer as the code the read returns. A keyboard key is
            resolved in the context of the read: with no code it is dropped and false is returned; with two codes the
-           second goes to the front of the buffer. */
+           second goes to the front of the buffer. A macro's key starts the macro and gives its first code. */
         private bool TakeInputCode(GHKeyWaitKind kind, out int code)
         {
             GHKeyIdentity identity;
@@ -110,7 +111,10 @@ namespace GnollHackX
                 return true;
             }
 
-            int count = ResolveKeyboardKey(identity, kind, _resolvedKeyCodes);
+            string macroName;
+            int count = ResolveKeyboardKey(identity, kind, _resolvedKeyCodes, out macroName);
+            if (macroName != null)
+                return StartMacro(macroName, identity, kind, out code);
             if (count <= 0)
             {
                 code = 0;
@@ -122,24 +126,159 @@ namespace GnollHackX
             return true;
         }
 
-        /* Game thread: the codes of a keyboard key in a read of this kind, with the engine's key input state read now.
-           A resolver exception drops the key; the first one in a game is reported. */
-        private int ResolveKeyboardKey(GHKeyIdentity identity, GHKeyWaitKind kind, int[] codes)
+        private readonly GHMacroRunner _macroRunner = new GHMacroRunner(); /* game thread */
+
+        /* A macro's key that was pressed while the macro ran counts as held down until no press of it comes for this
+           long, so that its autorepeat does not start the macro again, for instance after an interruption */
+        private const int HeldMacroKeyGapMs = 250;
+        private GHKeyIdentity _heldMacroKey;    /* game thread; empty for none */
+        private long _heldMacroKeyTicks = 0;    /* game thread: when its last press was dropped */
+
+        /* Game thread, inside a key wait: drops the queued presses of the last started macro's key */
+        private void DropMacroKeyPresses()
         {
+            PollResponseQueue();
+            if (RemoveInputKey(_macroRunner.LaunchKey))
+            {
+                _heldMacroKey = _macroRunner.LaunchKey;
+                _heldMacroKeyTicks = Stopwatch.GetTimestamp();
+            }
+        }
+
+        private bool IsMacroKeyHeld(GHKeyIdentity key)
+        {
+            if (_heldMacroKey.IsEmpty || _heldMacroKey != key)
+                return false;
+            long now = Stopwatch.GetTimestamp();
+            bool held = now - _heldMacroKeyTicks < HeldMacroKeyGapMs * Stopwatch.Frequency / 1000;
+            if (held)
+                _heldMacroKeyTicks = now;
+            else
+                _heldMacroKey = default(GHKeyIdentity);
+            return held;
+        }
+
+        /* Game thread: starts the macro and gives its first code; false when there is none, and the wait goes on */
+        private bool StartMacro(string macroName, GHKeyIdentity launchKey, GHKeyWaitKind kind, out int code)
+        {
+            code = 0;
+            if (IsMacroKeyHeld(launchKey))
+                return false;
+            GHMacro macro = GHMacroSet.Current.FindByTargetName(macroName);
+            if (macro == null)
+                return false;
+            _macroRunner.Start(macro, launchKey);
+            return TakeMacroCode(kind, out code);
+        }
+
+        /* Game thread: the running macro's code for a read of this kind; false when it gives none. The reason of a stop
+           goes to the message window. An exception stops the macro. */
+        private bool TakeMacroCode(GHKeyWaitKind kind, out int code)
+        {
+            code = 0;
+            byte[] state24 = GHApp.KeyBindingsEngineSupport && ReadKeyInputState() ? _keyInputState : null;
+            try
+            {
+                string reason;
+                GHKeyContextKind context = GHKeyMapResolver.ContextFrom(ToKeyReadKind(kind), state24);
+                GHMacroFeed feed = _macroRunner.Next(context, state24, GHApp.GetKeyResolveLookups(this), out code, out reason);
+                if (feed == GHMacroFeed.Stopped && !string.IsNullOrEmpty(reason))
+                    ClientCallback_RawPrint(reason);
+                return feed == GHMacroFeed.Code;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("TakeMacroCode: " + ex.Message);
+                _macroRunner.StopByPlayer();
+                ReportKeyResolveException(ex);
+                return false;
+            }
+        }
+
+        /* Game thread: what the running macro does at a read of this kind */
+        private GHMacroFeed PeekMacro(GHKeyWaitKind kind)
+        {
+            if (!_macroRunner.IsActive)
+                return GHMacroFeed.None;
+            byte[] state24 = GHApp.KeyBindingsEngineSupport && ReadKeyInputState() ? _keyInputState : null;
+            return _macroRunner.Peek(GHKeyMapResolver.ContextFrom(ToKeyReadKind(kind), state24));
+        }
+
+        /* Game thread, inside a key wait, before it looks at the input buffer: puts the running macro's next code at the
+           front of the buffer when the read takes one. Between two steps, input of the player that is waiting ends the
+           macro and is read as usual; within a step it waits, as a count already sent would repeat it. Presses of the
+           macro's own key are dropped, also those made before the first command read after its end. */
+        private void FeedMacro(GHKeyWaitKind kind)
+        {
+            if (_macroRunner.LaunchKey.IsEmpty)
+                return;
+
+            if (!_macroRunner.IsActive)
+            {
+                if (kind != GHKeyWaitKind.PosKey)
+                    return;
+                DropMacroKeyPresses();
+                _macroRunner.ClearLaunchKey();
+                return;
+            }
+
+            GHMacroFeed feed = PeekMacro(kind);
+            if (feed == GHMacroFeed.None || feed == GHMacroFeed.WaitForPlayer)
+                return;
+            if (feed == GHMacroFeed.Code && !_macroRunner.IsMidStep)
+            {
+                DropMacroKeyPresses();
+                bool touched = _touchLocSet && _touchLocMod != (int)NhGetPosMods.ClickMoveCursor;
+                if (_inputBufferLocation >= 0 || touched || FastForwardGameOver)
+                {
+                    _macroRunner.StopByPlayer();
+                    return;
+                }
+            }
+
+            int code;
+            if (TakeMacroCode(kind, out code))
+                InsertFirstInputCode(code);
+            else
+                DropMacroKeyPresses();
+        }
+
+        /* Game thread, before a direction prompt is shown: buffers the running macro's direction, unless input of the
+           player is waiting, which the prompt's own read looks at */
+        private void FeedMacroDirection()
+        {
+            if (!_macroRunner.IsActive || _inputBufferLocation >= 0 || !ResponseQueue.IsEmpty
+                || PeekMacro(GHKeyWaitKind.Direction) != GHMacroFeed.Code)
+                return;
+            int code;
+            if (TakeMacroCode(GHKeyWaitKind.Direction, out code))
+                InsertFirstInputCode(code);
+        }
+
+        private void ReportKeyResolveException(Exception ex)
+        {
+            if (_keyResolveExceptionReported)
+                return;
+            _keyResolveExceptionReported = true;
+            GHApp.ReportCaughtException(ex);
+        }
+
+        /* Game thread: the codes of a keyboard key in a read of this kind, with the engine's key input state read now;
+           for a macro's key while playing, none and the macro's name. A resolver exception drops the key; the first one
+           in a game is reported. */
+        private int ResolveKeyboardKey(GHKeyIdentity identity, GHKeyWaitKind kind, int[] codes, out string macroName)
+        {
+            macroName = null;
             bool engineSupport = GHApp.KeyBindingsEngineSupport;
             byte[] state24 = engineSupport && ReadKeyInputState() ? _keyInputState : null;
             try
             {
-                return GHKeyMapResolver.Current.Resolve(identity, ToKeyReadKind(kind), state24, engineSupport, GHApp.GetKeyResolveLookups(this), codes);
+                return GHKeyMapResolver.Current.Resolve(identity, ToKeyReadKind(kind), state24, engineSupport, GHApp.GetKeyResolveLookups(this), codes, out macroName);
             }
             catch (Exception ex)
             {
                 Debug.WriteLine("ResolveKeyboardKey: " + ex.Message);
-                if (!_keyResolveExceptionReported)
-                {
-                    _keyResolveExceptionReported = true;
-                    GHApp.ReportCaughtException(ex);
-                }
+                ReportKeyResolveException(ex);
                 return 0;
             }
         }
@@ -216,6 +355,7 @@ namespace GnollHackX
             int savedKeyWait = BeginKeyWait(GHKeyWaitKind.PosKey);
             try
             {
+                FeedMacro(GHKeyWaitKind.PosKey);
                 /* A keyboard key that resolves to no code is dropped, and the wait goes on */
                 do
                 {
@@ -265,6 +405,9 @@ namespace GnollHackX
             if (_isWarmingUpCallbacks)
                 return 0;
 
+            if (string.IsNullOrEmpty(responses) && !PlayingReplay && !FastForwardGameOver)
+                FeedMacroDirection();
+
             /* A direction prompt whose answer is already in the input buffer, as a command's continuation key is. A
                keyboard key waits there unresolved and may resolve to no code, so it gets the prompt. */
             bool typedAhead = string.IsNullOrEmpty(responses) && !PlayingReplay && _inputBufferLocation >= 0
@@ -298,6 +441,8 @@ namespace GnollHackX
                 else
                     RequestQueue.Enqueue(new GHRequest(this, GHRequestType.ShowDirections, introline, descriptions));
                 int res = GetCharCore(GHKeyWaitKind.Direction); /* Get direction / letter */
+                if (res == GHConstants.CancelChar)
+                    _macroRunner.StopByPlayer();
                 if ((ynflags & 1UL) != 0)
                     RequestQueue.Enqueue(new GHRequest(this, GHRequestType.HideDirections)); //TODO: Hide keyboard
                 else
@@ -324,6 +469,8 @@ namespace GnollHackX
                     while (cnt < 5)
                     {
                         int val = GetCharCore(GHKeyWaitKind.YnFunction);
+                        if (val == GHConstants.CancelChar)
+                            _macroRunner.StopByPlayer();
                         if (!string.IsNullOrEmpty(def) && (val == 0 || val == GHConstants.CancelChar))
                             val = (int)def[0];
                         string desc = "";
@@ -426,6 +573,9 @@ namespace GnollHackX
                 {
                     RecordFunctionCall(RecordedFunctionID.GetLine, style, attr, color, query, placeholder, linesuffix, introline, _getLineString);
                 }
+
+                if (_getLineString.Length > 0 && _getLineString[0] == (char)GHConstants.CancelChar)
+                    _macroRunner.StopByPlayer();
 
                 byte[] utf8text = Encoding.UTF8.GetBytes(_getLineString);
                 if (out_string_ptr != IntPtr.Zero)

@@ -1186,5 +1186,90 @@ namespace GnollHackX.UnitTests
             Assert.Equal(2, diagnostics.Count);
             AssertSameSnapshot(SmallSnapshot(), r.Template.Snapshot);
         }
+
+        /* ---------- Macros ---------- */
+
+        /* F5 and F6 run macros of the player's own, F7 a built-in one and F8 one that is missing */
+        private static GHKeyBindingSnapshot MacroSnapshot()
+        {
+            List<GHKeyMapEntry> frontend = new List<GHKeyMapEntry>();
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(5), MacroTestData.KickWest.Target));
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(6), MacroTestData.ShowTerrain.Target));
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(7), GHKeyTarget.FromName("macro.rest")));
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(8), GHKeyTarget.FromName("macro.ffffffff")));
+            GHMacroSet macros = GHMacroSet.BuiltInOnly.With(MacroTestData.KickWest).With(MacroTestData.ShowTerrain)
+                .With(MacroTestData.Make("00000001", "Unused", MacroTestData.Do("kick")));
+            return new GHKeyBindingSnapshot(false, null, frontend, macros.All);
+        }
+
+        private static void AssertSameMacros(GHKeyBindingSnapshot expected, GHKeyBindingSnapshot actual)
+        {
+            Assert.True(new GHMacroSet(expected.Macros).ContentEquals(new GHMacroSet(actual.Macros)));
+        }
+
+        [Fact]
+        public void Snapshot_HoldsTheMacrosItsKeysName()
+        {
+            GHKeyBindingSnapshot snapshot = MacroSnapshot();
+            Assert.Equal(2, snapshot.Macros.Count);
+            Assert.Equal("Kick west", snapshot.Macros[0].Name);
+            Assert.Equal("Show terrain", snapshot.Macros[1].Name);
+            Assert.Empty(FullSnapshot(false).Macros);
+        }
+
+        [Fact]
+        public void Macros_RoundTripInAPreset()
+        {
+            string text = GHKeyBindingUserTemplateFile.Format("Mine", Saved, MacroSnapshot(), "\r\n");
+            Assert.EndsWith("KEYMAP=<f8>:macro.ffffffff\r\n"
+                + "MACRO=3f2a9c01:kick,dir.w:Kick west\r\nMACRO=0a0b0c0d:5*search,terrain:Show terrain\r\n", text);
+            string name;
+            DateTime? saved;
+            GHKeyBindingSnapshot parsed;
+            List<string> diagnostics = new List<string>();
+            Assert.True(GHKeyBindingUserTemplateFile.TryParse(text, Catalog, out name, out saved, out parsed, diagnostics));
+            Assert.Empty(diagnostics);
+            AssertSameSnapshot(MacroSnapshot(), parsed);
+            AssertSameMacros(MacroSnapshot(), parsed);
+        }
+
+        [Fact]
+        public void Parse_ADamagedMacroLineIsReportedAndItsKeyStays()
+        {
+            string text = GHKeyBindingUserTemplateFile.Format("Mine", Saved, MacroSnapshot(), "\n")
+                .Replace("5*search,terrain", "0*search,terrain");
+            string name;
+            DateTime? saved;
+            GHKeyBindingSnapshot parsed;
+            int skipped;
+            List<string> diagnostics = new List<string>();
+            Assert.True(GHKeyBindingUserTemplateFile.TryParse(text, Catalog, out name, out saved, out parsed, diagnostics, out skipped));
+            Assert.Contains("MACRO=0a0b0c0d", Assert.Single(diagnostics));
+            Assert.Equal(0, skipped);
+            Assert.Equal("Kick west", Assert.Single(parsed.Macros).Name);
+            AssertSameSnapshot(MacroSnapshot(), parsed);
+        }
+
+        [Fact]
+        public void Store_KeepsMacrosThroughCreateSaveRenameShareAndImport()
+        {
+            GHKeyBindingUserTemplateStore store = new GHKeyBindingUserTemplateStore(_dir, Catalog);
+            GHKeyBindingUserTemplate created = store.Create("Mine", MacroSnapshot());
+            AssertSameMacros(MacroSnapshot(), store.Find(created.Id, null).Snapshot);
+
+            store.Save(created.Id, SmallSnapshot());
+            Assert.Empty(store.Find(created.Id, null).Snapshot.Macros);
+            store.Save(created.Id, MacroSnapshot());
+            store.Rename(created.Id, "Renamed");
+            AssertSameMacros(MacroSnapshot(), store.Find(created.Id, null).Snapshot);
+
+            string shared = store.WriteExportCopy(created.Id, _root);
+            List<GHKeyBindingUserTemplate> existing = new List<GHKeyBindingUserTemplate>();
+            GHKeyBindingImportResult r = store.ImportBytes(File.ReadAllBytes(shared), existing, SystemNames(), null);
+            Assert.Equal(GHKeyBindingImportFailure.None, r.Failure);
+            Assert.Equal(0, r.SkippedBindings);
+            AssertSameMacros(MacroSnapshot(), store.Find(r.Template.Id, null).Snapshot);
+            AssertSameSnapshot(MacroSnapshot(), r.Template.Snapshot);
+        }
     }
 }

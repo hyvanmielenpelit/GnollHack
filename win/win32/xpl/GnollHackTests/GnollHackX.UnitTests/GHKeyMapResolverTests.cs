@@ -578,5 +578,68 @@ namespace GnollHackX.UnitTests
             Assert.False(GHKeyMapDefaults.TryGetDefault(Key("w"), out d));
             Assert.Contains(Named(GHNamedKey.Kp1, GHKeyModifiers.None), GHKeyMapDefaults.GetDefaultKeys());
         }
+
+        /* ---------- Macros ---------- */
+
+        private static int ResolveMacro(GHKeyMapResolver r, string key, GHKeyReadKind kind, byte[] state, bool engineSupport,
+            out string macroName)
+        {
+            return r.Resolve(Key(key), kind, state, engineSupport, MakeLookups(), new int[2], out macroName);
+        }
+
+        [Fact]
+        public void AMacroIsNamedOnlyAtACommandRead()
+        {
+            GHKeyMapResolver r = GHKeyMapResolver.Create(new[] { Entry("<f5>", "macro.rest"), Entry("s", "macro.3f2a9c01") });
+            string macroName;
+            Assert.Equal(0, ResolveMacro(r, "<f5>", GHKeyReadKind.GetChar, PlayNumPad, true, out macroName));
+            Assert.Equal("macro.rest", macroName);
+            Assert.Equal(0, ResolveMacro(r, "<f5>", GHKeyReadKind.PosKey, PlayVi, true, out macroName));
+            Assert.Equal("macro.rest", macroName);
+            Assert.Equal(0, ResolveMacro(r, "s", GHKeyReadKind.PosKey, PlayNumPad, true, out macroName));
+            Assert.Equal("macro.3f2a9c01", macroName);
+
+            /* A menu or question, a location and a direction: the key does what it does without the macro */
+            byte[] none = State(0, GHMovementSchemes.NumberPad);
+            Assert.Equal(1, ResolveMacro(r, "s", GHKeyReadKind.YnFunction, none, true, out macroName));
+            Assert.Null(macroName);
+            Assert.Equal(1, ResolveMacro(r, "s", GHKeyReadKind.UiWait, PlayNumPad, true, out macroName));
+            Assert.Null(macroName);
+            Assert.Equal(1, ResolveMacro(r, "s", GHKeyReadKind.PosKey, State(InGetpos, GHMovementSchemes.NumberPad), true, out macroName));
+            Assert.Null(macroName);
+            Assert.Equal(1, ResolveMacro(r, "s", GHKeyReadKind.Direction, State(InGetdir, GHMovementSchemes.NumberPad), true, out macroName));
+            Assert.Null(macroName);
+            Assert.Equal(0, ResolveMacro(r, "<f5>", GHKeyReadKind.Direction, State(InGetdir, GHMovementSchemes.NumberPad), true, out macroName));
+            Assert.Null(macroName);
+
+            /* Without engine support entries are ignored */
+            Assert.Equal(1, ResolveMacro(r, "s", GHKeyReadKind.GetChar, PlayNumPad, false, out macroName));
+            Assert.Null(macroName);
+
+            GHGuiAction action;
+            bool drop;
+            Assert.False(r.IsHandledOnUiThread(Key("<f5>"), out action, out drop));
+        }
+
+        [Fact]
+        public void TheOverloadWithoutAMacroName_GivesNoCodesForAMacro()
+        {
+            GHKeyMapResolver r = GHKeyMapResolver.Create(new[] { Entry("<f5>", "macro.rest"), Entry("<f6>", "kick") });
+            Assert.Empty(Resolve(r, Key("<f5>"), GHKeyReadKind.GetChar, PlayNumPad, true));
+            Assert.Equal(new int[] { 4 }, Resolve(r, Key("<f6>"), GHKeyReadKind.GetChar, PlayNumPad, true));
+            string macroName;
+            Assert.Equal(1, ResolveMacro(r, "<f6>", GHKeyReadKind.GetChar, PlayNumPad, true, out macroName));
+            Assert.Null(macroName);
+        }
+
+        [Fact]
+        public void AMacroOnALetterRunsFromTheNonLatinLetterOnItsKey()
+        {
+            GHKeyMapResolver r = GHKeyMapResolver.Create(new[] { Entry("s", "macro.rest") });
+            GHKeyIdentity cyrillic = GHKeyIdentity.FromCharacter(0x44B, false, false, false, GHPhysicalKey.KeyS);
+            string macroName;
+            Assert.Equal(0, r.Resolve(cyrillic, GHKeyReadKind.GetChar, PlayNumPad, true, MakeLookups(), new int[2], out macroName));
+            Assert.Equal("macro.rest", macroName);
+        }
     }
 }

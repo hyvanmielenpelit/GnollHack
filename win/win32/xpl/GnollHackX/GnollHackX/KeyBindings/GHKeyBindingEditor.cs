@@ -85,14 +85,15 @@ namespace GnollHackX
 
     /* The Key Bindings screen's model and its operations. It holds the options file's bindings (read-only), the engine
        layer (keybindings.gnh, only entries that differ from the defaults and the options
-       file, plus internal keys), the frontend layer (keymap.gnh) and the Default Vi-Keys setting. Every operation is
-       one undo step. Edits choose their layer: a command or special key on a classic key goes to the engine layer;
-       extended keys, movement, interface actions and key codes go to the frontend layer. */
+       file, plus internal keys), the frontend layer (keymap.gnh), the macros (macros.gnh) and the Default Vi-Keys
+       setting. Every operation is one undo step. Edits choose their layer: a command or special key on a classic key goes
+       to the engine layer; extended keys, movement, interface actions, key codes and macros go to the frontend layer. */
     public sealed class GHKeyBindingEditor
     {
         public const string NoInternalKeysLeftText = "No internal keys are left. Give one of the commands that have no key a key first.";
         public const string ReqMenuNeedsPrefixText = "Request a menu works only on a key that is also a movement prefix.";
         public const string ReqMenuName = "reqmenu";
+        public const string MacroGoneText = "That macro no longer exists.";
 
         private static readonly GHKeyContextKind[] PromptContexts = { GHKeyContextKind.Play, GHKeyContextKind.Location, GHKeyContextKind.Direction };
 
@@ -102,6 +103,7 @@ namespace GnollHackX
             public GHEngineBindings Engine;
             public List<GHKeyMapEntry> Frontend;
             public GHOptionsFileBindings OptionsFile;
+            public GHMacroSet Macros;
             /* The active template: a custom template's id, a system template's (system:...), or null for none */
             public string ActiveTemplateId;
 
@@ -112,6 +114,7 @@ namespace GnollHackX
                 s.Engine = Engine.Clone();
                 s.Frontend = new List<GHKeyMapEntry>(Frontend);
                 s.OptionsFile = OptionsFile;
+                s.Macros = Macros;
                 s.ActiveTemplateId = ActiveTemplateId;
                 return s;
             }
@@ -134,6 +137,7 @@ namespace GnollHackX
         private State _opened;
         private bool _engineRewrite;
         private bool _frontendRewrite;
+        private bool _macrosRewrite;
         private GHKeyBindingResolver _resolver;
         /* The game's defaults for _defaultResolverViKeys; null until needed */
         private GHKeyBindingResolver _defaultResolver;
@@ -145,12 +149,14 @@ namespace GnollHackX
         /* engineBindings and frontendEntries are the loaded files; runningEngineBindings is keybindings.gnh as the
            running game loaded it (engineBindings when null). Stale internal keys and frontend entries naming commands
            without a byte get internal keys at once; NeedsSave then says the files should be written. activeTemplateId
-           is the active template's id (see ResolveStoredActiveTemplateId), null or empty for none. */
+           is the active template's id (see ResolveStoredActiveTemplateId), null or empty for none. macros are those of
+           macros.gnh; null for GHMacroSet.Current. */
         public GHKeyBindingEditor(GHKeyBindingCatalog catalog, GHOptionsFileBindings optionsFile, GHEngineBindings engineBindings,
             IEnumerable<GHKeyMapEntry> frontendEntries, bool defaultViKeys, bool restOnSpace, bool isRunningGame,
             GHMovementScheme runningScheme, GHEngineBindings runningEngineBindings = null,
             GHKeyBindingPlatform platform = GHKeyBindingPlatform.Windows, bool gripBridgeActive = false, bool steam = false,
-            string activeTemplateId = null, bool engineFileNeedsRewrite = false, bool frontendFileNeedsRewrite = false)
+            string activeTemplateId = null, bool engineFileNeedsRewrite = false, bool frontendFileNeedsRewrite = false,
+            GHMacroSet macros = null, bool macrosFileNeedsRewrite = false)
         {
             if (catalog == null)
                 throw new ArgumentNullException(nameof(catalog));
@@ -167,6 +173,7 @@ namespace GnollHackX
             s.Engine = engineBindings != null ? engineBindings.Clone() : new GHEngineBindings();
             s.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(frontendEntries).Entries);
             s.OptionsFile = optionsFile ?? GHOptionsFileBindings.Empty;
+            s.Macros = macros ?? GHMacroSet.Current;
             s.ActiveTemplateId = string.IsNullOrEmpty(activeTemplateId) ? null : activeTemplateId;
             _runningEngine = isRunningGame ? (runningEngineBindings ?? s.Engine).Clone() : null;
 
@@ -179,6 +186,7 @@ namespace GnollHackX
             _opened = s.Clone();
             _engineRewrite = engineFileNeedsRewrite || !_state.Engine.ContentEquals(_saved.Engine);
             _frontendRewrite = frontendFileNeedsRewrite || FrontendText(_state.Frontend) != FrontendText(_saved.Frontend);
+            _macrosRewrite = macrosFileNeedsRewrite;
         }
 
         /* ---------- State ---------- */
@@ -257,6 +265,12 @@ namespace GnollHackX
             get { return _state.OptionsFile; }
         }
 
+        /* The built-in macros and the player's own */
+        public GHMacroSet Macros
+        {
+            get { return _state.Macros; }
+        }
+
         /* The display resolver of the current model */
         public GHKeyBindingResolver Resolver
         {
@@ -300,6 +314,11 @@ namespace GnollHackX
             get { return _frontendRewrite || FrontendText(_state.Frontend) != FrontendText(_saved.Frontend); }
         }
 
+        public bool MacrosChanged
+        {
+            get { return _macrosRewrite || !_state.Macros.ContentEquals(_saved.Macros); }
+        }
+
         public bool DefaultViKeysChanged
         {
             get { return _state.ViKeys != _saved.ViKeys; }
@@ -314,7 +333,7 @@ namespace GnollHackX
         /* Whether a binding file or the Default Vi-Keys setting is to be written */
         public bool LayersNeedSave
         {
-            get { return EngineLayerChanged || FrontendLayerChanged || DefaultViKeysChanged; }
+            get { return EngineLayerChanged || FrontendLayerChanged || MacrosChanged || DefaultViKeysChanged; }
         }
 
         /* The active template: a custom template's id, a system template's (system:...), or null for none */
@@ -349,15 +368,15 @@ namespace GnollHackX
             get { return !string.Equals(_state.ActiveTemplateId, _saved.ActiveTemplateId, StringComparison.Ordinal); }
         }
 
-        /* Whether the Movement keys, the engine layer or the frontend layer differ from the bindings the screen opened
+        /* Whether the Movement keys, the engine layer, the frontend layer or the macros differ from those the screen opened
            with; the active template is not compared */
         public bool ChangedSinceOpened
         {
-            get { return !SameLayers(_state, _opened); }
+            get { return !SameLayers(_state, _opened) || !_state.Macros.ContentEquals(_opened.Macros); }
         }
 
-        /* Puts back the bindings and the active template the screen opened with, and clears the undo and redo steps.
-           Not an undo step; NeedsSave then says whether the files differ from what was last written. */
+        /* Puts back the bindings, the macros and the active template the screen opened with, and clears the undo and redo
+           steps. Not an undo step; NeedsSave then says whether the files differ from what was last written. */
         public void RestoreOpened()
         {
             _state = _opened.Clone();
@@ -388,6 +407,7 @@ namespace GnollHackX
         {
             MarkEngineSaved();
             MarkFrontendSaved();
+            MarkMacrosSaved();
             _saved = _state.Clone();
         }
 
@@ -404,6 +424,13 @@ namespace GnollHackX
         {
             _saved.Frontend = new List<GHKeyMapEntry>(_state.Frontend);
             _frontendRewrite = false;
+        }
+
+        /* Called as soon as macros.gnh is written: MacrosChanged becomes false */
+        public void MarkMacrosSaved()
+        {
+            _saved.Macros = _state.Macros;
+            _macrosRewrite = false;
         }
 
         public bool CanUndo
@@ -573,7 +600,7 @@ namespace GnollHackX
                 GHKeyBindingDisplay now = after.Resolve(key, s.Context);
                 if (!was.HasAction || was.Action == now.Action || was.Action == GHKeyTarget.FromName(s.Name))
                     continue;
-                string name = GHKeyBindingCommandText.ActionDisplayName(was.Action, IsMac);
+                string name = ActionName(was.Action);
                 if (sb.Length > 0)
                     sb.Append(' ');
                 sb.Append(name).Append(" lost ").Append(KeyText(key)).Append('.');
@@ -653,7 +680,8 @@ namespace GnollHackX
         }
 
         /* Makes GnollHack default the active template: removes the engine layer and the frontend layer, and sets the
-           Movement keys to the default unless the options file sets number_pad. The options file stays. */
+           Movement keys to the default unless the options file sets number_pad. The options file and the player's macros
+           stay. */
         public GHKeyBindingEditResult ResetAll()
         {
             return ActivateBuiltIn(GHKeyBindingTemplates.GnollHackDefault, null, null,
@@ -781,15 +809,107 @@ namespace GnollHackX
             next.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(list).Entries);
         }
 
+        /* ---------- Macros ---------- */
+
+        /* Adds a macro of the player's own, or replaces the one with its id; keys that name it then run the new steps.
+           Refused with the message to show when GHMacro.Validate refuses it, another macro has its name, or there are
+           GHMacro.MaxUserMacros already. */
+        public GHKeyBindingEditResult SaveMacro(GHMacro macro)
+        {
+            if (macro == null)
+                return GHKeyBindingEditResult.Refused("No macro was chosen.");
+            if (macro.IsBuiltIn)
+                return GHKeyBindingEditResult.Refused("Built-in macros can't be changed.");
+            if (!GHMacro.IsValidUserId(macro.Id))
+                return GHKeyBindingEditResult.Refused("The macro has no valid id.");
+            string reason = macro.Validate(_catalog);
+            if (reason != null)
+                return GHKeyBindingEditResult.Refused(reason);
+
+            GHMacro cleaned = new GHMacro(macro.Id, GHKeyBindingUserTemplateFile.CleanName(macro.Name), macro.Steps);
+            foreach (GHMacro other in _state.Macros.All)
+            {
+                if (other.Id != cleaned.Id && GHKeyBindingUserTemplateFile.NamesEqual(other.Name, cleaned.Name))
+                    return GHKeyBindingEditResult.Refused("A macro named \"" + other.Name + "\" already exists.");
+            }
+            GHMacro existing = _state.Macros.Find(cleaned.Id);
+            if (existing == null && _state.Macros.UserMacros.Count >= GHMacro.MaxUserMacros)
+                return GHKeyBindingEditResult.Refused(MacroLimitText);
+            if (existing != null && string.Equals(existing.ToLine(), cleaned.ToLine(), StringComparison.Ordinal))
+                return GHKeyBindingEditResult.NoChange();
+
+            State next = _state.Clone();
+            next.Macros = next.Macros.With(cleaned);
+            return Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null, null);
+        }
+
+        /* Deletes a macro of the player's own together with its keys, as one step */
+        public GHKeyBindingEditResult DeleteMacro(string id)
+        {
+            GHMacro macro = _state.Macros.Find(id);
+            if (macro == null)
+                return GHKeyBindingEditResult.Refused(MacroGoneText);
+            if (macro.IsBuiltIn)
+                return GHKeyBindingEditResult.Refused("Built-in macros can't be deleted.");
+
+            GHKeyTarget target = macro.Target;
+            List<string> keys = new List<string>();
+            foreach (GHKeyMapEntry e in _state.Frontend)
+            {
+                if (e.Target == target)
+                    keys.Add(KeyText(e.Key));
+            }
+            State next = _state.Clone();
+            next.Macros = next.Macros.Without(id);
+            RemoveFrontendEntries(next, e => e.Target == target);
+            string toast = macro.Name + " was deleted.";
+            if (keys.Count > 0)
+                toast += " " + JoinAnd(keys) + (keys.Count == 1 ? " no longer runs it." : " no longer run it.");
+            GHKeyBindingEditResult result = Commit(next, new EditTrace(), default(GHKeyIdentity), GHKeyContextKind.Play, null, toast);
+            if (result.Succeeded && keys.Count > 0)
+                result.NeedsAttention = true;
+            return result;
+        }
+
+        private static string MacroLimitText
+        {
+            get
+            {
+                return "You can have at most " + GHMacro.MaxUserMacros.ToString(CultureInfo.InvariantCulture)
+                    + " macros of your own.";
+            }
+        }
+
+        /* Adds the macros of a snapshot that the state lacks; one with the id of a macro it has is left as the state has
+           it. Those over GHMacro.MaxUserMacros are left out, with a note. */
+        private static void AddMissingMacros(State s, GHKeyBindingSnapshot snapshot, List<string> notes)
+        {
+            List<string> leftOut = new List<string>();
+            foreach (GHMacro macro in snapshot.Macros)
+            {
+                if (s.Macros.Find(macro.Id) != null)
+                    continue;
+                if (s.Macros.UserMacros.Count >= GHMacro.MaxUserMacros)
+                    leftOut.Add(macro.Name);
+                else
+                    s.Macros = s.Macros.With(macro);
+            }
+            if (leftOut.Count == 1)
+                notes.Add("The macro " + leftOut[0] + " was left out. " + MacroLimitText);
+            else if (leftOut.Count > 1)
+                notes.Add(leftOut.Count.ToString(CultureInfo.InvariantCulture) + " macros were left out. " + MacroLimitText);
+        }
+
         /* ---------- Custom templates ---------- */
 
         /* The current bindings as a custom template holds them */
         public GHKeyBindingSnapshot CurrentSnapshot()
         {
-            return new GHKeyBindingSnapshot(_state.ViKeys, _state.Engine, _state.Frontend);
+            return new GHKeyBindingSnapshot(_state.ViKeys, _state.Engine, _state.Frontend, _state.Macros.UserMacros);
         }
 
-        /* Whether loading the snapshot would leave the bindings and the Movement keys as they are */
+        /* Whether loading the snapshot would leave the bindings and the Movement keys as they are; the steps and names of
+           macros are not compared */
         public bool Matches(GHKeyBindingSnapshot snapshot)
         {
             if (snapshot == null)
@@ -801,9 +921,10 @@ namespace GnollHackX
             return SameLayers(next, _state);
         }
 
-        /* Replaces the engine and frontend layers with a snapshot's, takes its Movement keys unless the options file
-           sets them, and makes templateId the active template, as one step. The step's notes and extraNotes go to
-           Notes, an extra note the same as one of the step's only once; NeedsAttention is true when there is one. */
+        /* Replaces the engine and frontend layers with a snapshot's, adds those of its macros the editor lacks, takes its
+           Movement keys unless the options file sets them, and makes templateId the active template, as one step. The
+           step's notes and extraNotes go to Notes, an extra note the same as one of the step's only once;
+           NeedsAttention is true when there is one. */
         public GHKeyBindingEditResult LoadSnapshot(GHKeyBindingSnapshot snapshot, string templateId,
             IEnumerable<string> extraNotes)
         {
@@ -821,7 +942,7 @@ namespace GnollHackX
             string refusal;
             if (!Normalize(next, out refusal))
                 return GHKeyBindingEditResult.Refused(refusal);
-            if (SameLayers(next, _state)
+            if (SameLayers(next, _state) && next.Macros.ContentEquals(_state.Macros)
                 && string.Equals(next.ActiveTemplateId, _state.ActiveTemplateId, StringComparison.Ordinal))
                 return GHKeyBindingEditResult.NoChange();
 
@@ -885,13 +1006,14 @@ namespace GnollHackX
             return new GHKeyBindingSnapshot(baseState.ViKeys, baseState.Engine, baseState.Frontend);
         }
 
-        /* The current state with a snapshot loaded, not yet normalized. Unless the options file sets number_pad, the
-           snapshot's Movement keys are taken and the bindings on keys their scheme owns are removed. */
+        /* The current state with a snapshot loaded, not yet normalized; macros are only added. Unless the options file sets
+           number_pad, the snapshot's Movement keys are taken and the bindings on keys their scheme owns are removed. */
         private State BuildLoadedState(GHKeyBindingSnapshot snapshot, string templateId, List<string> notes)
         {
             State next = _state.Clone();
             next.Engine = snapshot.Engine.Clone();
             next.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(snapshot.Frontend).Entries);
+            AddMissingMacros(next, snapshot, notes);
             if (next.OptionsFile.HasNumberPad)
             {
                 if (snapshot.ViKeys != next.ViKeys)
@@ -922,10 +1044,12 @@ namespace GnollHackX
         /* ---------- Edit primitives ---------- */
 
         /* Sets a command or special key on a classic key in the engine layer when no frontend movement or key: entry
-           sits on the key, else a frontend entry. Specials displaced from the key are relocated; reqmenu follows a
-           prefix that leaves the key they shared. */
+           sits on the key, else a frontend entry; a macro always gets a frontend entry. Specials displaced from the key
+           are relocated; reqmenu follows a prefix that leaves the key they shared. */
         private string ApplyAction(State s, GHKeyIdentity id, GHKeyContextKind context, GHKeyTarget target, EditTrace trace)
         {
+            if (target.Kind == GHKeyTargetKind.Name && GHMacro.IsMacroName(target.Name))
+                return ApplyFrontend(s, id, context, target, trace);
             int b = id.IsClassic ? id.ClassicByte : -1;
             GHEngineKeyTable start = StartTable(s, true);
             if (target.Kind == GHKeyTargetKind.Name && context == GHKeyContextKind.Play && IsCommandBehindSpecialKey(target.Name, start))
@@ -1362,6 +1486,12 @@ namespace GnollHackX
             {
             case GHKeyTargetKind.Name:
                 {
+                    if (GHMacro.IsMacroName(target.Name))
+                    {
+                        if (_state.Macros.FindByTargetName(target.Name) == null)
+                            return MacroGoneText;
+                        return context == GHKeyContextKind.Play ? null : "Macros work only while playing.";
+                    }
                     GHCatalogSpecialKey sp = _catalog.GetSpecialKey(target.Name);
                     if (sp != null)
                     {
@@ -1457,7 +1587,7 @@ namespace GnollHackX
             GHKeyBindingDisplay now = after.Resolve(id, context);
             if (now.Action == before.Action)
                 return null;
-            string prev = GHKeyBindingCommandText.ActionDisplayName(before.Action, IsMac);
+            string prev = ActionName(before.Action);
             string text = KeyText(id) + " was " + prev + ".";
             foreach (GHKeyBindingRelocation rel in trace.Relocations)
             {
@@ -1547,7 +1677,7 @@ namespace GnollHackX
         }
 
         /* Gives an internal key to each offered command that has no usable byte while it needs one (the screen took
-           its last key, or a frontend entry names it), and releases internal keys no longer needed */
+           its last key, or a frontend entry names it or a macro with it), and releases internal keys no longer needed */
         private bool NormalizeInternalKeys(State s, out string refusal)
         {
             refusal = null;
@@ -1556,8 +1686,16 @@ namespace GnollHackX
             HashSet<string> named = new HashSet<string>(StringComparer.Ordinal);
             foreach (GHKeyMapEntry e in s.Frontend)
             {
-                if (e.Target.Kind == GHKeyTargetKind.Name && _catalog.IsCommand(e.Target.Name) && !_catalog.IsSpecialKey(e.Target.Name))
-                    named.Add(e.Target.Name);
+                if (e.Target.Kind != GHKeyTargetKind.Name)
+                    continue;
+                GHMacro macro = s.Macros.FindByTargetName(e.Target.Name);
+                if (macro == null)
+                {
+                    AddNamedCommand(named, e.Target);
+                    continue;
+                }
+                foreach (GHMacroStep step in macro.Steps)
+                    AddNamedCommand(named, step.Action);
             }
 
             foreach (int ib in s.Engine.InternalKeys)
@@ -1588,6 +1726,13 @@ namespace GnollHackX
             return true;
         }
 
+        /* Adds the name of a target that is a command and not also a special key */
+        private void AddNamedCommand(HashSet<string> named, GHKeyTarget target)
+        {
+            if (target.Kind == GHKeyTargetKind.Name && _catalog.IsCommand(target.Name) && !_catalog.IsSpecialKey(target.Name))
+                named.Add(target.Name);
+        }
+
         private static bool NeedsInternalKey(string command, GHEngineKeyTable eff, GHEngineKeyTable baseTable, HashSet<string> named, int ownInternal)
         {
             ICollection<int> exclude = ownInternal != 0 ? new int[] { ownInternal } : null;
@@ -1607,6 +1752,7 @@ namespace GnollHackX
             input.EngineBindings = s.Engine;
             input.RunningEngineBindings = _isRunningGame ? _runningEngine : null;
             input.FrontendEntries = s.Frontend;
+            input.Macros = s.Macros;
             input.Platform = _platform;
             input.GripBridgeActive = _gripBridgeActive;
             input.Steam = _steam;
@@ -1631,6 +1777,14 @@ namespace GnollHackX
             _defaultResolver = new GHKeyBindingResolver(input);
             _defaultResolverViKeys = _state.ViKeys;
             return _defaultResolver;
+        }
+
+        /* The action's name; a macro's from the editor's own macros */
+        private string ActionName(GHKeyTarget action)
+        {
+            if (action.Kind == GHKeyTargetKind.Name && GHMacro.IsMacroName(action.Name))
+                return GHKeyBindingCommandText.MacroDisplayName(action.Name, _state.Macros);
+            return GHKeyBindingCommandText.ActionDisplayName(action, IsMac);
         }
 
         private string KeyText(GHKeyIdentity id)

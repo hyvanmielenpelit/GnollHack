@@ -44,8 +44,16 @@ namespace GnollHackX.Pages.MainScreen
         private const double InspectorGlyphWidth = 20.0;
         /* Height left free in the content area for its rows' rounding to whole pixels */
         private const double LayoutRoundingAllowance = 2.0;
-        /* The filter's text padding when only the Compact keyboard is shown */
+        /* The text padding of the filter and the Macros button when only the Compact keyboard is shown, and in the
+           tightest forms of their row, the last of which also has the smaller font */
         private const double CompactFilterTextPadding = 10.0;
+        private const double TightFilterTextPadding = 6.0;
+        private const double TightFilterFontSize = 12.0;
+        private const int FilterRowForms = 4;
+        /* Between the actions panel's width and the filter row's: the 1 DIP outline and the 12 DIP padding on each side;
+           and between the filter and the Macros button */
+        private const double FilterRowChrome = 2.0 + 24.0;
+        private const double FilterRowGap = 8.0;
 
         private static readonly string[] ContextFullTexts =
         {
@@ -292,13 +300,53 @@ namespace GnollHackX.Pages.MainScreen
            place. */
         private void UpdateActionRowWidth()
         {
-            double panel = _sidePanel || _pageLayout == null ? GHKeyBindingsPageLayout.SidePanelWidth
-                : _pageLayout.SearchWidth;
-            double width = panel - ActionListChrome;
+            ArrangeFilterRow();
+            double width = ActionPanelWidth() - ActionListChrome;
             if (width <= 0 || Math.Abs(_listRowHost.RowWidth - width) < 0.5)
                 return;
             _listRowHost.RowWidth = width;
             NotifyRowWidthChanged(_allItems);
+        }
+
+        /* The actions panel's width: the side panel's, or the dropdown's in the one-column form */
+        private double ActionPanelWidth()
+        {
+            return _sidePanel || _pageLayout == null ? GHKeyBindingsPageLayout.SidePanelWidth
+                : _pageLayout.SearchWidth;
+        }
+
+        /* The filter and the Macros button share a row of the actions panel. The first form in which both fit is taken:
+           the full label at the normal padding, then the short label, tighter paddings and a smaller font. */
+        private void ArrangeFilterRow()
+        {
+            double available = ActionPanelWidth() - FilterRowChrome - FilterRowGap;
+            string text = MacrosButtonText;
+            double padding = GHSegmentedControl.SegmentTextPadding;
+            double fontSize = GHSegmentedControl.SegmentFontSize;
+            int form;
+            for (form = 0; form < FilterRowForms; form++)
+            {
+                text = form == 0 ? MacrosButtonText : MacrosButtonShortText;
+                if (form >= 2)
+                    padding = TightFilterTextPadding;
+                else if (form == 1 || _compactOnly)
+                    padding = CompactFilterTextPadding;
+                if (form == FilterRowForms - 1)
+                    fontSize = TightFilterFontSize;
+                /* The filter's outline, dividers and segments, whose selected text is bold, and the button's outline */
+                double width = 2 + (FilterSegments.Items.Count - 1)
+                    + MeasureLayoutText(text, fontSize, false) + 2 * padding + 2;
+                foreach (string item in FilterSegments.Items)
+                    width += MeasureLayoutText(item, fontSize, true) + 2 * padding;
+                if (width <= available)
+                    break;
+            }
+            FilterSegments.TextPadding = padding;
+            FilterSegments.FontSize = fontSize;
+            MacrosButton.HorizontalTextPadding = padding;
+            MacrosButton.FontSize = fontSize;
+            if (MacrosButton.Text != text)
+                MacrosButton.Text = text;
         }
 
         /* Tells every item of a list, shown or not, that the row width changed: a row kept for reuse holds its item and
@@ -368,7 +416,7 @@ namespace GnollHackX.Pages.MainScreen
             foreach (Label caption in new Label[] { LayoutLabel, SizeLabel, MovementLabel })
                 caption.IsVisible = !compactOnly;
             SizePickerGroup.IsVisible = !compactOnly;
-            FilterSegments.TextPadding = compactOnly ? CompactFilterTextPadding : GHSegmentedControl.SegmentTextPadding;
+            ArrangeFilterRow();
             UpdateGeometry();
             RebuildStates();
         }

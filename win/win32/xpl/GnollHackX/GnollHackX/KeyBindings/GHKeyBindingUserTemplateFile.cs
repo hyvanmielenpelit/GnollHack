@@ -5,11 +5,12 @@ using System.Text;
 
 namespace GnollHackX
 {
-    /* The layers the Key Bindings screen edits, as a custom template holds them: the engine layer, the frontend layer
-       and the Default Vi-Keys setting. The options file is not part of it. */
+    /* The layers the Key Bindings screen edits, as a custom template holds them: the engine layer, the frontend layer,
+       the player's macros it uses and the Default Vi-Keys setting. The options file is not part of it. */
     public sealed class GHKeyBindingSnapshot
     {
         private readonly GHKeyMapEntry[] _frontend;
+        private readonly GHMacro[] _macros;
 
         public bool ViKeys { get; }
 
@@ -21,7 +22,20 @@ namespace GnollHackX
             get { return _frontend; }
         }
 
+        /* The player's own macros that Frontend names, by name; never a built-in one */
+        public IReadOnlyList<GHMacro> Macros
+        {
+            get { return _macros; }
+        }
+
         public GHKeyBindingSnapshot(bool viKeys, GHEngineBindings engine, IEnumerable<GHKeyMapEntry> frontend)
+            : this(viKeys, engine, frontend, null)
+        {
+        }
+
+        /* Of macros, those the frontend entries name are kept */
+        public GHKeyBindingSnapshot(bool viKeys, GHEngineBindings engine, IEnumerable<GHKeyMapEntry> frontend,
+            IEnumerable<GHMacro> macros)
         {
             ViKeys = viKeys;
             Engine = engine != null ? engine.Clone() : new GHEngineBindings();
@@ -35,6 +49,20 @@ namespace GnollHackX
                 }
             }
             _frontend = list.ToArray();
+
+            HashSet<string> named = new HashSet<string>(StringComparer.Ordinal);
+            foreach (GHKeyMapEntry e in _frontend)
+            {
+                if (e.Target.Kind == GHKeyTargetKind.Name && GHMacro.IsMacroName(e.Target.Name))
+                    named.Add(e.Target.Name);
+            }
+            List<GHMacro> used = new List<GHMacro>();
+            foreach (GHMacro macro in new GHMacroSet(macros).UserMacros)
+            {
+                if (named.Contains(macro.TargetName))
+                    used.Add(macro);
+            }
+            _macros = used.ToArray();
         }
     }
 
@@ -67,8 +95,8 @@ namespace GnollHackX
     }
 
     /* The text of a custom template file and the rules of template names. The file is a header comment, then VERSION,
-       NAME, SAVED (UTC) and VIKEYS lines, then the BINDINGS lines of keybindings.gnh and the KEYMAP lines of
-       keymap.gnh. Needs no file system. */
+       NAME, SAVED (UTC) and VIKEYS lines, then the BINDINGS lines of keybindings.gnh, the KEYMAP lines of keymap.gnh and
+       the MACRO lines of macros.gnh for the player's own macros that the KEYMAP lines name. Needs no file system. */
     public static class GHKeyBindingUserTemplateFile
     {
         public const int CurrentVersion = 1;
@@ -113,6 +141,8 @@ namespace GnollHackX
             string keymap = GHKeyBindingFile.FormatKeymapText(snapshot.Frontend, "\n");
             AppendLines(sb, engine, GHKeyBindingFile.BindingsPrefix, nl);
             AppendLines(sb, keymap, GHKeyBindingFile.KeymapPrefix, nl);
+            foreach (GHMacro macro in snapshot.Macros)
+                sb.Append(macro.ToLine()).Append(nl);
             return sb.ToString();
         }
 
@@ -138,8 +168,9 @@ namespace GnollHackX
         }
 
         /* TryParse with the number of bindings the parsers left out: the diagnostics ParseKeyBindingsText and
-           ParseKeymapText add for BINDINGS= and KEYMAP= lines, one per dropped item or line. A bad VIKEYS value adds a
-           diagnostic but is not counted; skippedBindings is 0 when the text cannot be read. */
+           ParseKeymapText add for BINDINGS= and KEYMAP= lines, one per dropped item or line. A bad VIKEYS value and a
+           MACRO= line that cannot be read, whose key stays, add a diagnostic but are not counted; skippedBindings is 0
+           when the text cannot be read. */
         public static bool TryParse(string text, GHKeyBindingCatalog catalog, out string name, out DateTime? savedUtc,
             out GHKeyBindingSnapshot snapshot, List<string> diagnostics, out int skippedBindings)
         {
@@ -161,6 +192,7 @@ namespace GnollHackX
                 bool viKeys = false;
                 StringBuilder bindings = new StringBuilder();
                 StringBuilder keymap = new StringBuilder();
+                StringBuilder macros = new StringBuilder();
                 string[] lines = text.Split('\n');
                 int n;
                 for (n = 0; n < lines.Length; n++)
@@ -211,6 +243,10 @@ namespace GnollHackX
                     {
                         keymap.Append(line).Append('\n');
                     }
+                    else if (line.StartsWith(GHKeyBindingFile.MacroPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        macros.Append(line).Append('\n');
+                    }
                 }
 
                 if (string.IsNullOrEmpty(readName))
@@ -234,9 +270,12 @@ namespace GnollHackX
                     skipped += frontend.Diagnostics.Count;
                 }
 
+                GHMacrosFileReadResult macroSet = GHKeyBindingFile.ParseMacrosText(macros.ToString());
+                messages.AddRange(macroSet.Diagnostics);
+
                 name = readName;
                 savedUtc = readSaved;
-                snapshot = new GHKeyBindingSnapshot(viKeys, engine.Bindings, frontend.Entries);
+                snapshot = new GHKeyBindingSnapshot(viKeys, engine.Bindings, frontend.Entries, macroSet.Macros.UserMacros);
                 skippedBindings = skipped;
                 return true;
             }

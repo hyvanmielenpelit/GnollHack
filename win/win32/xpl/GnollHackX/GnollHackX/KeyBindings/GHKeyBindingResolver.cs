@@ -64,6 +64,10 @@ namespace GnollHackX
         public GHEngineBindings RunningEngineBindings { get; set; }
 
         public IList<GHKeyMapEntry> FrontendEntries { get; set; }
+
+        /* The macros that entries name; null for GHMacroSet.Current */
+        public GHMacroSet Macros { get; set; }
+
         public GHKeyBindingPlatform Platform { get; set; }
 
         /* The Steam Deck's grip key bridge is active: F2-F5 with no modifier are its keys */
@@ -152,6 +156,7 @@ namespace GnollHackX
             _catalog = input.Catalog;
             _engine = input.EngineBindings != null ? input.EngineBindings.Clone() : new GHEngineBindings();
             _input.EngineBindings = _engine;
+            _input.Macros = input.Macros ?? GHMacroSet.Current;
             _input.RunningEngineBindings = input.RunningEngineBindings != null ? input.RunningEngineBindings.Clone() : null;
 
             GHMovementScheme gui = GuiScheme(input.DefaultViKeys);
@@ -654,12 +659,29 @@ namespace GnollHackX
             return now != then;
         }
 
-        /* A frontend entry naming a command that has a byte only after the next game start */
+        /* A frontend entry naming a command that has a byte only after the next game start, or a macro with such a
+           command */
         private bool IsFrontendEntryPending(GHKeyMapEntry entry)
         {
-            if (_runningTable == null || entry.Target.Kind != GHKeyTargetKind.Name || !_catalog.IsCommand(entry.Target.Name))
+            if (_runningTable == null || entry.Target.Kind != GHKeyTargetKind.Name)
                 return false;
-            return _runningTable.UsableByte(entry.Target.Name) == 0 && _effectiveTable.UsableByte(entry.Target.Name) != 0;
+            if (!GHMacro.IsMacroName(entry.Target.Name))
+                return IsCommandPending(entry.Target.Name);
+            GHMacro macro = _input.Macros.FindByTargetName(entry.Target.Name);
+            if (macro == null)
+                return false;
+            foreach (GHMacroStep step in macro.Steps)
+            {
+                if (!step.IsDirection && step.Action.Kind == GHKeyTargetKind.Name && !_catalog.IsSpecialKey(step.Action.Name)
+                    && IsCommandPending(step.Action.Name))
+                    return true;
+            }
+            return false;
+        }
+
+        private bool IsCommandPending(string command)
+        {
+            return _catalog.IsCommand(command) && _runningTable.UsableByte(command) == 0 && _effectiveTable.UsableByte(command) != 0;
         }
 
         /* The frontend entry that decides the key in the context: an interface action or nothing (every context), then

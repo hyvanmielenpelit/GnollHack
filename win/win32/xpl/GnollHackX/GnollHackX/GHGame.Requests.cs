@@ -149,6 +149,30 @@ namespace GnollHackX
             _inputKeyIdentities[0] = default(GHKeyIdentity);
             _inputBufferLocation = last;
         }
+
+        /* Game thread: removes every press of the keyboard key from the input buffer; returns whether there was one */
+        private bool RemoveInputKey(GHKeyIdentity identity)
+        {
+            int before = _inputBufferLocation;
+            int kept = 0;
+            int i;
+            for (i = 0; i <= _inputBufferLocation; i++)
+            {
+                if (_inputBuffer[i] == KeyboardKeyPlaceholder && _inputKeyIdentities[i] == identity)
+                    continue;
+                _inputBuffer[kept] = _inputBuffer[i];
+                _inputKeyIdentities[kept] = _inputKeyIdentities[i];
+                kept++;
+            }
+            for (i = kept; i <= _inputBufferLocation; i++)
+            {
+                _inputBuffer[i] = 0;
+                _inputKeyIdentities[i] = default(GHKeyIdentity);
+            }
+            _inputBufferLocation = kept - 1;
+            return _inputBufferLocation != before;
+        }
+
         private string _getLineString = null;
         private bool _screenTextSet = false;
         private bool _crashReportFinished = false;

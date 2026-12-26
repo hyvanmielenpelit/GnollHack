@@ -1993,6 +1993,7 @@ domove_core(void)
                     int d2 = distu(mtmp2->mx, mtmp2->my);
                     You_multi_ex(ATR_NONE, CLR_MSG_ATTENTION, no_multiattrs, multicolors, "spot %s%s.", a_monnam(mtmp2), iflags.run_spot_distance < 0 ? "" : d2 <= 2 ? " next to you" : d2 <= RUN_SPOT_NEARBY_DISTANCE * RUN_SPOT_NEARBY_DISTANCE ? " nearby" : " at a distance");
                     You("stop %s.", context.travel ? "travelling" : "running");
+                    issue_simple_gui_command(GUI_CMD_REPORT_INTERRUPTION);
                     nomul(0);
                     context.move = 0;
                     return;

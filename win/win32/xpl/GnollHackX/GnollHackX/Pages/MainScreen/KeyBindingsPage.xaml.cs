@@ -85,11 +85,11 @@ namespace GnollHackX.Pages.MainScreen
         private const double DisabledButtonOpacity = 0.5;
         private const double ToastMaxWidth = 720.0;
         private const double ToastMinWidth = 200.0;
-        /* The popups' widths: the action picker, the Presets popup, the Save Preset and Duplicate Preset popups and the
-           Unsaved Changes popup are wide, the others small; at least PopupMinWidth and at most the page's width less
-           20 DIP. Under PopupStackedFooterWidth the image buttons of the action picker, the Presets popup and the Save
-           Preset and Duplicate Preset popups get a row of their own, and under PickerShortTitleWidth the action
-           picker's title is shortened. */
+        /* The popups' widths: the action picker, the Presets popup, the Save Preset and Duplicate Preset popups, the
+           Unsaved Changes popup and the macro popups are wide, the others small; at least PopupMinWidth and at most the
+           page's width less 20 DIP. Under PopupStackedFooterWidth the image buttons of the action picker, the Presets
+           popup and the Save Preset and Duplicate Preset popups get a row of their own, and under PickerShortTitleWidth
+           the action picker's title is shortened. */
         private const double PopupWideWidth = 640.0;
         private const double PopupSmallWidth = 480.0;
         private const double PopupMinWidth = 280.0;
@@ -155,6 +155,10 @@ namespace GnollHackX.Pages.MainScreen
             PresetDuplicate,
             TemplateRename,
             UnsavedChanges,
+            Macros,
+            MacroEdit,
+            /* The action picker for a macro's step */
+            MacroStep,
         }
 
         /* Where the Save Preset popup was opened from: the command row, the Presets popup or the Unsaved Changes
@@ -273,6 +277,7 @@ namespace GnollHackX.Pages.MainScreen
         private string _droppedEntriesNote = null;
         private bool _keyBindingsNeedsBackup = false;
         private bool _keymapNeedsBackup = false;
+        private bool _macrosNeedsBackup = false;
 
         private PopupMode _popupMode = PopupMode.None;
         private GHKeyIdentity _popupKey;
@@ -339,7 +344,7 @@ namespace GnollHackX.Pages.MainScreen
         private GHKeyBindingTemplate _duplicateSystem;
         private GHKeyBindingUserTemplate _duplicateUser;
         private bool _duplicateShiftMovesFar = true;
-        /* The template cards' buttons are under their text, for the popup's width they were built for */
+        /* The preset, macro and step cards' buttons are under their text, for the popup's width they were built for */
         private bool _templateButtonsBelow = false;
 
         private int _toastSerial = 0;
@@ -406,6 +411,7 @@ namespace GnollHackX.Pages.MainScreen
             public string OptionsFilePath;
             public string KeyBindingsFilePath;
             public string KeymapFilePath;
+            public string MacrosFilePath;
             public GHKeyBindingsEngineState EngineState;
             public bool RestOnSpace;
             public bool DefaultViKeys;
@@ -444,6 +450,7 @@ namespace GnollHackX.Pages.MainScreen
             /* The entries of each file the reader could not use; the next save leaves them out */
             public int KeyBindingsDropped;
             public int KeymapDropped;
+            public int MacrosDropped;
         }
 
         /* Reads the binding files and builds the editor, the action rows with their keys and the keyboard's first states
@@ -567,6 +574,7 @@ namespace GnollHackX.Pages.MainScreen
             inputs.OptionsFilePath = GHApp.OptionsFilePath;
             inputs.KeyBindingsFilePath = GHApp.KeyBindingsFilePath;
             inputs.KeymapFilePath = GHApp.KeymapFilePath;
+            inputs.MacrosFilePath = GHApp.MacrosFilePath;
             inputs.EngineState = GHApp.KeyBindingsEngineState;
             bool isRunningGame = inputs.EngineState != null;
             if (!isRunningGame && _gamePage != null)
@@ -595,7 +603,7 @@ namespace GnollHackX.Pages.MainScreen
             if (result.Editor == null)
                 return result;
             ReadActiveTemplate(inputs, result);
-            result.Items = CreateActionItems(inputs.Catalog, inputs.Mac);
+            result.Items = CreateActionItems(inputs.Catalog, result.Editor.Macros, inputs.Mac);
 
             GHKeyBindingResolver resolver = result.Editor.Resolver;
             GHKeyBindingResolver defaults = CreateDefaultResolver(resolver);
@@ -677,6 +685,13 @@ namespace GnollHackX.Pages.MainScreen
             _droppedEntriesNote = DroppedEntriesNote(result);
             _keyBindingsNeedsBackup = result.KeyBindingsDropped > 0;
             _keymapNeedsBackup = result.KeymapDropped > 0;
+            _macrosNeedsBackup = result.MacrosDropped > 0;
+
+            /* The states below were built with the names of the macros in use */
+            bool macroNamesMatch = _editor.Macros.ContentEquals(GHKeyBindingCommandText.Macros);
+            GHKeyBindingCommandText.Macros = _editor.Macros;
+            _macroRowsSet = _editor.Macros;
+            _openedSnapshot = _editor.CurrentSnapshot();
 
             if (_openedWithController)
             {
@@ -711,7 +726,8 @@ namespace GnollHackX.Pages.MainScreen
             RefreshLayerButtons();
             RefreshBanner();
             GHKeyboardLayer layer = EffectiveLayer();
-            if (result.States != null && ReferenceEquals(result.StatesGeometry, _geometry) && result.StatesLayer == layer
+            if (result.States != null && macroNamesMatch
+                && ReferenceEquals(result.StatesGeometry, _geometry) && result.StatesLayer == layer
                 && result.StatesContext == _context && ReferenceEquals(result.StatesLayout, _layout))
             {
                 _shownLayer = layer;
@@ -813,7 +829,7 @@ namespace GnollHackX.Pages.MainScreen
         {
             GHKeyBindingCatalog catalog = inputs.Catalog;
             GHKeyBindingFilesReadResult read = GHKeyBindingFile.ReadAll(inputs.OptionsFilePath, inputs.KeyBindingsFilePath,
-                inputs.KeymapFilePath, catalog);
+                inputs.KeymapFilePath, inputs.MacrosFilePath, catalog);
             if (!read.Succeeded)
             {
                 GHApp.MaybeWriteGHLog("KeyBindingsPage: " + read.FailedFileName + ": " + read.FailureMessage);
@@ -822,11 +838,13 @@ namespace GnollHackX.Pages.MainScreen
             }
             LogReadDiagnostics(GHKeyBindingFile.KeyBindingsFileName, read.KeyBindings.Diagnostics);
             LogReadDiagnostics(GHKeyBindingFile.KeymapFileName, read.Keymap.Diagnostics);
+            LogReadDiagnostics(GHKeyBindingFile.MacrosFileName, read.Macros.Diagnostics);
             /* A moved internal key loses nothing, so it is not a dropped entry */
             int keyBindingsDiagnostics = read.KeyBindings.Diagnostics != null ? read.KeyBindings.Diagnostics.Count : 0;
             int movedInternal = read.KeyBindings.MovedInternalCommands != null ? read.KeyBindings.MovedInternalCommands.Count : 0;
             result.KeyBindingsDropped = Math.Max(0, keyBindingsDiagnostics - movedInternal);
             result.KeymapDropped = read.Keymap.Diagnostics != null ? read.Keymap.Diagnostics.Count : 0;
+            result.MacrosDropped = read.Macros.Diagnostics != null ? read.Macros.Diagnostics.Count : 0;
             GHOptionsFileBindings optionsFile = read.OptionsFile;
             GHEngineBindings engine = read.KeyBindings.Bindings;
             List<GHKeyMapEntry> entries = read.Keymap.Entries;
@@ -839,7 +857,8 @@ namespace GnollHackX.Pages.MainScreen
                     isRunningGame ? state.Scheme : null, inputs.RunningEngineBindings, inputs.Platform,
                     inputs.GamepadBridgeActive, inputs.Steam,
                     GHKeyBindingEditor.ResolveStoredActiveTemplateId(inputs.ActiveTemplateId, inputs.DefaultViKeys, engine,
-                        entries), read.KeyBindings.NeedsRewrite, read.Keymap.NeedsRewrite);
+                        entries), read.KeyBindings.NeedsRewrite, read.Keymap.NeedsRewrite, read.Macros.Macros,
+                    read.Macros.NeedsRewrite);
             }
             catch (Exception ex)
             {
@@ -854,6 +873,7 @@ namespace GnollHackX.Pages.MainScreen
             List<string> sentences = new List<string>();
             AddDroppedEntriesSentence(sentences, result.KeyBindingsDropped, GHKeyBindingFile.KeyBindingsFileName);
             AddDroppedEntriesSentence(sentences, result.KeymapDropped, GHKeyBindingFile.KeymapFileName);
+            AddDroppedEntriesSentence(sentences, result.MacrosDropped, GHKeyBindingFile.MacrosFileName);
             return sentences.Count > 0 ? string.Join(" ", sentences.ToArray()) : null;
         }
 
@@ -988,6 +1008,8 @@ namespace GnollHackX.Pages.MainScreen
             SetButtonDescription(TemplateNewButton, "Save your key bindings as a preset...");
             TemplateImportButton.Icon = GHButtonIcon.Import;
             SetButtonDescription(TemplateImportButton, "Import key binding presets...");
+            MacroNewButton.Icon = GHButtonIcon.Add;
+            SetButtonDescription(MacroNewButton, "Make a new macro...");
 
             BuildEmptyView(dark);
             SetSelectorCaptionWidths();
@@ -1004,6 +1026,7 @@ namespace GnollHackX.Pages.MainScreen
             SetButtonDescription(ToastCloseButton, "Close");
             UIUtils.SetViewCursorOnHandler(ToastCloseButton, GameCursorType.Info);
             SetButtonDescription(TemplatesButton, "Presets...");
+            SetButtonDescription(MacrosButton, "Make and change macros...");
             SetButtonDescription(PresetSaveButton, "Save your key bindings as a preset...");
 #if GNH_MAUI
             TemplateSubtitleLabel.FontAutoScalingEnabled = false;
@@ -1505,7 +1528,7 @@ namespace GnollHackX.Pages.MainScreen
                 label.TextColor = secondary;
             foreach (GHFlatButton button in new GHFlatButton[] { TemplatesButton, PresetSaveButton, UndoButton, RedoButton,
                 ChangeButton, AddKeyButton, ClearButton, RestoreButton, ShowInActionsButton, PickerClearButton, PickerCodeButton,
-                PopupBackButton, TemplateNewButton, TemplateImportButton })
+                PopupBackButton, TemplateNewButton, TemplateImportButton, MacrosButton, MacroNewButton })
                 button.DarkMode = dark;
             foreach (Picker picker in new Picker[] { LayoutPicker, SizePicker, MovementPicker })
             {
@@ -1671,6 +1694,7 @@ namespace GnollHackX.Pages.MainScreen
         private void SetEditingAvailable(bool available)
         {
             TemplatesButton.IsEnabled = available;
+            MacrosButton.IsEnabled = available;
             PresetSaveButton.IsEnabled = available;
             UndoButton.IsEnabled = available;
             RedoButton.IsEnabled = available;
@@ -1712,6 +1736,8 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             UndoButton.IsEnabled = _editor.CanUndo;
             RedoButton.IsEnabled = _editor.CanRedo;
+            /* First, so that everything after it shows the macros' names as they are now */
+            RefreshMacroRows();
             RefreshMovementSelector();
             RefreshContextButtons();
             RefreshLayerButtons();
@@ -2718,11 +2744,16 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* "#search: search for traps and secret doors" for a command; null otherwise */
+        /* "#search: search for traps and secret doors" for a command, "Macro: Kick, West" for a macro; null otherwise */
         private string ActionDescription(GHKeyTarget action)
         {
             if (action.Kind != GHKeyTargetKind.Name || _catalog == null)
                 return null;
+            if (GHMacro.IsMacroName(action.Name))
+            {
+                GHMacro macro = _editor != null ? _editor.Macros.FindByTargetName(action.Name) : null;
+                return macro != null ? "Macro: " + macro.StepsDisplayText(_isMac) : null;
+            }
             GHCatalogCommand c = _catalog.GetCommand(action.Name);
             if (c == null || _catalog.IsSpecialKey(action.Name))
                 return null;
@@ -2752,7 +2783,8 @@ namespace GnollHackX.Pages.MainScreen
         };
 
         /* The rows of the action list by category; touches no UI, so it runs on the loading thread */
-        private static List<KeyBindingsListItem> CreateActionItems(GHKeyBindingCatalog catalog, bool mac)
+        private static List<KeyBindingsListItem> CreateActionItems(GHKeyBindingCatalog catalog, GHMacroSet macros,
+            bool mac)
         {
             List<KeyBindingsListItem> result = new List<KeyBindingsListItem>();
             List<KeyBindingsListItem> actions = new List<KeyBindingsListItem>();
@@ -2794,6 +2826,7 @@ namespace GnollHackX.Pages.MainScreen
                     continue;
                 actions.Add(KeyBindingsListItem.ForAction(GHKeyTarget.FromName(s.Name), catalog, mac, null));
             }
+            actions.AddRange(CreateMacroItems(macros, mac));
 
             Array categories = Enum.GetValues(typeof(GHKeyBindingCategory));
             foreach (GHKeyBindingCategory category in categories)
@@ -2801,7 +2834,7 @@ namespace GnollHackX.Pages.MainScreen
                 List<KeyBindingsListItem> inCategory = actions.FindAll(a => a.Category == category);
                 if (inCategory.Count == 0)
                     continue;
-                if (category != GHKeyBindingCategory.Movement)
+                if (category != GHKeyBindingCategory.Movement && category != GHKeyBindingCategory.Macros)
                     inCategory.Sort((a, b) => string.Compare(a.Title, b.Title, StringComparison.CurrentCultureIgnoreCase));
                 result.Add(KeyBindingsListItem.ForHeader(category));
                 result.AddRange(inCategory);
@@ -3296,13 +3329,20 @@ namespace GnollHackX.Pages.MainScreen
             if (!_states.TryGetValue(_selectedKey, out state) || state.Display == null || !state.Display.HasAction)
                 return;
             KeyBindingsListItem item = FindItem(state.Display.Action);
-            if (item == null)
-                return;
+            if (item != null)
+                ShowActionItem(item, true);
+        }
+
+        /* Selects an action's row and scrolls the list to it, without a search or filter; openDropdown opens the list of
+           the one-column form */
+        private void ShowActionItem(KeyBindingsListItem item, bool openDropdown)
+        {
             SearchEntry.Text = "";
             _filter = ActionFilter.All;
             _collapsedCategories.Remove(item.Category);
             RebuildShownItems();
-            OpenDropdown(false);
+            if (openDropdown)
+                OpenDropdown(false);
             OnItemTapped(item);
             /* A list shown for the first time has no size until its next native layout; then its SizeChanged scrolls */
             _pendingScrollItem = item;
@@ -3346,6 +3386,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             if (_editor.IsRunningGame)
                 sb.Append(" In the game you are playing, some keys change back only when you next start or load a game.");
+            sb.Append(" Your presets and macros are kept.");
             sb.Append("\n\nTo revert to the defaults without deleting files, apply ")
                 .Append(GHKeyBindingTemplates.GnollHackDefault.DisplayName).Append(" in Presets instead.");
             bool reset = await AppUtils.DisplayMessageBox(this, "Delete Key Bindings?", sb.ToString(), "Delete", "Cancel");
@@ -3395,8 +3436,9 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* Deletes the binding files and their backups and the screen's settings; called once the reset bindings are
-           saved, so that no later save writes them again. Returns what could not be deleted, null when all was. */
+        /* Deletes the binding files and their backups and the screen's settings, but not the player's macros; called
+           once the reset bindings are saved, so that no later save writes them again. Returns what could not be
+           deleted, null when all was. */
         private string DeleteStoredData()
         {
             List<string> diagnostics = new List<string>();
@@ -3502,6 +3544,7 @@ namespace GnollHackX.Pages.MainScreen
         {
             CloseDropdown();
             ClearPickerState();
+            ReleaseMacroEditor();
             _popupMode = mode;
             PopupTitleLabel.Text = title;
             PopupKeyCapHost.IsVisible = false;
@@ -3516,10 +3559,13 @@ namespace GnollHackX.Pages.MainScreen
             PopupBackButton.IsVisible = false;
             TemplateNewButton.IsVisible = false;
             TemplateImportButton.IsVisible = false;
-            if (!entry && PopupEntry.IsFocused)
+            MacroNewButton.IsVisible = false;
+            /* The macro editor focuses its name only for a new macro */
+            bool focusEntry = entry && mode != PopupMode.MacroEdit;
+            if (!focusEntry && PopupEntry.IsFocused)
                 PopupEntry.Unfocus();
             PopupEntryBox.IsVisible = entry;
-            PopupEntryGlyphHost.IsVisible = mode == PopupMode.ActionPicker;
+            PopupEntryGlyphHost.IsVisible = IsPickerPopup;
             PopupEntry.MaxLength = int.MaxValue;
             PopupEntry.Text = "";
             PopupEntryClearButton.IsVisible = false;
@@ -3531,7 +3577,7 @@ namespace GnollHackX.Pages.MainScreen
             PopupScrollView.IsVisible = true;
             ApplyPopupSize();
             PopupGrid.IsVisible = true;
-            if (entry && !_openedWithController)
+            if (focusEntry && !_openedWithController)
                 PopupEntry.Focus();
         }
 
@@ -3554,26 +3600,36 @@ namespace GnollHackX.Pages.MainScreen
         {
             bool wide = _popupMode == PopupMode.ActionPicker || _popupMode == PopupMode.Templates
                 || _popupMode == PopupMode.PresetSave || _popupMode == PopupMode.PresetDuplicate
-                || _popupMode == PopupMode.UnsavedChanges;
+                || _popupMode == PopupMode.UnsavedChanges || IsMacroPopup;
             double maxWidth = wide ? PopupWideWidth : PopupSmallWidth;
             double width = _pageWidth > 0 ? Math.Min(maxWidth, Math.Max(PopupMinWidth, _pageWidth - 20)) : maxWidth;
             if (Math.Abs(PopupContainer.WidthRequest - width) >= 0.5)
                 PopupContainer.WidthRequest = width;
-            /* A filled Templates list is built anew when its cards' buttons move under or beside their text; the list
-               records the answer it was built for, so the refill does not repeat */
-            if (_popupMode == PopupMode.Templates && PopupListLayout.Children.Count > 0
+            /* A filled Presets, Macros or macro editor list is built anew when its cards' buttons move under or beside
+               their text; the list records the answer it was built for, so the refill does not repeat */
+            if (PopupListLayout.Children.Count > 0
                 && GHKeyBindingsPopupLayout.TemplateCardButtonsBelow(width) != _templateButtonsBelow)
-                FillTemplatesList();
+            {
+                if (_popupMode == PopupMode.Templates)
+                    FillTemplatesList();
+                else if (_popupMode == PopupMode.Macros)
+                    FillMacrosList();
+                else if (_popupMode == PopupMode.MacroEdit)
+                    FillMacroEditList();
+            }
 
-            bool picker = _popupMode == PopupMode.ActionPicker;
+            bool picker = IsPickerPopup;
             bool nameEntry = _popupMode == PopupMode.PresetSave || _popupMode == PopupMode.PresetDuplicate
-                || _popupMode == PopupMode.TemplateRename;
-            bool sideButtons = picker || _popupMode == PopupMode.Templates || _popupMode == PopupMode.PresetSave
-                || _popupMode == PopupMode.PresetDuplicate;
+                || _popupMode == PopupMode.TemplateRename
+                || (_popupMode == PopupMode.MacroEdit && !_macroChoosingDirection);
+            bool sideButtons = _popupMode == PopupMode.ActionPicker || _popupMode == PopupMode.Templates
+                || _popupMode == PopupMode.PresetSave || _popupMode == PopupMode.PresetDuplicate;
             bool stacked = sideButtons && width < PopupStackedFooterWidth;
+            /* Without flat buttons beside them, the image buttons have the whole row, the column spacing included */
+            bool wholeRow = stacked || _popupMode == PopupMode.MacroEdit || _popupMode == PopupMode.MacroStep;
             int row = stacked ? 1 : 0;
-            int column = stacked ? 0 : 2;
-            int span = stacked ? 3 : 1;
+            int column = wholeRow ? 0 : 2;
+            int span = wholeRow ? 3 : 1;
             if (Grid.GetRow(PopupMainButtons) != row || Grid.GetColumn(PopupMainButtons) != column
                 || Grid.GetColumnSpan(PopupMainButtons) != span)
             {
@@ -3608,16 +3664,25 @@ namespace GnollHackX.Pages.MainScreen
 
             if (!picker || _pickerView == null || !_pickerReady)
                 return;
-            PopupTitleLabel.Text = width < PickerShortTitleWidth ? "Assign Action" : "Assign Action to Key";
+            bool macroStep = _popupMode == PopupMode.MacroStep;
+            if (!macroStep)
+                PopupTitleLabel.Text = width < PickerShortTitleWidth ? "Assign Action" : "Assign Action to Key";
             GHKeyBindingsPopupLayout fit = GHKeyBindingsPopupLayout.FitPicker(input);
-            if (PickerCurrentHost.IsVisible != fit.ShowCurrent)
-                PickerCurrentHost.IsVisible = fit.ShowCurrent;
+            bool showCurrent = fit.ShowCurrent && !macroStep;
+            double listHeight = fit.ListHeight;
+            /* A macro's step has no current assignment, so the list takes the room FitPicker gave its card */
+            if (macroStep && fit.ShowCurrent)
+                listHeight = Math.Min(GHKeyBindingsPopupLayout.MaximumListHeight,
+                    listHeight + GHKeyBindingsPopupLayout.BodyGap + (fit.ShowDetail
+                        ? GHKeyBindingsPopupLayout.CurrentCardHeight : GHKeyBindingsPopupLayout.CurrentCardShortHeight));
+            if (PickerCurrentHost.IsVisible != showCurrent)
+                PickerCurrentHost.IsVisible = showCurrent;
             if (_pickerCurrentDetail.IsVisible != fit.ShowDetail)
                 _pickerCurrentDetail.IsVisible = fit.ShowDetail;
             if (PickerStatusGrid.IsVisible != fit.ShowStatus)
                 PickerStatusGrid.IsVisible = fit.ShowStatus;
-            if (Math.Abs(PickerListHost.HeightRequest - fit.ListHeight) >= 0.5)
-                PickerListHost.HeightRequest = fit.ListHeight;
+            if (Math.Abs(PickerListHost.HeightRequest - listHeight) >= 0.5)
+                PickerListHost.HeightRequest = listHeight;
 
             double rowWidth = width - PickerListChrome;
             if (rowWidth > 0 && Math.Abs(_pickerRowHost.RowWidth - rowWidth) >= 0.5)
@@ -3640,6 +3705,7 @@ namespace GnollHackX.Pages.MainScreen
             _renameTemplateId = null;
             _duplicateSystem = null;
             _duplicateUser = null;
+            ClearMacroDraft();
             ClearPickerState();
             PopupListLayout.Children.Clear();
             PopupGrid.IsVisible = false;
@@ -3648,7 +3714,9 @@ namespace GnollHackX.Pages.MainScreen
 
         /* Cancel, Escape, the close cross, a tap on the backdrop and Android Back: the Rename and Duplicate Preset
            popups return to the Presets popup, and the Save Preset popup to where it was opened from (the command row
-           closes it); the Unsaved Changes popup closes, so the screen stays open; every other popup closes */
+           closes it); a macro's step picker and the macro editor's directions return to the steps, and the macro editor
+           to the Macros popup, without its changes; the Unsaved Changes popup closes, so the screen stays open; every
+           other popup closes */
         private void CancelPopup(bool playSound)
         {
             switch (_popupMode)
@@ -3671,6 +3739,12 @@ namespace GnollHackX.Pages.MainScreen
                 if (playSound)
                     AppUtils.PlayButtonClickedSound();
                 ReturnToTemplates();
+                return;
+            case PopupMode.MacroStep:
+            case PopupMode.MacroEdit:
+                if (playSound)
+                    AppUtils.PlayButtonClickedSound();
+                CancelMacroPopup();
                 return;
             default:
                 ClosePopup(playSound);
@@ -3722,9 +3796,10 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
+        /* An accidental tap must not end a capture or lose an edited macro */
         private void PopupBackdrop_Tapped(object sender, EventArgs e)
         {
-            if (_popupMode != PopupMode.Capture)
+            if (_popupMode != PopupMode.Capture && _popupMode != PopupMode.MacroEdit)
                 CancelPopup(false);
         }
 
@@ -3745,7 +3820,11 @@ namespace GnollHackX.Pages.MainScreen
                 AssignCaptured();
                 break;
             case PopupMode.ActionPicker:
+            case PopupMode.MacroStep:
                 AssignPickerSelection(false);
+                break;
+            case PopupMode.MacroEdit:
+                SaveMacroDraft(false);
                 break;
             case PopupMode.PresetSave:
                 SavePreset(false);
@@ -3769,18 +3848,20 @@ namespace GnollHackX.Pages.MainScreen
         private void PopupEntry_TextChanged(object sender, TextChangedEventArgs e)
         {
             PopupEntryClearButton.IsVisible = !string.IsNullOrEmpty(PopupEntry.Text);
-            if (_popupMode == PopupMode.ActionPicker)
+            if (IsPickerPopup)
                 RebuildPickerItems(true);
             else if (_popupMode == PopupMode.KeyCode)
                 RefreshKeyCodePopup();
             else if (_popupMode == PopupMode.PresetSave || _popupMode == PopupMode.PresetDuplicate
                 || _popupMode == PopupMode.TemplateRename)
                 RefreshNamePopup();
+            else if (_popupMode == PopupMode.MacroEdit)
+                OnMacroNameChanged();
         }
 
         private void PopupEntry_Completed(object sender, EventArgs e)
         {
-            if (_popupMode == PopupMode.ActionPicker)
+            if (IsPickerPopup)
                 AssignPickerSelection(true);
             else if (_popupMode == PopupMode.KeyCode)
                 ApplyKeyCode();
@@ -3790,6 +3871,8 @@ namespace GnollHackX.Pages.MainScreen
                 DuplicatePreset(true);
             else if (_popupMode == PopupMode.TemplateRename)
                 RenameTemplate(true);
+            else if (_popupMode == PopupMode.MacroEdit)
+                OnMacroNameCompleted();
         }
 
         private static Color ToColor(SKColor c)
@@ -3828,12 +3911,18 @@ namespace GnollHackX.Pages.MainScreen
             PickerClearButton.IsVisible = true;
             PickerCodeButton.IsVisible = true;
             FillPickerCurrent();
+            FillPickerRows(item => IsValidInContext(item, context));
+        }
 
+        /* Fills an opened picker with copies of the page's action rows that accept allows, under their categories'
+           headers */
+        private void FillPickerRows(Func<KeyBindingsListItem, bool> accept)
+        {
             _pickerAllItems.Clear();
             GHKeyBindingCategory? lastCategory = null;
             foreach (KeyBindingsListItem item in _allItems)
             {
-                if (item.IsHeader || !IsValidInContext(item, context))
+                if (item.IsHeader || !accept(item))
                     continue;
                 if (lastCategory == null || lastCategory.Value != item.Category)
                 {
@@ -4153,6 +4242,11 @@ namespace GnollHackX.Pages.MainScreen
         /* The status line says what Assign will do, and Assign is enabled only when it would change the key */
         private void RefreshPickerStatus()
         {
+            if (_popupMode == PopupMode.MacroStep)
+            {
+                RefreshMacroStepStatus();
+                return;
+            }
             string keyText = GHKeyBindingCommandText.KeyDisplayText(_popupKey, _isMac);
             GHKeyBindingDisplay d = _pickerDisplay;
             KeyBindingsListItem item = _pickerSelected;
@@ -4191,7 +4285,7 @@ namespace GnollHackX.Pages.MainScreen
         /* A click or tap on a row of the action picker selects it; on the selected row it assigns the row's action */
         internal void OnPickerRowTapped(KeyBindingsListItem item)
         {
-            if (item == null || item.IsHeader || _popupMode != PopupMode.ActionPicker || !_pickerReady
+            if (item == null || item.IsHeader || !IsPickerPopup || !_pickerReady
                 || !_pickerCandidates.Contains(item))
                 return;
             if (ReferenceEquals(item, _pickerSelected))
@@ -4218,12 +4312,19 @@ namespace GnollHackX.Pages.MainScreen
                 _pickerView.ScrollTo(item, null, ScrollToPosition.MakeVisible, false);
         }
 
-        /* Assigns the selected row's action to the key and closes the picker, when Assign is enabled */
+        /* Assigns the selected row's action to the key and closes the picker, when Assign is enabled; for a macro's step
+           the action goes to the edited macro */
         private void AssignPickerSelection(bool playSound)
         {
-            if (_popupMode != PopupMode.ActionPicker || !_pickerReady || _pickerSelected == null
-                || !PopupOkButton.IsEnabled)
+            if (!IsPickerPopup || !_pickerReady || _pickerSelected == null || !PopupOkButton.IsEnabled)
                 return;
+            if (_popupMode == PopupMode.MacroStep)
+            {
+                if (playSound)
+                    AppUtils.PlayButtonClickedSound();
+                AddMacroCommand(_pickerSelected.Target);
+                return;
+            }
             GHKeyIdentity key = _popupKey;
             GHKeyContextKind ctx = _popupContext;
             GHKeyTarget target = _pickerSelected.Target;
@@ -5758,9 +5859,10 @@ namespace GnollHackX.Pages.MainScreen
             return false;
         }
 
-        /* Writes the changed files and the Default Vi-Keys setting and puts the frontend key map in use; writes
-           nothing when nothing changed. The two files are written together, so after a failure both layers still need
-           saving and the files match as before. A failure is logged and its reason returned; nothing is shown. */
+        /* Writes the changed files and the Default Vi-Keys setting and puts the macros and the frontend key map in use;
+           writes nothing when nothing changed. The two binding files are written together, so after a failure both
+           layers still need saving and the files match as before; macros.gnh is written before them. A failure is
+           logged and its reason returned; nothing is shown. */
         private bool TrySave(out string error)
         {
             error = null;
@@ -5771,10 +5873,20 @@ namespace GnollHackX.Pages.MainScreen
                 string newline = Environment.NewLine;
                 bool engineChanged = _editor.EngineLayerChanged;
                 bool frontendChanged = _editor.FrontendLayerChanged;
+                bool macrosChanged = _editor.MacrosChanged;
                 GHKeyBindingFile.WriteFiles(GHApp.KeyBindingsFilePath, engineChanged ? _editor.EngineBindings : null,
                     _keyBindingsNeedsBackup ? GHApp.KeyBindingsFilePath + GHKeyBindingFile.BackupSuffix : null,
                     GHApp.KeymapFilePath, frontendChanged ? _editor.FrontendEntries : null,
-                    _keymapNeedsBackup ? GHApp.KeymapFilePath + GHKeyBindingFile.BackupSuffix : null, newline);
+                    _keymapNeedsBackup ? GHApp.KeymapFilePath + GHKeyBindingFile.BackupSuffix : null,
+                    GHApp.MacrosFilePath, macrosChanged ? _editor.Macros : null,
+                    _macrosNeedsBackup ? GHApp.MacrosFilePath + GHKeyBindingFile.BackupSuffix : null, newline);
+                /* Before the key map, whose entries name the macros */
+                if (macrosChanged)
+                {
+                    _macrosNeedsBackup = false;
+                    _editor.MarkMacrosSaved();
+                    GHApp.ApplyMacros(_editor.Macros);
+                }
                 if (engineChanged)
                 {
                     _keyBindingsNeedsBackup = false;
@@ -5850,13 +5962,13 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* Whether Close asks before closing: the bindings differ from those the screen opened with and from the
-           active template's, or no template is active. Never while the app exits, while a controller is in use or
-           while editing waits for a keyboard. */
+           active template's, or no template is active. Changed macros alone are saved without asking. Never while the
+           app exits, while a controller is in use or while editing waits for a keyboard. */
         private bool ShouldAskBeforeClose()
         {
             if (_closingForAppExit || GHGamepadService.IsActive || _openedWithController || _editor == null)
                 return false;
-            if (!_editor.ChangedSinceOpened)
+            if (!_editor.ChangedSinceOpened || _editor.Matches(_openedSnapshot))
                 return false;
             string name;
             return !ActivePresetMatches(out name);
@@ -5911,8 +6023,8 @@ namespace GnollHackX.Pages.MainScreen
                 DiscardAndClose();
             };
             PopupListLayout.Children.Add(CreatePopupCard(CreatePromptCardText("Discard changes",
-                "Puts back the key bindings you had when you opened this screen. Changes to your presets themselves are "
-                + "kept.", dark), discard, dark, false, below));
+                "Puts back the key bindings and macros you had when you opened this screen. Changes to your presets "
+                + "themselves are kept.", dark), discard, dark, false, below));
         }
 
         /* A card's text in the Unsaved Changes popup: the title in bold and the description under it */
@@ -5932,9 +6044,9 @@ namespace GnollHackX.Pages.MainScreen
             return text;
         }
 
-        /* Discard in the Unsaved Changes popup: puts back the bindings and the active template the screen opened with,
-           shows them, and saves and closes; when saving fails and the player keeps editing, the screen shows what it
-           opened with */
+        /* Discard in the Unsaved Changes popup: puts back the bindings, the macros and the active template the screen
+           opened with, shows them, and saves and closes; when saving fails and the player keeps editing, the screen
+           shows what it opened with */
         private void DiscardAndClose()
         {
             if (_popupMode != PopupMode.UnsavedChanges || _editor == null)
@@ -6083,6 +6195,8 @@ namespace GnollHackX.Pages.MainScreen
             }
 #endif
             _gamepadNavigator.Attach();
+            if (_editor != null)
+                GHKeyBindingCommandText.Macros = _editor.Macros;
             if (!_mainShown)
                 ShowMainGridLater();
             if (!_contentShown)
@@ -6105,6 +6219,7 @@ namespace GnollHackX.Pages.MainScreen
             }
 #endif
             _gamepadNavigator.Detach();
+            GHKeyBindingCommandText.Macros = null;
             GHKeyboardView view = _keyboardView;
             _keyboardView = null;
             _viewLayout = null;
@@ -6132,7 +6247,10 @@ namespace GnollHackX.Pages.MainScreen
 
         private bool IsTextBoxFocused
         {
-            get { return SearchEntry.IsFocused || (PopupEntryBox.IsVisible && PopupEntry.IsFocused); }
+            get
+            {
+                return SearchEntry.IsFocused || (PopupEntryBox.IsVisible && PopupEntry.IsFocused) || IsMacroCountFocused;
+            }
         }
 
         public bool HandleKeyPress(int key, bool isCtrl, bool isMeta)
@@ -6255,7 +6373,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             if (IsInPagePopupOpen)
             {
-                if (_popupMode == PopupMode.ActionPicker)
+                if (IsPickerPopup)
                 {
                     if (key == GHSpecialKey.Enter && !PopupEntry.IsFocused)
                     {
@@ -6454,7 +6572,7 @@ namespace GnollHackX.Pages.MainScreen
         /* ---------- Controller ---------- */
 
         /* The main layer holds Close, and B closes an open search dropdown, else saves and closes; an open popup's
-           Cancel closes it with B */
+           Cancel closes it with B, or returns from a macro popup as Escape does */
         private void InitializeGamepadNavigation()
         {
             GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
@@ -6476,7 +6594,10 @@ namespace GnollHackX.Pages.MainScreen
             popup.SetInitialFocus(PopupCancelButton);
             popup.Back = () =>
             {
-                ClosePopup(true);
+                if (IsMacroPopup)
+                    CancelPopup(true);
+                else
+                    ClosePopup(true);
                 return true;
             };
             PopupGrid.PropertyChanged += (s, e) =>
@@ -6634,6 +6755,34 @@ namespace GnollHackX.Pages.MainScreen
             string name = target.Kind == GHKeyTargetKind.Name ? target.Name : "";
             item._searchText = (item.Title + " " + name + " " + (description ?? "")).ToLowerInvariant();
             return item;
+        }
+
+        /* A macro's row: its name, its steps as the description, and a search text that also has the engine names of its
+           commands */
+        public static KeyBindingsListItem ForMacro(GHMacro macro, bool mac)
+        {
+            KeyBindingsListItem item = new KeyBindingsListItem();
+            item.Target = macro.Target;
+            item._targets.Add(macro.Target);
+            item.Category = GHKeyBindingCategory.Macros;
+            item.Title = macro.Name;
+            item.Description = macro.StepsDisplayText(mac);
+            StringBuilder search = new StringBuilder();
+            search.Append(item.Title).Append(' ').Append(item.Description);
+            foreach (GHMacroStep step in macro.Steps)
+            {
+                if (!step.IsDirection && step.Action.Kind == GHKeyTargetKind.Name)
+                    search.Append(' ').Append(step.Action.Name);
+            }
+            item._searchText = search.ToString().ToLowerInvariant();
+            return item;
+        }
+
+        /* Whether the other row is for the same action and has the same texts, apart from the keys */
+        public bool SameAction(KeyBindingsListItem other)
+        {
+            return other != null && Target == other.Target && Title == other.Title && Description == other.Description
+                && _searchText == other._searchText;
         }
 
         /* A copy of an action row for the action picker, which lists the same actions while the page's list shows

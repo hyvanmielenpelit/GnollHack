@@ -294,6 +294,9 @@ namespace GnollHackX
                 }
             }
 
+            if (cnt == -1 && how != (int)SelectionMode.None)
+                _macroRunner.StopByPlayer();
+
             picklistptr = arrayptr;
             _outGoingIntPtr = arrayptr;
             listsize = cnt < 1 ? 1 : cnt * 3;

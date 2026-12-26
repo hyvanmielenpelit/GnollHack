@@ -27,7 +27,10 @@ namespace GnollHackX.Controls
         Check,
         Add,
         Duplicate,
-        Revert
+        Revert,
+        Subtract,
+        Up,
+        Down
     }
 
     /* Line icons drawn on a 24-unit grid with round caps and joins, scaled to the requested size */
@@ -110,6 +113,17 @@ namespace GnollHackX.Controls
                         break;
                     case GHButtonIcon.Revert:
                         DrawRevert(canvas, stroke);
+                        break;
+                    case GHButtonIcon.Subtract:
+                        canvas.DrawLine(5, 12, 19, 12, stroke);
+                        break;
+                    case GHButtonIcon.Up:
+                        canvas.DrawLine(12, 5, 12, 19, stroke);
+                        DrawPolyline(canvas, stroke, 6, 11, 12, 5, 18, 11);
+                        break;
+                    case GHButtonIcon.Down:
+                        canvas.DrawLine(12, 5, 12, 19, stroke);
+                        DrawPolyline(canvas, stroke, 6, 13, 12, 19, 18, 13);
                         break;
                     default:
                         break;

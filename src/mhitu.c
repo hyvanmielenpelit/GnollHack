@@ -232,9 +232,12 @@ wildmiss(struct monst *mtmp, struct attack *mattk, boolean range_differs)
 
     /* no map_invisible() -- no way to tell where _this_ is coming from */
 
-    if (!flags.verbose)
-        return;
     if (!cansee(mtmp->mx, mtmp->my))
+        return;
+
+    issue_simple_gui_command(GUI_CMD_REPORT_INTERRUPTION);
+
+    if (!flags.verbose)
         return;
     /* maybe it's attacking an image around the corner? */
 

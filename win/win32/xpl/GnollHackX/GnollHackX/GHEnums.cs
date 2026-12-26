@@ -1243,6 +1243,8 @@ namespace GnollHackX
         GUI_CMD_TOGGLE_GETPOS_LOOK_ARROWS,
         GUI_CMD_REPORT_NEIGHBOR,
         GUI_CMD_REPORT_CURSOR_DESCRIPTION,
+        GUI_CMD_REPORT_INTERRUPTION,        /* the hero was interrupted, noticed a hostile monster or was attacked */
+        GUI_CMD_REPORT_HIT_POINT_LOSS,      /* cmd_param: hit points lost (over 0), cmd_param2: maximum hit points */
     }
 
     /* What a plain step of the hero onto a neighboring square would meet, for GUI_CMD_REPORT_NEIGHBOR */

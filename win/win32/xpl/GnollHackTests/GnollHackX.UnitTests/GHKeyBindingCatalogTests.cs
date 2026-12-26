@@ -436,5 +436,47 @@ namespace GnollHackX.UnitTests
                 GHKeyIdentity.FromNamed(GHNamedKey.PageUp, GHKeyModifiers.Ctrl | GHKeyModifiers.Alt, GHPhysicalKey.None), false));
             Assert.Equal("159", GHKeyBindingCommandText.ClassicKeyDisplayText(0x9F, false));
         }
+
+        [Fact]
+        public void Categories_HaveDistinctNames_AndMacrosIsBetweenInterfaceAndDebug()
+        {
+            HashSet<string> names = new HashSet<string>();
+            foreach (GHKeyBindingCategory c in Enum.GetValues(typeof(GHKeyBindingCategory)))
+                Assert.True(names.Add(GHKeyBindingCommandText.CategoryDisplayName(c)), c.ToString());
+            Assert.Equal("Macros", GHKeyBindingCommandText.CategoryDisplayName(GHKeyBindingCategory.Macros));
+            Assert.Equal((int)GHKeyBindingCategory.Interface + 1, (int)GHKeyBindingCategory.Macros);
+            Assert.Equal((int)GHKeyBindingCategory.Macros + 1, (int)GHKeyBindingCategory.Debug);
+        }
+
+        [Fact]
+        public void CommandText_MacroNames()
+        {
+            GHKeyTarget rest = GHKeyTarget.FromName("macro.rest");
+            Assert.Equal("Rest", GHKeyBindingCommandText.ActionDisplayName(rest, false));
+            Assert.Equal("Rest", GHKeyBindingCommandText.ActionShortName(rest, false));
+            Assert.Equal("Search 20", GHKeyBindingCommandText.ShortName("macro.search20"));
+            Assert.Equal(GHKeyBindingCategory.Macros, GHKeyBindingCommandText.ActionCategory(rest, Catalog));
+            Assert.Equal(GHKeyBindingCategory.Macros, GHKeyBindingCommandText.ActionCategory(rest, null));
+            foreach (GHMacro macro in GHMacroSet.BuiltInOnly.BuiltIns)
+                Assert.InRange(macro.Name.Length, 1, GHKeyBindingCommandText.MaxShortNameLength);
+
+            GHKeyTarget mine = MacroTestData.KickWest.Target;
+            Assert.Equal("Missing macro", GHKeyBindingCommandText.DisplayName("macro.ffffffff"));
+            Assert.Equal("Missing macro", GHKeyBindingCommandText.ActionShortName(GHKeyTarget.FromName("macro.ffffffff"), false));
+            Assert.Equal(GHKeyBindingCategory.Macros, GHKeyBindingCommandText.ActionCategory(GHKeyTarget.FromName("macro.ffffffff"), Catalog));
+            GHMacroSet set = GHMacroSet.BuiltInOnly.With(MacroTestData.KickWest);
+            try
+            {
+                GHKeyBindingCommandText.Macros = set;
+                Assert.Same(set, GHKeyBindingCommandText.Macros);
+                Assert.Equal("Kick west", GHKeyBindingCommandText.ActionDisplayName(mine, false));
+                Assert.Equal("Kick west", GHKeyBindingCommandText.ActionShortName(mine, false));
+            }
+            finally
+            {
+                GHKeyBindingCommandText.Macros = null;
+            }
+            Assert.NotNull(GHKeyBindingCommandText.Macros);
+        }
     }
 }

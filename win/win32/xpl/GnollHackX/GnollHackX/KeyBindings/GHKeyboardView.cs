@@ -131,7 +131,7 @@ namespace GnollHackX
             _text.Dispose();
         }
 
-        /* The category colors: Okabe-Ito plus three, readable on both themes */
+        /* The category colors: Okabe-Ito plus four, readable on both themes */
         public static SKColor CategoryColor(GHKeyBindingCategory category)
         {
             switch (category)
@@ -144,6 +144,7 @@ namespace GnollHackX
             case GHKeyBindingCategory.Info: return new SKColor(0x56, 0xB4, 0xE9);
             case GHKeyBindingCategory.Game: return new SKColor(0xA6, 0x76, 0x1D);
             case GHKeyBindingCategory.Interface: return new SKColor(0x8C, 0x8C, 0x8C);
+            case GHKeyBindingCategory.Macros: return new SKColor(0x66, 0xA6, 0x1E);
             case GHKeyBindingCategory.Debug: return new SKColor(0x7B, 0x4F, 0xA0);
             default: return new SKColor(0x6E, 0x6E, 0x6E);
             }

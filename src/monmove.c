@@ -390,7 +390,7 @@ dochugw(struct monst *mtmp)
     int x = mtmp->mx, y = mtmp->my;
 
     boolean couldspotmon = canspotmon(mtmp);
-    boolean already_saw_mon = !occupation ? 0 : couldspotmon;
+    boolean already_saw_mon = couldspotmon;
 
     int rd = dochug(mtmp);
 
@@ -398,8 +398,8 @@ dochugw(struct monst *mtmp)
 
     int x2 = mtmp->mx, y2 = mtmp->my;
     /* a similar check is in monster_nearby() in hack.c */
-    /* check whether hero notices monster and stops current activity */
-    if (occupation && !rd && /*!Confusion &&*/ ((!is_peaceful(mtmp) && !noattacks(mtmp->data)) || Hallucination)
+    /* check whether hero notices monster and stops current activity; without one, only the GUI is told */
+    if (!rd && /*!Confusion &&*/ ((!is_peaceful(mtmp) && !noattacks(mtmp->data)) || Hallucination)
         /* it's close enough to be a threat */
         && distu(x2, y2) <= (M_SHOOT_RANGE + 1) * (M_SHOOT_RANGE + 1)
         /* and either couldn't see it before, or it was too far away */
@@ -410,13 +410,16 @@ dochugw(struct monst *mtmp)
         && mon_can_move(mtmp)
         && !onscary(u.ux, u.uy, mtmp))
     {
-        if (!Hallucination && !is_peaceful(mtmp))
+        if (occupation && !Hallucination && !is_peaceful(mtmp))
         {
             int multicolors[2] = { CLR_MSG_WARNING, NO_COLOR };
             int d2 = distu(mtmp->mx, mtmp->my);
             You_multi_ex(ATR_NONE, CLR_MSG_ATTENTION, no_multiattrs, multicolors, "spot %s%s.", a_monnam(mtmp), d2 <= 2 ? " next to you" : d2 <= RUN_SPOT_NEARBY_DISTANCE * RUN_SPOT_NEARBY_DISTANCE ? " nearby" : " at a distance");
         }
-        stop_occupation();
+        if (occupation)
+            stop_occupation();
+        else
+            issue_simple_gui_command(GUI_CMD_REPORT_INTERRUPTION);
     }
 
     return rd;

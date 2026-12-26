@@ -123,6 +123,8 @@
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyMapDefaults.cs" Link="Shared\GHKeyMapDefaults.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHGuiKeyBindings.cs" Link="Shared\GHGuiKeyBindings.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyMapResolver.cs" Link="Shared\GHKeyMapResolver.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHMacro.cs" Link="Shared\GHMacro.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHMacroRunner.cs" Link="Shared\GHMacroRunner.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardGeometry.cs" Link="Shared\GHKeyboardGeometry.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardLayout.cs" Link="Shared\GHKeyboardLayout.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardLayouts.Data.cs" Link="Shared\GHKeyboardLayouts.Data.cs" />

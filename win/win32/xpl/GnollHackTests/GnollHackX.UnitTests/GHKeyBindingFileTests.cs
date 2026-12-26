@@ -468,5 +468,130 @@ namespace GnollHackX.UnitTests
                 Directory.Delete(dir, true);
             }
         }
+
+        /* ---------- macros.gnh ---------- */
+
+        [Fact]
+        public void Macros_RoundTrip()
+        {
+            GHMacroSet set = GHMacroSet.BuiltInOnly.With(MacroTestData.KickWest).With(MacroTestData.ShowTerrain);
+            string text = GHKeyBindingFile.FormatMacrosText(set, "\r\n");
+            Assert.Equal(Header + "\r\nMACRO=3f2a9c01:kick,dir.w:Kick west\r\nMACRO=0a0b0c0d:5*search,terrain:Show terrain\r\n", text);
+            GHMacrosFileReadResult r = GHKeyBindingFile.ParseMacrosText(text);
+            Assert.Empty(r.Diagnostics);
+            Assert.False(r.NeedsRewrite);
+            Assert.True(r.Macros.ContentEquals(set));
+            Assert.Equal(Header + "\n", GHKeyBindingFile.FormatMacrosText(GHMacroSet.BuiltInOnly, "\n"));
+            Assert.Empty(GHKeyBindingFile.ParseMacrosText(null).Macros.UserMacros);
+        }
+
+        [Fact]
+        public void Macros_ReportWhatTheReaderDrops()
+        {
+            GHMacrosFileReadResult r = GHKeyBindingFile.ParseMacrosText("# comment\n\n"
+                + "MACRO=3f2a9c01:kick,dir.w:Kick west\n"
+                + "MACRO=damaged\n"
+                + "KEYMAP=<f5>:kick\n"
+                + "MACRO=3f2a9c01:search:Again\n"
+                + "macro=00000001:frobnicate:From a newer version\n");
+            Assert.True(r.NeedsRewrite);
+            Assert.Equal(3, r.Diagnostics.Count);
+            Assert.Equal("line 4: cannot be read: MACRO=damaged", r.Diagnostics[0]);
+            Assert.StartsWith("line 5: ", r.Diagnostics[1]);
+            Assert.StartsWith("line 6: ", r.Diagnostics[2]);
+            Assert.Equal(2, r.Macros.UserMacros.Count);
+            Assert.Equal("Kick west", r.Macros.Find("3f2a9c01").Name);
+            Assert.Equal("frobnicate", r.Macros.Find("00000001").Steps[0].ToText());
+        }
+
+        [Fact]
+        public void Macros_FileIsWrittenOnlyWhenThereIsSomethingToWrite()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string path = Path.Combine(dir, GHKeyBindingFile.MacrosFileName);
+                Assert.Empty(GHKeyBindingFile.ReadMacrosFile(path).Macros.UserMacros);
+                Assert.False(GHKeyBindingFile.WriteMacrosFile(path, GHMacroSet.BuiltInOnly, "\r\n"));
+                Assert.False(File.Exists(path));
+
+                GHMacroSet set = GHMacroSet.BuiltInOnly.With(MacroTestData.KickWest);
+                Assert.True(GHKeyBindingFile.WriteMacrosFile(path, set, "\r\n"));
+                Assert.True(GHKeyBindingFile.ReadMacrosFile(path).Macros.ContentEquals(set));
+
+                string old = File.ReadAllText(path);
+                Assert.True(GHKeyBindingFile.WriteMacrosFile(path, GHMacroSet.BuiltInOnly, "\r\n", path + GHKeyBindingFile.BackupSuffix));
+                Assert.Equal(Header + "\r\n", File.ReadAllText(path));
+                Assert.Equal(old, File.ReadAllText(path + GHKeyBindingFile.BackupSuffix));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void WriteFiles_AndReadAll_WithMacros()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string options = Path.Combine(dir, GHKeyBindingFile.OptionsFileName);
+                string kb = Path.Combine(dir, GHKeyBindingFile.KeyBindingsFileName);
+                string km = Path.Combine(dir, GHKeyBindingFile.KeymapFileName);
+                string mc = Path.Combine(dir, GHKeyBindingFile.MacrosFileName);
+                GHMacroSet set = GHMacroSet.BuiltInOnly.With(MacroTestData.KickWest);
+                GHKeyMapEntry[] entries = { new GHKeyMapEntry(KeyBindingTestData.F(5), MacroTestData.KickWest.Target) };
+
+                GHKeyBindingFile.WriteFiles(kb, null, null, km, entries, null, mc, null, null, "\n");
+                Assert.False(File.Exists(mc));
+                GHKeyBindingFile.WriteFiles(kb, null, null, km, entries, null, mc, set, null, "\n");
+                Assert.False(File.Exists(kb));
+                Assert.Contains("KEYMAP=<f5>:macro.3f2a9c01\n", File.ReadAllText(km));
+
+                GHKeyBindingFilesReadResult r = GHKeyBindingFile.ReadAll(options, kb, km, mc, Catalog);
+                Assert.True(r.Succeeded, r.FailureMessage);
+                Assert.True(r.Macros.Macros.ContentEquals(set));
+                Assert.Equal(MacroTestData.KickWest.Target, Assert.Single(r.Keymap.Entries).Target);
+                Assert.Empty(GHKeyBindingFile.ReadAll(options, kb, km, Catalog).Macros.Macros.UserMacros);
+
+                /* A failure after macros.gnh leaves its new content */
+                File.Delete(km);
+                Directory.CreateDirectory(km);
+                GHMacroSet more = set.With(MacroTestData.ShowTerrain);
+                Assert.ThrowsAny<Exception>(() => GHKeyBindingFile.WriteFiles(kb, null, null, km, entries, null, mc, more, null, "\n"));
+                Assert.True(GHKeyBindingFile.ReadMacrosFile(mc).Macros.ContentEquals(more));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void ReadAll_NamesMacrosWhenItCannotBeRead()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ghkb-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string mc = Path.Combine(dir, GHKeyBindingFile.MacrosFileName);
+                File.WriteAllText(mc, "");
+                using (FileStream locked = new FileStream(mc, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    GHKeyBindingFilesReadResult r = GHKeyBindingFile.ReadAll(null, null, null, mc, Catalog, retry => { });
+                    Assert.False(r.Succeeded);
+                    Assert.Equal(GHKeyBindingFile.MacrosFileName, r.FailedFileName);
+                    Assert.NotNull(r.Keymap);
+                    Assert.Null(r.Macros);
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
     }
 }

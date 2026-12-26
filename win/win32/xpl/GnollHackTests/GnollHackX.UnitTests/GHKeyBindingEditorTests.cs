@@ -24,11 +24,12 @@ namespace GnollHackX.UnitTests
         }
 
         private static GHKeyBindingEditor NewEditor(bool viKeys = false, string optionsText = null, GHEngineBindings engine = null,
-            List<GHKeyMapEntry> frontend = null, bool running = false, string activeTemplateId = null)
+            List<GHKeyMapEntry> frontend = null, bool running = false, string activeTemplateId = null, GHMacroSet macros = null)
         {
             GHOptionsFileBindings options = optionsText != null ? GHKeyBindingFile.ParseOptionsFileBindings(optionsText, Catalog) : null;
             return new GHKeyBindingEditor(Catalog, options, engine, frontend, viKeys, false, running,
-                running ? GHKeyBindingResolver.GuiScheme(viKeys) : null, activeTemplateId: activeTemplateId);
+                running ? GHKeyBindingResolver.GuiScheme(viKeys) : null, activeTemplateId: activeTemplateId,
+                macros: macros ?? GHMacroSet.BuiltInOnly);
         }
 
         private static string EngineCommand(GHKeyBindingEditor ed, int b)
@@ -1217,6 +1218,332 @@ namespace GnollHackX.UnitTests
             Assert.Null(ed.ActiveTemplateId);
             Assert.True(ed.EngineBindings.IsEmpty);
             Assert.Empty(ed.FrontendEntries);
+        }
+
+        /* ---------- Macros ---------- */
+
+        private static GHMacroSet MacroSet(params GHMacro[] macros)
+        {
+            return new GHMacroSet(macros);
+        }
+
+        private static GHMacro ManyMacro(int n)
+        {
+            return MacroTestData.Make(n.ToString("x8"), "Macro " + n, MacroTestData.Do("kick"));
+        }
+
+        private static GHKeyTarget ActionOf(GHKeyBindingEditor ed, GHKeyIdentity id)
+        {
+            return ed.Resolver.Resolve(id, GHKeyContextKind.Play).Action;
+        }
+
+        [Fact]
+        public void AssignMacro_OnAnExtendedKey()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(MacroTestData.KickWest));
+            GHKeyBindingEditResult r = ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, MacroTestData.KickWest.Target);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.Null(r.Toast);
+            Assert.True(ed.EngineBindings.IsEmpty);
+            Assert.Equal(MacroTestData.KickWest.Target, ActionOf(ed, KeyBindingTestData.F(5)));
+            Assert.Equal(KeyBindingTestData.F(5), Assert.Single(ed.Resolver.KeysFor(MacroTestData.KickWest.Target)));
+            Assert.False(ed.Resolver.Resolve(KeyBindingTestData.F(5), GHKeyContextKind.Location).HasAction);
+            Assert.Contains("KEYMAP=<f5>:macro.3f2a9c01\n", ed.FormatKeymapText("\n"));
+            Assert.False(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, MacroTestData.KickWest.Target).Changed);
+
+            GHKeyBindingEditResult replaced = ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Name("macro.rest"));
+            Assert.True(replaced.Succeeded, replaced.RefusalReason);
+            Assert.Equal("F5 was Kick west.", replaced.Toast);
+            Assert.True(ed.Clear(KeyBindingTestData.F(5), GHKeyContextKind.Play).Succeeded);
+            Assert.Empty(ed.FrontendEntries);
+        }
+
+        [Fact]
+        public void AssignMacro_IsRefusedInPromptsAndForAMissingMacro()
+        {
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.Equal("Macros work only while playing.",
+                ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Location, Name("macro.rest")).RefusalReason);
+            Assert.Equal("Macros work only while playing.",
+                ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Direction, Name("macro.rest")).RefusalReason);
+            Assert.False(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, MacroTestData.KickWest.Target).Succeeded);
+            Assert.False(ed.CanUndo);
+        }
+
+        [Fact]
+        public void AssignMacro_OnAClassicKeyIsAFrontendEntry()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(MacroTestData.KickWest));
+            GHKeyBindingEditResult r = ed.Assign(Key('s'), GHKeyContextKind.Play, MacroTestData.KickWest.Target);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.Equal("s was Search. Search now has no key.", r.Toast);
+            Assert.True(ed.EngineBindings.IsEmpty); /* search keeps its byte in the engine */
+            Assert.Equal(MacroTestData.KickWest.Target, Assert.Single(ed.FrontendEntries).Target);
+            Assert.Equal(Name("search"), ed.Resolver.Resolve(Key('s'), GHKeyContextKind.Play).HiddenEngineAction);
+
+            /* A command replaces the macro and goes to the engine layer */
+            GHKeyBindingEditResult kick = ed.Assign(Key('s'), GHKeyContextKind.Play, Name("kick"));
+            Assert.True(kick.Succeeded, kick.RefusalReason);
+            Assert.Equal("s was Kick west.", kick.Toast);
+            Assert.Empty(ed.FrontendEntries);
+            Assert.Equal("kick", EngineCommand(ed, 's'));
+
+            Assert.True(ed.Undo());
+            Assert.True(ed.RestoreDefault(Key('s'), GHKeyContextKind.Play).Succeeded);
+            Assert.Empty(ed.FrontendEntries);
+            Assert.Equal(Name("search"), ActionOf(ed, Key('s')));
+
+            Assert.True(ed.Assign(Key('s'), GHKeyContextKind.Play, Name("macro.rest")).Succeeded);
+            Assert.True(ed.Clear(Key('s'), GHKeyContextKind.Play).Succeeded);
+            Assert.Equal(Name("search"), ActionOf(ed, Key('s')));
+
+            Assert.False(ed.Assign(Key('8'), GHKeyContextKind.Play, Name("macro.rest")).Succeeded);
+        }
+
+        [Fact]
+        public void AssignMacro_RelocatesASpecialKey()
+        {
+            GHKeyBindingEditor ed = NewEditor();
+            GHKeyBindingEditResult r = ed.Assign(Key('F'), GHKeyContextKind.Play, Name("macro.rest"));
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.Equal(Name("fight"), Assert.Single(r.Relocations).Action);
+            Assert.True(ed.EngineBindings.IsEmpty);
+            Assert.True(ed.Resolver.HasKeyboardKey(Name("fight"), GHKeyContextKind.Play));
+            Assert.Equal(Name("macro.rest"), ActionOf(ed, Key('F')));
+        }
+
+        [Fact]
+        public void Swap_AMacroWithACommand()
+        {
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Name("macro.rest")).Succeeded);
+            GHKeyBindingEditResult r = ed.Swap(KeyBindingTestData.F(5), Key('s'), GHKeyContextKind.Play);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.Equal(Name("search"), ActionOf(ed, KeyBindingTestData.F(5)));
+            Assert.Equal(Name("macro.rest"), ActionOf(ed, Key('s')));
+            Assert.True(ed.Swap(KeyBindingTestData.F(5), Key('s'), GHKeyContextKind.Play).Succeeded);
+            Assert.Equal(Name("macro.rest"), ActionOf(ed, KeyBindingTestData.F(5)));
+            Assert.Equal(Name("search"), ActionOf(ed, Key('s')));
+        }
+
+        [Fact]
+        public void SaveMacro_AddsAndChanges_WithUndoAndRedo()
+        {
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.False(ed.MacrosChanged);
+            GHKeyBindingEditResult r = ed.SaveMacro(MacroTestData.Make("3f2a9c01", " Kick west ", MacroTestData.Do("kick"),
+                MacroTestData.Dir(GHMacroDirection.W)));
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.True(r.Changed);
+            Assert.Equal("Kick west", ed.Macros.Find("3f2a9c01").Name);
+            Assert.True(ed.MacrosChanged);
+            Assert.True(ed.NeedsSave);
+            Assert.True(ed.ChangedSinceOpened);
+            Assert.False(ed.FrontendLayerChanged);
+            Assert.False(ed.EngineLayerChanged);
+            Assert.False(ed.SaveMacro(MacroTestData.KickWest).Changed);
+
+            Assert.True(ed.SaveMacro(MacroTestData.Make("3f2a9c01", "Kick twice", MacroTestData.Do("kick", 2))).Changed);
+            Assert.Equal("Kick twice", Assert.Single(ed.Macros.UserMacros).Name);
+            Assert.True(ed.Undo());
+            Assert.Equal("Kick west", ed.Macros.Find("3f2a9c01").Name);
+            Assert.True(ed.Undo());
+            Assert.Empty(ed.Macros.UserMacros);
+            Assert.False(ed.MacrosChanged);
+            Assert.False(ed.ChangedSinceOpened);
+            Assert.True(ed.Redo());
+            Assert.True(ed.Redo());
+            Assert.Equal("Kick twice", ed.Macros.Find("3f2a9c01").Name);
+        }
+
+        [Fact]
+        public void SaveMacro_Refusals()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(MacroTestData.KickWest));
+            Assert.False(ed.SaveMacro(null).Succeeded);
+            Assert.False(ed.SaveMacro(MacroTestData.Make("rest", "Mine", MacroTestData.Do("kick"))).Succeeded);
+            Assert.False(ed.SaveMacro(MacroTestData.Make("xyz", "Mine", MacroTestData.Do("kick"))).Succeeded);
+            Assert.Equal("Add at least one command.", ed.SaveMacro(MacroTestData.Make("00000001", "Mine")).RefusalReason);
+            Assert.Equal("A macro named \"Kick west\" already exists.",
+                ed.SaveMacro(MacroTestData.Make("00000001", "kick WEST", MacroTestData.Do("kick"))).RefusalReason);
+            Assert.Equal("A macro named \"Rest\" already exists.",
+                ed.SaveMacro(MacroTestData.Make("00000001", "rest", MacroTestData.Do("kick"))).RefusalReason);
+            Assert.True(ed.SaveMacro(MacroTestData.Make("3f2a9c01", "KICK west", MacroTestData.Do("kick"))).Succeeded);
+
+            List<GHMacro> many = new List<GHMacro>();
+            int i;
+            for (i = 0; i < GHMacro.MaxUserMacros; i++)
+                many.Add(ManyMacro(i));
+            GHKeyBindingEditor full = NewEditor(macros: new GHMacroSet(many));
+            Assert.Equal("You can have at most 50 macros of your own.", full.SaveMacro(MacroTestData.KickWest).RefusalReason);
+            Assert.True(full.SaveMacro(MacroTestData.Make(ManyMacro(3).Id, "Changed", MacroTestData.Do("search"))).Succeeded);
+        }
+
+        [Fact]
+        public void DeleteMacro_RemovesItsKeysInOneStep()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(MacroTestData.KickWest));
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, MacroTestData.KickWest.Target).Succeeded);
+            Assert.True(ed.Assign(Key('s'), GHKeyContextKind.Play, MacroTestData.KickWest.Target).Succeeded);
+            Assert.True(ed.Assign(KeyBindingTestData.F(6), GHKeyContextKind.Play, Name("macro.rest")).Succeeded);
+
+            GHKeyBindingEditResult r = ed.DeleteMacro("3f2a9c01");
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.StartsWith("Kick west was deleted. ", r.Toast);
+            Assert.True(r.NeedsAttention);
+            Assert.Null(ed.Macros.Find("3f2a9c01"));
+            Assert.Equal(Name("macro.rest"), Assert.Single(ed.FrontendEntries).Target);
+            Assert.Equal(Name("search"), ActionOf(ed, Key('s')));
+
+            Assert.True(ed.Undo());
+            Assert.NotNull(ed.Macros.Find("3f2a9c01"));
+            Assert.Equal(3, ed.FrontendEntries.Count);
+            Assert.True(ed.Redo());
+            Assert.Empty(ed.Macros.UserMacros);
+            Assert.Single(ed.FrontendEntries);
+
+            Assert.False(ed.DeleteMacro("3f2a9c01").Succeeded);
+            Assert.False(ed.DeleteMacro("rest").Succeeded);
+        }
+
+        [Fact]
+        public void InternalKeys_ForTheCommandsOfAMacroWithAKey()
+        {
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.True(ed.SaveMacro(MacroTestData.ShowTerrain).Succeeded);
+            Assert.True(ed.EngineBindings.IsEmpty);
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, MacroTestData.ShowTerrain.Target).Succeeded);
+            Assert.Equal(0x9F, ed.EngineBindings.InternalKeyOf("terrain"));
+            Assert.Equal(0, ed.EngineBindings.InternalKeyOf("search"));
+
+            Assert.True(ed.SaveMacro(MacroTestData.Make("0a0b0c0d", "Show terrain", MacroTestData.Do("search"))).Succeeded);
+            Assert.True(ed.EngineBindings.IsEmpty);
+            Assert.True(ed.Undo());
+            Assert.Equal(0x9F, ed.EngineBindings.InternalKeyOf("terrain"));
+            Assert.True(ed.DeleteMacro("0a0b0c0d").Succeeded);
+            Assert.True(ed.EngineBindings.IsEmpty);
+
+            /* also when the loaded files need one */
+            List<GHKeyMapEntry> frontend = new List<GHKeyMapEntry>();
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(5), MacroTestData.ShowTerrain.Target));
+            GHKeyBindingEditor loaded = NewEditor(frontend: frontend, macros: MacroSet(MacroTestData.ShowTerrain));
+            Assert.Equal(0x9F, loaded.EngineBindings.InternalKeyOf("terrain"));
+            Assert.True(loaded.EngineLayerChanged);
+        }
+
+        [Fact]
+        public void AMacroIsPendingWhileOneOfItsCommandsIs()
+        {
+            GHKeyBindingEditor ed = NewEditor(running: true, macros: MacroSet(MacroTestData.ShowTerrain, MacroTestData.KickWest));
+            GHKeyBindingEditResult r = ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, MacroTestData.ShowTerrain.Target);
+            Assert.True(r.IsPending);
+            Assert.True(ed.Resolver.Resolve(KeyBindingTestData.F(5), GHKeyContextKind.Play).IsPending);
+            r = ed.Assign(KeyBindingTestData.F(6), GHKeyContextKind.Play, MacroTestData.KickWest.Target);
+            Assert.False(r.IsPending);
+            Assert.False(ed.Resolver.Resolve(KeyBindingTestData.F(6), GHKeyContextKind.Play).IsPending);
+        }
+
+        [Fact]
+        public void AnEntryOfAMissingMacroIsKept()
+        {
+            List<GHKeyMapEntry> frontend = new List<GHKeyMapEntry>();
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(5), MacroTestData.KickWest.Target));
+            frontend.Add(new GHKeyMapEntry(Key('s'), MacroTestData.KickWest.Target));
+            GHKeyBindingEditor ed = NewEditor(frontend: frontend);
+            Assert.False(ed.NeedsSave);
+            Assert.True(ed.Assign(KeyBindingTestData.F(6), GHKeyContextKind.Play, Name("kick")).Succeeded);
+            Assert.Equal(3, ed.FrontendEntries.Count);
+            Assert.Equal(MacroTestData.KickWest.Target, ActionOf(ed, KeyBindingTestData.F(5)));
+            GHKeyBindingEditResult r = ed.Clear(KeyBindingTestData.F(5), GHKeyContextKind.Play);
+            Assert.True(r.Succeeded);
+            Assert.StartsWith("F5 was Missing macro.", r.Toast);
+        }
+
+        [Fact]
+        public void ResetAllAndPresets_KeepTheMacros()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(MacroTestData.KickWest));
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, MacroTestData.KickWest.Target).Succeeded);
+            Assert.True(ed.ResetAll().Succeeded);
+            Assert.Empty(ed.FrontendEntries);
+            Assert.NotNull(ed.Macros.Find("3f2a9c01"));
+            Assert.True(ed.LoadSnapshot(OtherSnapshot(), IdA, null).Changed);
+            Assert.NotNull(ed.Macros.Find("3f2a9c01"));
+        }
+
+        [Fact]
+        public void LoadSnapshot_AddsMissingMacrosAndKeepsTheEditorsOwn()
+        {
+            GHKeyBindingEditor source = NewEditor(macros: MacroSet(MacroTestData.KickWest, MacroTestData.ShowTerrain));
+            Assert.True(source.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, MacroTestData.KickWest.Target).Succeeded);
+            Assert.True(source.Assign(KeyBindingTestData.F(6), GHKeyContextKind.Play, MacroTestData.ShowTerrain.Target).Succeeded);
+            GHKeyBindingSnapshot snapshot = source.CurrentSnapshot();
+            Assert.Equal(2, snapshot.Macros.Count);
+
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(MacroTestData.Make("3f2a9c01", "My kick", MacroTestData.Do("kick", 3))));
+            GHKeyBindingEditResult r = ed.LoadSnapshot(snapshot, IdA, null);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.Empty(r.Notes);
+            Assert.Equal("My kick", ed.Macros.Find("3f2a9c01").Name);
+            Assert.Equal("Show terrain", ed.Macros.Find("0a0b0c0d").Name);
+            Assert.Equal(MacroTestData.KickWest.Target, ActionOf(ed, KeyBindingTestData.F(5)));
+            Assert.Equal(0x9F, ed.EngineBindings.InternalKeyOf("terrain"));
+            Assert.True(ed.Matches(snapshot));
+            Assert.True(ed.Undo());
+            Assert.Null(ed.Macros.Find("0a0b0c0d"));
+
+            /* A macro's steps do not make the preset modified */
+            Assert.True(ed.Redo());
+            Assert.True(ed.SaveMacro(MacroTestData.Make("3f2a9c01", "Another name", MacroTestData.Do("search"))).Changed);
+            Assert.True(ed.Matches(snapshot));
+        }
+
+        [Fact]
+        public void LoadSnapshot_LeavesOutMacrosOverTheLimit()
+        {
+            List<GHMacro> many = new List<GHMacro>();
+            int i;
+            for (i = 0; i < GHMacro.MaxUserMacros - 1; i++)
+                many.Add(ManyMacro(i));
+            GHKeyBindingEditor ed = NewEditor(macros: new GHMacroSet(many));
+            List<GHKeyMapEntry> frontend = new List<GHKeyMapEntry>();
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(5), MacroTestData.KickWest.Target));
+            frontend.Add(new GHKeyMapEntry(KeyBindingTestData.F(6), MacroTestData.ShowTerrain.Target));
+            GHKeyBindingEditResult r = ed.LoadSnapshot(new GHKeyBindingSnapshot(false, null, frontend,
+                new GHMacro[] { MacroTestData.KickWest, MacroTestData.ShowTerrain }), IdA, null);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.Equal("The macro Show terrain was left out. You can have at most 50 macros of your own.", Assert.Single(r.Notes));
+            Assert.True(r.NeedsAttention);
+            Assert.Equal(GHMacro.MaxUserMacros, ed.Macros.UserMacros.Count);
+            Assert.Equal(2, ed.FrontendEntries.Count);
+        }
+
+        [Fact]
+        public void MacrosSaved_AndRestoreOpened()
+        {
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.True(ed.SaveMacro(MacroTestData.KickWest).Succeeded);
+            ed.MarkMacrosSaved();
+            Assert.False(ed.MacrosChanged);
+            Assert.False(ed.NeedsSave);
+            Assert.True(ed.ChangedSinceOpened);
+
+            ed.RestoreOpened();
+            Assert.Empty(ed.Macros.UserMacros);
+            Assert.False(ed.ChangedSinceOpened);
+            Assert.True(ed.MacrosChanged);
+            Assert.True(ed.NeedsSave);
+            ed.MarkSaved();
+            Assert.False(ed.NeedsSave);
+
+            GHKeyBindingEditor rewrite = new GHKeyBindingEditor(Catalog, null, null, null, false, false, false, null,
+                macros: GHMacroSet.BuiltInOnly, macrosFileNeedsRewrite: true);
+            Assert.True(rewrite.MacrosChanged);
+            Assert.False(rewrite.EngineLayerChanged);
+            Assert.False(rewrite.FrontendLayerChanged);
+            Assert.False(rewrite.ChangedSinceOpened);
+            rewrite.MarkMacrosSaved();
+            Assert.False(rewrite.NeedsSave);
         }
     }
 }

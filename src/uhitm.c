@@ -5377,6 +5377,7 @@ deduct_player_hp(double hp_d)
 
     if (damage_dealt > 0)
     {
+        issue_gui_command(GUI_CMD_REPORT_HIT_POINT_LOSS, damage_dealt, *target_max_ptr, (char *) 0);
         context.last_turn_when_took_damage = moves;
     }
 

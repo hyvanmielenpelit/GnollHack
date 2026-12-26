@@ -317,6 +317,7 @@ castmu(struct monst *mtmp, struct attack *mattk, boolean thinks_it_foundyou, boo
               canseemon(mtmp) ? Monnam(mtmp) : "Something",
               levl[mtmp->mux][mtmp->muy].typ == WATER ? "empty water"
                                                       : "thin air");
+        issue_simple_gui_command(GUI_CMD_REPORT_INTERRUPTION);
 
         if (show_action_tile)
         {
@@ -328,7 +329,10 @@ castmu(struct monst *mtmp, struct attack *mattk, boolean thinks_it_foundyou, boo
     }
 
     if (!is_peaceful(mtmp) && (!nodirspell || canspotmon(mtmp)))
+    {
+        issue_simple_gui_command(GUI_CMD_REPORT_INTERRUPTION);
         nomul(0);
+    }
 
     /*Spellnum + 1 is used as spell level 1...ml; chance of fail is 50% for ml and 0% for ml /2,
       interpolated linearly*/

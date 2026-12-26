@@ -343,13 +343,29 @@ namespace GnollHackX
         }
     }
 
-    /* The three files read together: every result is set when Succeeded; otherwise FailedFileName names the file
+    public sealed class GHMacrosFileReadResult
+    {
+        /* The built-in macros and those of the file; never null */
+        public GHMacroSet Macros { get; }
+        public List<string> Diagnostics { get; }
+        public bool NeedsRewrite { get; }
+
+        public GHMacrosFileReadResult(GHMacroSet macros, List<string> diagnostics, bool needsRewrite)
+        {
+            Macros = macros ?? GHMacroSet.BuiltInOnly;
+            Diagnostics = diagnostics;
+            NeedsRewrite = needsRewrite;
+        }
+    }
+
+    /* The four files read together: every result is set when Succeeded; otherwise FailedFileName names the file
        whose read failed, and the files after it were not read */
     public sealed class GHKeyBindingFilesReadResult
     {
         public GHOptionsFileBindings OptionsFile = GHOptionsFileBindings.Empty;
         public GHKeyBindingsFileReadResult KeyBindings;
         public GHKeymapFileReadResult Keymap;
+        public GHMacrosFileReadResult Macros;
         public string FailedFileName;
         public string FailureMessage;
 
@@ -357,16 +373,19 @@ namespace GnollHackX
     }
 
     /* The files of the key bindings: the BINDINGS of defaults.gnh (read as the engine reads them), keybindings.gnh (the
-       engine layer) and keymap.gnh (the frontend layer). The text functions need no file system. */
+       engine layer), keymap.gnh (the frontend layer) and macros.gnh (the player's own macros). The text functions need no
+       file system. */
     public static class GHKeyBindingFile
     {
         public const string OptionsFileName = "defaults.gnh";
         public const string KeyBindingsFileName = "keybindings.gnh";
         public const string KeymapFileName = "keymap.gnh";
+        public const string MacrosFileName = "macros.gnh";
         public const string BackupSuffix = ".bak";
         public const string HeaderComment = "# Written by the Key Bindings screen. Edit with care; the screen rewrites this file.";
         public const string BindingsPrefix = "BINDINGS=";
         public const string KeymapPrefix = "KEYMAP=";
+        public const string MacroPrefix = "MACRO=";
 
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
 
@@ -388,12 +407,25 @@ namespace GnollHackX
         public static GHKeyBindingFilesReadResult ReadAll(string optionsPath, string keyBindingsPath, string keymapPath,
             GHKeyBindingCatalog catalog)
         {
-            return ReadAll(optionsPath, keyBindingsPath, keymapPath, catalog, null);
+            return ReadAll(optionsPath, keyBindingsPath, keymapPath, null, catalog, null);
+        }
+
+        /* The same with macros.gnh, which is read last */
+        public static GHKeyBindingFilesReadResult ReadAll(string optionsPath, string keyBindingsPath, string keymapPath,
+            string macrosPath, GHKeyBindingCatalog catalog)
+        {
+            return ReadAll(optionsPath, keyBindingsPath, keymapPath, macrosPath, catalog, null);
         }
 
         /* waitBeforeRetry runs before each retry with the 1-based retry number; null sleeps ReadRetryDelayMs */
         internal static GHKeyBindingFilesReadResult ReadAll(string optionsPath, string keyBindingsPath,
             string keymapPath, GHKeyBindingCatalog catalog, Action<int> waitBeforeRetry)
+        {
+            return ReadAll(optionsPath, keyBindingsPath, keymapPath, null, catalog, waitBeforeRetry);
+        }
+
+        internal static GHKeyBindingFilesReadResult ReadAll(string optionsPath, string keyBindingsPath,
+            string keymapPath, string macrosPath, GHKeyBindingCatalog catalog, Action<int> waitBeforeRetry)
         {
             GHKeyBindingFilesReadResult result = new GHKeyBindingFilesReadResult();
             string error;
@@ -423,6 +455,14 @@ namespace GnollHackX
                 return result;
             }
             result.Keymap = keymap;
+            GHMacrosFileReadResult macros = null;
+            if (!TryWithRetries(() => macros = ReadMacrosFile(macrosPath), waitBeforeRetry, out error))
+            {
+                result.FailedFileName = MacrosFileName;
+                result.FailureMessage = error;
+                return result;
+            }
+            result.Macros = macros;
             return result;
         }
 
@@ -975,7 +1015,85 @@ namespace GnollHackX
             return true;
         }
 
-        /* ---------- Writing both files ---------- */
+        /* ---------- macros.gnh ---------- */
+
+        public static GHMacrosFileReadResult ReadMacrosFile(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return new GHMacrosFileReadResult(GHMacroSet.BuiltInOnly, new List<string>(), false);
+            return ParseMacrosText(File.ReadAllText(path, Utf8NoBom));
+        }
+
+        /* Reads macros.gnh: MACRO=<id>:<steps>:<name> lines (GHMacro.TryParseLine). Unparsable lines and later lines
+           with an id already read are dropped and reported. */
+        public static GHMacrosFileReadResult ParseMacrosText(string text)
+        {
+            List<GHMacro> macros = new List<GHMacro>();
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            List<string> diagnostics = new List<string>();
+            bool rewrite = false;
+            string[] lines = (text ?? "").Split('\n');
+            int n;
+            for (n = 0; n < lines.Length; n++)
+            {
+                string line = lines[n].TrimEnd('\r').Trim();
+                if (line.Length == 0 || line[0] == '#')
+                    continue;
+                GHMacro macro;
+                string problem = null;
+                if (!line.StartsWith(MacroPrefix, StringComparison.OrdinalIgnoreCase))
+                    problem = "not a MACRO line: ";
+                else if (!GHMacro.TryParseLine(line, out macro))
+                    problem = "cannot be read: ";
+                else if (!ids.Add(macro.Id))
+                    problem = "a second macro with the same id: ";
+                else
+                    macros.Add(macro);
+                if (problem != null)
+                {
+                    diagnostics.Add(LinePrefix(n + 1) + problem + line);
+                    rewrite = true;
+                }
+            }
+            return new GHMacrosFileReadResult(new GHMacroSet(macros), diagnostics, rewrite);
+        }
+
+        /* The text of macros.gnh: the header and one MACRO line per macro of the player's own, by name */
+        public static string FormatMacrosText(GHMacroSet macros, string newline)
+        {
+            string nl = newline ?? Environment.NewLine;
+            StringBuilder sb = new StringBuilder();
+            sb.Append(HeaderComment).Append(nl);
+            if (macros != null)
+            {
+                foreach (GHMacro macro in macros.UserMacros)
+                    sb.Append(macro.ToLine()).Append(nl);
+            }
+            return sb.ToString();
+        }
+
+        /* Writes macros.gnh atomically; without macros of the player's own it creates no file but replaces an existing
+           one. With backupPath, the previous file is copied there first. */
+        public static bool WriteMacrosFile(string path, GHMacroSet macros, string newline, string backupPath = null)
+        {
+            if ((macros == null || macros.UserMacros.Count == 0) && !File.Exists(path))
+                return false;
+            GHAtomicFile.WriteAllText(path, FormatMacrosText(macros, newline), backupPath);
+            return true;
+        }
+
+        /* ---------- Writing the files ---------- */
+
+        /* Writes macros.gnh first, unless macros is null, and then the other two as the overload below does. When one of
+           those fails, macros.gnh keeps its new content, since a macro without a key does nothing. */
+        public static void WriteFiles(string keyBindingsPath, GHEngineBindings bindings, string keyBindingsBackupPath,
+            string keymapPath, IEnumerable<GHKeyMapEntry> entries, string keymapBackupPath,
+            string macrosPath, GHMacroSet macros, string macrosBackupPath, string newline)
+        {
+            if (macros != null)
+                WriteMacrosFile(macrosPath, macros, newline, macrosBackupPath);
+            WriteFiles(keyBindingsPath, bindings, keyBindingsBackupPath, keymapPath, entries, keymapBackupPath, newline);
+        }
 
         /* Writes keybindings.gnh, unless bindings is null, and keymap.gnh, unless entries is null, as the two writers
            above do. When keymap.gnh cannot be written, keybindings.gnh gets its earlier content back, so that the files

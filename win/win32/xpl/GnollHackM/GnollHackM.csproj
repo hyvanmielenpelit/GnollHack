@@ -527,6 +527,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\EditorPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.xaml.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.Layout.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.Macros.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHPhysicalKey.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyIdentity.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyCode.cs" />
@@ -534,6 +535,8 @@
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyMapDefaults.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHGuiKeyBindings.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyMapResolver.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHMacro.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHMacroRunner.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardGeometry.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardLayout.cs" />
     <None Remove="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardLayouts.Data.cs" />
@@ -972,6 +975,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\EditorPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.xaml.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.Layout.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Pages\MainScreen\KeyBindingsPage.Macros.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHPhysicalKey.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyIdentity.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyCode.cs" />
@@ -979,6 +983,8 @@
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyMapDefaults.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHGuiKeyBindings.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyMapResolver.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHMacro.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHMacroRunner.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardGeometry.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardLayout.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\KeyBindings\GHKeyboardLayouts.Data.cs" />

@@ -262,6 +262,8 @@
                                     </ContentView>
                                 </ContentView>
                                 <controls:GHSegmentedControl Grid.Row="1" x:Name="FilterSegments" HorizontalOptions="Start" SelectedIndexChanged="FilterSegments_SelectedIndexChanged" />
+                                <!-- Beside the filter; the texts and paddings of both are set in code so that they fit the row -->
+                                <controls:GHFlatButton Grid.Row="1" x:Name="MacrosButton" Text="Macros..." HorizontalOptions="End" VerticalOptions="Center" Clicked="MacrosButton_Clicked" />
                                 <CollectionView Grid.Row="2" x:Name="ActionsView" SelectionMode="None" ItemSizingStrategy="MeasureAllItems" BackgroundColor="Transparent"
                                                 VerticalScrollBarVisibility="Always" HorizontalOptions="Fill" VerticalOptions="Fill" />
                             </Grid>
@@ -306,7 +308,7 @@
                 </Frame>
             </Grid>
 
-            <!-- In-page popups: the action picker, key code entry, key capture, presets and the preset prompts. The panel, the
+            <!-- In-page popups: the action picker, key code entry, key capture, presets, the preset prompts and macros. The panel, the
                  header bar and the entry box are boxed in code; the action picker's cards are built when it first opens. -->
             <Grid x:Name="PopupGrid" HorizontalOptions="Fill" VerticalOptions="Fill" BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" IsVisible="False">
                 <Grid x:Name="PopupBackdrop" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Fill">
@@ -393,6 +395,7 @@
                                         <controls:GHFlatButton x:Name="PopupBackButton" Text="Back" IsVisible="False" VerticalOptions="Center" Clicked="PopupBackButton_Clicked" />
                                         <controls:GHFlatButton x:Name="TemplateNewButton" Text="Save..." IsVisible="False" VerticalOptions="Center" Clicked="TemplateNewButton_Clicked" />
                                         <controls:GHFlatButton x:Name="TemplateImportButton" Text="Import..." IsVisible="False" VerticalOptions="Center" Clicked="TemplateImportButton_Clicked" />
+                                        <controls:GHFlatButton x:Name="MacroNewButton" Text="New..." IsVisible="False" VerticalOptions="Center" Clicked="MacroNewButton_Clicked" />
                                     </StackLayout>
                                     <StackLayout Grid.Row="0" Grid.Column="2" x:Name="PopupMainButtons" Orientation="Horizontal" Spacing="8" HorizontalOptions="End">
                                         <controls:CustomImageButton x:Name="PopupOkButton" Text="OK" FontSize="16" WidthRequest="150" HeightRequest="50" FontFamily="Diablo"

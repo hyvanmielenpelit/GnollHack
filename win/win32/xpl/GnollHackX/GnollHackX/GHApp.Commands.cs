@@ -12,8 +12,8 @@ using Xamarin.Essentials;
 namespace GnollHackX
 {
     /* Commands and their input: the key-to-command map, the shortcut and command buttons, their descriptions and
-       defaults, and the controller command pickers built from them; the key binding catalog, keymap.gnh, and the
-       running game's command table and key input state */
+       defaults, and the controller command pickers built from them; the key binding catalog, keymap.gnh, macros.gnh, and
+       the running game's command table and key input state */
     public static partial class GHApp
     {
         private static KeyMap[] _tempKeyMapArray = new KeyMap[256];
@@ -89,6 +89,11 @@ namespace GnollHackX
             get { return Path.Combine(GHPath, GHKeyBindingFile.KeymapFileName); }
         }
 
+        public static string MacrosFilePath
+        {
+            get { return Path.Combine(GHPath, GHKeyBindingFile.MacrosFileName); }
+        }
+
         /* The folder of the custom key binding templates */
         public static string KeyBindingTemplatesDirectoryPath
         {
@@ -97,16 +102,22 @@ namespace GnollHackX
 
         private static readonly object _keyMapLock = new object();
         private static bool _keyMapLoaded = false; /* under _keyMapLock */
+        private static bool _macrosLoaded = false; /* under _keyMapLock */
 
-        /* Raised on the main thread after ApplyKeyMap has put a new frontend key map in use */
+        /* Raised on the main thread after ApplyKeyMap has put a new frontend key map in use, or ApplyMacros new macros */
         public static event Action KeyBindingsChanged;
 
-        /* Loads keymap.gnh into GHKeyMapResolver.Current unless it is loaded already or ApplyKeyMap has set one; any
-           thread */
+        /* Loads keymap.gnh into GHKeyMapResolver.Current and macros.gnh into GHMacroSet.Current, each unless it is loaded
+           already or ApplyKeyMap or ApplyMacros has set it; any thread */
         public static void EnsureKeyMapLoaded()
         {
             lock (_keyMapLock)
             {
+                if (!_macrosLoaded)
+                {
+                    _macrosLoaded = true;
+                    LoadMacros();
+                }
                 if (_keyMapLoaded)
                     return;
                 _keyMapLoaded = true;
@@ -128,6 +139,22 @@ namespace GnollHackX
             }
         }
 
+        /* Under _keyMapLock; a file that cannot be read leaves the built-in macros */
+        private static void LoadMacros()
+        {
+            try
+            {
+                GHMacrosFileReadResult result = GHKeyBindingFile.ReadMacrosFile(MacrosFilePath);
+                foreach (string diagnostic in result.Diagnostics)
+                    MaybeWriteGHLog(GHKeyBindingFile.MacrosFileName + ": " + diagnostic);
+                GHMacroSet.Current = result.Macros;
+            }
+            catch (Exception ex)
+            {
+                MaybeWriteGHLog("LoadMacros: " + ex.Message);
+            }
+        }
+
         /* Puts a frontend key map in use, refreshes the game page's shortcut labels and raises KeyBindingsChanged, both
            on the main thread; any thread */
         public static void ApplyKeyMap(GHKeyMapResolver map)
@@ -138,7 +165,23 @@ namespace GnollHackX
                 GHKeyMapResolver.Current = map;
                 Interlocked.Exchange(ref _gameMenuKeyDisplayText, null);
             }
+            NotifyKeyBindingsChanged();
+        }
 
+        /* Puts macros in use, refreshes the game page's shortcut labels and raises KeyBindingsChanged, both on the main
+           thread; any thread. A macro that runs keeps the steps it started with. */
+        public static void ApplyMacros(GHMacroSet macros)
+        {
+            lock (_keyMapLock)
+            {
+                _macrosLoaded = true;
+                GHMacroSet.Current = macros;
+            }
+            NotifyKeyBindingsChanged();
+        }
+
+        private static void NotifyKeyBindingsChanged()
+        {
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 try
