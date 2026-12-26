@@ -224,3 +224,57 @@ Checks:
 - 2026-12-22 | .NET 11.0.1 (SDK 11.0.101), workload android 37.2.65 | still-present | GnollHack's field data and a one-file reproduction are posted on dotnet/runtime#139025 (https://github.com/dotnet/runtime/issues/139025#issuecomment-7953990244), with a request to service the fix to .NET 11. The reproduction was run on a Pixel 6a (Android 17, Release build): 200,000 weak references and 20,000 dead peers wait 2,261 ms. The issue is still open and untriaged.
 - 2026-12-22 | .NET 11.0.1 (3.63+463), workload android 37.2.65 | still-present | GNOLLHACK-MB with its GNOLLHACK-HX companion (Galaxy XCover 5, Android 14, 4 GB RAM): a 15.9 s UI stall while the game page opened for a second game in the same process. The dump, taken 13.8 s into the stall, has the main thread at pc 0x3c176c under `ScopedFragment.n_onCreateView` and the only running app thread in the scan loop (pc 0x394908). First Android 14 event, and the first from a build that skips the memory-pressure collection in the foreground: the last forced collection was 13 minutes earlier, so the runtime started this one. The scan thread had used 14.08 s of CPU in a process 857 s old, so nearly all of its scanning was this round. `globals=35707` in the dump, like the JNI globals quoted in the lines above, is ART's table height with freed slots included, not a count of live references; .NET's own count right after the stall begins with the digit 8 (the rest was cut off), so most of the references were probably dead peers. Analysis: plans repository, 2026-12-22/sentry_gnollhack_mb.
 - 2026-12-24 | .NET 11.0.1 (3.65+465), workload android 37.2.65 | still-present | Measured on a Pixel 6a with a test app: one collection froze the UI for 5.2 s with 30,000 dead peers and for 8.2 s with 40,000 when pinned to the 1.8 GHz cores, while the .NET pause was at most 0.14 s. In GnollHack, 95 % of the peers made in real play came from DeviceDisplay.MainDisplayInfoChanged, about 3,300 left per minute of holding the phone; WA-MAUI-0041 removes them. Its effect on players' phones is unverified. GNOLLHACK-MC (3.61+461, Galaxy A03s) is probably this issue, but its dump was taken after the UI had recovered; the same phone's next ANR, in GNOLLHACK-KZ, has the scan running at pc 0x394904 in a 21.3 s stall. Analyses: plans repository, 2026-12-24/sentry_gnollhack_mc and gc_bridge_object_count.
+
+## KI-RUNTIME-0003: CoreCLR segfaults at startup when the OS refuses executable memory
+
+- Status: open
+- Added: 2026-12-26
+- GnollHack version: 3.65 (465)
+- Component: .NET runtime
+- Package: CoreCLR runtime, workload android
+- Defective version: .NET 11.0.1 CoreCLR (SDK 11.0.101)
+- Platforms: Android
+- Impact: crash
+- Sentry: GNOLLHACK-ME
+- Upstream issue: https://github.com/dotnet/runtime/pull/136198, https://github.com/dotnet/runtime/pull/136212
+- Upstream status when added: fixed-unreleased
+- Upstream status: fixed-unreleased
+- Fixed upstream in: https://github.com/dotnet/runtime/pull/136198 (on main only; not in release/11.0)
+- Last checked: 2026-12-26
+- Resolve when: GnollHack's Android build uses a stable .NET runtime containing dotnet/runtime#136198, and Verify fix passes.
+
+**Symptom.** On a device whose OS refuses to make memory executable for the app, GnollHack closes
+at startup with SIGSEGV `SEGV_ACCERR` on the main thread, in `updateVariable<T>` under
+`WriteBarrierManager::UpdateEphemeralBounds` in libcoreclr, before any managed code runs. Sentry
+receives only the tombstone, sent by a later launch, with no breadcrumbs and no extras. Seen on
+GrapheneOS, where the `os.build` tag is a ten-digit release number.
+
+**Cause.** `InitThreadManager` (`src/coreclr/vm/threads.cpp`) discards the result of
+`ExecutableAllocator::Commit` for the GC write barrier copy. When the kernel refuses
+`mprotect(PROT_READ | PROT_EXEC)` on the runtime's memfd mapping, the page stays `PROT_NONE`, the
+barrier is still copied through the separate writable mapping, and the first read of the copy
+faults. Reproduced on .NET 11.0.1 for linux-x64 by refusing executable `mprotect` calls. On the
+device, the refusal is attributed to GrapheneOS's per-app restriction on dynamic code loading from
+memory, whose kernel can deny `execute` on an app's memfd for one process. The event does not
+record that setting, so this part is unverified.
+
+**Why no workaround.** CoreCLR needs executable memory for the JIT and for its own stubs, so no
+GnollHack setting lets it start where the OS refuses that memory. Two runtime switches were tried
+in the reproduction and change only how startup fails: `DOTNET_EnableWriteXorExecute=0` moves the
+fault to the copy in `InitThreadManager`, and `DOTNET_UseGCWriteBarrierCopy=0` ends in
+`Failed to create CoreCLR, HRESULT: 0x8007000E`. A check in Java before the runtime loads, to show
+a message, was considered and not tried: GrapheneOS already notifies the user which app was
+blocked. The upstream fix turns the segmentation fault into a reported startup failure. It does not
+let the app start.
+
+**Verify fix.** After GnollHack's Android build moves to a runtime containing dotnet/runtime#136198,
+run the reproduction from the analysis report on that runtime: a self-contained hello-world for
+linux-x64 with the report's `deny_exec.c` shim preloaded, in a WSL 2 distribution. Confirm that it
+ends with a reported startup failure and no SIGSEGV. Then confirm that no event in GNOLLHACK-ME
+comes from a release built with that runtime for 90 days.
+
+**Player guidance.** On GrapheneOS, GnollHack needs dynamic code loading from memory to be allowed
+in the app's exploit protection settings. The setting's exact label was not checked on a device.
+
+Checks:
+- 2026-12-26 | .NET 11.0.1 (3.65+465), workload android 37.2.65 | still-present | One event, GNOLLHACK-ME (Pixel 10a, GrapheneOS 2026121601, Android 17). The mechanism was read in dotnet/runtime at v11.0.1 and reproduced on 11.0.1 for linux-x64. dotnet/runtime#136198 (checks the commit) and #136212 (probes the mapping at startup and turns W^X off) were merged to main on 2026-10-23; no release tag contains them, release/11.0 still has the unchecked call, and no backport pull request was found. A stock Android 17 Pixel 6a on the same Android release runs 3.65+465. Analysis: plans repository, 2026-12-26/sentry_me_write_barrier_segv.
