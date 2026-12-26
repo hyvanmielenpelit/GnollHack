@@ -13,7 +13,7 @@ namespace GnollHackX
         public const bool DefaultDamageFlash = false;
         public const bool DefaultCriticalHealthGlow = true;
         public const bool DefaultCriticalStatusGlow = true;
-        public const bool DefaultOrbEffects = true;
+        public const bool DefaultOrbEffects = false;
 
         public const float CriticalHealthGlowOpacity = 0.65f; /* of the rim at mid-breath, as the status glow's */
         public const float StatusGlowOpacity = 0.65f;
