@@ -49,7 +49,7 @@ namespace GnollHackX
         Panic,
         Message,
         DisplayConditionText,
-        DisplayScreenFilter,
+        DisplayDamageFlash,
         SetPetMID,
         SaveAndDisableTravelMode,
         RestoreTravelMode,
@@ -183,12 +183,11 @@ namespace GnollHackX
         public ulong tflags;
     }
 
-    public struct DisplayScreenFilterData
+    public struct DisplayDamageFlashData
     {
-        public int style;
-        public int attr;
-        public int color;
-        public ulong fflags;
+        public int damage;
+        public int hit_points_left;
+        public int levels_lost; /* over 0 for a level loss, which has no damage of its own */
     }
 
     public sealed class GHRequest
@@ -229,7 +228,7 @@ namespace GnollHackX
         public DisplayFloatingTextData FloatingTextData { get; set; }
         public DisplayScreenTextData ScreenTextData { get; set; }
         public DisplayConditionTextData ConditionTextData { get; set; }
-        public DisplayScreenFilterData ScreenFilterData { get; set; }
+        public DisplayDamageFlashData DamageFlashData { get; set; }
         public DisplayGUIEffectData GUIEffectData { get; set; }
 
         public GHRequest()
@@ -481,11 +480,11 @@ namespace GnollHackX
             RequestType = requesttype;
             ConditionTextData = data;
         }
-        public GHRequest(GHGame ghGame, GHRequestType requesttype, DisplayScreenFilterData data)
+        public GHRequest(GHGame ghGame, GHRequestType requesttype, DisplayDamageFlashData data)
         {
             RequestingGame = ghGame;
             RequestType = requesttype;
-            ScreenFilterData = data;
+            DamageFlashData = data;
         }
         public GHRequest(GHGame ghGame, GHRequestType requesttype, DisplayGUIEffectData data)
         {

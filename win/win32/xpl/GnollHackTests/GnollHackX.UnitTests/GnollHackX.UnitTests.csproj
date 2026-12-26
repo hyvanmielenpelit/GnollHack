@@ -70,6 +70,7 @@
     <Compile Include="..\..\GnollHackX\GnollHackX\GHVsyncPeriodEstimator.cs" Link="Shared\GHVsyncPeriodEstimator.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHEnums.cs" Link="Shared\GHEnums.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHItemTwinkle.cs" Link="Shared\GHItemTwinkle.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHHealthEffects.cs" Link="Shared\GHHealthEffects.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHLeftSideButtons.cs" Link="Shared\GHLeftSideButtons.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHCaughtExceptionPolicy.cs" Link="Shared\GHCaughtExceptionPolicy.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadTypes.cs" Link="Shared\GHGamepadTypes.cs" />

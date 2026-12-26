@@ -7621,7 +7621,13 @@ sink_into_lava(void)
            resistance if water walking boots allow survival and then
            get burned up; u.utrap time will be quite short in that case */
         if (!Fire_immunity)
+        {
+            int uhp_before = u.uhp;
+
             u.uhp = (u.uhp + 2) / 3;
+            if (!Upolyd)
+                report_player_hp_loss(uhp_before - u.uhp);
+        }
 
         u.utrap -= (1 << 8);
         if (u.utrap < (1 << 8)) {

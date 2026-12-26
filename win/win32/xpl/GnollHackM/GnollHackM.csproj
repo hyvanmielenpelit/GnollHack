@@ -426,7 +426,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHResponse.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHRequest.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHSaveFileTrackingResults.cs" />
-    <None Remove="..\GnollHackX\GnollHackX\GHScreenFilter.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHHealthEffects.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHScreenText.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHSecureStore.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHSkiaFontPaint.cs" />
@@ -574,6 +574,7 @@
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.GetLine.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.YnQuestion.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.ItemTwinkles.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.HealthEffects.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.Replay.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.TipView.cs" />
     <None Remove="..\GnollHackX\GnollHackX\Pages\Game\GamePage.PopupText.cs" />
@@ -875,7 +876,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHResponse.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHRequest.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHSaveFileTrackingResults.cs" />
-    <Compile Include="..\GnollHackX\GnollHackX\GHScreenFilter.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHHealthEffects.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHScreenText.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHSecureStore.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHSkiaFontPaint.cs" />
@@ -1023,6 +1024,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.GetLine.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.YnQuestion.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.ItemTwinkles.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.HealthEffects.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.Replay.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.TipView.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\Pages\Game\GamePage.PopupText.cs" />

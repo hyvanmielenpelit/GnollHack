@@ -309,6 +309,7 @@ newman(void)
     if (u.ulevelmax < newlvl)
         u.ulevelmax = newlvl;
     u.ulevel = newlvl;
+    report_player_level_loss(oldlvl - newlvl);
 
     if (u.ulevel >= 5)
         issue_achievement(GUI_ACHIEVEMENT_REACHED_EXPERIENCE_LEVEL_5);

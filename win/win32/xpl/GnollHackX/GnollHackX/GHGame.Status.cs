@@ -191,40 +191,6 @@ namespace GnollHackX
                                     data.color = condcolor;
                                     data.tflags = 0UL;
                                     RequestQueue.Enqueue(new GHRequest(this, GHRequestType.DisplayConditionText, data));
-
-                                    int filtercolor = (int)NhColor.CLR_MAX;
-                                    switch (i)
-                                    {
-                                        case (int)bl_conditions.BL_COND_STONE:
-                                            filtercolor = (int)NhColor.CLR_BROWN;
-                                            break;
-                                        case (int)bl_conditions.BL_COND_SLIME:
-                                            filtercolor = (int)NhColor.CLR_BRIGHT_GREEN;
-                                            break;
-                                        case (int)bl_conditions.BL_COND_STRNGL:
-                                            filtercolor = (int)NhColor.CLR_RED;
-                                            break;
-                                        case (int)bl_conditions.BL_COND_SUFFOC:
-                                            filtercolor = (int)NhColor.CLR_RED;
-                                            break;
-                                        case (int)bl_conditions.BL_COND_FOODPOIS:
-                                            filtercolor = (int)NhColor.CLR_MAGENTA;
-                                            break;
-                                        case (int)bl_conditions.BL_COND_TERMILL:
-                                            filtercolor = (int)NhColor.CLR_MAGENTA;
-                                            break;
-                                    }
-
-                                    if (filtercolor != (int)NhColor.CLR_MAX)
-                                    {
-                                        DisplayScreenFilterData fdata = new DisplayScreenFilterData();
-                                        fdata.style = 0;
-                                        fdata.attr = 0;
-                                        fdata.color = filtercolor;
-                                        fdata.fflags = 0UL;
-                                        RequestQueue.Enqueue(new GHRequest(this, GHRequestType.DisplayScreenFilter, fdata));
-                                        break;
-                                    }
                                 }
                             }
                         }

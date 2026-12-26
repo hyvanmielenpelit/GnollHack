@@ -5313,6 +5313,32 @@ calculate_damage_dealt_to_player(double hp_d)
     return max(0, damage_dealt);
 }
 
+/* Tells the GUI that the hero lost hit points; call it after they have been deducted */
+void
+report_player_hp_loss(int damage_dealt)
+{
+    char turnbuf[BUFSZ];
+
+    if (damage_dealt <= 0)
+        return;
+
+    Sprintf(turnbuf, "%lld", (long long) moves);
+    issue_gui_command(GUI_CMD_REPORT_HIT_POINT_LOSS, damage_dealt, max(0, Upolyd ? u.mh : u.uhp), turnbuf);
+}
+
+/* Tells the GUI that the hero lost experience levels; call it after u.ulevel has changed */
+void
+report_player_level_loss(int levels_lost)
+{
+    char turnbuf[BUFSZ];
+
+    if (levels_lost <= 0)
+        return;
+
+    Sprintf(turnbuf, "%lld", (long long) moves);
+    issue_gui_command(GUI_CMD_REPORT_LEVEL_LOSS, levels_lost, u.ulevel, turnbuf);
+}
+
 int
 deduct_player_hp(double hp_d)
 {
@@ -5377,7 +5403,7 @@ deduct_player_hp(double hp_d)
 
     if (damage_dealt > 0)
     {
-        issue_gui_command(GUI_CMD_REPORT_HIT_POINT_LOSS, damage_dealt, *target_max_ptr, (char *) 0);
+        report_player_hp_loss(damage_dealt);
         context.last_turn_when_took_damage = moves;
     }
 

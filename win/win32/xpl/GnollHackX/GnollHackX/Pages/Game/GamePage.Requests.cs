@@ -199,8 +199,8 @@ namespace GnollHackX.Pages.Game
                             case GHRequestType.DisplayConditionText:
                                 DisplayConditionText(req.ConditionTextData);
                                 break;
-                            case GHRequestType.DisplayScreenFilter:
-                                DisplayScreenFilter(req.ScreenFilterData);
+                            case GHRequestType.DisplayDamageFlash:
+                                DisplayDamageFlash(req.DamageFlashData);
                                 break;
                             case GHRequestType.SaveAndDisableTravelMode:
                                 _savedMapTravelMode = MapTravelMode;
@@ -360,7 +360,7 @@ namespace GnollHackX.Pages.Game
                     return GHContentEvent.ConditionText;
                 case GHRequestType.DisplayGUIEffect:
                     return GHContentEvent.GuiEffect;
-                case GHRequestType.DisplayScreenFilter:
+                case GHRequestType.DisplayDamageFlash:
                 case GHRequestType.FadeToBlack:
                 case GHRequestType.FadeFromBlack:
                 case GHRequestType.SetToBlack:

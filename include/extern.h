@@ -4120,6 +4120,8 @@ E int flash_hits_mon(struct monst *, struct obj *);
 E void light_hits_gremlin(struct monst *, int);
 E double adjust_damage(int, struct monst*, struct monst*, short, uint64_t);
 E int calculate_damage_dealt_to_player(double);
+E void report_player_hp_loss(int);
+E void report_player_level_loss(int);
 E int deduct_player_hp(double);
 E int deduct_monster_hp(struct monst*, double);
 E void get_game_difficulty_multipliers(double*, double*);

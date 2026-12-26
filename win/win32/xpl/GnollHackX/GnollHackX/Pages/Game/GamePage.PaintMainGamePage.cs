@@ -93,7 +93,6 @@ namespace GnollHackX.Pages.Game
         private GHScreenText _localScreenText = null;
         private readonly List<GHFloatingText> _localFloatingTexts = new List<GHFloatingText>();
         private readonly List<GHConditionText> _localConditionTexts = new List<GHConditionText>();
-        private readonly List<GHScreenFilter> _localScreenFilters = new List<GHScreenFilter>();
         private readonly List<GHGUIEffect> _localGuiEffects = new List<GHGUIEffect>();
 
         private GHMsgHistorySpan _localMsgHistory = null;
@@ -874,23 +873,6 @@ namespace GnollHackX.Pages.Game
             {
                 if (lockTaken)
                     Monitor.Exit(_conditionTextLock);
-            }
-            lockTaken = false;
-
-            //lock (_screenFilterLock)
-            try
-            {
-                Monitor.TryEnter(_screenFilterLock, ref lockTaken);
-                if (lockTaken)
-                {
-                    _localScreenFilters.Clear();
-                    _localScreenFilters.AddRange(_screenFilters);
-                }
-            }
-            finally
-            {
-                if (lockTaken)
-                    Monitor.Exit(_screenFilterLock);
             }
             lockTaken = false;
 
@@ -1862,18 +1844,8 @@ namespace GnollHackX.Pages.Game
                         }
                     }
 
-                    /* Screen Filter */
-                    foreach (GHScreenFilter ft in _localScreenFilters)
-                    {
-                        SKColor fillcolor = SKColors.White;
-                        fillcolor = ft.GetColor(generalcountervalue);
-                        textPaint.Style = SKPaintStyle.Fill;
-                        textPaint.Color = fillcolor;
-                        SKRect filterrect = new SKRect(0, 0, canvaswidth, canvasheight);
-                        StartProfiling(GHProfilingStyle.Rect);
-                        canvas.DrawRect(filterrect, textPaint.Paint);
-                        StopProfiling(GHProfilingStyle.Rect);
-                    }
+                    /* Damage flash, low health glow and critical status glow */
+                    DrawHealthEffects(canvas, curGame, new SKRect(0f, ClassicStatusBar ? 0f : statusBarSkiaHeight, canvaswidth, canvasheight), mapLookMode);
 
                     /* Floating Texts */
                     if (!useAscii)

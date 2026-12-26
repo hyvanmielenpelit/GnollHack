@@ -729,6 +729,21 @@ namespace GnollHackX
                 case (int)gui_command_types.GUI_CMD_REPORT_HIT_POINT_LOSS:
                     if (!PlayingReplay)
                         _macroRunner.StopByHitPointLoss();
+                    if (!string.IsNullOrEmpty(cmd_str) && (!PlayingReplay || !GHApp.IsReplaySearching))
+                    {
+                        DisplayDamageFlashData flashData = new DisplayDamageFlashData();
+                        flashData.damage = cmd_param;
+                        flashData.hit_points_left = cmd_param2;
+                        RequestQueue.Enqueue(new GHRequest(this, GHRequestType.DisplayDamageFlash, flashData));
+                    }
+                    break;
+                case (int)gui_command_types.GUI_CMD_REPORT_LEVEL_LOSS:
+                    if (!PlayingReplay || !GHApp.IsReplaySearching)
+                    {
+                        DisplayDamageFlashData levelData = new DisplayDamageFlashData();
+                        levelData.levels_lost = cmd_param;
+                        RequestQueue.Enqueue(new GHRequest(this, GHRequestType.DisplayDamageFlash, levelData));
+                    }
                     break;
                 case (int)gui_command_types.GUI_CMD_REPORT_ENGRAVE_QUICK_TEXT:
                     if (!PlayingReplay)

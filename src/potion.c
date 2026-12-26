@@ -2884,6 +2884,8 @@ potionbreathe(struct obj *obj, const char *introline)
     case POT_POISON:
         if (!Poison_resistance)
         {
+            int hp_before = Upolyd ? u.mh : u.uhp;
+
             if (Upolyd)
             {
                 if (u.mh <= 5)
@@ -2898,6 +2900,7 @@ potionbreathe(struct obj *obj, const char *introline)
                 else
                     u.uhp -= 5;
             }
+            report_player_hp_loss(hp_before - (Upolyd ? u.mh : u.uhp));
             context.botl = 1;
             exercise(A_CON, FALSE);
         }

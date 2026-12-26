@@ -144,8 +144,6 @@ namespace GnollHackX.Pages.Game
         public GHScreenText _screenText = null;
         public readonly object _conditionTextLock = new object();
         public readonly List<GHConditionText> _conditionTexts = new List<GHConditionText>();
-        public readonly object _screenFilterLock = new object();
-        public readonly List<GHScreenFilter> _screenFilters = new List<GHScreenFilter>();
         public readonly object _guiEffectLock = new object();
         public readonly List<GHGUIEffect> _guiEffects = new List<GHGUIEffect>();
 
@@ -449,43 +447,6 @@ namespace GnollHackX.Pages.Game
                 }
 
                 _conditionTexts.Add(new GHConditionText(data, counter, this));
-            }
-        }
-
-        public void DisplayScreenFilter(DisplayScreenFilterData data)
-        {
-            GHGame curGame = GHApp.CurrentGHGame;
-            if (curGame == null)
-                return;
-
-            long counter = 0;
-            //lock (AnimationTimerLock)
-            //{
-            //    counter = Interlocked.CompareExchange(ref AnimationTimers.general_animation_counter, 0L, 0L);;
-            //}
-            //lock (_mainCounterLock)
-            {
-                counter = curGame.MainCounterValue; // Interlocked.CompareExchange(ref _mainCounterValue, 0L, 0L);
-            }
-
-            lock (_screenFilterLock)
-            {
-                long highestcounter = 0;
-                foreach (GHScreenFilter fl in _screenFilters)
-                {
-                    long finishcount = fl.GetFinishCounterValue();
-                    if (finishcount > highestcounter)
-                    {
-                        highestcounter = finishcount;
-                    }
-                }
-
-                if (highestcounter > 0 && highestcounter > counter)
-                {
-                    counter = highestcounter;
-                }
-
-                _screenFilters.Add(new GHScreenFilter(data, counter, this));
             }
         }
 

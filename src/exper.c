@@ -290,6 +290,8 @@ void
 losexp(const char *drainer)
 {
     int num;
+    int hp_before = Upolyd ? u.mh : u.uhp;
+    int level_before = u.ulevel;
 
     /* override life-drain resistance when handling an explicit
        wizard mode request to reduce level; never fatal though */
@@ -342,13 +344,19 @@ losexp(const char *drainer)
     if (u.uexp > 0)
         u.uexp = newuexp(u.ulevel) - 1;
 
+    report_player_level_loss(level_before - u.ulevel);
     if (Upolyd) {
         num = monbasehp_per_lvl(&youmonst);
         u.basemhmax -= num;
         u.mh -= num;
         updatemaxhp();
+        report_player_hp_loss(hp_before - u.mh);
         if (u.mh <= 0)
             rehumanize();
+    }
+    else
+    {
+        report_player_hp_loss(hp_before - u.uhp);
     }
 
     /* Monks */

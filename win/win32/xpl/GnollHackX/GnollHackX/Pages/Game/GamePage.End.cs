@@ -183,6 +183,7 @@ namespace GnollHackX.Pages.Game
                 _mapPaint?.Dispose();
                 _mapUiPaint?.Dispose();
                 _mapOrbPaint?.Dispose();
+                DisposeHealthEffects();
                 _radialOrbPaint?.Dispose();
                 _radialOrbLayerPaint?.Dispose();
                 _radialOrbTextPaint?.Dispose();

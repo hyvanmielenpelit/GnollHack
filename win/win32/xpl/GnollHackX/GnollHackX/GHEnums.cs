@@ -1244,7 +1244,8 @@ namespace GnollHackX
         GUI_CMD_REPORT_NEIGHBOR,
         GUI_CMD_REPORT_CURSOR_DESCRIPTION,
         GUI_CMD_REPORT_INTERRUPTION,        /* the hero was interrupted, noticed a hostile monster or was attacked */
-        GUI_CMD_REPORT_HIT_POINT_LOSS,      /* cmd_param: hit points lost (over 0), cmd_param2: maximum hit points */
+        GUI_CMD_REPORT_HIT_POINT_LOSS,      /* cmd_param: hit points lost (over 0), cmd_param2: hit points left, cmd_str: the turn */
+        GUI_CMD_REPORT_LEVEL_LOSS,          /* cmd_param: experience levels lost (over 0), cmd_param2: the new level, cmd_str: the turn */
     }
 
     /* What a plain step of the hero onto a neighboring square would meet, for GUI_CMD_REPORT_NEIGHBOR */

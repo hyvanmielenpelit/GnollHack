@@ -104,6 +104,9 @@ namespace GnollHackX.Pages.MainScreen
             { "Grid", ("Show grid lines on the map for easier tile visibility.", "Determines if the game shows grid lines in the game for easier tile position discernment.") },
             { "Grid Opacity", ("Adjust the transparency of map grid lines.", "Adjusts the opacity of the grid lines if they are shown.") },
             { "Hit Point Bars", ("Show HP bars under player, pets, and monsters.", "Determines if the game shows hit point bars under the player character, pets, and monsters.") },
+            { "Damage Flash", ("Tint the screen briefly when you lose hit points or levels.", "**Off (default):** The screen does not flash.\n**On:** The whole map is tinted red for a moment when you lose hit points. The flash is barely visible for a scratch and gets stronger with the share of your maximum hit points that you lose. Quick hits add up. If you lose a level, the flash is violet.\n\nThe screen flashes at most twice a second.\n\nUses more graphics power, so turn it off if the game does not run smoothly.") },
+            { "Critical Health Glow", ("Make the screen edges glow red when your health is critical.", "**Off (default):** Critical hit points are shown only by the numbers and the critical mark.\n**On:** The screen edges also glow red for as long as the critical mark is shown. The glow slowly swells and ebbs, faster as your hit points run out, and is dark red if you have mummy rot. With more than one danger, the colors alternate.\n\nUses more graphics power, so turn it off if the game does not run smoothly.") },
+            { "Critical Status Glow", ("Make the screen edges glow when a condition is about to kill you.", "**Off (default):** Deadly conditions are shown only as texts and icons.\n**On:** The screen edges also glow in the color of the condition: light brown for petrification, green for slime, blue for strangulation, cyan for suffocation, yellow for food poisoning, and magenta for terminal illness. With more than one danger, the colors alternate.\n\nUses more graphics power, so turn it off if the game does not run smoothly.") },
             { "Player Mark", ("Display a green targeting icon above the player.", "Determines if a green targeting icon is displayed above the player character.") },
             { "Targeting", ("Display a red targeting icon above hostile monsters.", "Determines if a red targeting icon is displayed above hostile monsters.") },
             { "Show Pets", ("Show pet icons at the top of the game screen.", "Determines if the game shows pet icons in the top of the game screen (under the game status bar).") },
@@ -1336,6 +1339,18 @@ namespace GnollHackX.Pages.MainScreen
             Preferences.Set("HitPointBars", HitPointBarSwitch.IsToggled);
 
             if (_gamePage != null)
+                _gamePage.DamageFlash = DamageFlashSwitch.IsToggled;
+            Preferences.Set("ShowDamageFlash", DamageFlashSwitch.IsToggled);
+
+            if (_gamePage != null)
+                _gamePage.CriticalHealthGlow = CriticalHealthGlowSwitch.IsToggled;
+            Preferences.Set("CriticalHealthGlow", CriticalHealthGlowSwitch.IsToggled);
+
+            if (_gamePage != null)
+                _gamePage.CriticalStatusGlow = CriticalStatusGlowSwitch.IsToggled;
+            Preferences.Set("CriticalStatusGlow", CriticalStatusGlowSwitch.IsToggled);
+
+            if (_gamePage != null)
                 _gamePage.ClassicStatusBar = ClassicStatusBarSwitch.IsToggled;
             Preferences.Set("ClassicStatusBar", ClassicStatusBarSwitch.IsToggled);
 
@@ -1864,6 +1879,9 @@ namespace GnollHackX.Pages.MainScreen
             bool allowbones = true, allowpet = true, emptywishisnothing = true, doubleclick = GHApp.IsDesktop, getpositionarrows = false, recordgame = false, gzip = GHConstants.GZipIsDefaultReplayCompression, lighterdarkening = true, xrayvision = true, accuratedrawing = GHConstants.DefaultAlternativeLayerDrawing, html = GHConstants.DefaultHTMLDumpLogs, singledumplog = GHConstants.DefaultUseSingleDumpLog, streamingbanktomemory = false, streamingbanktodisk = false, wallends = GHConstants.DefaultDrawWallEnds;
             bool itemtwinkles = GHConstants.DefaultItemTwinkles;
             GHAnimationSpeed animationspeed = GHMapFps.DefaultAnimationSpeed;
+            bool damageflash = GHHealthEffects.DefaultDamageFlash;
+            bool criticalhealthglow = GHHealthEffects.DefaultCriticalHealthGlow;
+            bool criticalstatusglow = GHHealthEffects.DefaultCriticalStatusGlow;
             bool breatheanimations = GHConstants.DefaultBreatheAnimations; //, put2bag = GHConstants.DefaultShowPickNStashContextCommand, prevwep = GHConstants.DefaultShowPrevWepContextCommand;
             bool devmode = GHConstants.DefaultDeveloperMode, logmessages = GHConstants.DefaultLogMessages, lowlevellogging = false, screenlogging = false, frameprofiler = false, framemarker = false, debugpostchannel = GHConstants.DefaultDebugPostChannel, tournament = false, hpbars = false, nhstatusbarclassic = GHConstants.IsDefaultStatusBarClassic, desktopstatusbar = false, rightaligned2ndrow = false, showscore = false, showxp = false, desktopbuttons = false, menufadeeffects = false, menuhighfilterquality = true, menuhighlightedkeys = false, pets = true, orbs = true, orbmaxhp = false, orbmaxmana = false, mapgrid = false, playermark = false, monstertargeting = false, walkarrows = true;
             bool forcemaxmsg = false, showexstatus = false, noclipmode = GHConstants.DefaultMapNoClipMode, silentmode = false, characterclickaction = false, metricsystem = false, diceasranges = true, damageformula = false, wornshowsequipment = true, autodig = false, ignorestopping = false;
@@ -2010,6 +2028,9 @@ namespace GnollHackX.Pages.MainScreen
                 ShowExtendedStatusBarSwitch.IsEnabled = false;
                 ShowExtendedStatusBarLabel.TextColor = GHColors.Gray;
                 hpbars = Preferences.Get("HitPointBars", false);
+                damageflash = Preferences.Get("ShowDamageFlash", GHHealthEffects.DefaultDamageFlash);
+                criticalhealthglow = Preferences.Get("CriticalHealthGlow", GHHealthEffects.DefaultCriticalHealthGlow);
+                criticalstatusglow = Preferences.Get("CriticalStatusGlow", GHHealthEffects.DefaultCriticalStatusGlow);
                 nhstatusbarclassic = Preferences.Get("ClassicStatusBar", GHConstants.IsDefaultStatusBarClassic);
                 desktopstatusbar = Preferences.Get("DesktopStatusBar", GHApp.IsDesktop);
                 desktopbuttons = Preferences.Get("DesktopButtons", GHApp.IsDesktop);
@@ -2091,6 +2112,9 @@ namespace GnollHackX.Pages.MainScreen
                 showxp = _gamePage.ShowXP;
                 rightaligned2ndrow = _gamePage.RightAligned2ndRow;
                 hpbars = _gamePage.HitPointBars;
+                damageflash = _gamePage.DamageFlash;
+                criticalhealthglow = _gamePage.CriticalHealthGlow;
+                criticalstatusglow = _gamePage.CriticalStatusGlow;
                 pets = _gamePage.ShowPets;
                 orbs = _gamePage.ShowOrbs;
                 orbmaxhp = _gamePage.ShowMaxHealthInOrb;
@@ -2197,6 +2221,9 @@ namespace GnollHackX.Pages.MainScreen
             SaveStylePicker.SelectedIndex = savestyle;
             GridSwitch.IsToggled = mapgrid;
             HitPointBarSwitch.IsToggled = hpbars;
+            DamageFlashSwitch.IsToggled = damageflash;
+            CriticalHealthGlowSwitch.IsToggled = criticalhealthglow;
+            CriticalStatusGlowSwitch.IsToggled = criticalstatusglow;
             ClassicStatusBarSwitch.IsToggled = nhstatusbarclassic;
             DesktopStatusBarSwitch.IsToggled = desktopstatusbar;
             ShowScoreSwitch.IsToggled = showscore;

@@ -829,6 +829,7 @@ Amulet_on(void)
             makeknown(AMULET_OF_STRANGULATION);
             Strangled = 6L;
             context.botl = context.botlx = TRUE;
+            refresh_u_tile_gui_info(FALSE);
             pline("It constricts your throat!");
         }
         break;
@@ -854,6 +855,7 @@ Amulet_off(void)
         if (Strangled) {
             Strangled = 0L;
             context.botl = context.botlx = TRUE;
+            refresh_u_tile_gui_info(FALSE);
             if (Breathless)
                 Your("%s is no longer constricted!", body_part(NECK));
             else

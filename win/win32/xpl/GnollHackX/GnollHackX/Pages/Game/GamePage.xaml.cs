@@ -82,6 +82,9 @@ namespace GnollHackX.Pages.Game
             MapGrid = Preferences.Get("MapGrid", false);
             GridOpacity = Preferences.Get("GridOpacity", 0);
             HitPointBars = Preferences.Get("HitPointBars", false);
+            DamageFlash = Preferences.Get("ShowDamageFlash", GHHealthEffects.DefaultDamageFlash);
+            CriticalHealthGlow = Preferences.Get("CriticalHealthGlow", GHHealthEffects.DefaultCriticalHealthGlow);
+            CriticalStatusGlow = Preferences.Get("CriticalStatusGlow", GHHealthEffects.DefaultCriticalStatusGlow);
             ClassicStatusBar = Preferences.Get("ClassicStatusBar", GHConstants.IsDefaultStatusBarClassic);
             DesktopStatusBar = Preferences.Get("DesktopStatusBar", GHApp.IsDesktop);
             ShowScore = Preferences.Get("ShowScore", GHApp.IsDesktop);
@@ -569,6 +572,15 @@ namespace GnollHackX.Pages.Game
 
         private int _hitPointBars = 0;
         public bool HitPointBars { get { return Interlocked.CompareExchange(ref _hitPointBars, 0, 0) != 0; } set { Interlocked.Exchange(ref _hitPointBars, value ? 1 : 0); } }
+
+        private int _damageFlashOn = GHHealthEffects.DefaultDamageFlash ? 1 : 0;
+        public bool DamageFlash { get { return Interlocked.CompareExchange(ref _damageFlashOn, 0, 0) != 0; } set { Interlocked.Exchange(ref _damageFlashOn, value ? 1 : 0); } }
+
+        private int _criticalHealthGlow = GHHealthEffects.DefaultCriticalHealthGlow ? 1 : 0;
+        public bool CriticalHealthGlow { get { return Interlocked.CompareExchange(ref _criticalHealthGlow, 0, 0) != 0; } set { Interlocked.Exchange(ref _criticalHealthGlow, value ? 1 : 0); } }
+
+        private int _criticalStatusGlow = GHHealthEffects.DefaultCriticalStatusGlow ? 1 : 0;
+        public bool CriticalStatusGlow { get { return Interlocked.CompareExchange(ref _criticalStatusGlow, 0, 0) != 0; } set { Interlocked.Exchange(ref _criticalStatusGlow, value ? 1 : 0); } }
 
         private int _showOrbs = 1;
         public bool ShowOrbs { get { return Interlocked.CompareExchange(ref _showOrbs, 0, 0) != 0; } set { Interlocked.Exchange(ref _showOrbs, value ? 1 : 0); } }
@@ -1062,15 +1074,6 @@ namespace GnollHackX.Pages.Game
                 {
                     if (_conditionTexts[i].IsFinished(maincountervalue))
                         _conditionTexts.RemoveAt(i);
-                }
-            }
-
-            lock (_screenFilterLock)
-            {
-                for (i = _screenFilters.Count - 1; i >= 0 && i < _screenFilters.Count; i--)
-                {
-                    if (_screenFilters[i].IsFinished(maincountervalue))
-                        _screenFilters.RemoveAt(i);
                 }
             }
 
