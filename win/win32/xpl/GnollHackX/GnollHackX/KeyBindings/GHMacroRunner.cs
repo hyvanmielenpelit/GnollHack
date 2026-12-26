@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
 
 namespace GnollHackX
 {
@@ -219,7 +218,7 @@ namespace GnollHackX
                 else if (IsDigitKey(_actionCodes[0], scheme))
                     _repeatsLeft = step.Count;
                 else
-                    AddCount(step.Count, scheme);
+                    _codes.AddRange(GHMovementScheme.CountCodes(step.Count, scheme));
             }
             int i;
             for (i = 0; i < count; i++)
@@ -234,15 +233,6 @@ namespace GnollHackX
                 _stepsInCodes = 2;
             }
             return null;
-        }
-
-        /* The count key, only with number_pad or the GnollHack layout, and the decimal digits as -10 - digit */
-        private void AddCount(int count, GHMovementScheme scheme)
-        {
-            if (scheme != null && (scheme.NumPad || scheme.GnhLayout))
-                _codes.Add(-100 - GHKeyBindingCatalog.NhkfCount2);
-            foreach (char c in count.ToString(CultureInfo.InvariantCulture))
-                _codes.Add(-10 - (c - '0'));
         }
 
         /* Whether the engine gets a digit for the code: the digit itself, or a step code whose direction key is one */

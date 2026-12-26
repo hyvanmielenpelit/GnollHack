@@ -438,7 +438,6 @@ namespace GnollHackX
         public static bool IsActiveInPlay(int nhkf, GHMovementScheme scheme)
         {
             bool numPad = scheme != null && scheme.NumPad;
-            bool gnh = scheme != null && scheme.GnhLayout;
             if (nhkf >= NhkfEsc && nhkf <= NhkfReqMenu)
                 return true;
             if (nhkf >= NhkfRun && nhkf <= NhkfClickPole)
@@ -448,7 +447,7 @@ namespace GnollHackX
                 return true;
             }
             if (nhkf == NhkfCount || nhkf == NhkfCount2)
-                return numPad || gnh;
+                return scheme != null && scheme.UsesCountKey;
             return false;
         }
 

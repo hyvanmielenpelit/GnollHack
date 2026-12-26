@@ -1971,12 +1971,23 @@ namespace GnollHackX.Pages.Game
                 }
                 else if (ghCommand == -104)
                     OpenGamepadGameMenu();
-                else if (ghCommand == -105 && TrySendGamepadKey(GHGamepadMapContext.Normal, MapK(nh_keyfunc.NHKF_COUNT2)))
+                else if (ghCommand == -105 && TryStartGamepadCount())
                     DoShowNumberPad();
                 return;
             }
             SignalGamepadBusyInput(ctx);
             SubmitGamepadKeys(GHGamepadMapContext.Normal, now, GHApp.MapCommand(ghCommand));
+        }
+
+        /* Whether the game takes a count now, whose digits the number pad gives; the count key is sent when the movement
+           scheme uses it */
+        private bool TryStartGamepadCount()
+        {
+            if (CountUsesKey)
+                return TrySendGamepadKey(GHGamepadMapContext.Normal, MapK(nh_keyfunc.NHKF_COUNT2));
+            GHGame game;
+            int serial;
+            return CanSendGamepadKey(GHGamepadMapContext.Normal, out game, out serial);
         }
 
         /* A trigger's command, which may raise the prompt that OpenGamepadDirectionRadialForPrompt answers */

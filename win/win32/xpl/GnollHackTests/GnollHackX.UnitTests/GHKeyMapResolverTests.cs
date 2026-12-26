@@ -140,6 +140,31 @@ namespace GnollHackX.UnitTests
             Assert.Equal(run, Resolve(r, id, GHKeyReadKind.GetChar, null, true));
         }
 
+        [Theory]
+        [InlineData(-2, true)]
+        [InlineData(-1, false)]
+        [InlineData(0, false)]
+        [InlineData(1, true)]
+        [InlineData(2, true)]
+        [InlineData(3, true)]
+        [InlineData(4, true)]
+        public void CountCodes_HaveTheCountKeyOnlyWhereTheEngineReadsIt(int numberPad, bool countKey)
+        {
+            GHMovementScheme scheme = GHMovementScheme.FromNumberPadOption(numberPad);
+            Assert.Equal(countKey, scheme.UsesCountKey);
+            Assert.Equal(countKey, GHKeyBindingCatalog.IsActiveInPlay(GHKeyBindingCatalog.NhkfCount2, scheme));
+            Assert.Equal(countKey ? new int[] { -127, -12, -10 } : new int[] { -12, -10 }, GHMovementScheme.CountCodes(20, scheme));
+            Assert.Equal(countKey ? new int[] { -127, -12, -10, -10 } : new int[] { -12, -10, -10 },
+                GHMovementScheme.CountCodes(200, scheme));
+        }
+
+        [Fact]
+        public void CountCodes_WithoutASchemeHaveTheCountKey()
+        {
+            Assert.Equal(new int[] { -127, -12, -10 }, GHMovementScheme.CountCodes(20, null));
+            Assert.Equal(new int[] { -127, -11, -19 }, GHMovementScheme.CountCodes(19, null));
+        }
+
         [Fact]
         public void NhkfRunMatchesTheEngineEnum()
         {

@@ -2376,11 +2376,36 @@ namespace GnollHackX.Pages.Game
             switch (cmd)
             {
                 case -102:
-                    return new int[] { -100 - (int)nh_keyfunc.NHKF_COUNT2, -12, -10, GHApp.MapCommand('s') };
+                    return CountedCommandKeys(20, 's');
                 case -103:
-                    return new int[] { -100 - (int)nh_keyfunc.NHKF_COUNT2, -12, -10, -10, GHApp.MapCommand('.') };
+                    return CountedCommandKeys(200, '.');
                 default:
                     return null;
+            }
+        }
+
+        private static int[] CountedCommandKeys(int count, int command)
+        {
+            int[] codes = GHMovementScheme.CountCodes(count, RunningMovementScheme);
+            int[] keys = new int[codes.Length + 1];
+            codes.CopyTo(keys, 0);
+            keys[codes.Length] = GHApp.MapCommand(command);
+            return keys;
+        }
+
+        /* The running game's movement scheme; null when it is not known */
+        private static GHMovementScheme RunningMovementScheme
+        {
+            get { return GHApp.KeyBindingsEngineState?.Scheme; }
+        }
+
+        /* Whether Count sends the count key before the number pad opens; with vi-keys the game reads the digits alone */
+        private static bool CountUsesKey
+        {
+            get
+            {
+                GHMovementScheme scheme = RunningMovementScheme;
+                return scheme == null || scheme.UsesCountKey;
             }
         }
 
@@ -2401,7 +2426,8 @@ namespace GnollHackX.Pages.Game
                     OpenGameMenu();
                     return true;
                 case -105:
-                    GenericButton_Clicked(this, EventArgs.Empty, -100 - (int)nh_keyfunc.NHKF_COUNT2);
+                    if (CountUsesKey)
+                        GenericButton_Clicked(this, EventArgs.Empty, -100 - (int)nh_keyfunc.NHKF_COUNT2);
                     DoShowNumberPad();
                     return true;
                 default:

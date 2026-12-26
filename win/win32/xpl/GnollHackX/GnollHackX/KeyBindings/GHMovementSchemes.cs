@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace GnollHackX
 {
@@ -135,6 +136,25 @@ namespace GnollHackX
             for (i = 0; i < 8; i++)
                 alphadirchars[i] = state24[12 + i];
             return new GHMovementScheme(numPad, mode, gnhLayout, pcHack, phone, swapYz, dirchars, alphadirchars);
+        }
+
+        /* Whether a count starts with the count key. With vi-keys parse() reads digits as a count at once and takes the
+           count key for a command it does not know. */
+        public bool UsesCountKey
+        {
+            get { return NumPad || GnhLayout; }
+        }
+
+        /* The codes that give the next command a count: the count key when the scheme uses it, then the decimal digits as
+           -10 - digit. Without a scheme the count key is included. */
+        public static int[] CountCodes(int count, GHMovementScheme scheme)
+        {
+            List<int> codes = new List<int>();
+            if (scheme == null || scheme.UsesCountKey)
+                codes.Add(-100 - GHKeyBindingCatalog.NhkfCount2);
+            foreach (char c in count.ToString(CultureInfo.InvariantCulture))
+                codes.Add(-10 - (c - '0'));
+            return codes.ToArray();
         }
 
         /* The index of b in dirchars[0..7], as movecmd() finds it; -1 when it is not a direction ('<' and '>' are
