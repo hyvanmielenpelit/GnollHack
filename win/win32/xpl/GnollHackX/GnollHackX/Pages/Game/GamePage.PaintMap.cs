@@ -329,7 +329,6 @@ namespace GnollHackX.Pages.Game
 
 
         private readonly SKMaskFilter _blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 3.4f);
-        private readonly SKMaskFilter _lookBlur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 20.0f);
 
         //public float GetTextScale()
         //{
@@ -4209,12 +4208,12 @@ namespace GnollHackX.Pages.Game
             }
         }
 
-        private void DrawOrb(SKCanvas canvas, GHSkiaFontPaint textPaint, SKRect orbBorderDest, SKColor fillcolor, string val, string maxval, float orbfillpercentage, bool showmax, bool isHighlighted)
+        private void DrawOrb(SKCanvas canvas, GHSkiaFontPaint textPaint, SKRect orbBorderDest, SKColor fillcolor, string val, string maxval, float orbfillpercentage, bool showmax, bool isHighlighted, OrbEffects effects)
         {
-            DrawOrb(canvas, _mapOrbPaint, textPaint, orbBorderDest, fillcolor, val, maxval, orbfillpercentage, showmax, isHighlighted);
+            DrawOrb(canvas, _mapOrbPaint, textPaint, orbBorderDest, fillcolor, val, maxval, orbfillpercentage, showmax, isHighlighted, effects);
         }
 
-        private void DrawOrb(SKCanvas canvas, SKPaint paint, GHSkiaFontPaint textPaint, SKRect orbBorderDest, SKColor fillcolor, string val, string maxval, float orbfillpercentage, bool showmax, bool isHighlighted)
+        private void DrawOrb(SKCanvas canvas, SKPaint paint, GHSkiaFontPaint textPaint, SKRect orbBorderDest, SKColor fillcolor, string val, string maxval, float orbfillpercentage, bool showmax, bool isHighlighted, OrbEffects effects)
         {
             float orbwidth = Math.Max(0.01f, orbBorderDest.Width / 230.0f * 210.0f);
             float orbheight = Math.Max(0.01f, orbBorderDest.Width / 230.0f * 210.0f);
@@ -4230,13 +4229,17 @@ namespace GnollHackX.Pages.Game
 #if !GNH_MAUI
                 paint.FilterQuality = SKFilterQuality.High;
 #endif
-                if (isHighlighted)
-                    paint.ColorFilter = UIUtils.HighlightColorFilter;
+                SKColorFilter orbFilter = isHighlighted ? UIUtils.HighlightColorFilter : null;
+                DrawOrbGlow(canvas, orbBorderDest, effects.GlowColor, effects.GlowOpacity);
+                SKColorFilter rimFilter = effects.RimOpacity > 0f ? CreateDyeFilter(effects.RimColor, effects.RimOpacity, GHHealthEffects.RimGain, 1f) : null;
+                paint.ColorFilter = rimFilter ?? orbFilter;
                 canvas.DrawImage(GHApp._orbBorderBitmap, orbBorderDest
 #if GNH_MAUI
                 , SKSamplingOptions.Default
 #endif
                 , paint);
+                paint.ColorFilter = orbFilter;
+                rimFilter?.Dispose();
                 if (orbfillpercentage < 0)
                     orbfillpercentage = 0;
                 if (orbfillpercentage > 1)
@@ -4254,6 +4257,19 @@ namespace GnollHackX.Pages.Game
                     new SKSamplingOptions(SKFilterMode.Linear),
 #endif
                     paint);
+                if (effects.GlassOpacity > 0f)
+                {
+                    using (SKColorFilter glassFilter = CreateGlassFilter(effects.GlassColor, effects.GlassOpacity, GHHealthEffects.GlassShading))
+                    {
+                        paint.ColorFilter = glassFilter;
+                        canvas.DrawImage(GHApp._orbFillBitmap, orbDest,
+#if GNH_MAUI
+                            new SKSamplingOptions(SKFilterMode.Linear),
+#endif
+                            paint);
+                        paint.ColorFilter = orbFilter;
+                    }
+                }
             }
             StopProfiling(GHProfilingStyle.Bitmap);
             if (val != null && val != "")

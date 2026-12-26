@@ -11,34 +11,53 @@ namespace GnollHackM
 namespace GnollHackX.Pages.Game
 #endif
 {
-    /* The map effects for the hero's health: the damage flash, and the glow at the edges for critical health and deadly conditions */
+    /* The effects for the hero's health. On the health orb, always: for damage and lost levels, the glass flashes; for critical health and
+       deadly conditions, the rim and a glow around the orb breathe in the danger's color. At the map's edges, if the player's settings
+       say so: a glow that does both. Look Mode's glow is drawn in the same way. */
     public partial class GamePage
     {
         private readonly object _damageFlashLock = new object();
         private readonly GHDamageFlash _damageFlash = new GHDamageFlash();  /* guarded by _damageFlashLock */
 
         /* Paint thread only */
-        private GHGlowCycle _healthGlow = new GHGlowCycle();
-        private readonly SKPaint _edgePaint = new SKPaint();
-        private SKColorFilter _edgeTint = null;
-        private uint _edgeTintColor = 0;
-        /* White, with an opacity that falls to 0 over one unit and is squared: from the left side, from the top, and from the
-           rounded corner at the top left. Computed for every pixel, so that a wide band has no visible steps. */
-        private SKShader _edgeSideShader = null;
-        private SKShader _edgeTopShader = null;
-        private SKShader _edgeCornerShader = null;
+        private GHGlowCycle _orbGlow = new GHGlowCycle();
+        private GHGlowCycle _edgeGlow = new GHGlowCycle();  /* the orb's own when all dangers glow at the edges, so that both stay in step */
         private GHGame _healthEffectsGame = null;
         private float _localDamageFlash = 0f;
         private float _localDamageFlashTint = 0f;
+        private bool _orbEffectsPrepared = false;
+        private readonly SKPaint _orbGlowPaint = new SKPaint();
+        private SKShader _orbGlowShader = null;     /* white, around an orb of radius 1 at the origin */
+        private SKColorFilter _orbGlowFilter = null;
+        private uint _orbGlowFilterColor = 0;
+        private bool _edgeGlowPrepared = false;
+        private readonly SKPaint _edgeGlowPaint = new SKPaint();
+        private SKVertices _edgeGlowVertices = null;    /* white */
+        private SKShader _edgeGlowShader = null;
+        private uint _edgeGlowShaderColor = 0;
+        private SKShader _lookModeGlowShader = null;
+        private float _edgeGlowWidth = 0f;
+        private float _edgeGlowHeight = 0f;
+
+        /* What is drawn on an orb besides its liquid. The colors are 0xRRGGBB, and an opacity of 0 leaves the part out. */
+        private struct OrbEffects
+        {
+            public uint RimColor;
+            public float RimOpacity;
+            public uint GlowColor;
+            public float GlowOpacity;
+            public uint GlassColor;
+            public float GlassOpacity;
+        }
 
         /* Real time, so that neither the map frame rate, the animation speed nor the replay speed changes how often the
-           screen can flash */
+           orb can flash */
         private static double HealthEffectsNow { get { return (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency; } }
 
         public void DisplayDamageFlash(DisplayDamageFlashData data)
         {
             GHGame curGame = GHApp.CurrentGHGame;
-            if (curGame == null || !DamageFlash)
+            if (curGame == null)
                 return;
 
             int maximum;
@@ -56,17 +75,21 @@ namespace GnollHackX.Pages.Game
                 if (data.levels_lost > 0)
                     _damageFlash.AddLevelLoss(data.levels_lost, now);
                 else
-                    _damageFlash.AddDamage(share, GHHealthEffects.GetDamageThreshold(maximum), now);
+                    _damageFlash.AddDamage(share, now);
             }
         }
 
-        private void DrawHealthEffects(SKCanvas canvas, GHGame curGame, SKRect area, bool lookMode)
+        /* Call once a frame, after the game's data has been copied and before the effects are drawn */
+        private void UpdateHealthEffects(GHGame curGame)
         {
             double now = HealthEffectsNow;
             bool newGame = !ReferenceEquals(curGame, _healthEffectsGame);
             _healthEffectsGame = curGame;
             if (newGame)
-                _healthGlow = new GHGlowCycle();
+            {
+                _orbGlow = new GHGlowCycle();
+                _edgeGlow = _orbGlow;
+            }
 
             bool lockTaken = false;
             try
@@ -74,7 +97,7 @@ namespace GnollHackX.Pages.Game
                 Monitor.TryEnter(_damageFlashLock, ref lockTaken);
                 if (lockTaken)
                 {
-                    if (newGame || !DamageFlash)
+                    if (newGame)
                         _damageFlash.Clear();
                     _localDamageFlash = _damageFlash.Update(now);
                     _localDamageFlashTint = _damageFlash.Tint;
@@ -94,130 +117,196 @@ namespace GnollHackX.Pages.Game
                 maximum = 0;
             }
             ulong conditions = _local_u_condition_bits; /* the condition icons' source, which replays keep current */
-            bool critical = CriticalHealthGlow && (_local_u_status_bits & (1UL << (int)game_ui_status_mark_types.STATUS_MARK_CRITICAL_HP)) != 0;
+            bool critical = (_local_u_status_bits & (1UL << (int)game_ui_status_mark_types.STATUS_MARK_CRITICAL_HP)) != 0;
             float criticalHealthLevel = critical && hitPoints > 0 ? GHHealthEffects.GetCriticalHealthLevel(hitPoints, maximum) : 0f;
-            int phases = GHHealthEffects.GetPhases(criticalHealthLevel, conditions, hitPoints > 0 && CriticalStatusGlow);
-            _healthGlow.Update(phases, criticalHealthLevel, conditions, now);
-
-            bool visible = _healthGlow.Opacity > 0f || _localDamageFlash > 0f;
-            if (_edgeSideShader == null && (visible || DamageFlash || CriticalHealthGlow || CriticalStatusGlow))
+            _orbGlow.Update(GHHealthEffects.GetPhases(criticalHealthLevel, conditions, hitPoints > 0), criticalHealthLevel, conditions, now);
+            if (CriticalHealthGlow && CriticalStatusGlow)
+                _edgeGlow = _orbGlow;
+            else
             {
-                CreateEdgeShaders();
-                WarmUpEdgeShaders(canvas);
+                if (ReferenceEquals(_edgeGlow, _orbGlow))
+                    _edgeGlow = new GHGlowCycle();
+                int phases = GHHealthEffects.GetPhases(CriticalHealthGlow ? criticalHealthLevel : 0f, conditions, hitPoints > 0 && CriticalStatusGlow);
+                _edgeGlow.Update(phases, criticalHealthLevel, conditions, now);
             }
-            if (!visible || area.Width < 1f || area.Height < 1f)
+        }
+
+        private OrbEffects GetHealthOrbEffects()
+        {
+            OrbEffects effects = new OrbEffects();
+            effects.RimColor = _orbGlow.Color;
+            effects.RimOpacity = _orbGlow.Opacity;
+            effects.GlowColor = _orbGlow.Color;
+            effects.GlowOpacity = GHHealthEffects.GetOuterGlowOpacity(_orbGlow.Opacity);
+            effects.GlassColor = GHHealthEffects.GetFlashColor(_localDamageFlashTint);
+            effects.GlassOpacity = _localDamageFlash * GHHealthEffects.GlassFlashOpacity;
+
+            /* Every part is drawn once, too faint to see, so that the graphics card's programs are ready before the first hit */
+            if (!_orbEffectsPrepared)
+            {
+                const float faint = 1f / 255f;
+                _orbEffectsPrepared = true;
+                effects.RimOpacity = Math.Max(effects.RimOpacity, faint);
+                effects.GlowOpacity = Math.Max(effects.GlowOpacity, faint);
+                effects.GlassOpacity = Math.Max(effects.GlassOpacity, faint);
+            }
+            return effects;
+        }
+
+        /* Turns gray artwork into a color. The gain is the brightness of the color for white artwork, the opacity its share against
+           the original gray, and alpha what the artwork's own opacity is multiplied by. */
+        private static SKColorFilter CreateDyeFilter(uint color, float opacity, float gain, float alpha)
+        {
+            float gray = (1f - opacity) / 3f;
+            float dye = opacity * gain / (3f * 255f);
+            float red = gray + dye * ((color >> 16) & 0xFF);
+            float green = gray + dye * ((color >> 8) & 0xFF);
+            float blue = gray + dye * (color & 0xFF);
+            return SKColorFilter.CreateColorMatrix(new float[]
+            {
+                red, red, red, 0f, 0f,
+                green, green, green, 0f, 0f,
+                blue, blue, blue, 0f, 0f,
+                0f, 0f, 0f, alpha, 0f
+            });
+        }
+
+        /* Turns the gray ball into colored glass. The shading is the share of the ball's light and shadow that it keeps. */
+        private static SKColorFilter CreateGlassFilter(uint color, float opacity, float shading)
+        {
+            float red = ((color >> 16) & 0xFF) / 255f, green = ((color >> 8) & 0xFF) / 255f, blue = (color & 0xFF) / 255f;
+            /* The even part comes from the artwork's opacity, which is the same with every version of SkiaSharp, unlike an offset's unit */
+            return SKColorFilter.CreateColorMatrix(new float[]
+            {
+                red * shading, 0f, 0f, red * (1f - shading), 0f,
+                0f, green * shading, 0f, green * (1f - shading), 0f,
+                0f, 0f, blue * shading, blue * (1f - shading), 0f,
+                0f, 0f, 0f, opacity, 0f
+            });
+        }
+
+        /* A soft ring around an orb. It starts under the rim, so that it does not show through the orb. */
+        private void DrawOrbGlow(SKCanvas canvas, SKRect orb, uint color, float opacity)
+        {
+            const float inner = 0.93f, outer = GHHealthEffects.OuterGlowRadius;
+            byte alpha = (byte)(255f * Math.Max(0f, Math.Min(1f, opacity)) + 0.5f);
+            if (alpha == 0 || orb.Width <= 0f)
                 return;
-            float shorterSide = Math.Min(area.Width, area.Height);
-            float glowOpacity = _healthGlow.Opacity * (lookMode ? GHHealthEffects.LookModeGlowFactor : 1f);
-            DrawEdge(canvas, area, GHHealthEffects.GlowBand * _healthGlow.BandScale * shorterSide, _healthGlow.Color, glowOpacity);
-            DrawTint(canvas, area, GHHealthEffects.GetFlashColor(_localDamageFlashTint), GHHealthEffects.GetFlashTintOpacity(_localDamageFlash));
+            if (_orbGlowShader == null)
+            {
+                _orbGlowShader = SKShader.CreateRadialGradient(new SKPoint(0f, 0f), outer,
+                    new SKColor[] { SKColors.White, SKColors.White, SKColors.White.WithAlpha(90), SKColors.White.WithAlpha(0) },
+                    new float[] { 0f, 0.70f, 0.84f, 1f }, SKShaderTileMode.Clamp);
+                _orbGlowPaint.Shader = _orbGlowShader;
+                _orbGlowPaint.IsAntialias = true;
+                _orbGlowPaint.IsDither = true;
+                _orbGlowPaint.Style = SKPaintStyle.Stroke;
+                _orbGlowPaint.StrokeWidth = outer - inner;
+            }
+            if (_orbGlowFilter == null || _orbGlowFilterColor != color)
+            {
+                _orbGlowFilter?.Dispose();
+                _orbGlowFilter = SKColorFilter.CreateBlendMode(new SKColor((byte)(color >> 16), (byte)(color >> 8), (byte)color), SKBlendMode.SrcIn);
+                _orbGlowFilterColor = color;
+                _orbGlowPaint.ColorFilter = _orbGlowFilter;
+            }
+            _orbGlowPaint.Color = SKColors.White.WithAlpha(alpha);
+            canvas.Save();
+            canvas.Translate(orb.MidX, orb.MidY);
+            canvas.Scale(orb.Width / 2f);
+            canvas.DrawCircle(0f, 0f, (outer + inner) / 2f, _orbGlowPaint);
+            canvas.Restore();
         }
 
-        /* An even tint of the whole area */
-        private void DrawTint(SKCanvas canvas, SKRect area, uint color, float opacity)
+        private SKRect GetEdgeGlowArea(float canvasWidth, float canvasHeight, float statusBarHeight)
         {
-            byte alpha = GetAlpha(opacity);
-            if (alpha == 0)
+            return new SKRect(0f, ClassicStatusBar ? 0f : statusBarHeight, canvasWidth, canvasHeight);
+        }
+
+        /* The glow at the map's edges for critical health and deadly conditions, and the flash for damage over it */
+        private void DrawHealthEdgeGlow(SKCanvas canvas, SKRect area, bool lookMode)
+        {
+            uint color;
+            float opacity;
+            GHHealthEffects.DrawOver(_edgeGlow.Color, _edgeGlow.Opacity * GHHealthEffects.EdgeGlowOpacity * (lookMode ? GHHealthEffects.LookModeGlowFactor : 1f),
+                GHHealthEffects.GetFlashColor(_localDamageFlashTint), DamageFlash ? _localDamageFlash * GHHealthEffects.EdgeFlashOpacity : 0f,
+                out color, out opacity);
+            if (!_edgeGlowPrepared)
+            {
+                /* Once too faint to see, so that the graphics card's program is ready before the first glow */
+                _edgeGlowPrepared = true;
+                opacity = Math.Max(opacity, 1f / 255f);
+            }
+            if (opacity <= 0f)
                 return;
-            _edgePaint.Color = new SKColor((byte)(color >> 16), (byte)(color >> 8), (byte)color, alpha);
-            _edgePaint.ColorFilter = null;
-            StartProfiling(GHProfilingStyle.Rect);
-            canvas.DrawRect(area, _edgePaint);
-            StopProfiling(GHProfilingStyle.Rect);
+            if (_edgeGlowShader == null || _edgeGlowShaderColor != color)
+            {
+                _edgeGlowShader?.Dispose();
+                _edgeGlowShader = CreateEdgeGlowShader(color);
+                _edgeGlowShaderColor = color;
+            }
+            DrawEdgeGlow(canvas, area, _edgeGlowShader, opacity);
         }
 
-        private static byte GetAlpha(float opacity)
+        private void DrawLookModeEdgeGlow(SKCanvas canvas, SKRect area)
         {
-            return (byte)(255f * Math.Max(0f, Math.Min(1f, opacity)) + 0.5f);
+            if (_lookModeGlowShader == null)
+                _lookModeGlowShader = CreateEdgeGlowShader(GHHealthEffects.LookModeColor);
+            DrawEdgeGlow(canvas, area, _lookModeGlowShader, GHHealthEffects.LookModeOpacity);
         }
 
-        /* A frame along the area's sides, strongest at the edge and clear at its inner side */
-        private void DrawEdge(SKCanvas canvas, SKRect area, float band, uint color, float opacity)
+        /* A single color, which every SkiaSharp version takes for vertices from a shader */
+        private static SKShader CreateEdgeGlowShader(uint color)
         {
-            byte alpha = GetAlpha(opacity);
+            return SKShader.CreateColor(new SKColor((byte)(color >> 16), (byte)(color >> 8), (byte)color));
+        }
+
+        private void DrawEdgeGlow(SKCanvas canvas, SKRect area, SKShader color, float opacity)
+        {
+            byte alpha = (byte)(255f * Math.Max(0f, Math.Min(1f, opacity)) + 0.5f);
+            float band = GHHealthEffects.EdgeGlowBand * Math.Min(area.Width, area.Height);
             if (alpha == 0 || band < 1f)
                 return;
-            if (_edgeTint == null || _edgeTintColor != color)
+
+            if (_edgeGlowVertices == null || _edgeGlowWidth != area.Width || _edgeGlowHeight != area.Height)
             {
-                _edgeTint?.Dispose();
-                _edgeTint = SKColorFilter.CreateBlendMode(new SKColor((byte)(color >> 16), (byte)(color >> 8), (byte)color), SKBlendMode.SrcIn);
-                _edgeTintColor = color;
+                float[] points;
+                byte[] opacities;
+                ushort[] indices;
+                GHEdgeGlowMesh.Create(area.Width, area.Height, band, out points, out opacities, out indices);
+                SKPoint[] positions = new SKPoint[opacities.Length];
+                SKColor[] colors = new SKColor[opacities.Length];
+                int i;
+                for (i = 0; i < opacities.Length; i++)
+                {
+                    positions[i] = new SKPoint(points[2 * i], points[2 * i + 1]);
+                    colors[i] = SKColors.White.WithAlpha(opacities[i]);
+                }
+                _edgeGlowVertices?.Dispose();
+                _edgeGlowVertices = SKVertices.CreateCopy(SKVertexMode.Triangles, positions, null, colors, indices);
+                _edgeGlowWidth = area.Width;
+                _edgeGlowHeight = area.Height;
             }
-            _edgePaint.Color = SKColors.White.WithAlpha(alpha);
-            _edgePaint.ColorFilter = _edgeTint;
-            DrawFrame(canvas, area, band);
-        }
 
-        private void DrawFrame(SKCanvas canvas, SKRect area, float band)
-        {
-            _edgePaint.IsDither = true;
-
-            /* The pieces are drawn in units of the band and meet at whole pixels, so that no seam shows */
-            float seam = (float)Math.Floor(band) / band;
+            _edgeGlowPaint.Shader = color;
+            _edgeGlowPaint.Color = SKColors.White.WithAlpha(alpha);
             StartProfiling(GHProfilingStyle.Rect);
-            int i;
-            for (i = 0; i < 4; i++)
-            {
-                bool right = (i & 1) != 0, bottom = (i & 2) != 0;
-                canvas.Save();
-                canvas.Translate(right ? area.Right : area.Left, bottom ? area.Bottom : area.Top);
-                canvas.Scale(right ? -band : band, bottom ? -band : band);
-                _edgePaint.Shader = _edgeCornerShader;
-                canvas.DrawRect(0f, 0f, seam, seam, _edgePaint);
-                if (!bottom)
-                {
-                    _edgePaint.Shader = _edgeSideShader;
-                    canvas.DrawRect(0f, seam, seam, area.Height / band - 2f * seam, _edgePaint);
-                }
-                if (!right)
-                {
-                    _edgePaint.Shader = _edgeTopShader;
-                    canvas.DrawRect(seam, 0f, area.Width / band - 2f * seam, seam, _edgePaint);
-                }
-                canvas.Restore();
-            }
-            _edgePaint.Shader = null;
+            canvas.Save();
+            canvas.Translate(area.Left, area.Top);
+            canvas.DrawVertices(_edgeGlowVertices, SKBlendMode.Modulate, _edgeGlowPaint);
+            canvas.Restore();
             StopProfiling(GHProfilingStyle.Rect);
-        }
-
-        /* Draws both effects once at the lowest opacity, so that the graphics card's programs for them are ready before the first
-           hit or glow */
-        private void WarmUpEdgeShaders(SKCanvas canvas)
-        {
-            SKRect area = new SKRect(0f, 0f, 16f, 16f);
-            DrawEdge(canvas, area, 4f, GHHealthEffects.CriticalHealthColor, 1f / 255f);
-            DrawTint(canvas, area, GHHealthEffects.DamageColor, 1f / 255f);
-        }
-
-        private void CreateEdgeShaders()
-        {
-            SKPoint origin = new SKPoint(0f, 0f), inner = new SKPoint(1f, 1f);
-            _edgeSideShader = CreateSquaredGradient(() => CreateFade(new SKPoint(1f, 0f), origin));
-            _edgeTopShader = CreateSquaredGradient(() => CreateFade(new SKPoint(0f, 1f), origin));
-            _edgeCornerShader = CreateSquaredGradient(() => SKShader.CreateRadialGradient(inner, 1f, _edgeFadeColors, null, SKShaderTileMode.Clamp));
-        }
-
-        private static readonly SKColor[] _edgeFadeColors = { SKColors.White.WithAlpha(0), SKColors.White };
-
-        private static SKShader CreateFade(SKPoint clear, SKPoint opaque)
-        {
-            return SKShader.CreateLinearGradient(clear, opaque, _edgeFadeColors, null, SKShaderTileMode.Clamp);
-        }
-
-        private static SKShader CreateSquaredGradient(Func<SKShader> createGradient)
-        {
-            using (SKShader first = createGradient())
-            using (SKShader second = createGradient())
-                return SKShader.CreateCompose(first, second, SKBlendMode.Modulate);
         }
 
         private void DisposeHealthEffects()
         {
-            _edgePaint.Dispose();
-            _edgeTint?.Dispose();
-            _edgeSideShader?.Dispose();
-            _edgeTopShader?.Dispose();
-            _edgeCornerShader?.Dispose();
+            _edgeGlowPaint.Dispose();
+            _edgeGlowVertices?.Dispose();
+            _edgeGlowShader?.Dispose();
+            _lookModeGlowShader?.Dispose();
+            _orbGlowPaint.Dispose();
+            _orbGlowFilter?.Dispose();
+            _orbGlowShader?.Dispose();
         }
     }
 }

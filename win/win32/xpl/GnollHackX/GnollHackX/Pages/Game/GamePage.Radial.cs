@@ -414,7 +414,7 @@ namespace GnollHackX.Pages.Game
                 _radialOrbLayerPaint.ColorFilter = UIUtils.GrayedColorFilter;
                 saveCount = canvas.SaveLayer(dest, _radialOrbLayerPaint);
             }
-            DrawOrb(canvas, _radialOrbPaint, _radialOrbTextPaint, dest, mana ? SKColors.Blue : SKColors.Red, val, maxval, fill, true, highlighted && enabled);
+            DrawOrb(canvas, _radialOrbPaint, _radialOrbTextPaint, dest, mana ? SKColors.Blue : SKColors.Red, val, maxval, fill, true, highlighted && enabled, default(OrbEffects));
             if (saveCount >= 0)
                 canvas.RestoreToCount(saveCount);
             return true;

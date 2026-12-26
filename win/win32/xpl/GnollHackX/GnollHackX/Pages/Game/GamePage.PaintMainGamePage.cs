@@ -719,6 +719,8 @@ namespace GnollHackX.Pages.Game
                 return;
             }
 
+            UpdateHealthEffects(curGame);
+
             /* The gamepad's square next to the hero, if any: Aim and Confirm's aim, else the Facing style's faced
                square; both have a marker */
             int aimSector = Interlocked.CompareExchange(ref _gamepadAimSectorShown, 0, 0);
@@ -1844,8 +1846,8 @@ namespace GnollHackX.Pages.Game
                         }
                     }
 
-                    /* Damage flash, low health glow and critical status glow */
-                    DrawHealthEffects(canvas, curGame, new SKRect(0f, ClassicStatusBar ? 0f : statusBarSkiaHeight, canvaswidth, canvasheight), mapLookMode);
+                    /* Damage flash, critical health glow and critical status glow */
+                    DrawHealthEdgeGlow(canvas, GetEdgeGlowArea(canvaswidth, canvasheight, statusBarSkiaHeight), mapLookMode);
 
                     /* Floating Texts */
                     if (!useAscii)
@@ -2823,23 +2825,9 @@ namespace GnollHackX.Pages.Game
                         }
                     }
 
-                    /* Look mode rectangle */
+                    /* Look mode glow */
                     if (mapLookMode)
-                    {
-                        SKColor oldcolor = textPaint.Color;
-                        SKMaskFilter oldfilter = textPaint.MaskFilter;
-                        SKPaintStyle oldstyle = textPaint.Style;
-                        textPaint.MaskFilter = _lookBlur;
-                        textPaint.Style = SKPaintStyle.Stroke;
-                        textPaint.StrokeWidth = Math.Max(3, Math.Min(canvasheight, canvaswidth) / 15);
-                        textPaint.Color = SKColors.Purple.WithAlpha(128);
-                        StartProfiling(GHProfilingStyle.Rect);
-                        canvas.DrawRect(0, 0, canvaswidth, canvasheight, textPaint.Paint);
-                        StopProfiling(GHProfilingStyle.Rect);
-                        textPaint.Style = oldstyle;
-                        textPaint.Color = oldcolor;
-                        textPaint.MaskFilter = oldfilter;
-                    }
+                        DrawLookModeEdgeGlow(canvas, GetEdgeGlowArea(canvaswidth, canvasheight, statusBarSkiaHeight));
                 }
 
                 /* Darkening background */
@@ -5216,13 +5204,15 @@ namespace GnollHackX.Pages.Game
                             SKRect orbBorderDest = new SKRect(tx, ty, tx + orbbordersize, ty + orbbordersize);
                             healthRect = orbBorderDest;
                             //healthRectDrawn = true;
-                            DrawOrb(canvas, textPaint, orbBorderDest, SKColors.Red, valtext, maxtext, orbfillpercentage, ShowMaxHealthInOrb, false /* isPointerHovering && orbBorderDest.Contains(pointerHoverLocation) */);
+                            DrawOrb(canvas, textPaint, orbBorderDest, SKColors.Red, valtext, maxtext, orbfillpercentage, ShowMaxHealthInOrb, false /* isPointerHovering && orbBorderDest.Contains(pointerHoverLocation) */,
+                                GetHealthOrbEffects());
 
                             GetOrbValues(_localStatusFields, true, out valtext, out maxtext, out orbfillpercentage);
                             orbBorderDest = new SKRect(tx, ty + orbbordersize + 5, tx + orbbordersize, ty + orbbordersize + 5 + orbbordersize);
                             manaRect = orbBorderDest;
                             //manaRectDrawn = true;
-                            DrawOrb(canvas, textPaint, orbBorderDest, SKColors.Blue, valtext, maxtext, orbfillpercentage, ShowMaxManaInOrb, false /* isPointerHovering && orbBorderDest.Contains(pointerHoverLocation) */);
+                            DrawOrb(canvas, textPaint, orbBorderDest, SKColors.Blue, valtext, maxtext, orbfillpercentage, ShowMaxManaInOrb, false /* isPointerHovering && orbBorderDest.Contains(pointerHoverLocation) */,
+                                default(OrbEffects));
                             lastdrawnrecty = orbBorderDest.Bottom;
                         }
 

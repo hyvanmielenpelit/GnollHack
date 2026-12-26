@@ -6,34 +6,33 @@ namespace GnollHackM
 namespace GnollHackX
 #endif
 {
-    /* When the map flashes or its edges glow for the hero's health, in which color and how strongly. Free of UI types, so
+    /* When the health orb flashes or glows for the hero's health, and the map's edges with it, in which color and how strongly. Free of UI types, so
        that the unit tests compile it. */
     public static class GHHealthEffects
     {
-        /* Off, because drawing them takes a noticeable part of a frame on a weak graphics card */
         public const bool DefaultDamageFlash = false;
         public const bool DefaultCriticalHealthGlow = false;
         public const bool DefaultCriticalStatusGlow = false;
 
-        /* A flash tints the whole map area evenly. A weak one has its strength times the weak tint
-           opacity, and one of full strength has the full tint opacity. */
-        public const float DamageFlashWeakTintOpacity = 0.16f;
-        public const float DamageFlashFullTintOpacity = 0.22f;
-        public const float CriticalHealthGlowOpacity = 0.45f;
-        public const float CriticalHealthRotGlowOpacity = 0.60f; /* the darker color needs more */
-        public const float StatusGlowOpacity = 0.60f;
-        public const float LookModeGlowFactor = 0.5f;       /* of the glow's opacity, under Look Mode's border */
-        public const float SmallestDamageStrength = 0.10f;  /* where the scale starts, for a share of almost 0 */
+        public const float CriticalHealthGlowOpacity = 0.65f; /* of the rim at mid-breath, as the status glow's */
+        public const float StatusGlowOpacity = 0.65f;
+        public const float OuterGlowOpacity = 0.8f;         /* of the glow around the orb, for a rim of full opacity */
+        public const float OuterGlowRadius = 1.38f;         /* in radii of the orb */
+        public const float EdgeGlowOpacity = 0.75f;         /* of the glow at the map's edges, for a rim of full opacity */
+        public const float EdgeFlashOpacity = 0.75f;        /* of a flash of full strength there */
+        public const float EdgeGlowBand = 0.09f;            /* its width on every side, as a share of the shorter side of the map area */
+        public const float LookModeGlowFactor = 0.5f;       /* of the glow's opacity, under Look Mode's */
+        public const float LookModeOpacity = 0.55f;         /* of Look Mode's own glow at the map's edges */
+        public const float GlassFlashOpacity = 0.52f;        /* for a flash of full strength; the level of the liquid stays visible */
+        public const float RimGain = 3.2f;                  /* how much brighter than the gray artwork the dyed rim is */
+        public const float GlassShading = 0.45f;            /* how much of the ball's shading the colored glass keeps */
+        public const float SmallestDamageStrength = 0.55f;  /* for 1 hit point of very many */
         public const double FullStrengthShare = 0.5;        /* of the maximum hit points, for a flash of full strength */
-        public const double ThresholdShare = 0.1;           /* of the maximum hit points; less damage does not flash */
-        public const int ThresholdHitPoints = 5;            /* nor does less than this */
         public const double FullUrgencyShare = 1.0 / 6.0;   /* the critical health glow gets stronger from this share down to 0 */
-
-        /* The glow's width on every side, as a share of the shorter side of the map area */
-        public const float GlowBand = 0.14f;                /* at mid-breath */
 
         /* The glow's phases, one for each danger, in the order they alternate */
         public const int CriticalHealthPhase = 0;
+        public const int PetrificationPhase = 1;
         public const int PhaseCount = 7;
 
         private static readonly bl_conditions[] _phaseConditions =
@@ -44,24 +43,19 @@ namespace GnollHackX
         };
 
         /* 0xRRGGBB */
-        public const uint DamageColor = 0xC8463C;
-        public const uint LevelLossColor = 0xA03CF0;
-        public const uint CriticalHealthColor = 0xC8463C;
-        public const uint CriticalHealthRotColor = 0x7D1E0F;
-        public const uint PetrificationColor = 0xD2A064;
-        public const uint StrangulationColor = 0x3246D2;
-        public const uint SuffocationColor = 0x50D2F0;
-        public const uint SlimeColor = 0x28A014;
-        public const uint FoodPoisoningColor = 0xF5E650;
-        public const uint TerminalIllnessColor = 0xDC3CC8;
+        public const uint LookModeColor = 0x800080;
+        public const uint DamageColor = 0xFF2814;
+        public const uint LevelLossColor = 0xB450FF;
+        public const uint CriticalHealthColor = 0xFF3A28;
+        public const uint CriticalHealthRotColor = 0x8C1E12;
+        public const uint PetrificationColor = 0xD39A00;    /* as the petrification symbol above the hero */
+        public const uint StrangulationColor = 0x4664FF;
+        public const uint SuffocationColor = 0x32DCF0;
+        public const uint SlimeColor = 0x3CD21E;
+        public const uint FoodPoisoningColor = 0xE6E6F0;
+        public const uint TerminalIllnessColor = 0xF046D8;
 
-        /* The least damage that flashes, as a share of the maximum hit points. All of them are always enough. */
-        public static double GetDamageThreshold(int maximum)
-        {
-            return maximum > 0 ? Math.Min(1.0, Math.Max(ThresholdShare, (double)ThresholdHitPoints / maximum)) : ThresholdShare;
-        }
-
-        /* The flash's strength for damage as a share of the maximum hit points, in step with it */
+        /* The flash's strength for damage as a share of the maximum hit points: from SmallestDamageStrength on in step with it */
         public static float GetDamageStrength(double share)
         {
             if (share <= 0.0)
@@ -88,15 +82,23 @@ namespace GnollHackX
             return Math.Min(1f, a + b - a * b);
         }
 
-        /* In step with the strength for weak flashes, and rising faster for strong ones */
-        public static float GetFlashTintOpacity(float strength)
-        {
-            return strength * (DamageFlashWeakTintOpacity + (DamageFlashFullTintOpacity - DamageFlashWeakTintOpacity) * strength * strength);
-        }
-
+        /* The color of the damage, or a mix with the color of a lost level */
         public static uint GetFlashColor(float tint)
         {
             return MixColors(DamageColor, LevelLossColor, tint);
+        }
+
+        /* One color over another, each with its opacity */
+        public static void DrawOver(uint below, float belowOpacity, uint above, float aboveOpacity, out uint color, out float opacity)
+        {
+            opacity = CombineStrengths(belowOpacity, aboveOpacity);
+            color = opacity > 0f ? MixColors(below, above, Math.Min(1f, aboveOpacity / opacity)) : 0;
+        }
+
+        /* Falls faster than the rim's opacity, so that the glow around the orb nearly goes out between two breaths */
+        public static float GetOuterGlowOpacity(float glowOpacity)
+        {
+            return OuterGlowOpacity * glowOpacity * glowOpacity;
         }
 
         public static uint MixColors(uint from, uint to, float share)
@@ -140,7 +142,7 @@ namespace GnollHackX
             {
             case CriticalHealthPhase:
                 return Has(conditionBits, bl_conditions.BL_COND_ROT) ? CriticalHealthRotColor : CriticalHealthColor;
-            case 1:
+            case PetrificationPhase:
                 return PetrificationColor;
             case 2:
                 return StrangulationColor;
@@ -155,11 +157,11 @@ namespace GnollHackX
             }
         }
 
-        public static float GetPhaseOpacity(int phase, float criticalHealthLevel, ulong conditionBits)
+        public static float GetPhaseOpacity(int phase, float criticalHealthLevel)
         {
             if (phase != CriticalHealthPhase)
                 return StatusGlowOpacity;
-            return criticalHealthLevel * (Has(conditionBits, bl_conditions.BL_COND_ROT) ? CriticalHealthRotGlowOpacity : CriticalHealthGlowOpacity);
+            return (0.5f + 0.5f * criticalHealthLevel) * CriticalHealthGlowOpacity; /* from three quarters of it on */
         }
 
         private static bool Has(ulong bits, bl_conditions condition)
@@ -168,9 +170,72 @@ namespace GnollHackX
         }
     }
 
-    /* The damage flash over time, in seconds of any steady clock. Damage below the threshold does not flash. It waits, and
-       flashes together with later damage once they reach the threshold. Damage and lost levels that flash add up for as long
-       as they are visible: a hit during a flash keeps it lit and makes it stronger, and what has faded no longer counts. The strength
+    /* The glow at the map's edges as triangles: a frame of the given width, with an opacity that falls to 0 toward its inner side and
+       is squared, and with rounded inner corners. The graphics card fills in the opacity between the triangles' corners, which costs
+       much less than a gradient computed for every pixel. */
+    public static class GHEdgeGlowMesh
+    {
+        private const int ArcSteps = 6;     /* for each corner; even, so that a step points into the corner */
+        private static readonly float[] _depths = { 0f, 0.12f, 0.27f, 0.45f, 0.68f, 1f }; /* 0 at the outer side, 1 at the inner one */
+
+        /* The points are pairs of x and y */
+        public static void Create(float width, float height, float band, out float[] points, out byte[] opacities, out ushort[] indices)
+        {
+            int columns = 4 * (ArcSteps + 1);
+            int rows = _depths.Length + 1;
+            points = new float[2 * columns * rows];
+            opacities = new byte[columns * rows];
+            indices = new ushort[6 * columns * (rows - 1)];
+
+            int column = 0;
+            int corner;
+            for (corner = 0; corner < 4; corner++)
+            {
+                /* Clockwise from the top left */
+                float centerX = corner == 0 || corner == 3 ? band : width - band;
+                float centerY = corner < 2 ? band : height - band;
+                int step;
+                for (step = 0; step <= ArcSteps; step++)
+                {
+                    double angle = Math.PI * (1.0 + 0.5 * corner + 0.5 * step / ArcSteps);
+                    float x = (float)Math.Cos(angle), y = (float)Math.Sin(angle);
+                    /* The first row is on the frame's outer side, and the others are arcs around the inner corner */
+                    float toSide = 1f / Math.Max(Math.Abs(x), Math.Abs(y));
+                    int row;
+                    for (row = 0; row < rows; row++)
+                    {
+                        float left = row == 0 ? 1f : 1f - _depths[row - 1];
+                        float distance = band * (row == 0 ? toSide : left);
+                        int vertex = column * rows + row;
+                        points[2 * vertex] = centerX + x * distance;
+                        points[2 * vertex + 1] = centerY + y * distance;
+                        opacities[vertex] = (byte)(255f * left * left + 0.5f);
+                    }
+                    column++;
+                }
+            }
+
+            int index = 0;
+            for (column = 0; column < columns; column++)
+            {
+                int next = (column + 1) % columns;
+                int row;
+                for (row = 0; row < rows - 1; row++)
+                {
+                    ushort a = (ushort)(column * rows + row), b = (ushort)(next * rows + row);
+                    indices[index++] = a;
+                    indices[index++] = b;
+                    indices[index++] = (ushort)(b + 1);
+                    indices[index++] = a;
+                    indices[index++] = (ushort)(b + 1);
+                    indices[index++] = (ushort)(a + 1);
+                }
+            }
+        }
+    }
+
+    /* The damage flash over time, in seconds of any steady clock. Damage and lost levels add up for as long as they are
+       visible: a hit during a flash keeps it lit and makes it stronger, and what has faded no longer counts. The strength
        rises at most every MinimumIntervalSeconds, so that there are at most two flashes a second. A lost level tints a
        running flash at once, whatever its strength, and the tint stays until the flash ends, so that its color changes only
        once. */
@@ -183,7 +248,6 @@ namespace GnollHackX
         public const double FadeSeconds = 0.80;             /* from any strength to 0, so that weak flashes last as long */
         public const double MinimumIntervalSeconds = 0.55;
         public const double MaximumGapSeconds = 1.0;        /* longer without a frame, and the flash is over */
-        public const double WaitSeconds = 3.0;              /* longer without further damage, and the waiting damage no longer counts */
 
         private float _level = 0f;
         private float _fadeFrom = 0f;                       /* the level that the fade started at */
@@ -195,48 +259,30 @@ namespace GnollHackX
         private float _tintTarget = 0f;
         private double _damage = 0.0;                       /* the damage still visible, as a share of the maximum hit points */
         private double _levels = 0.0;                       /* the lost levels still visible */
-        private double _waiting = 0.0;                      /* the damage below the threshold, as a share like _damage */
-        private double _waitUntil = double.NegativeInfinity;
 
         /* The share of the level loss color, 0 to 1 */
         public float Tint { get; private set; }
 
-        /* Damage and the least damage that flashes, as shares of the maximum hit points */
-        public void AddDamage(double share, double threshold, double now)
+        /* Damage as a share of the maximum hit points */
+        public void AddDamage(double share, double now)
         {
-            if (share <= 0.0)
-                return;
-            ClearAfterGap(now);
-            if (now > _waitUntil)
-                _waiting = 0.0;
-            _waiting += share;
-            _waitUntil = now + WaitSeconds;
-            if (_damage + _waiting < threshold - 1e-9)
-                return;
-            share = _waiting;
-            _waiting = 0.0;
-            Add(share, 0, now);
+            Add(Math.Max(0.0, share), 0, now);
         }
 
         public void AddLevelLoss(int levels, double now)
         {
-            if (levels <= 0)
-                return;
-            ClearAfterGap(now);
-            Add(0.0, levels, now);
+            Add(0.0, Math.Max(0, levels), now);
         }
 
-        private void ClearAfterGap(double now)
+        private void Add(double share, int levels, double now)
         {
+            if (share <= 0.0 && levels <= 0)
+                return;
             if (now - _last > MaximumGapSeconds)
             {
                 Clear();
                 _last = now;
             }
-        }
-
-        private void Add(double share, int levels, double now)
-        {
             _damage += share;
             _levels += levels;
             _target = Math.Max(_target, GHHealthEffects.CombineStrengths(GHHealthEffects.GetDamageStrength(_damage), GHHealthEffects.GetLevelLossStrength(_levels)));
@@ -313,14 +359,12 @@ namespace GnollHackX
             Tint = 0f;
             _damage = 0.0;
             _levels = 0.0;
-            _waiting = 0.0;
-            _waitUntil = double.NegativeInfinity;
         }
     }
 
-    /* The glow over time, in seconds of any steady clock. It breathes: its opacity swells and ebbs, and its band follows a
-       little later. One danger breathes on its own, critical health faster and deeper as the hit points run out. Several take turns, each
-       for one breath, and a new one is shown at once. Every change of color is a cross-fade of FadeSeconds. */
+    /* The glow over time, in seconds of any steady clock. It breathes: its opacity swells and ebbs. One danger breathes on its own,
+       critical health faster and deeper as the hit points run out. Several take turns, each for one breath, and a new one is shown
+       at once. Every change of color is a cross-fade of FadeSeconds. */
     public sealed class GHGlowCycle
     {
         public const double PhaseSeconds = 2.5;             /* including the fade into the phase */
@@ -328,9 +372,8 @@ namespace GnollHackX
         public const double CalmBreathSeconds = 3.6;        /* deadly conditions, and barely critical health */
         public const double UrgentBreathSeconds = 2.0;      /* critical health with hardly any hit points left */
         public const double InhaleShare = 0.4;              /* of a breath; the rest is the slower ebb */
-        public const double BandDelayShare = 0.08;          /* of a breath */
-        public const float CalmDepth = 0.16f;               /* of the opacity and the band, up and down */
-        public const float UrgentDepth = 0.26f;
+        public const float CalmDepth = 0.35f;               /* of the opacity, up and down */
+        public const float UrgentDepth = 0.50f;
         public const double MaximumBreathSpeed = 6.0;       /* of the swell from -1 to 1, a second; smooths a restarted breath */
 
         private int _phases = 0;
@@ -338,8 +381,7 @@ namespace GnollHackX
         private double _phaseStart = 0.0;
         private double _last = double.NegativeInfinity;
         private double _breath = 0.0;       /* position in the breath, 0 to 1, from its lowest point */
-        private float _swell = -1f;         /* of the opacity, -1 to 1 */
-        private float _bandSwell = -1f;     /* of the band, -1 to 1 */
+        private float _swell = -1f;         /* -1 to 1 */
         private float _baseOpacity = 0f;    /* without the breath */
         private double _fadeStart = double.NegativeInfinity;
         private uint _fromColor = 0, _toColor = 0;
@@ -347,8 +389,6 @@ namespace GnollHackX
 
         public uint Color { get; private set; }
         public float Opacity { get; private set; }
-        /* What to multiply the band by */
-        public float BandScale { get; private set; }
 
         public void Update(int phases, float criticalHealthLevel, ulong conditionBits, double now)
         {
@@ -361,7 +401,7 @@ namespace GnollHackX
             _phases = phases;
 
             uint color = phases != 0 ? GHHealthEffects.GetPhaseColor(_phase, conditionBits) : _toColor;
-            float opacity = phases != 0 ? GHHealthEffects.GetPhaseOpacity(_phase, criticalHealthLevel, conditionBits) : 0f;
+            float opacity = phases != 0 ? GHHealthEffects.GetPhaseOpacity(_phase, criticalHealthLevel) : 0f;
             if (color != _toColor || opacity != _toOpacity)
             {
                 _fromColor = _baseOpacity > 0f ? Color : color;
@@ -383,12 +423,9 @@ namespace GnollHackX
             _last = now;
             _breath += elapsed / breathSeconds;
             _breath -= Math.Floor(_breath);
-            float step = (float)(MaximumBreathSpeed * elapsed);
-            _swell = Approach(_swell, GetSwell(_breath), step);
-            _bandSwell = Approach(_bandSwell, GetSwell(_breath - BandDelayShare), step);
+            _swell = Approach(_swell, GetSwell(_breath), (float)(MaximumBreathSpeed * elapsed));
             float depth = CalmDepth + (UrgentDepth - CalmDepth) * urgency;
             Opacity = _baseOpacity * (1f + depth * _swell);
-            BandScale = 1f + depth * _bandSwell;
         }
 
         /* -1 at the start of a breath, 1 after the inhale, and smooth throughout */

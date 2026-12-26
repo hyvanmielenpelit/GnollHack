@@ -220,7 +220,6 @@ namespace GnollHackX.Pages.Game
             {
                 /* Dispose of cached mask filters */
                 _blur?.Dispose();
-                _lookBlur?.Dispose();
             }
             catch (Exception ex)
             {
