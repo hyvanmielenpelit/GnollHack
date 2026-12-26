@@ -185,6 +185,10 @@ namespace GnollHackX.Pages.Game
 
                 handled = false;
             }
+            else if (IsGetLineFocusPending && !isCtrl && !isMeta)
+            {
+                handled = TypeIntoUnfocusedGetLine(key);
+            }
             else if (PopupGrid.IsVisible && (key == 27))
             {
                 PopupOkButton_Clicked(null, null);
@@ -399,6 +403,10 @@ namespace GnollHackX.Pages.Game
                     }
                     handled = true;
                 }
+            }
+            else if (IsGetLineFocusPending && !isCtrl && !isMeta && GetLineCharacterOfSpecialKey(key) != 0)
+            {
+                handled = TypeIntoUnfocusedGetLine(GetLineCharacterOfSpecialKey(key));
             }
             else if (TextGrid.IsVisible && (key == GHSpecialKey.Escape || key == GHSpecialKey.Enter || key == GHSpecialKey.Space || key == GHSpecialKey.Up || key == GHSpecialKey.Down || key == GHSpecialKey.PageUp || key == GHSpecialKey.PageDown || key == GHSpecialKey.Home || key == GHSpecialKey.End))
             {

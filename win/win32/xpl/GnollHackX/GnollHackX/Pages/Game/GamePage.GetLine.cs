@@ -24,6 +24,10 @@ namespace GnollHackX.Pages.Game
         private string _getLineInitialText = null;
         /* The starting caret or selection is applied again after the entry's first focus on this prompt */
         private bool _getLineInitialSelectionPending = false;
+        /* The prompt is going to focus its entry and the entry has not had focus yet */
+        private bool _getLineFocusPending = false;
+        /* The player has typed into the entry on this prompt before its first focus */
+        private bool _getLineTypedBeforeFocus = false;
         private void GetLine(string query, string placeholder, string linesuffix, string introline, string initialText, int style, int attr, int color)
         {
 #if GNH_MAUI
@@ -59,6 +63,8 @@ namespace GnollHackX.Pages.Game
 
             GetLineEntryText.Text = "";
             GetLineEntryText.MaxLength = GHConstants.BUFSZ - 1;
+            _getLineFocusPending = false;
+            _getLineTypedBeforeFocus = false;
             _getLineInitialText = initialText;
             _getLineInitialSelectionPending = !string.IsNullOrEmpty(initialText);
             if (_getLineInitialSelectionPending)
@@ -177,6 +183,7 @@ namespace GnollHackX.Pages.Game
                 bool openScreenKeyboard = GHScreenKeyboard.IsAvailable && style != (int)getline_types.GETLINE_WISHING;
                 if(GHApp.AutoFocusOnEntry || openScreenKeyboard)
                 {
+                    _getLineFocusPending = true;
 #if GNH_MAUI
                     int promptSerial = _getLinePromptSerial;
                     var timer = Microsoft.Maui.Controls.Application.Current.Dispatcher.CreateTimer();
@@ -206,7 +213,52 @@ namespace GnollHackX.Pages.Game
                 ShowGetLineScreenKeyboard();
         }
 
-        /* Puts the caret after the starting text, or selects all of it for GETLINE_GENERAL_PREFILLED_SELECTED */
+        /* Whether typed characters go through TypeIntoUnfocusedGetLine, as the entry does not get them yet */
+        private bool IsGetLineFocusPending { get { return _getLineFocusPending && GetLineGrid.IsVisible && !GetLineEntryText.IsFocused; } }
+
+        /* Types a character at the end of the entry while it has no focus; returns whether the key press is used up */
+        private bool TypeIntoUnfocusedGetLine(int character)
+        {
+            if (character <= 0 || character > char.MaxValue || char.IsControl((char)character) || char.IsSurrogate((char)character))
+                return false;
+
+            string text = GetLineEntryText.Text ?? "";
+            /* The first character replaces a selected starting text */
+            if (_getLineStyle == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED && !_getLineTypedBeforeFocus)
+                text = "";
+            if (text.Length >= GetLineEntryText.MaxLength)
+                return true;
+
+            _getLineTypedBeforeFocus = true;
+            _getLineInitialSelectionPending = true;
+            GetLineEntryText.Text = text + (char)character;
+            SetGetLineInitialSelection();
+            return true;
+        }
+
+        /* The character typed by a key that arrives as a special key; 0 for a key that types none. A keypad digit goes
+           on to HandleKeyPress as its digit. */
+        private static int GetLineCharacterOfSpecialKey(GHSpecialKey key)
+        {
+            switch (key)
+            {
+            case GHSpecialKey.Space:
+                return ' ';
+            case GHSpecialKey.Add:
+                return '+';
+            case GHSpecialKey.Subtract:
+                return '-';
+            case GHSpecialKey.Multiply:
+                return '*';
+            case GHSpecialKey.Divide:
+                return '/';
+            default:
+                return 0;
+            }
+        }
+
+        /* Puts the caret after the text, or selects all of it for GETLINE_GENERAL_PREFILLED_SELECTED until the player has
+           typed over it */
         private void SetGetLineInitialSelection()
         {
             string text = GetLineEntryText.Text;
@@ -214,7 +266,7 @@ namespace GnollHackX.Pages.Game
             // WORKAROUND(WA-AVALONIA-0028): ACM's entry does not report caret moves back to the Entry
             GetLineEntryText.SelectionLength = 0;
             GetLineEntryText.CursorPosition = 0;
-            if (_getLineStyle == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED)
+            if (_getLineStyle == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED && !_getLineTypedBeforeFocus)
                 GetLineEntryText.SelectionLength = length;
             else
                 GetLineEntryText.CursorPosition = length;
@@ -222,9 +274,13 @@ namespace GnollHackX.Pages.Game
 
         private void GetLineEntryText_Focused(object sender, FocusEventArgs e)
         {
+            _getLineFocusPending = false;
             if (!_getLineInitialSelectionPending)
                 return;
             _getLineInitialSelectionPending = false;
+            /* The next key may reach the entry before the dispatched call below */
+            if (_getLineTypedBeforeFocus)
+                SetGetLineInitialSelection();
             int promptSerial = _getLinePromptSerial;
             /* Runs after the platform has placed the caret for the tap that focused the entry */
             Action apply = () =>
@@ -253,6 +309,7 @@ namespace GnollHackX.Pages.Game
         private void HideGetLine()
         {
             GHScreenKeyboard.Hide();
+            _getLineFocusPending = false;
             GetLineGrid.IsVisible = false;
             GetLineEntryText.Text = "";
             GetLineCaption.Text = "";
