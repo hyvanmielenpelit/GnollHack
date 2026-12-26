@@ -714,9 +714,14 @@ namespace GnollHackX.Pages.MainScreen
         {
             int rate = roundedRefreshRate > 0 ? roundedRefreshRate : 60;
             List<MapRefreshRateItem> list = new List<MapRefreshRateItem>();
-            list.Add(new MapRefreshRateItem("Default (" + UIUtils.GetDefaultMapFPS(rate, platformLoop) + " FPS)", true, -1, UIUtils.GetDefaultMapFPS(rate, platformLoop)));
+            int defaultFps = UIUtils.GetDefaultMapFPS(rate, platformLoop);
+            string defaultText = UIUtils.GetMapFPSText(defaultFps, rate);
+            list.Add(new MapRefreshRateItem("Default (" + defaultText + " FPS)", true, -1, defaultFps, defaultText));
             foreach (int fps in UIUtils.GetOfferedMapFPS(rate))
-                list.Add(new MapRefreshRateItem(fps + " FPS", false, fps, fps));
+            {
+                string text = UIUtils.GetMapFPSText(fps, rate);
+                list.Add(new MapRefreshRateItem(text + " FPS", false, fps, fps, text));
+            }
             return list;
         }
 
@@ -861,12 +866,12 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     MapRefreshRateItem item = obj as MapRefreshRateItem;
                     if (item != null && !item.IsDefault && GHMapFps.GetAnimationSpeedFactor(speed, item.EffectiveFps) > 0.0)
-                        choices += (choices == "" ? "" : "/") + item.EffectiveFps;
+                        choices += (choices == "" ? "" : "/") + item.FpsText;
                 }
                 if (choices != "")
                     speeds.Add(speed + " (needs " + choices + " FPS)");
             }
-            return speeds.Count > 0 ? "\n\nNot offered at " + mapFpsItem.EffectiveFps + " FPS: " + string.Join(", ", speeds) + "." : "";
+            return speeds.Count > 0 ? "\n\nNot offered at " + mapFpsItem.FpsText + " FPS: " + string.Join(", ", speeds) + "." : "";
         }
 
         /* The refresh rate the Map FPS list is built for. The Windows Avalonia flavor reads the display mode's rate,

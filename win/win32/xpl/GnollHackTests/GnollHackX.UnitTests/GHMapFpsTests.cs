@@ -14,14 +14,14 @@ namespace GnollHackX.UnitTests
         [InlineData(50, new int[] { 25, 50 })]
         [InlineData(60, new int[] { 20, 30, 60 })]
         [InlineData(72, new int[] { 24, 36, 72 })]
-        [InlineData(75, new int[] { 25, 75 })]
+        [InlineData(75, new int[] { 25, 38, 75 })]
         [InlineData(80, new int[] { 20, 40, 80 })]
         [InlineData(90, new int[] { 30, 45, 90 })]
         [InlineData(100, new int[] { 20, 25, 50, 100 })]
         [InlineData(120, new int[] { 20, 24, 30, 40, 60, 120 })]
         [InlineData(144, new int[] { 24, 36, 48, 72, 144 })]
         [InlineData(150, new int[] { 25, 30, 50, 75, 150 })]
-        [InlineData(165, new int[] { 33, 55, 165 })]
+        [InlineData(165, new int[] { 33, 55, 83, 165 })]
         [InlineData(180, new int[] { 20, 30, 36, 45, 60, 90, 180 })]
         [InlineData(200, new int[] { 20, 25, 40, 50, 100, 200 })]
         [InlineData(240, new int[] { 20, 24, 30, 40, 48, 60, 80, 120, 240 })]
@@ -65,8 +65,10 @@ namespace GnollHackX.UnitTests
 
         [Theory]
         [InlineData(60, 1)]
-        [InlineData(79, 1)]
-        [InlineData(80, 2)]
+        [InlineData(68, 1)]
+        [InlineData(69, 2)]
+        [InlineData(72, 2)]
+        [InlineData(75, 2)]
         [InlineData(90, 2)]
         [InlineData(99, 2)]
         [InlineData(100, 2)]
@@ -81,7 +83,7 @@ namespace GnollHackX.UnitTests
         [InlineData(299, 5)]
         [InlineData(300, 6)]
         [InlineData(480, 6)]
-        public void GetDefaultDivisor_HalvesFrom80ThirdsFrom144AndStepsEvery50HzFrom200(int rate, int expected)
+        public void GetDefaultDivisor_HalvesFrom69ThirdsFrom144AndStepsEvery50HzFrom200(int rate, int expected)
         {
             Assert.Equal(expected, GHMapFps.GetDefaultDivisor(rate));
         }
@@ -90,19 +92,21 @@ namespace GnollHackX.UnitTests
         [InlineData(30, 30, 30)]
         [InlineData(48, 48, 48)]
         [InlineData(60, 60, 60)]
-        [InlineData(72, 72, 36)]
-        [InlineData(75, 75, 25)]
-        [InlineData(79, 79, 79)]
+        [InlineData(68, 68, 34)]
+        [InlineData(69, 35, 35)]
+        [InlineData(72, 36, 36)]
+        [InlineData(75, 38, 38)]
         [InlineData(80, 40, 40)]
-        [InlineData(85, 85, 85)]
+        [InlineData(85, 43, 43)]
         [InlineData(90, 45, 45)]
-        [InlineData(99, 33, 33)]
+        [InlineData(99, 50, 50)]
         [InlineData(100, 50, 50)]
-        [InlineData(101, 101, 101)]
+        [InlineData(101, 51, 51)]
         [InlineData(120, 60, 60)]
         [InlineData(144, 48, 48)]
         [InlineData(150, 50, 50)]
         [InlineData(165, 55, 55)]
+        [InlineData(175, 35, 35)]
         [InlineData(180, 60, 60)]
         [InlineData(200, 50, 50)]
         [InlineData(240, 60, 60)]
@@ -129,12 +133,67 @@ namespace GnollHackX.UnitTests
         }
 
         [Theory]
+        [InlineData(38, 75, "37.5")]
+        [InlineData(43, 85, "42.5")]
+        [InlineData(83, 165, "82.5")]
+        [InlineData(25, 75, "25")]
+        [InlineData(75, 75, "75")]
+        [InlineData(36, 72, "36")]
+        [InlineData(38, 76, "38")]
+        [InlineData(60, 0, "60")]
+        public void GetFpsText_ShowsHalvesOfOddRates(int fps, int rate, string expected)
+        {
+            Assert.Equal(expected, GHMapFps.GetFpsText(fps, rate));
+        }
+
+        [Theory]
+        [InlineData(60, 60, 1)]
+        [InlineData(60, 57, 1)]
+        [InlineData(60, 0, 1)]
+        [InlineData(0, 60, 1)]
+        [InlineData(36, 72, 2)]
+        [InlineData(38, 75, 2)]
+        [InlineData(38, 74, 2)]
+        [InlineData(45, 91, 2)]
+        [InlineData(48, 144, 3)]
+        [InlineData(48, 143, 3)]
+        [InlineData(55, 164, 3)]
+        [InlineData(60, 239, 4)]
+        [InlineData(60, 175, 3)]
+        public void GetRefreshesPerFrame_IsTheNearestWholeNumber(int fps, int screenRate, int expected)
+        {
+            Assert.Equal(expected, GHMapFps.GetRefreshesPerFrame(fps, screenRate));
+        }
+
+        /* A screen that reports one hertz more or less than its nominal rate is paced like the nominal rate */
+        [Fact]
+        public void GetRefreshesPerFrame_IgnoresAOneHertzMisreport()
+        {
+            foreach (int rate in new[] { 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360 })
+            {
+                foreach (int fps in GHMapFps.GetOfferedFps(rate))
+                {
+                    int expected = GHMapFps.GetRefreshesPerFrame(fps, rate);
+                    Assert.True(System.Math.Abs((double)rate / expected - fps) <= 0.5, "rate " + rate + ", fps " + fps);
+                    Assert.Equal(expected, GHMapFps.GetRefreshesPerFrame(fps, rate - 1));
+                    Assert.Equal(expected, GHMapFps.GetRefreshesPerFrame(fps, rate + 1));
+                }
+            }
+        }
+
+        [Theory]
         [InlineData(45, 90, 45)]
         [InlineData(60, 144, 48)]
         [InlineData(48, 144, 48)]
         [InlineData(72, 144, 72)]
         [InlineData(-1, 144, 48)]
         [InlineData(-1, 90, 45)]
+        [InlineData(-1, 72, 36)]
+        [InlineData(72, 72, 72)]
+        [InlineData(-1, 75, 38)]
+        [InlineData(38, 75, 38)]
+        [InlineData(75, 75, 75)]
+        [InlineData(38, 144, 48)]
         [InlineData(1000, 60, 60)]
         [InlineData(90, 0, 60)]
         [InlineData(30, 0, 30)]
@@ -144,10 +203,12 @@ namespace GnollHackX.UnitTests
             Assert.Equal(expected, GHMapFps.GetEffectiveFps(setting, rate, true));
         }
 
-        /* Tile animations take about 30 steps a second, except at 20, 40, 45 and 48 FPS; GUI animations are scaled to 60 FPS */
+        /* Tile animations take about 30 steps a second, except at 20 FPS and from 36 to 48 FPS; GUI animations are scaled to 60 FPS */
         [Theory]
         [InlineData(20, 2.0, 3.0)]
         [InlineData(30, 1.0, 2.0)]
+        [InlineData(36, 1.0, 5.0 / 3.0)]
+        [InlineData(38, 1.0, 60.0 / 38.0)]
         [InlineData(40, 1.0, 1.5)]
         [InlineData(60, 0.5, 1.0)]
         [InlineData(72, 0.5, 5.0 / 6.0)]
@@ -168,6 +229,8 @@ namespace GnollHackX.UnitTests
         /* Frames per tile step at each speed; 0 where not offered */
         [Theory]
         [InlineData(30, 0, 0, 0, 0, 1, 0, 2)]
+        [InlineData(36, 0, 0, 0, 0, 1, 0, 2)]
+        [InlineData(38, 0, 0, 0, 0, 1, 0, 2)]
         [InlineData(45, 0, 0, 0, 0, 1, 0, 2)]
         [InlineData(48, 0, 0, 0, 0, 1, 0, 2)]
         [InlineData(50, 0, 0, 1, 0, 2, 3, 4)]

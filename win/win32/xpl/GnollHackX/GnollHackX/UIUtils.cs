@@ -1202,6 +1202,12 @@ namespace GnollHackX
             return GHMapFps.GetOfferedFps(GetEffectiveRefreshRate(roundedScreenRefreshRate));
         }
 
+        /* A Map FPS value as shown to the player, such as 37.5 for 38 at 75 Hz */
+        public static string GetMapFPSText(int fps, int roundedScreenRefreshRate)
+        {
+            return GHMapFps.GetFpsText(fps, GetEffectiveRefreshRate(roundedScreenRefreshRate));
+        }
+
 #if GNH_AVALONIA
         private static int _isSteamDeckOled = -1; /* -1 until checked */
 

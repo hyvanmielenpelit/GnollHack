@@ -594,26 +594,9 @@ namespace GnollHackX
                 }
                 else
                 {
-                    int divisor = screenRefreshRate / refreshRate;
-                    if (divisor <= 0)
-                        divisor = 1;
+                    int divisor = GHMapFps.GetRefreshesPerFrame(refreshRate, screenRefreshRate);
                     if (divisor == 1 || counter % divisor == 0)
                     {
-                        int mod = screenRefreshRate % refreshRate;
-                        if (mod > 0)
-                        {
-                            int num = screenRefreshRate / mod;
-                            if ((counter / divisor) % num == 0)
-                            {
-                                pacing = GHPacingDecision.SkippedModulo;
-#if GNH_AVALONIA
-                                // WORKAROUND(WA-AVALONIA-0021): An animation frame that commits nothing waits for a 16 ms timer
-                                if (curGamePage.PresentCanvasByCanvasType(canvasType) && canvasType == CanvasTypes.MainCanvas)
-                                    GHFrameTimeline.StampRepresented();
-#endif
-                                return;
-                            }
-                        }
                         pacing = GHPacingDecision.Rendered;
                         curGamePage.RenderCanvasByCanvasType(canvasType);
                     }
@@ -1106,12 +1089,14 @@ namespace GnollHackX
         public readonly bool IsDefault = false;
         public int Value = -1; /* frames per second; -1 for the Default item */
         public readonly int EffectiveFps; /* frames per second, also for the Default item */
-        public MapRefreshRateItem(string displayName, bool isDefault, int value, int effectiveFps)
+        public readonly string FpsText; /* EffectiveFps as shown to the player, such as 37.5 */
+        public MapRefreshRateItem(string displayName, bool isDefault, int value, int effectiveFps, string fpsText)
         {
             DisplayName = displayName;
             IsDefault = isDefault;
             Value = value;
             EffectiveFps = effectiveFps;
+            FpsText = fpsText;
         }
 
         public override string ToString()

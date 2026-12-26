@@ -9,7 +9,7 @@ namespace GnollHackX.Performance
         Rendered = 1,           /* rendered on the regular divisor pattern */
         RenderedCatchUp = 2,    /* rendered because the gap since the previous callback exceeded the target period */
         SkippedDivisor = 3,     /* skipped: not a multiple of the display-to-target divisor */
-        SkippedModulo = 4,      /* skipped: the extra skip for a non-integer display-to-target ratio */
+        SkippedModulo = 4,      /* skipped: an extra skip for a non-integer display-to-target ratio, found only in older recordings */
         AuxiliaryCanvas = 5,    /* a menu, text or command canvas is active instead of the map */
         Suspended = 6,
         PlatformLoopOff = 7,

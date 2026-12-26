@@ -15,13 +15,14 @@ namespace GnollHackX
         Quadruple = 6,
     }
 
-    /* Map FPS choices derived from the display refresh rate: the rate itself and its exact
-       divisions of at least MinimumFps, so that every map frame stays on screen for a whole
-       number of refreshes. Free of UI types, so that the unit tests compile it. */
+    /* Map FPS choices derived from the display refresh rate: the rate itself, its half, and its
+       exact divisions of at least MinimumFps, so that every map frame stays on screen for a whole
+       number of refreshes. Half of an odd rate is stored rounded up: at 75 Hz, 38 stands for
+       37.5 FPS. Free of UI types, so that the unit tests compile it. */
     public static class GHMapFps
     {
         public const int MinimumFps = 20;
-        public const int HalvedDefaultMinimumHz = 80; /* the default divisor is at least 2 from this rate */
+        public const int HalvedDefaultMinimumHz = 69; /* the default divisor is at least 2 from this rate */
         public const int ThirdedDefaultMinimumHz = 144; /* the default divisor is at least 3 from this rate */
         public const int DefaultDivisorStepHz = 50; /* the default divisor rises by one per step from 200 Hz */
         public const int MaximumDefaultDivisor = 6;
@@ -59,8 +60,37 @@ namespace GnollHackX
             return Math.Max(minimumDivisor, Math.Min(MaximumDefaultDivisor, refreshRate / DefaultDivisorStepHz));
         }
 
-        /* Ascending: every exact division refreshRate / n >= MinimumFps for n = 2, 3, ..., then the
-           rate itself. A rate below MinimumFps offers only itself; 0 or less offers nothing. */
+        /* refreshRate / n, or 0 when it is not a whole number. Half of an odd rate counts, rounded up. */
+        private static int GetDivision(int refreshRate, int n)
+        {
+            if (refreshRate % n == 0)
+                return refreshRate / n;
+            return n == 2 ? (refreshRate + 1) / 2 : 0;
+        }
+
+        /* Whether fps stands for half of an odd refresh rate, such as 38 for 37.5 at 75 Hz */
+        private static bool IsHalfOfOddRate(int fps, int refreshRate)
+        {
+            return fps > MinimumFps && fps * 2 == refreshRate + 1;
+        }
+
+        /* The frame rate as shown to the player: 38 at 75 Hz is 37.5 */
+        public static string GetFpsText(int fps, int refreshRate)
+        {
+            return IsHalfOfOddRate(fps, refreshRate) ? (fps - 1) + ".5" : fps.ToString();
+        }
+
+        /* The number of refreshes a frame stays on screen at fps: the nearest whole number, at least 1, so that a rate
+           reported as 143 Hz paces like 144 Hz */
+        public static int GetRefreshesPerFrame(int fps, int screenRefreshRate)
+        {
+            if (fps <= 0)
+                return 1;
+            return Math.Max(1, (screenRefreshRate + fps / 2) / fps);
+        }
+
+        /* Ascending: every division GetDivision(refreshRate, n) for n = 2, 3, ... with refreshRate / n >= MinimumFps, then
+           the rate itself. A rate below MinimumFps offers only itself; 0 or less offers nothing. */
         public static List<int> GetOfferedFps(int refreshRate)
         {
             List<int> res = new List<int>();
@@ -70,8 +100,9 @@ namespace GnollHackX
             int n;
             for (n = 2; refreshRate >= MinimumFps * n; n++)
             {
-                if (refreshRate % n == 0)
-                    res.Add(refreshRate / n);
+                int fps = GetDivision(refreshRate, n);
+                if (fps > 0)
+                    res.Add(fps);
             }
             res.Reverse();
             res.Add(refreshRate);
@@ -85,7 +116,8 @@ namespace GnollHackX
                 return false;
             if (fps == refreshRate)
                 return true;
-            return fps >= MinimumFps && fps < refreshRate && refreshRate % fps == 0;
+            return fps >= MinimumFps && fps < refreshRate
+                && (refreshRate % fps == 0 || IsHalfOfOddRate(fps, refreshRate));
         }
 
         /* The frame rate of menus and text windows: the highest exact division of the refresh rate that is at most
@@ -105,7 +137,7 @@ namespace GnollHackX
             return FallbackAuxiliaryFps;
         }
 
-        /* The highest offered value at or below refreshRate / GetDefaultDivisor(refreshRate);
+        /* The highest offered division by GetDefaultDivisor(refreshRate) or more;
            without the platform render loop, also at most TimerLoopDefaultMaxFps. The lowest
            offered value when none qualifies; UnknownRateFps when the rate is 0 or less. */
         public static int GetDefaultFps(int refreshRate, bool platformLoop)
@@ -118,10 +150,10 @@ namespace GnollHackX
             int n;
             for (n = 1; n == 1 || refreshRate >= MinimumFps * n; n++)
             {
-                if (refreshRate % n != 0)
+                int fps = GetDivision(refreshRate, n);
+                if (fps == 0)
                     continue;
-                int fps = refreshRate / n;
-                if (fps * divisor <= refreshRate && (platformLoop || fps <= TimerLoopDefaultMaxFps))
+                if (n >= divisor && (platformLoop || fps <= TimerLoopDefaultMaxFps))
                     return fps;
                 lowest = fps;
             }
