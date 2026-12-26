@@ -1197,7 +1197,7 @@ namespace GnollHackX.Pages.MainScreen
             if (_gamePage != null && spellFavoritesAutoAddWasOn != GHApp.SpellFavoritesAutoAdd)
                 _gamePage.SetSpellHotbarAutoAdd();
 
-            if (RightMouseButtonGrid.IsVisible)
+            if (MouseSettingsLayout.IsVisible)
             {
                 if (RightMousePicker.SelectedIndex > -1 && RightMousePicker.SelectedItem != null && RightMousePicker.SelectedItem is MouseCommandItem)
                 {
@@ -1209,7 +1209,7 @@ namespace GnollHackX.Pages.MainScreen
                 }
             }
 
-            if (MiddleMouseButtonGrid.IsVisible)
+            if (MouseSettingsLayout.IsVisible)
             {
                 if (MiddleMousePicker.SelectedIndex > -1 && MiddleMousePicker.SelectedItem != null && MiddleMousePicker.SelectedItem is MouseCommandItem)
                 {
@@ -2493,11 +2493,7 @@ namespace GnollHackX.Pages.MainScreen
             if (engraveqstyle >= 0 && engraveqstyle < EngraveQuickPicker.Items?.Count)
                 EngraveQuickPicker.SelectedIndex = engraveqstyle;
 
-            if(!GHApp.IsDesktop)
-            {
-                RightMouseButtonGrid.IsVisible = false;
-                MiddleMouseButtonGrid.IsVisible = false;
-            }
+            MouseSettingsLayout.IsVisible = GHApp.IsDesktop;
 
             PostGameStatusSwitch.IsToggled = postgamestatus;
 #if !SENTRY

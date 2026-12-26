@@ -835,44 +835,6 @@
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="IgnoreStoppingSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
-                            <Grid x:Name="RightMouseButtonGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                <Label Text="Right Mouse Button"
-                                            FontFamily="Underwood" TextColor="Black"
-                                            FontSize="15"
-                                            VerticalOptions="Center" 
-                                            HorizontalOptions="Start" />
-                                <Picker Grid.Column="1" x:Name="RightMousePicker"
-                                            Title="Select a command"
-                                            FontFamily="Underwood" 
-                                            FontSize="17"
-                                            TextColor="Black"
-                                            TitleColor="Black"
-                                            HorizontalTextAlignment="End"
-                                            BackgroundColor="Transparent"
-                                            WidthRequest="140"
-                                            VerticalOptions="Center"
-                                            HorizontalOptions="End" >
-                                </Picker>
-                            </Grid>
-                            <Grid x:Name="MiddleMouseButtonGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                <Label Text="Middle Mouse Button"
-                                            FontFamily="Underwood" TextColor="Black"
-                                            FontSize="15"
-                                            VerticalOptions="Center" 
-                                            HorizontalOptions="Start" />
-                                <Picker Grid.Column="1" x:Name="MiddleMousePicker"
-                                            Title="Select a command"
-                                            FontFamily="Underwood" 
-                                            FontSize="17"
-                                            TextColor="Black"
-                                            TitleColor="Black"
-                                            HorizontalTextAlignment="End"
-                                            BackgroundColor="Transparent"
-                                            WidthRequest="140"
-                                            VerticalOptions="Center"
-                                            HorizontalOptions="End" >
-                                </Picker>
-                            </Grid>
                             <Grid x:Name="EngraveQuickGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Quick Engrave Text"
                                     x:Name="EngraveQuickLabel" 
@@ -965,6 +927,48 @@
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="AllowOptionKeysSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
+
+                            <StackLayout x:Name="MouseSettingsLayout" Spacing="6" IsVisible="False">
+                                <Label Text="Mouse" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Right Mouse Button"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center" 
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="RightMousePicker"
+                                                Title="Select a command"
+                                                FontFamily="Underwood" 
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="140"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Middle Mouse Button"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center" 
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="MiddleMousePicker"
+                                                Title="Select a command"
+                                                FontFamily="Underwood" 
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="140"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                            </StackLayout>
 
                             <StackLayout x:Name="GamepadSettingsLayout" Spacing="6" IsVisible="False">
                                 <Label Text="Controller" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
