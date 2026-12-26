@@ -185,7 +185,8 @@ namespace GnollHackX.Pages.Game
         private string _gamepadHintQuickSpellName = null;   /* the quick spell a Cast Quick label names */
         private GHGamepadHintRenderer _gamepadHintRenderer;
         private float _gamepadHintRowCenterDips = 0f;       /* the bar's center above the hint canvas bottom; 0: bottom */
-        private bool _gamepadCommandBarHidden = false;      /* the command bar's buttons are transparent, ignore input */
+        private int _gamepadCommandBarHidden = 0;      /* the command bar's buttons are transparent, ignore input; also read by the paint */
+        private bool GamepadCommandBarHidden { get { return Interlocked.CompareExchange(ref _gamepadCommandBarHidden, 0, 0) != 0; } }
         private int _gamepadStoneButtonsHidden = 0;         /* the stone buttons are transparent, ignore input; also read by the paint */
         private bool GamepadStoneButtonsHidden { get { return Interlocked.CompareExchange(ref _gamepadStoneButtonsHidden, 0, 0) != 0; } }
         private bool _gamepadHintDefaultMarginSaved = false;
@@ -845,7 +846,7 @@ namespace GnollHackX.Pages.Game
             /* Before the return below, so that a controller that went away leaves no facing marker */
             UpdateGamepadFacingShown();
             if (!GHGamepadService.IsAvailable && _gamepadPending == null && !_gamepadHintShown
-                && !_gamepadCommandBarHidden && !GamepadStoneButtonsHidden)
+                && !GamepadCommandBarHidden && !GamepadStoneButtonsHidden)
                 return;
 
             if (!_gamepadStateSubscribed)
@@ -3301,9 +3302,9 @@ namespace GnollHackX.Pages.Game
         private void UpdateGamepadCommandBar()
         {
             bool hide = GHGamepadService.IsActive && !PlayingReplay && GHApp.GamepadHideCommandBar;
-            if (hide != _gamepadCommandBarHidden)
+            if (hide != GamepadCommandBarHidden)
             {
-                _gamepadCommandBarHidden = hide;
+                Interlocked.Exchange(ref _gamepadCommandBarHidden, hide ? 1 : 0);
                 SetGamepadCommandBarViewHidden(ButtonRowStack, hide);
                 SetGamepadCommandBarViewHidden(SimpleButtonRowStack, hide);
                 SetGamepadCommandBarViewHidden(lRowAbilitiesButton, hide);
@@ -3371,9 +3372,9 @@ namespace GnollHackX.Pages.Game
             }
             Thickness margin = _gamepadHintDefaultMargin;
             float rowCenter = 0f;
-            bool aboveBar = !_gamepadCommandBarHidden && GHGamepadService.IsActive && !PlayingReplay;
+            bool aboveBar = !GamepadCommandBarHidden && GHGamepadService.IsActive && !PlayingReplay;
             double barBottomGap, barHeight;
-            if ((_gamepadCommandBarHidden || aboveBar) && TryGetGamepadCommandBarArea(out barBottomGap, out barHeight))
+            if ((GamepadCommandBarHidden || aboveBar) && TryGetGamepadCommandBarArea(out barBottomGap, out barHeight))
             {
                 if (aboveBar)
                 {

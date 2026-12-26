@@ -11,7 +11,7 @@ namespace GnollHackM
 namespace GnollHackX.Pages.Game
 #endif
 {
-    /* The effects for the hero's health. On the health orb, always: for damage and lost levels, the glass flashes; for critical health and
+    /* The effects for the hero's health. On the health orb, unless the player turns it off: for damage and lost levels, the glass flashes; for critical health and
        deadly conditions, the rim and a glow around the orb breathe in the danger's color. At the map's edges, if the player's settings
        say so: a glow that does both. Look Mode's glow is drawn in the same way. */
     public partial class GamePage
@@ -134,6 +134,8 @@ namespace GnollHackX.Pages.Game
         private OrbEffects GetHealthOrbEffects()
         {
             OrbEffects effects = new OrbEffects();
+            if (!ShowOrbEffects)
+                return effects;
             effects.RimColor = _orbGlow.Color;
             effects.RimOpacity = _orbGlow.Opacity;
             effects.GlowColor = _orbGlow.Color;
@@ -218,9 +220,18 @@ namespace GnollHackX.Pages.Game
             canvas.Restore();
         }
 
+        /* From the lower edge of the status bar to the upper edge of the command bar, or to the bottom when no command bar is seen */
         private SKRect GetEdgeGlowArea(float canvasWidth, float canvasHeight, float statusBarHeight)
         {
-            return new SKRect(0f, ClassicStatusBar ? 0f : statusBarHeight, canvasWidth, canvasHeight);
+            float top = ClassicStatusBar ? 0f : statusBarHeight;
+            float bottom = canvasHeight;
+            if (UIGrid.ThreadSafeIsVisible && ButtonRowGrid.ThreadSafeIsVisible && ButtonRowGrid.ThreadSafeHeight > 0.0 && !GamepadCommandBarHidden)
+            {
+                float barTop = (float)Math.Round(GetThreadSafeViewScreenRect(ButtonRowGrid).Top - GetThreadSafeViewScreenRect(MainCanvasView).Top);
+                if (barTop > top && barTop < bottom)
+                    bottom = barTop;
+            }
+            return new SKRect(0f, top, canvasWidth, bottom);
         }
 
         /* The glow at the map's edges for critical health and deadly conditions, and the flash for damage over it */

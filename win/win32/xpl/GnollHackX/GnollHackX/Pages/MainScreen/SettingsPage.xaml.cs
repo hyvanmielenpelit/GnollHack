@@ -104,9 +104,10 @@ namespace GnollHackX.Pages.MainScreen
             { "Grid", ("Show grid lines on the map for easier tile visibility.", "Determines if the game shows grid lines in the game for easier tile position discernment.") },
             { "Grid Opacity", ("Adjust the transparency of map grid lines.", "Adjusts the opacity of the grid lines if they are shown.") },
             { "Hit Point Bars", ("Show HP bars under player, pets, and monsters.", "Determines if the game shows hit point bars under the player character, pets, and monsters.") },
-            { "Damage Flash", ("Flash the map edges when you lose hit points or levels.", "**Off (default):** Only the health orb flashes when you lose hit points or levels.\n**On:** The edges of the map also flash red when you lose hit points, stronger with the share of your maximum hit points that you lose. Quick hits add up. If you lose a level, the flash is violet.\n\nThe edges flash at most twice a second. Uses a little more graphics power during a flash.") },
-            { "Critical Health Glow", ("Make the map edges glow red when your health is critical.", "**Off (default):** Critical hit points are shown by the numbers, the critical mark, and a red glow around the health orb.\n**On:** The edges of the map also glow red for as long as the critical mark is shown. The glow slowly swells and ebbs, faster as your hit points run out, and is dark red if you have mummy rot. With more than one danger, the colors alternate.\n\nUses a little more graphics power while the glow is shown.") },
-            { "Critical Status Glow", ("Make the map edges glow when a condition is about to kill you.", "**Off (default):** Deadly conditions are shown by texts and icons, and by a glow around the health orb.\n**On:** The edges of the map also glow slowly in the color of the condition: golden for petrification, green for slime, blue for strangulation, cyan for suffocation, white for food poisoning, and magenta for terminal illness. With more than one danger, the colors alternate.\n\nUses a little more graphics power while the glow is shown.") },
+            { "Damage Flash", ("Flash the map edges when you lose hit points or levels.", "**Off (default):** The map edges do not flash.\n**On:** The edges of the map flash red when you lose hit points, stronger with the share of your maximum hit points that you lose. Quick hits add up. If you lose a level, the flash is violet.\n\nThe edges flash at most twice a second. Uses a little more graphics power during a flash.") },
+            { "Critical Health Glow", ("Make the map edges glow red when your health is critical.", "**Off:** The map edges do not glow for critical health.\n**On (default):** The edges of the map glow red for as long as the critical mark is shown. The glow slowly swells and ebbs, faster as your hit points run out, and is dark red if you have mummy rot. With more than one danger, the colors alternate.\n\nUses a little more graphics power while the glow is shown.") },
+            { "Critical Status Glow", ("Make the map edges glow when a condition is about to kill you.", "**Off:** The map edges do not glow for deadly conditions.\n**On (default):** The edges of the map glow slowly in the color of the condition: golden for petrification, green for slime, blue for strangulation, cyan for suffocation, white for food poisoning, and crimson for terminal illness. With more than one danger, the colors alternate.\n\nUses a little more graphics power while the glow is shown.") },
+            { "Orb Effects", ("Flash and glow the health orb for damage and dangers.", "**Off:** The health orb shows only your hit points.\n**On (default):** The glass of the health orb flashes red when you lose hit points, and violet when you lose a level. The orb glows red when your health is critical, and in the color of a condition that is about to kill you. With more than one danger, the colors alternate.\n\nHas no effect when the orbs are hidden.") },
             { "Player Mark", ("Display a green targeting icon above the player.", "Determines if a green targeting icon is displayed above the player character.") },
             { "Targeting", ("Display a red targeting icon above hostile monsters.", "Determines if a red targeting icon is displayed above hostile monsters.") },
             { "Show Pets", ("Show pet icons at the top of the game screen.", "Determines if the game shows pet icons in the top of the game screen (under the game status bar).") },
@@ -1351,6 +1352,10 @@ namespace GnollHackX.Pages.MainScreen
             Preferences.Set("CriticalStatusGlow", CriticalStatusGlowSwitch.IsToggled);
 
             if (_gamePage != null)
+                _gamePage.ShowOrbEffects = OrbEffectsSwitch.IsToggled;
+            Preferences.Set("ShowOrbEffects", OrbEffectsSwitch.IsToggled);
+
+            if (_gamePage != null)
                 _gamePage.ClassicStatusBar = ClassicStatusBarSwitch.IsToggled;
             Preferences.Set("ClassicStatusBar", ClassicStatusBarSwitch.IsToggled);
 
@@ -1882,6 +1887,7 @@ namespace GnollHackX.Pages.MainScreen
             bool damageflash = GHHealthEffects.DefaultDamageFlash;
             bool criticalhealthglow = GHHealthEffects.DefaultCriticalHealthGlow;
             bool criticalstatusglow = GHHealthEffects.DefaultCriticalStatusGlow;
+            bool orbeffects = GHHealthEffects.DefaultOrbEffects;
             bool breatheanimations = GHConstants.DefaultBreatheAnimations; //, put2bag = GHConstants.DefaultShowPickNStashContextCommand, prevwep = GHConstants.DefaultShowPrevWepContextCommand;
             bool devmode = GHConstants.DefaultDeveloperMode, logmessages = GHConstants.DefaultLogMessages, lowlevellogging = false, screenlogging = false, frameprofiler = false, framemarker = false, debugpostchannel = GHConstants.DefaultDebugPostChannel, tournament = false, hpbars = false, nhstatusbarclassic = GHConstants.IsDefaultStatusBarClassic, desktopstatusbar = false, rightaligned2ndrow = false, showscore = false, showxp = false, desktopbuttons = false, menufadeeffects = false, menuhighfilterquality = true, menuhighlightedkeys = false, pets = true, orbs = true, orbmaxhp = false, orbmaxmana = false, mapgrid = false, playermark = false, monstertargeting = false, walkarrows = true;
             bool forcemaxmsg = false, showexstatus = false, noclipmode = GHConstants.DefaultMapNoClipMode, silentmode = false, characterclickaction = false, metricsystem = false, diceasranges = true, damageformula = false, wornshowsequipment = true, autodig = false, ignorestopping = false;
@@ -2031,6 +2037,7 @@ namespace GnollHackX.Pages.MainScreen
                 damageflash = Preferences.Get("ShowDamageFlash", GHHealthEffects.DefaultDamageFlash);
                 criticalhealthglow = Preferences.Get("CriticalHealthGlow", GHHealthEffects.DefaultCriticalHealthGlow);
                 criticalstatusglow = Preferences.Get("CriticalStatusGlow", GHHealthEffects.DefaultCriticalStatusGlow);
+                orbeffects = Preferences.Get("ShowOrbEffects", GHHealthEffects.DefaultOrbEffects);
                 nhstatusbarclassic = Preferences.Get("ClassicStatusBar", GHConstants.IsDefaultStatusBarClassic);
                 desktopstatusbar = Preferences.Get("DesktopStatusBar", GHApp.IsDesktop);
                 desktopbuttons = Preferences.Get("DesktopButtons", GHApp.IsDesktop);
@@ -2115,6 +2122,7 @@ namespace GnollHackX.Pages.MainScreen
                 damageflash = _gamePage.DamageFlash;
                 criticalhealthglow = _gamePage.CriticalHealthGlow;
                 criticalstatusglow = _gamePage.CriticalStatusGlow;
+                orbeffects = _gamePage.ShowOrbEffects;
                 pets = _gamePage.ShowPets;
                 orbs = _gamePage.ShowOrbs;
                 orbmaxhp = _gamePage.ShowMaxHealthInOrb;
@@ -2224,6 +2232,7 @@ namespace GnollHackX.Pages.MainScreen
             DamageFlashSwitch.IsToggled = damageflash;
             CriticalHealthGlowSwitch.IsToggled = criticalhealthglow;
             CriticalStatusGlowSwitch.IsToggled = criticalstatusglow;
+            OrbEffectsSwitch.IsToggled = orbeffects;
             ClassicStatusBarSwitch.IsToggled = nhstatusbarclassic;
             DesktopStatusBarSwitch.IsToggled = desktopstatusbar;
             ShowScoreSwitch.IsToggled = showscore;

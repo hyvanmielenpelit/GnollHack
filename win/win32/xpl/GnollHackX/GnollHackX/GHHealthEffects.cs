@@ -11,8 +11,9 @@ namespace GnollHackX
     public static class GHHealthEffects
     {
         public const bool DefaultDamageFlash = false;
-        public const bool DefaultCriticalHealthGlow = false;
-        public const bool DefaultCriticalStatusGlow = false;
+        public const bool DefaultCriticalHealthGlow = true;
+        public const bool DefaultCriticalStatusGlow = true;
+        public const bool DefaultOrbEffects = true;
 
         public const float CriticalHealthGlowOpacity = 0.65f; /* of the rim at mid-breath, as the status glow's */
         public const float StatusGlowOpacity = 0.65f;
@@ -53,7 +54,7 @@ namespace GnollHackX
         public const uint SuffocationColor = 0x32DCF0;
         public const uint SlimeColor = 0x3CD21E;
         public const uint FoodPoisoningColor = 0xE6E6F0;
-        public const uint TerminalIllnessColor = 0xF046D8;
+        public const uint TerminalIllnessColor = 0xC80032;
 
         /* The flash's strength for damage as a share of the maximum hit points: from SmallestDamageStrength on in step with it */
         public static float GetDamageStrength(double share)

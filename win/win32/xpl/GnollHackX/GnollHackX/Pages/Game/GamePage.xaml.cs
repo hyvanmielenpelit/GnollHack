@@ -85,6 +85,7 @@ namespace GnollHackX.Pages.Game
             DamageFlash = Preferences.Get("ShowDamageFlash", GHHealthEffects.DefaultDamageFlash);
             CriticalHealthGlow = Preferences.Get("CriticalHealthGlow", GHHealthEffects.DefaultCriticalHealthGlow);
             CriticalStatusGlow = Preferences.Get("CriticalStatusGlow", GHHealthEffects.DefaultCriticalStatusGlow);
+            ShowOrbEffects = Preferences.Get("ShowOrbEffects", GHHealthEffects.DefaultOrbEffects);
             ClassicStatusBar = Preferences.Get("ClassicStatusBar", GHConstants.IsDefaultStatusBarClassic);
             DesktopStatusBar = Preferences.Get("DesktopStatusBar", GHApp.IsDesktop);
             ShowScore = Preferences.Get("ShowScore", GHApp.IsDesktop);
@@ -581,6 +582,9 @@ namespace GnollHackX.Pages.Game
 
         private int _criticalStatusGlow = GHHealthEffects.DefaultCriticalStatusGlow ? 1 : 0;
         public bool CriticalStatusGlow { get { return Interlocked.CompareExchange(ref _criticalStatusGlow, 0, 0) != 0; } set { Interlocked.Exchange(ref _criticalStatusGlow, value ? 1 : 0); } }
+
+        private int _showOrbEffects = GHHealthEffects.DefaultOrbEffects ? 1 : 0;
+        public bool ShowOrbEffects { get { return Interlocked.CompareExchange(ref _showOrbEffects, 0, 0) != 0; } set { Interlocked.Exchange(ref _showOrbEffects, value ? 1 : 0); } }
 
         private int _showOrbs = 1;
         public bool ShowOrbs { get { return Interlocked.CompareExchange(ref _showOrbs, 0, 0) != 0; } set { Interlocked.Exchange(ref _showOrbs, value ? 1 : 0); } }
