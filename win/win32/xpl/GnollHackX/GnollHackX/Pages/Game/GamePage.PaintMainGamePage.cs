@@ -3273,6 +3273,7 @@ namespace GnollHackX.Pages.Game
 
                             float curx = hmargin;
                             float cury = vmargin;
+                            textPaint.Typeface = GHApp.LatoRegular; /* before the row height is measured, as in CalculateStatusBarSkiaHeight */
                             textPaint.TextSize = basefontsize;
                             textPaint.Color = SKColors.Black.WithAlpha(128);
                             float rowheight = textPaint.FontSpacing;
@@ -3295,7 +3296,6 @@ namespace GnollHackX.Pages.Game
                             canvas.DrawRect(darkenrect, textPaint.Paint);
                             StopProfiling(GHProfilingStyle.Rect);
                             textPaint.Color = SKColors.White;
-                            textPaint.Typeface = GHApp.LatoRegular;
                             float target_scale = rowheight / Math.Max(1, GHApp._statusWizardBitmap.Height); // All are 64px high
                             if (target_scale == 0f)
                                 target_scale = 1f;

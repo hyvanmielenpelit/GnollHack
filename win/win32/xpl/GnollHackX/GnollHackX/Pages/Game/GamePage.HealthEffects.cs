@@ -220,14 +220,15 @@ namespace GnollHackX.Pages.Game
             canvas.Restore();
         }
 
-        /* From the lower edge of the status bar to the upper edge of the command bar, or to the bottom when no command bar is seen */
+        /* From the lower edge of the status bar to the upper edge of the command bar, or to the bottom when no command bar is seen.
+           Rounded toward the bars, which are drawn over it, so that no line of pixels between them stays free. */
         private SKRect GetEdgeGlowArea(float canvasWidth, float canvasHeight, float statusBarHeight)
         {
-            float top = ClassicStatusBar ? 0f : statusBarHeight;
+            float top = ClassicStatusBar ? 0f : (float)Math.Floor(statusBarHeight);
             float bottom = canvasHeight;
             if (UIGrid.ThreadSafeIsVisible && ButtonRowGrid.ThreadSafeIsVisible && ButtonRowGrid.ThreadSafeHeight > 0.0 && !GamepadCommandBarHidden)
             {
-                float barTop = (float)Math.Round(GetThreadSafeViewScreenRect(ButtonRowGrid).Top - GetThreadSafeViewScreenRect(MainCanvasView).Top);
+                float barTop = (float)Math.Ceiling(GetThreadSafeViewScreenRect(ButtonRowGrid).Top - GetThreadSafeViewScreenRect(MainCanvasView).Top);
                 if (barTop > top && barTop < bottom)
                     bottom = barTop;
             }
