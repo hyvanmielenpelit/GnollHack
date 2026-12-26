@@ -1504,14 +1504,243 @@ namespace GnollHackX.UnitTests
             Assert.Equal("Show terrain", ed.Macros.Find("0a0b0c0d").Name);
             Assert.Equal(MacroTestData.KickWest.Target, ActionOf(ed, KeyBindingTestData.F(5)));
             Assert.Equal(0x9F, ed.EngineBindings.InternalKeyOf("terrain"));
-            Assert.True(ed.Matches(snapshot));
+            /* The macro that stayed has other steps */
+            Assert.False(ed.Matches(snapshot));
             Assert.True(ed.Undo());
             Assert.Null(ed.Macros.Find("0a0b0c0d"));
+        }
 
-            /* A macro's steps do not make the preset modified */
+        private const string SleepId = "8b1f02de";
+        private const string OtherId = "11112222";
+
+        private static GHMacro Waits(string id, string name, int count)
+        {
+            return MacroTestData.Make(id, name, MacroTestData.Do("wait", count));
+        }
+
+        /* A preset whose F5, F6... run the macros in their order */
+        private static GHKeyBindingSnapshot PresetOf(params GHMacro[] macros)
+        {
+            GHKeyBindingEditor source = NewEditor(macros: MacroSet(macros));
+            int i;
+            for (i = 0; i < macros.Length; i++)
+                Assert.True(source.Assign(KeyBindingTestData.F(5 + i), GHKeyContextKind.Play, macros[i].Target).Succeeded);
+            return source.CurrentSnapshot();
+        }
+
+        /* Loads the preset, checks whether it matches afterwards, and that Undo and Redo take the macros along */
+        private static GHKeyBindingEditResult LoadAndCheck(GHKeyBindingEditor ed, GHKeyBindingSnapshot preset, bool replace, bool matches)
+        {
+            GHMacroSet before = ed.Macros;
+            string keymapBefore = ed.FormatKeymapText("\n");
+            GHKeyBindingEditResult r = ed.LoadSnapshot(preset, IdA, null, replace);
+            Assert.True(r.Succeeded, r.RefusalReason);
+            Assert.Equal(matches, ed.Matches(preset));
+            GHMacroSet after = ed.Macros;
+            string keymapAfter = ed.FormatKeymapText("\n");
+            Assert.True(ed.Undo());
+            Assert.True(ed.Macros.ContentEquals(before));
+            Assert.Equal(keymapBefore, ed.FormatKeymapText("\n"));
             Assert.True(ed.Redo());
-            Assert.True(ed.SaveMacro(MacroTestData.Make("3f2a9c01", "Another name", MacroTestData.Do("search"))).Changed);
-            Assert.True(ed.Matches(snapshot));
+            Assert.True(ed.Macros.ContentEquals(after));
+            Assert.Equal(keymapAfter, ed.FormatKeymapText("\n"));
+            return r;
+        }
+
+        [Theory]
+        [InlineData("Sleep")]
+        [InlineData("sleep")]
+        [InlineData("Nap")]
+        public void LoadSnapshot_SameIdAndSteps_KeepsThePlayersName(string presetName)
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(Waits(SleepId, "Sleep", 200)));
+            GHKeyBindingSnapshot preset = PresetOf(Waits(SleepId, presetName, 200));
+            Assert.Empty(ed.DifferingMacros(preset));
+            Assert.Empty(LoadAndCheck(ed, preset, false, true).Notes);
+            Assert.Equal("Sleep", Assert.Single(ed.Macros.UserMacros).Name);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void LoadSnapshot_SameIdOtherSteps_ReplacesOrKeeps(bool replace)
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(Waits(SleepId, "Sleep", 200)));
+            GHKeyBindingSnapshot preset = PresetOf(Waits(SleepId, "Long sleep", 500));
+            Assert.Equal("Long sleep", Assert.Single(ed.DifferingMacros(preset)).Name);
+            LoadAndCheck(ed, preset, replace, replace);
+            GHMacro macro = Assert.Single(ed.Macros.UserMacros);
+            Assert.Equal(replace ? "Long sleep" : "Sleep", macro.Name);
+            Assert.Equal(replace ? 500 : 200, macro.Steps[0].Count);
+            Assert.Equal(!replace, ed.DifferingMacros(preset).Count == 1);
+            Assert.Equal(macro.Target, ActionOf(ed, KeyBindingTestData.F(5)));
+        }
+
+        [Theory]
+        [InlineData("Sleep")]
+        [InlineData("SLEEP")]
+        [InlineData("Nap")]
+        public void LoadSnapshot_OtherIdSameSteps_UsesThePlayersMacro(string presetName)
+        {
+            GHMacro mine = Waits(SleepId, "Sleep", 200);
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(mine));
+            GHMacro theirs = Waits(OtherId, presetName, 200);
+            GHKeyBindingEditor source = NewEditor(macros: MacroSet(theirs));
+            Assert.True(source.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, theirs.Target).Succeeded);
+            Assert.True(source.Assign(KeyBindingTestData.F(6), GHKeyContextKind.Play, theirs.Target).Succeeded);
+            GHKeyBindingSnapshot preset = source.CurrentSnapshot();
+            Assert.Empty(ed.DifferingMacros(preset));
+            Assert.Empty(LoadAndCheck(ed, preset, false, true).Notes);
+            Assert.Equal(SleepId, Assert.Single(ed.Macros.UserMacros).Id);
+            Assert.Equal(mine.Target, ActionOf(ed, KeyBindingTestData.F(5)));
+            Assert.Equal(mine.Target, ActionOf(ed, KeyBindingTestData.F(6)));
+
+            Assert.True(ed.SaveMacro(Waits(SleepId, "Sleep", 201)).Changed);
+            Assert.False(ed.Matches(preset));
+        }
+
+        [Fact]
+        public void LoadSnapshot_OtherIdSameSteps_PrefersTheNameAndThenTheMacroInUse()
+        {
+            GHKeyBindingSnapshot preset = PresetOf(Waits(OtherId, "Sleep", 200));
+            GHMacro doze = Waits("aaaa0001", "Doze", 200);
+            GHMacro sleep = Waits("aaaa0002", "sleep", 200);
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(doze, sleep));
+            LoadAndCheck(ed, preset, false, true);
+            Assert.Equal(sleep.Target, ActionOf(ed, KeyBindingTestData.F(5)));
+
+            /* A later macro with the preset's name does not make the preset modified */
+            GHKeyBindingEditor later = NewEditor(macros: MacroSet(doze));
+            LoadAndCheck(later, preset, false, true);
+            Assert.True(later.SaveMacro(sleep).Changed);
+            Assert.True(later.Matches(preset));
+            Assert.Equal(doze.Target, ActionOf(later, KeyBindingTestData.F(5)));
+        }
+
+        [Fact]
+        public void LoadSnapshot_DoesNotUseAMacroThatThePresetHasToo()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(Waits(SleepId, "Sleep", 200)));
+            GHKeyBindingSnapshot preset = PresetOf(Waits(OtherId, "Nap", 200), Waits(SleepId, "Sleep", 500));
+            LoadAndCheck(ed, preset, true, true);
+            Assert.Equal(2, ed.Macros.UserMacros.Count);
+            Assert.Equal(200, ed.Macros.Find(OtherId).Steps[0].Count);
+            Assert.Equal(500, ed.Macros.Find(SleepId).Steps[0].Count);
+        }
+
+        [Theory]
+        [InlineData("Sleep", "Sleep (2)")]
+        [InlineData("sleep", "sleep (2)")]
+        [InlineData("Rest", "Rest (2)")]
+        [InlineData("rest", "rest (2)")]
+        [InlineData("Nap", "Nap")]
+        public void LoadSnapshot_OtherMacro_IsAddedWithAFreeName(string presetName, string added)
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(Waits(SleepId, "Sleep", 100)));
+            GHKeyBindingEditResult r = LoadAndCheck(ed, PresetOf(Waits(OtherId, presetName, 200)), false, true);
+            Assert.Equal(added, ed.Macros.Find(OtherId).Name);
+            Assert.Equal("Sleep", ed.Macros.Find(SleepId).Name);
+            if (added == presetName)
+                Assert.Empty(r.Notes);
+            else
+                Assert.Equal("The macro " + presetName + " was added as " + added + ", because the name was taken.", Assert.Single(r.Notes));
+            /* The name can be saved in the editor again */
+            Assert.True(ed.SaveMacro(Waits(OtherId, added, 300)).Succeeded);
+        }
+
+        [Fact]
+        public void LoadSnapshot_NumbersNamesPastTheTakenOnes()
+        {
+            string longName = new string('a', GHMacro.MaxNameLength);
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(Waits("aaaa0001", "Sleep", 1), Waits("aaaa0002", "Sleep (2)", 2),
+                Waits("aaaa0003", longName, 3)));
+            LoadAndCheck(ed, PresetOf(Waits(OtherId, "Sleep", 200), Waits("33334444", longName, 300)), false, true);
+            Assert.Equal("Sleep (3)", ed.Macros.Find(OtherId).Name);
+            Assert.Equal(new string('a', GHMacro.MaxNameLength - 4) + " (2)", ed.Macros.Find("33334444").Name);
+        }
+
+        [Fact]
+        public void LoadSnapshot_AReplacedMacroGetsAFreeName()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(Waits(SleepId, "Sleep", 200), Waits("aaaa0001", "Nap", 20)));
+            LoadAndCheck(ed, PresetOf(Waits(SleepId, "Nap", 500)), true, true);
+            Assert.Equal("Nap (2)", ed.Macros.Find(SleepId).Name);
+            Assert.Equal("Nap", ed.Macros.Find("aaaa0001").Name);
+        }
+
+        [Fact]
+        public void LoadSnapshot_AReplacedMacroCanNeedAnInternalKey()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(Waits("0a0b0c0d", "Wait", 200)));
+            LoadAndCheck(ed, PresetOf(MacroTestData.ShowTerrain), true, true);
+            Assert.True(ed.EngineBindings.InternalKeyOf("terrain") > 0);
+        }
+
+        [Fact]
+        public void LoadSnapshot_AtTheMacroLimit()
+        {
+            List<GHMacro> many = new List<GHMacro>();
+            int i;
+            for (i = 1; i <= GHMacro.MaxUserMacros; i++)
+                many.Add(Waits(i.ToString("x8"), "Macro " + i, i));
+            GHKeyBindingEditor ed = NewEditor(macros: new GHMacroSet(many));
+            Assert.Empty(LoadAndCheck(ed, PresetOf(Waits("00000001", "Macro 1", 500), Waits(OtherId, "Mine", 7)), true, true).Notes);
+            Assert.Equal(500, ed.Macros.Find("00000001").Steps[0].Count);
+            Assert.Equal(GHKeyTarget.FromName("macro.00000007"), ActionOf(ed, KeyBindingTestData.F(6)));
+
+            /* A macro that was left out does not make the preset modified */
+            Assert.Single(LoadAndCheck(ed, PresetOf(Waits(OtherId, "New", 600)), true, true).Notes);
+            Assert.Null(ed.Macros.Find(OtherId));
+        }
+
+        [Fact]
+        public void Matches_ComparesTheStepsOfMacrosWithAKey()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(Waits(SleepId, "Sleep", 200), Waits(OtherId, "Unused", 5)));
+            Assert.True(ed.Assign(KeyBindingTestData.F(5), GHKeyContextKind.Play, Waits(SleepId, "", 1).Target).Succeeded);
+            GHKeyBindingSnapshot preset = ed.CurrentSnapshot();
+            Assert.False(ed.UpdateWouldChange(preset));
+
+            Assert.True(ed.SaveMacro(Waits(OtherId, "Unused", 6)).Changed);
+            Assert.True(ed.Matches(preset));
+            Assert.False(ed.UpdateWouldChange(preset));
+
+            Assert.True(ed.SaveMacro(Waits(SleepId, "Sleep", 300)).Changed);
+            Assert.False(ed.Matches(preset));
+            Assert.True(ed.UpdateWouldChange(preset));
+
+            Assert.True(ed.SaveMacro(Waits(SleepId, "Nap", 200)).Changed);
+            Assert.True(ed.Matches(preset));
+            Assert.True(ed.UpdateWouldChange(preset));
+        }
+
+        [Fact]
+        public void Matches_BuiltInPresetWithMacrosOfThePlayer()
+        {
+            GHKeyBindingEditor ed = NewEditor(macros: MacroSet(MacroTestData.ShowTerrain));
+            Assert.True(ed.ActivateBuiltIn(GHKeyBindingTemplates.Wasd, null, GHKeyboardLayout.EnglishUs).Succeeded);
+            Assert.True(ed.Matches(ed.SnapshotFromBuiltIn(GHKeyBindingTemplates.Wasd, null, GHKeyboardLayout.EnglishUs, null)));
+        }
+
+        [Fact]
+        public void MacroVersionsText_ShowsOneMacroOrListsTheNames()
+        {
+            GHMacroSet own = MacroSet(Waits(SleepId, "Sleep", 200));
+            Assert.Equal("The preset \"Anna's keys\" has another version of your macro \"Sleep\".\n\n"
+                + "Yours: \"Sleep\" (Wait \u00D7 200)\nThe preset's: \"Long sleep\" (Wait \u00D7 500)",
+                GHKeyBindingCommandText.MacroVersionsText("Anna's keys", new GHMacro[] { Waits(SleepId, "Long sleep", 500) }, own, false));
+
+            List<GHMacro> mine = new List<GHMacro>();
+            List<GHMacro> theirs = new List<GHMacro>();
+            int i;
+            for (i = 1; i <= 7; i++)
+            {
+                mine.Add(Waits(i.ToString("x8"), "Mine " + i, 1));
+                theirs.Add(Waits(i.ToString("x8"), "Theirs " + i, 2));
+            }
+            const string Five = "The preset \"P\" has other versions of these macros of yours:\n\nMine 1\nMine 2\nMine 3\nMine 4\nMine 5";
+            Assert.Equal(Five, GHKeyBindingCommandText.MacroVersionsText("P", theirs.GetRange(0, 5), new GHMacroSet(mine), false));
+            Assert.Equal(Five + "\nand 2 more", GHKeyBindingCommandText.MacroVersionsText("P", theirs, new GHMacroSet(mine), false));
         }
 
         [Fact]

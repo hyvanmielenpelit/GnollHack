@@ -719,7 +719,7 @@ namespace GnollHackX
             {
                 return GHKeyBindingEditResult.Refused(ex.Message);
             }
-            return LoadSnapshot(snapshot, GHKeyBindingTemplates.ActiveId(template, options), notes, toast);
+            return LoadSnapshot(snapshot, GHKeyBindingTemplates.ActiveId(template, options), notes, false, toast);
         }
 
         /* Changes the Default Vi-Keys setting; the screen's bindings on keys the new scheme owns are removed in the same
@@ -887,24 +887,126 @@ namespace GnollHackX
             }
         }
 
-        /* Adds the macros of a snapshot that the state lacks; one with the id of a macro it has is left as the state has
-           it. Those over GHMacro.MaxUserMacros are left out, with a note. */
-        private static void AddMissingMacros(State s, GHKeyBindingSnapshot snapshot, List<string> notes)
+        /* Brings the macros of a snapshot into a state whose frontend layer is the snapshot's. Only the steps decide
+           whether two macros are the same:
+           - One whose id the player has: the player's stays, unless the steps differ and replaceDiffering is true.
+           - Another with the steps of one of the player's own: its keys run the player's, and it is not added.
+           - Any other is added, with a numbered name and a note when its name is taken; those over GHMacro.MaxUserMacros
+             are left out, with a note. */
+        private void MergeMacros(State s, GHKeyBindingSnapshot snapshot, bool replaceDiffering, List<string> notes)
         {
-            List<string> leftOut = new List<string>();
+            GHMacroSet own = _state.Macros;
+            HashSet<string> snapshotIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (GHMacro macro in snapshot.Macros)
+                snapshotIds.Add(macro.Id);
+
+            List<GHMacro> added = new List<GHMacro>();
             foreach (GHMacro macro in snapshot.Macros)
             {
-                if (s.Macros.Find(macro.Id) != null)
+                GHMacro mine = own.Find(macro.Id);
+                if (mine != null)
+                {
+                    if (replaceDiffering && !mine.SameSteps(macro))
+                        s.Macros = s.Macros.With(s.Macros.WithFreeName(macro));
                     continue;
-                if (s.Macros.UserMacros.Count >= GHMacro.MaxUserMacros)
-                    leftOut.Add(macro.Name);
+                }
+                mine = OwnMacroWithSteps(macro, snapshot, snapshotIds);
+                if (mine != null)
+                    RetargetFrontend(s, macro.Target, mine.Target);
                 else
-                    s.Macros = s.Macros.With(macro);
+                    added.Add(macro);
+            }
+
+            List<string> leftOut = new List<string>();
+            foreach (GHMacro macro in added)
+            {
+                if (s.Macros.UserMacros.Count >= GHMacro.MaxUserMacros)
+                {
+                    leftOut.Add(macro.Name);
+                    continue;
+                }
+                GHMacro named = s.Macros.WithFreeName(macro);
+                s.Macros = s.Macros.With(named);
+                if (!GHKeyBindingUserTemplateFile.NamesEqual(named.Name, macro.Name))
+                    notes.Add("The macro " + macro.Name + " was added as " + named.Name + ", because the name was taken.");
             }
             if (leftOut.Count == 1)
                 notes.Add("The macro " + leftOut[0] + " was left out. " + MacroLimitText);
             else if (leftOut.Count > 1)
                 notes.Add(leftOut.Count.ToString(CultureInfo.InvariantCulture) + " macros were left out. " + MacroLimitText);
+        }
+
+        /* The player's own macro with the steps of a snapshot's macro, null for none: one that a key of the snapshot's macro
+           runs now, else one with its name, else the first by name. One whose id the snapshot has too is not taken, as
+           its steps may be replaced. */
+        private GHMacro OwnMacroWithSteps(GHMacro macro, GHKeyBindingSnapshot snapshot, HashSet<string> snapshotIds)
+        {
+            GHMacro found = null;
+            bool foundHasName = false;
+            foreach (GHMacro mine in _state.Macros.UserMacros)
+            {
+                if (snapshotIds.Contains(mine.Id) || !mine.SameSteps(macro))
+                    continue;
+                if (SharesKey(mine.Target, macro.Target, snapshot))
+                    return mine;
+                bool hasName = GHKeyBindingUserTemplateFile.NamesEqual(mine.Name, macro.Name);
+                if (found == null || (hasName && !foundHasName))
+                {
+                    found = mine;
+                    foundHasName = hasName;
+                }
+            }
+            return found;
+        }
+
+        /* Whether a key runs one target now and the other in the snapshot */
+        private bool SharesKey(GHKeyTarget current, GHKeyTarget inSnapshot, GHKeyBindingSnapshot snapshot)
+        {
+            foreach (GHKeyMapEntry e in _state.Frontend)
+            {
+                if (e.Target != current)
+                    continue;
+                foreach (GHKeyMapEntry other in snapshot.Frontend)
+                {
+                    if (other.Target == inSnapshot && other.Key == e.Key)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private static void RetargetFrontend(State s, GHKeyTarget from, GHKeyTarget to)
+        {
+            int i;
+            for (i = 0; i < s.Frontend.Count; i++)
+            {
+                if (s.Frontend[i].Target == from)
+                    s.Frontend[i] = new GHKeyMapEntry(s.Frontend[i].Key, to);
+            }
+        }
+
+        /* The snapshot's macros that the player has with other steps, by name: loading the snapshot either replaces the
+           player's or keeps them */
+        public List<GHMacro> DifferingMacros(GHKeyBindingSnapshot snapshot)
+        {
+            List<GHMacro> differing = new List<GHMacro>();
+            if (snapshot == null)
+                return differing;
+            foreach (GHMacro macro in snapshot.Macros)
+            {
+                GHMacro mine = _state.Macros.Find(macro.Id);
+                if (mine != null && !mine.SameSteps(macro))
+                    differing.Add(macro);
+            }
+            return differing;
+        }
+
+        /* Whether saving the current bindings over the snapshot would change it: it does not match, or a macro of its keys
+           has another name */
+        public bool UpdateWouldChange(GHKeyBindingSnapshot snapshot)
+        {
+            return !Matches(snapshot)
+                || !new GHMacroSet(CurrentSnapshot().Macros).ContentEquals(new GHMacroSet(snapshot.Macros));
         }
 
         /* ---------- Custom templates ---------- */
@@ -915,37 +1017,39 @@ namespace GnollHackX
             return new GHKeyBindingSnapshot(_state.ViKeys, _state.Engine, _state.Frontend, _state.Macros.UserMacros);
         }
 
-        /* Whether loading the snapshot would leave the bindings and the Movement keys as they are; the steps and names of
-           macros are not compared */
+        /* Whether loading the snapshot with its versions of the macros would leave the bindings, the Movement keys and the
+           steps of the macros as they are; the names of macros are not compared */
         public bool Matches(GHKeyBindingSnapshot snapshot)
         {
             if (snapshot == null)
                 return false;
-            State next = BuildLoadedState(snapshot, _state.ActiveTemplateId, new List<string>());
+            State next = BuildLoadedState(snapshot, _state.ActiveTemplateId, true, new List<string>());
             string refusal;
             if (!Normalize(next, out refusal))
                 return false;
-            return SameLayers(next, _state);
+            return SameLayers(next, _state) && next.Macros.SameIdsAndSteps(_state.Macros);
         }
 
-        /* Replaces the engine and frontend layers with a snapshot's, adds those of its macros the editor lacks, takes its
-           Movement keys unless the options file sets them, and makes templateId the active template, as one step. The
-           step's notes and extraNotes go to Notes, an extra note the same as one of the step's only once;
+        /* Replaces the engine and frontend layers with a snapshot's, brings in its macros (MergeMacros), takes its Movement
+           keys unless the options file sets them, and makes templateId the active template, as one step.
+           replaceDifferingMacros takes the snapshot's version of the macros DifferingMacros gives; else the player's stay.
+           The step's notes and extraNotes go to Notes, an extra note the same as one of the step's only once;
            NeedsAttention is true when there is one. */
         public GHKeyBindingEditResult LoadSnapshot(GHKeyBindingSnapshot snapshot, string templateId,
-            IEnumerable<string> extraNotes)
+            IEnumerable<string> extraNotes, bool replaceDifferingMacros = false)
         {
-            return LoadSnapshot(snapshot, templateId, extraNotes, null);
+            return LoadSnapshot(snapshot, templateId, extraNotes, replaceDifferingMacros, null);
         }
 
         /* LoadSnapshot with the toast of a changed step */
         private GHKeyBindingEditResult LoadSnapshot(GHKeyBindingSnapshot snapshot, string templateId,
-            IEnumerable<string> extraNotes, string toast)
+            IEnumerable<string> extraNotes, bool replaceDifferingMacros, string toast)
         {
             if (snapshot == null)
                 return GHKeyBindingEditResult.Refused("No preset was chosen.");
             List<string> notes = new List<string>();
-            State next = BuildLoadedState(snapshot, string.IsNullOrEmpty(templateId) ? null : templateId, notes);
+            State next = BuildLoadedState(snapshot, string.IsNullOrEmpty(templateId) ? null : templateId, replaceDifferingMacros,
+                notes);
             string refusal;
             if (!Normalize(next, out refusal))
                 return GHKeyBindingEditResult.Refused(refusal);
@@ -1013,14 +1117,15 @@ namespace GnollHackX
             return new GHKeyBindingSnapshot(baseState.ViKeys, baseState.Engine, baseState.Frontend);
         }
 
-        /* The current state with a snapshot loaded, not yet normalized; macros are only added. Unless the options file sets
+        /* The current state with a snapshot loaded, not yet normalized; see MergeMacros for the macros. Unless the options file sets
            number_pad, the snapshot's Movement keys are taken and the bindings on keys their scheme owns are removed. */
-        private State BuildLoadedState(GHKeyBindingSnapshot snapshot, string templateId, List<string> notes)
+        private State BuildLoadedState(GHKeyBindingSnapshot snapshot, string templateId, bool replaceDifferingMacros,
+            List<string> notes)
         {
             State next = _state.Clone();
             next.Engine = snapshot.Engine.Clone();
             next.Frontend = new List<GHKeyMapEntry>(GHKeyMapResolver.Create(snapshot.Frontend).Entries);
-            AddMissingMacros(next, snapshot, notes);
+            MergeMacros(next, snapshot, replaceDifferingMacros, notes);
             if (next.OptionsFile.HasNumberPad)
             {
                 if (snapshot.ViKeys != next.ViKeys)

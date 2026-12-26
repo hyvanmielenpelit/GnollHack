@@ -313,6 +313,20 @@ namespace GnollHackX
             return sb.ToString();
         }
 
+        /* Whether both macros have the same steps in the same order, whatever their ids and names */
+        public bool SameSteps(GHMacro other)
+        {
+            if (other == null || other._steps.Length != _steps.Length)
+                return false;
+            int i;
+            for (i = 0; i < _steps.Length; i++)
+            {
+                if (!string.Equals(_steps[i].ToText(), other._steps[i].ToText(), StringComparison.Ordinal))
+                    return false;
+            }
+            return true;
+        }
+
         /* "MACRO=3f2a9c01:kick,dir.w:Kick west"; the name is written cleaned, so that it stays on the line */
         public string ToLine()
         {
@@ -486,6 +500,33 @@ namespace GnollHackX
                     return false;
             }
             return true;
+        }
+
+        /* Whether both sets have macros with the same ids and steps; names are not compared */
+        public bool SameIdsAndSteps(GHMacroSet other)
+        {
+            if (other == null || other._userMacros.Length != _userMacros.Length)
+                return false;
+            foreach (GHMacro macro in _userMacros)
+            {
+                if (!macro.SameSteps(other.Find(macro.Id)))
+                    return false;
+            }
+            return true;
+        }
+
+        /* The macro, with a numbered name such as "Sleep (2)" when another macro of the set, built-in ones included, has
+           its name */
+        public GHMacro WithFreeName(GHMacro macro)
+        {
+            List<string> taken = new List<string>();
+            foreach (GHMacro other in All)
+            {
+                if (other.Id != macro.Id)
+                    taken.Add(other.Name);
+            }
+            string name = GHKeyBindingUserTemplateFile.FreeName(GHKeyBindingUserTemplateFile.NormalizeName(macro.Name), taken, "Macro");
+            return string.Equals(name, macro.Name, StringComparison.Ordinal) ? macro : new GHMacro(macro.Id, name, macro.Steps);
         }
 
         private static int CompareMacros(GHMacro a, GHMacro b)

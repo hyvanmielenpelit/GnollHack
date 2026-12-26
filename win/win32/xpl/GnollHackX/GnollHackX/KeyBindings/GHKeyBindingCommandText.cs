@@ -74,6 +74,38 @@ namespace GnollHackX
             return macro != null ? macro.Name : MissingMacroText;
         }
 
+        public const int MaxListedMacros = 5;
+
+        /* The question before a preset is applied that has other versions of the player's macros: one macro with both names
+           and steps, more by the player's names, at most MaxListedMacros of them */
+        public static string MacroVersionsText(string presetName, IReadOnlyList<GHMacro> presetMacros, GHMacroSet own, bool mac)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append("The preset \"").Append(presetName).Append("\" has ");
+            if (presetMacros.Count == 1)
+            {
+                GHMacro theirs = presetMacros[0];
+                GHMacro mine = own.Find(theirs.Id) ?? theirs;
+                sb.Append("another version of your macro \"").Append(mine.Name).Append("\".\n\nYours: ");
+                AppendMacroVersion(sb, mine, mac);
+                sb.Append("\nThe preset's: ");
+                AppendMacroVersion(sb, theirs, mac);
+                return sb.ToString();
+            }
+            sb.Append("other versions of these macros of yours:\n");
+            int i;
+            for (i = 0; i < presetMacros.Count && i < MaxListedMacros; i++)
+                sb.Append('\n').Append((own.Find(presetMacros[i].Id) ?? presetMacros[i]).Name);
+            if (presetMacros.Count > MaxListedMacros)
+                sb.Append("\nand ").Append((presetMacros.Count - MaxListedMacros).ToString(CultureInfo.InvariantCulture)).Append(" more");
+            return sb.ToString();
+        }
+
+        private static void AppendMacroVersion(StringBuilder sb, GHMacro macro, bool mac)
+        {
+            sb.Append('"').Append(macro.Name).Append("\" (").Append(macro.StepsDisplayText(mac)).Append(')');
+        }
+
         private static void Add(Dictionary<string, CommandText> d, string name, string display, string shortName, GHKeyBindingCategory category)
         {
             d[name] = new CommandText(display, shortName, category);

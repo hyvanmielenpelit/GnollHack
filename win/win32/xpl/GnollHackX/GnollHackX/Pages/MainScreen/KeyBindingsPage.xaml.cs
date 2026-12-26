@@ -3859,7 +3859,7 @@ namespace GnollHackX.Pages.MainScreen
                 SavePreset(false);
                 break;
             case PopupMode.PresetDuplicate:
-                DuplicatePreset(false);
+                RunTemplateConfirmation(() => DuplicatePresetAsync(false));
                 break;
             case PopupMode.TemplateRename:
                 RenameTemplate(false);
@@ -3897,7 +3897,7 @@ namespace GnollHackX.Pages.MainScreen
             else if (_popupMode == PopupMode.PresetSave)
                 SavePreset(true);
             else if (_popupMode == PopupMode.PresetDuplicate)
-                DuplicatePreset(true);
+                RunTemplateConfirmation(() => DuplicatePresetAsync(true));
             else if (_popupMode == PopupMode.TemplateRename)
                 RenameTemplate(true);
             else if (_popupMode == PopupMode.MacroEdit)
@@ -4915,7 +4915,7 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* Applies the active template's own bindings as one edit and closes the popup: a system template with the
-           options of its active id, a custom template with its saved bindings */
+           options of its active id, a custom template with its saved bindings and versions of its macros */
         private void RevertToActiveTemplate()
         {
             if (_editor == null || _popupMode != PopupMode.Templates)
@@ -4932,7 +4932,7 @@ namespace GnollHackX.Pages.MainScreen
             if (t == null)
                 return;
             ClosePopup(false);
-            ApplyResult(_editor.LoadSnapshot(t.Snapshot, t.Id, null), default(GHKeyIdentity), false);
+            ApplyResult(_editor.LoadSnapshot(t.Snapshot, t.Id, null, true), default(GHKeyIdentity), false);
         }
 
         /* A template's name in bold, with the ACTIVE pill after it on the active template */
@@ -5125,7 +5125,7 @@ namespace GnollHackX.Pages.MainScreen
                     try
                     {
                         AppUtils.PlayButtonClickedSound();
-                        ApplyUserTemplate(t);
+                        RunTemplateConfirmation(() => ApplyUserTemplateAsync(t));
                     }
                     catch (Exception ex)
                     {
@@ -5159,7 +5159,7 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     emptySlots = 0;
                     GHFlatButton apply = CreateTemplateIconButton(GHButtonIcon.Apply, "Apply \"" + t.Name + "\"",
-                        () => ApplyUserTemplate(t));
+                        () => RunTemplateConfirmation(() => ApplyUserTemplateAsync(t)));
                     apply.IsAccent = true;
                     buttons.Children.Add(apply);
                 }
@@ -5225,13 +5225,29 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
-        /* Makes a custom template active with its bindings as one edit and closes the popup */
-        private void ApplyUserTemplate(GHKeyBindingUserTemplate t)
+        /* Makes a custom template active with its bindings as one edit and closes the popup; asks first which versions of
+           differing macros to use */
+        private async Task ApplyUserTemplateAsync(GHKeyBindingUserTemplate t)
         {
             if (_editor == null || t == null || !t.IsReadable || _popupMode != PopupMode.Templates)
                 return;
+            bool replaceMacros = false;
+            List<GHMacro> differing = _editor.DifferingMacros(t.Snapshot);
+            if (differing.Count > 0)
+            {
+                replaceMacros = await AskUsePresetMacrosAsync(t.Name, differing);
+                if (_closing || _editor == null || _popupMode != PopupMode.Templates)
+                    return;
+            }
             ClosePopup(false);
-            ApplyResult(_editor.LoadSnapshot(t.Snapshot, t.Id, null), default(GHKeyIdentity), false);
+            ApplyResult(_editor.LoadSnapshot(t.Snapshot, t.Id, null, replaceMacros), default(GHKeyIdentity), false);
+        }
+
+        /* Whether to take a preset's versions of the macros that the player has with other steps */
+        private Task<bool> AskUsePresetMacrosAsync(string presetName, List<GHMacro> differing)
+        {
+            return ShowMessagePopupAsync(differing.Count == 1 ? "Different Macro" : "Different Macros",
+                GHKeyBindingCommandText.MacroVersionsText(presetName, differing, _editor.Macros, _isMac), "Use Preset's", "Keep Mine");
         }
 
         /* Update in the Save Preset popup: saves the current bindings into the active custom template once the player
@@ -5543,7 +5559,7 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* The OR UPDATE card of the Save Preset popup while a readable custom template is active: its name, and Update,
-           enabled while the bindings differ from the template's, which saves them into it */
+           enabled while the bindings or the names of their macros differ from the template's, which saves them into it */
         private void FillPresetSaveList()
         {
             bool dark = GHApp.DarkMode;
@@ -5568,7 +5584,7 @@ namespace GnollHackX.Pages.MainScreen
             update.DarkMode = dark;
             update.Icon = GHButtonIcon.Save;
             update.VerticalOptions = LayoutOptions.Center;
-            update.IsEnabled = !_editor.Matches(t.Snapshot);
+            update.IsEnabled = _editor.UpdateWouldChange(t.Snapshot);
             SetButtonDescription(update, "Save your current key bindings to \"" + t.Name + "\"...");
             update.Clicked += (s, e) =>
             {
@@ -5633,7 +5649,7 @@ namespace GnollHackX.Pages.MainScreen
            templates again. Null with the edit's result on success, else the failure to show; a refused load deletes
            the file again. */
         private string CreatePreset(string name, GHKeyBindingSnapshot snapshot, List<string> notes,
-            out GHKeyBindingEditResult result)
+            bool replaceDifferingMacros, out GHKeyBindingEditResult result)
         {
             result = null;
             GHKeyBindingUserTemplate t;
@@ -5647,7 +5663,7 @@ namespace GnollHackX.Pages.MainScreen
                 return "The preset could not be saved: " + ex.Message;
             }
 
-            GHKeyBindingEditResult loaded = _editor.LoadSnapshot(t.Snapshot, t.Id, notes);
+            GHKeyBindingEditResult loaded = _editor.LoadSnapshot(t.Snapshot, t.Id, notes, replaceDifferingMacros);
             if (!loaded.Succeeded)
             {
                 try
@@ -5676,7 +5692,7 @@ namespace GnollHackX.Pages.MainScreen
             if (name == null)
                 return;
             GHKeyBindingEditResult result;
-            string failure = CreatePreset(name, _editor.CurrentSnapshot(), null, out result);
+            string failure = CreatePreset(name, _editor.CurrentSnapshot(), null, false, out result);
             if (failure != null)
             {
                 SetPopupMessage(failure);
@@ -5733,8 +5749,9 @@ namespace GnollHackX.Pages.MainScreen
 
         /* Create in the Duplicate Preset popup: writes the copy as a new preset and makes it active as one edit, like
            Apply, and closes the popup. A system template is copied as applied to empty layers; a custom template as
-           saved, not with the current bindings. A failure is shown in the popup, which stays open. */
-        private void DuplicatePreset(bool playSound)
+           saved, not with the current bindings, after asking which versions of differing macros to use. A failure is shown
+           in the popup, which stays open. */
+        private async Task DuplicatePresetAsync(bool playSound)
         {
             if (_popupMode != PopupMode.PresetDuplicate || _editor == null)
                 return;
@@ -5743,6 +5760,7 @@ namespace GnollHackX.Pages.MainScreen
                 return;
             List<string> notes = new List<string>();
             GHKeyBindingSnapshot snapshot;
+            bool replaceMacros = false;
             if (_duplicateSystem != null)
             {
                 GHKeyBindingTemplateOptions options = new GHKeyBindingTemplateOptions();
@@ -5766,7 +5784,16 @@ namespace GnollHackX.Pages.MainScreen
             }
             else if (_duplicateUser != null && _duplicateUser.IsReadable)
             {
-                snapshot = _duplicateUser.Snapshot;
+                GHKeyBindingUserTemplate source = _duplicateUser;
+                snapshot = source.Snapshot;
+                List<GHMacro> differing = _editor.DifferingMacros(snapshot);
+                if (differing.Count > 0)
+                {
+                    replaceMacros = await AskUsePresetMacrosAsync(source.Name, differing);
+                    if (_closing || _editor == null || _popupMode != PopupMode.PresetDuplicate
+                        || !ReferenceEquals(source, _duplicateUser))
+                        return;
+                }
             }
             else
             {
@@ -5774,7 +5801,7 @@ namespace GnollHackX.Pages.MainScreen
             }
 
             GHKeyBindingEditResult result;
-            string failure = CreatePreset(name, snapshot, notes, out result);
+            string failure = CreatePreset(name, snapshot, notes, replaceMacros, out result);
             if (failure != null)
             {
                 SetPopupMessage(failure);
@@ -5991,7 +6018,7 @@ namespace GnollHackX.Pages.MainScreen
         }
 
         /* Whether Close asks before closing: the bindings differ from those the screen opened with and from the
-           active template's, or no template is active. Changed macros alone are saved without asking. Never while the
+           active template's, or no template is active. Changed macros without a key are saved without asking. Never while the
            app exits, while a controller is in use or while editing waits for a keyboard. */
         private bool ShouldAskBeforeClose()
         {

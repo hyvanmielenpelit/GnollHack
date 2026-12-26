@@ -619,11 +619,19 @@ namespace GnollHackX
                 }
             }
 
+            return FreeName(baseName, taken, DefaultImportName);
+        }
+
+        /* A name that is not taken (NamesEqual): baseName, which must be normalized, else it without a trailing " (n)",
+           else that with " (2)", " (3)", ..., cut so that the whole fits MaxNameLength. emptyName replaces a base that
+           is empty without its number. */
+        internal static string FreeName(string baseName, List<string> taken, string emptyName)
+        {
             if (!IsTaken(taken, baseName))
                 return baseName;
             baseName = CleanName(RemoveNumberSuffix(baseName));
             if (baseName.Length == 0)
-                baseName = DefaultImportName;
+                baseName = emptyName;
             if (!IsTaken(taken, baseName))
                 return baseName;
             int n;
