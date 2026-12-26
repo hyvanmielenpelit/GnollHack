@@ -23,8 +23,10 @@ namespace GnollHackX
         public const float CriticalHealthRotGlowOpacity = 0.60f; /* the darker color needs more */
         public const float StatusGlowOpacity = 0.60f;
         public const float LookModeGlowFactor = 0.5f;       /* of the glow's opacity, under Look Mode's border */
-        public const float SmallestDamageStrength = 0.10f;  /* a bare hint, for 1 hit point of very many */
+        public const float SmallestDamageStrength = 0.10f;  /* where the scale starts, for a share of almost 0 */
         public const double FullStrengthShare = 0.5;        /* of the maximum hit points, for a flash of full strength */
+        public const double ThresholdShare = 0.1;           /* of the maximum hit points; less damage does not flash */
+        public const int ThresholdHitPoints = 5;            /* nor does less than this */
         public const double FullUrgencyShare = 1.0 / 6.0;   /* the critical health glow gets stronger from this share down to 0 */
 
         /* The glow's width on every side, as a share of the shorter side of the map area */
@@ -53,7 +55,13 @@ namespace GnollHackX
         public const uint FoodPoisoningColor = 0xF5E650;
         public const uint TerminalIllnessColor = 0xDC3CC8;
 
-        /* The flash's strength for damage as a share of the maximum hit points: a hint at first, and then in step with it */
+        /* The least damage that flashes, as a share of the maximum hit points. All of them are always enough. */
+        public static double GetDamageThreshold(int maximum)
+        {
+            return maximum > 0 ? Math.Min(1.0, Math.Max(ThresholdShare, (double)ThresholdHitPoints / maximum)) : ThresholdShare;
+        }
+
+        /* The flash's strength for damage as a share of the maximum hit points, in step with it */
         public static float GetDamageStrength(double share)
         {
             if (share <= 0.0)
@@ -160,8 +168,9 @@ namespace GnollHackX
         }
     }
 
-    /* The damage flash over time, in seconds of any steady clock. Damage and lost levels add up for as long as they are
-       visible: a hit during a flash keeps it lit and makes it stronger, and what has faded no longer counts. The strength
+    /* The damage flash over time, in seconds of any steady clock. Damage below the threshold does not flash. It waits, and
+       flashes together with later damage once they reach the threshold. Damage and lost levels that flash add up for as long
+       as they are visible: a hit during a flash keeps it lit and makes it stronger, and what has faded no longer counts. The strength
        rises at most every MinimumIntervalSeconds, so that there are at most two flashes a second. A lost level tints a
        running flash at once, whatever its strength, and the tint stays until the flash ends, so that its color changes only
        once. */
@@ -174,6 +183,7 @@ namespace GnollHackX
         public const double FadeSeconds = 0.80;             /* from any strength to 0, so that weak flashes last as long */
         public const double MinimumIntervalSeconds = 0.55;
         public const double MaximumGapSeconds = 1.0;        /* longer without a frame, and the flash is over */
+        public const double WaitSeconds = 3.0;              /* longer without further damage, and the waiting damage no longer counts */
 
         private float _level = 0f;
         private float _fadeFrom = 0f;                       /* the level that the fade started at */
@@ -185,30 +195,48 @@ namespace GnollHackX
         private float _tintTarget = 0f;
         private double _damage = 0.0;                       /* the damage still visible, as a share of the maximum hit points */
         private double _levels = 0.0;                       /* the lost levels still visible */
+        private double _waiting = 0.0;                      /* the damage below the threshold, as a share like _damage */
+        private double _waitUntil = double.NegativeInfinity;
 
         /* The share of the level loss color, 0 to 1 */
         public float Tint { get; private set; }
 
-        /* Damage as a share of the maximum hit points */
-        public void AddDamage(double share, double now)
+        /* Damage and the least damage that flashes, as shares of the maximum hit points */
+        public void AddDamage(double share, double threshold, double now)
         {
-            Add(Math.Max(0.0, share), 0, now);
+            if (share <= 0.0)
+                return;
+            ClearAfterGap(now);
+            if (now > _waitUntil)
+                _waiting = 0.0;
+            _waiting += share;
+            _waitUntil = now + WaitSeconds;
+            if (_damage + _waiting < threshold - 1e-9)
+                return;
+            share = _waiting;
+            _waiting = 0.0;
+            Add(share, 0, now);
         }
 
         public void AddLevelLoss(int levels, double now)
         {
-            Add(0.0, Math.Max(0, levels), now);
+            if (levels <= 0)
+                return;
+            ClearAfterGap(now);
+            Add(0.0, levels, now);
         }
 
-        private void Add(double share, int levels, double now)
+        private void ClearAfterGap(double now)
         {
-            if (share <= 0.0 && levels <= 0)
-                return;
             if (now - _last > MaximumGapSeconds)
             {
                 Clear();
                 _last = now;
             }
+        }
+
+        private void Add(double share, int levels, double now)
+        {
             _damage += share;
             _levels += levels;
             _target = Math.Max(_target, GHHealthEffects.CombineStrengths(GHHealthEffects.GetDamageStrength(_damage), GHHealthEffects.GetLevelLossStrength(_levels)));
@@ -285,6 +313,8 @@ namespace GnollHackX
             Tint = 0f;
             _damage = 0.0;
             _levels = 0.0;
+            _waiting = 0.0;
+            _waitUntil = double.NegativeInfinity;
         }
     }
 

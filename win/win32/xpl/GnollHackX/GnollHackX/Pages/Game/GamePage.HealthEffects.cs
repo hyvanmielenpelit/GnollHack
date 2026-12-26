@@ -48,15 +48,15 @@ namespace GnollHackX.Pages.Game
                     maximum = 0;
             }
             /* A deadly hit counts as all hit points, and an unknown maximum as what the hero had before the hit */
-            double share = data.hit_points_left <= 0 ? 1.0
-                : (double)data.damage / Math.Max(maximum, data.hit_points_left + data.damage);
+            maximum = Math.Max(maximum, data.hit_points_left + data.damage);
+            double share = data.hit_points_left <= 0 ? 1.0 : (double)data.damage / maximum;
             lock (_damageFlashLock)
             {
                 double now = HealthEffectsNow;
                 if (data.levels_lost > 0)
                     _damageFlash.AddLevelLoss(data.levels_lost, now);
                 else
-                    _damageFlash.AddDamage(share, now);
+                    _damageFlash.AddDamage(share, GHHealthEffects.GetDamageThreshold(maximum), now);
             }
         }
 

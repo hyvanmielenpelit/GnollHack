@@ -6,11 +6,12 @@ using Xunit;
 
 namespace GnollHackX.UnitTests
 {
-    /* Covers GHHealthEffects: the strength for damage and lost levels, how both add up while they are visible, the damage
-       flash's rises, hold, fade, tint and its limit of two rises a second, the critical health level, the glow's phases,
-       colors, turns and breath. */
+    /* Covers GHHealthEffects: the strength for damage and lost levels, the damage threshold and the damage waiting to reach
+       it, how damage and levels add up while they are visible, the damage flash's rises, hold, fade, tint and its limit of
+       two rises a second, the critical health level, the glow's phases, colors, turns and breath. */
     public class GHHealthEffectsTests
     {
+        private const double Threshold = GHHealthEffects.ThresholdShare;
         private const ulong Stone = 1UL << (int)bl_conditions.BL_COND_STONE;
         private const ulong Slime = 1UL << (int)bl_conditions.BL_COND_SLIME;
         private const ulong Rot = 1UL << (int)bl_conditions.BL_COND_ROT;
@@ -57,7 +58,7 @@ namespace GnollHackX.UnitTests
         public void Flash_RisesHoldsAndFades()
         {
             GHDamageFlash flash = new GHDamageFlash();
-            flash.AddDamage(ShareFor(0.8f), 10.0);
+            flash.AddDamage(ShareFor(0.8f), Threshold, 10.0);
             List<float> levels = new List<float>();
             int i;
             for (i = 0; i <= 80; i++)
@@ -78,7 +79,7 @@ namespace GnollHackX.UnitTests
         private static int CountLitFrames(float strength)
         {
             GHDamageFlash flash = new GHDamageFlash();
-            flash.AddDamage(ShareFor(strength), 10.0);
+            flash.AddDamage(ShareFor(strength), Threshold, 10.0);
             int i, lit = 0;
             for (i = 0; i < 120; i++)
             {
@@ -92,12 +93,12 @@ namespace GnollHackX.UnitTests
         public void Flash_StrongerHitDuringAFlash_KeepsItLitAndRaisesItLater()
         {
             GHDamageFlash flash = new GHDamageFlash();
-            flash.AddDamage(ShareFor(0.5f), 10.0);
+            flash.AddDamage(ShareFor(0.5f), Threshold, 10.0);
             int i;
             for (i = 0; i <= 60; i++)
             {
                 if (i == 9) /* 0.15 s */
-                    flash.AddDamage(ShareFor(1f), 10.0 + i / 60.0);
+                    flash.AddDamage(ShareFor(1f), Threshold, 10.0 + i / 60.0);
                 float level = flash.Update(10.0 + i / 60.0);
                 if (i >= 6 && i <= 32)
                     Assert.Equal(0.5f, level, 3);
@@ -122,7 +123,7 @@ namespace GnollHackX.UnitTests
             {
                 double now = 5.0 + i / (double)fps;
                 if (random.Next(fps) < 4) /* about four hits a second */
-                    flash.AddDamage(0.3 * random.NextDouble(), now);
+                    flash.AddDamage(0.3 * random.NextDouble(), Threshold, now);
                 float level = flash.Update(now);
                 if (level > previous + 1e-6f)
                 {
@@ -143,10 +144,10 @@ namespace GnollHackX.UnitTests
         public void Flash_NotDrawnForAWhile_DropsAWaitingFlash()
         {
             GHDamageFlash flash = new GHDamageFlash();
-            flash.AddDamage(ShareFor(0.5f), 10.0);
+            flash.AddDamage(ShareFor(0.5f), Threshold, 10.0);
             flash.Update(10.0);
             flash.Update(10.1);
-            flash.AddDamage(ShareFor(1f), 10.2);
+            flash.AddDamage(ShareFor(1f), Threshold, 10.2);
             Assert.Equal(0f, flash.Update(70.0));
             Assert.Equal(0f, flash.Update(70.1));
         }
@@ -155,7 +156,7 @@ namespace GnollHackX.UnitTests
         public void Flash_FrameTimeSlightlyBeforeTheHit_GivesNoNegativeLevel()
         {
             GHDamageFlash flash = new GHDamageFlash();
-            flash.AddDamage(ShareFor(1f), 10.01);
+            flash.AddDamage(ShareFor(1f), Threshold, 10.01);
             Assert.InRange(flash.Update(10.0), 0f, 1f);
             Assert.InRange(flash.Update(10.02), 0f, 1f);
             flash.Update(10.05);
@@ -166,7 +167,7 @@ namespace GnollHackX.UnitTests
         public void Flash_Clear_EndsIt()
         {
             GHDamageFlash flash = new GHDamageFlash();
-            flash.AddDamage(ShareFor(1f), 10.0);
+            flash.AddDamage(ShareFor(1f), Threshold, 10.0);
             flash.Update(10.0);
             flash.Update(10.1);
             flash.Clear();
@@ -205,7 +206,7 @@ namespace GnollHackX.UnitTests
                 double now = 10.0 + i / 60.0;
                 if (i % step == 0 && i / step < shares.Length)
                 {
-                    flash.AddDamage(shares[i / step], now);
+                    flash.AddDamage(shares[i / step], Threshold, now);
                     strongest.Add(0f);
                 }
                 strongest[strongest.Count - 1] = Math.Max(strongest[strongest.Count - 1], flash.Update(now));
@@ -214,9 +215,10 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
-        public void Flash_AnyDamage_IsShownInProportion()
+        public void Flash_DamageFromTheThresholdOn_IsShownInProportion()
         {
-            Assert.Equal(GHHealthEffects.GetDamageStrength(0.01), Hit(1.0, 0.01)[0], 3);
+            Assert.Equal(0f, Hit(1.0, 0.09)[0]);
+            Assert.Equal(GHHealthEffects.GetDamageStrength(0.1), Hit(1.0, 0.1)[0], 3);
             Assert.Equal(GHHealthEffects.GetDamageStrength(0.2), Hit(1.0, 0.2)[0], 3);
             Assert.Equal(1f, Hit(1.0, 0.8)[0], 3);
         }
@@ -225,7 +227,9 @@ namespace GnollHackX.UnitTests
         public void Flash_QuickSmallHits_AddUp()
         {
             List<float> scratches = Hit(0.1, Enumerable.Repeat(0.01, 20).ToArray());
-            Assert.True(scratches[19] > 3f * scratches[0]);
+            Assert.All(scratches.Take(9), v => Assert.Equal(0f, v));
+            Assert.Equal(GHHealthEffects.GetDamageStrength(0.1), scratches[9], 3);
+            Assert.True(scratches[19] > scratches[9]);
             List<float> bites = Hit(0.2, Enumerable.Repeat(0.05, 10).ToArray());
             Assert.True(bites[9] > 0.9f);
         }
@@ -238,9 +242,61 @@ namespace GnollHackX.UnitTests
         }
 
         [Fact]
-        public void Flash_AScratchAfterAFadedBlow_IsOnlyAScratch()
+        public void Flash_AScratchAfterAFadedBlow_DoesNotFlash()
         {
-            Assert.Equal(GHHealthEffects.GetDamageStrength(0.01), Hit(1.5, 0.4, 0.01)[1], 3);
+            Assert.Equal(0f, Hit(1.5, 0.4, 0.01)[1]);
+        }
+
+        [Theory]
+        [InlineData(12, 5)]
+        [InlineData(50, 5)]
+        [InlineData(51, 6)]
+        [InlineData(100, 10)]
+        [InlineData(4, 4)]
+        public void GetDamageThreshold_ATenthOfTheMaximum_AndAtLeastFiveHitPoints(int maximum, int least)
+        {
+            double threshold = GHHealthEffects.GetDamageThreshold(maximum);
+            Assert.True((double)least / maximum >= threshold);
+            Assert.True((least - 1.0) / maximum < threshold);
+        }
+
+        [Fact]
+        public void GetDamageThreshold_UnknownMaximum()
+        {
+            Assert.Equal(GHHealthEffects.ThresholdShare, GHHealthEffects.GetDamageThreshold(0));
+        }
+
+        [Fact]
+        public void Flash_WaitingDamage_CountsUntilNoneFollowsForAWhile()
+        {
+            double soon = GHDamageFlash.WaitSeconds - 0.5, late = GHDamageFlash.WaitSeconds + 0.5;
+            List<float> hits = Hit(soon, 0.04, 0.04, 0.04);
+            Assert.Equal(0f, hits[0]);
+            Assert.Equal(0f, hits[1]);
+            Assert.Equal(GHHealthEffects.GetDamageStrength(0.12), hits[2], 3);
+            Assert.All(Hit(late, 0.04, 0.04, 0.04, 0.04), v => Assert.Equal(0f, v));
+        }
+
+        [Fact]
+        public void Flash_DamageThatHasFlashed_DoesNotWaitAgain()
+        {
+            List<float> hits = Hit(1.5, 0.12, 0.06, 0.06);
+            Assert.True(hits[0] > 0f);
+            Assert.Equal(0f, hits[1]);
+            Assert.Equal(GHHealthEffects.GetDamageStrength(0.12), hits[2], 3);
+        }
+
+        [Fact]
+        public void Flash_LevelLoss_ShowsWithoutTheThreshold()
+        {
+            GHDamageFlash flash = new GHDamageFlash();
+            flash.AddDamage(0.01, Threshold, 10.0);
+            flash.AddLevelLoss(1, 10.0);
+            float strongest = 0f;
+            int i;
+            for (i = 0; i < 30; i++)
+                strongest = Math.Max(strongest, flash.Update(10.0 + i / 60.0));
+            Assert.Equal(GHHealthEffects.GetLevelLossStrength(1), strongest, 3);
         }
 
         [Fact]
@@ -248,8 +304,8 @@ namespace GnollHackX.UnitTests
         {
             GHDamageFlash levelFirst = new GHDamageFlash(), damageFirst = new GHDamageFlash();
             levelFirst.AddLevelLoss(1, 10.0);
-            levelFirst.AddDamage(0.2, 10.0);
-            damageFirst.AddDamage(0.2, 10.0);
+            levelFirst.AddDamage(0.2, Threshold, 10.0);
+            damageFirst.AddDamage(0.2, Threshold, 10.0);
             damageFirst.AddLevelLoss(1, 10.0);
             int i;
             float strongest = 0f;
@@ -295,7 +351,7 @@ namespace GnollHackX.UnitTests
                 }
             }
             Assert.True(lit > 60);
-            flash.AddDamage(0.3, 11.6);
+            flash.AddDamage(0.3, Threshold, 11.6);
             flash.Update(11.6);
             Assert.True(flash.Update(11.65) > 0f);
             Assert.Equal(0f, flash.Tint);
@@ -306,7 +362,7 @@ namespace GnollHackX.UnitTests
         {
             GHDamageFlash flash = new GHDamageFlash();
             float red = GHHealthEffects.GetDamageStrength(0.2);
-            flash.AddDamage(0.2, 10.0);
+            flash.AddDamage(0.2, Threshold, 10.0);
             int i;
             for (i = 0; i <= 42; i++)
             {
@@ -341,7 +397,7 @@ namespace GnollHackX.UnitTests
                     if (random.Next(3) == 0)
                         flash.AddLevelLoss(1, now);
                     else
-                        flash.AddDamage(0.3 * random.NextDouble(), now);
+                        flash.AddDamage(0.3 * random.NextDouble(), Threshold, now);
                 }
                 float level = flash.Update(now);
                 if (level > 0f && previousLevel > 0f)
