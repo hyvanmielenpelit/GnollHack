@@ -38,9 +38,32 @@ namespace GnollHackX
             }
         }
 
+#if GNH_MAUI
+        protected override void OnHandlerChanged()
+        {
+            base.OnHandlerChanged();
+            InstallAndroidInsetStopper();
+        }
+#endif
+
+        /* False for a page whose content needs the window insets itself, such as a web view */
+        protected virtual bool StopsAndroidInsetsAtContent { get { return true; } }
+
+        private void InstallAndroidInsetStopper()
+        {
+#if GNH_MAUI
+#if ANDROID
+            // WORKAROUND(WA-MAUI-0044): Window inset passes leave one object per layout on Android
+            if (Handler != null && StopsAndroidInsetsAtContent)
+                GHAndroidInsetStopper.Install(this);
+#endif
+#endif
+        }
+
         protected override void OnAppearing()
         {
             base.OnAppearing();
+            InstallAndroidInsetStopper();
 #if GNH_MAUI
 #if IOS
             // WORKAROUND(WA-MAUI-0008): SafeAreaEdges.None does not make iOS pages edge-to-edge

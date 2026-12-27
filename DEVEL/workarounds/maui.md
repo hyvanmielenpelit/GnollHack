@@ -1778,3 +1778,59 @@ activation that follows is a normal one.
 
 Checks:
 - 2026-12-27 | Microsoft.Maui.Controls 11.0.20 | still-needed | Without the guard, a Debug build on an Android 14 emulator closed with "Window was already activated" when the test hook resumed the activity again. With it, the same test is survived.
+
+## WA-MAUI-0044: Window inset passes leave one object per layout on Android
+
+- Status: active
+- Added: 2026-12-27
+- GnollHack version: 3.66 (466)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Controls
+- Defective version: Microsoft.Maui.Controls 11.0.20
+- Platforms: Android
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-27
+- Code: `win/win32/xpl/GnollHackM/Platforms/Android/GHAndroidInsetStopper.cs` (`GHAndroidInsetStopper`); `win/win32/xpl/GnollHackX/GnollHackX/CustomContentPage.cs` (`CustomContentPage.InstallAndroidInsetStopper`)
+- Remove when: GnollHack uses a MAUI release in which a window inset pass leaves no .NET object behind for each layout it reaches, and Verify removal passes.
+- Related: KI-RUNTIME-0002, WA-MAUI-0012, WA-MAUI-0041
+
+**Symptom.** Each time Android re-sends the window insets (a keyboard opening or closing, a
+rotation, a page opening, the first layout of a layout that has just been attached),
+`WindowInsetsCompat` objects are left for the garbage collector, one for each layout the pass
+reaches: 232 when the extended-command prompt was first shown on the game page. In three minutes
+of play on a Pixel 6a they were 63 % of all Java-linked objects made. On slow phones the CoreCLR
+GC-bridge scan then freezes the UI thread for seconds when they are collected (KI-RUNTIME-0002).
+
+**Cause.** `LayoutViewGroup`, `ContentViewGroup` and `MauiScrollView` each set
+`MauiWindowInsetListener` on themselves when attached, whatever their `SafeAreaEdges`; only views
+inside a scroll view, an app bar or a list row are left out. Android calls the listener once per
+view at every pass, and each call enters .NET through
+`IOnApplyWindowInsetsListenerInvoker.n_OnApplyWindowInsets`, which makes a .NET object for the
+insets argument that nothing disposes.
+
+**Workaround.** On Android 11 and later, `GHAndroidInsetStopper` replaces MAUI's listener on the
+content root of every page, one level below the page's own view, and returns consumed insets, so
+Android does not pass them to the layouts below. It disposes the object made for its own call. The
+page's own view still receives the insets and keeps its padding for the status bar, the cutout
+and the keyboard. `CustomContentPage` installs it when the page's handler is set and again when the
+page appears; the stopper sets itself again after each attach, because MAUI sets its own listener
+then. Pages with a web view opt out through `StopsAndroidInsetsAtContent`. On Android 8 to 10
+nothing is changed, because there a view that consumes the insets also keeps them from its later
+siblings.
+
+**Verify removal.** Remove both tagged sites and the three `StopsAndroidInsetsAtContent`
+overrides. Then:
+- Publish the GC benchmark build with `-p:EnableDiagnostics=true` and install it on a phone.
+- Start the app, continue a game, and record GC handle events with `dotnet-dsrouter android` and
+  `dotnet-trace collect --providers Microsoft-Windows-DotNETRuntime:0x3:4` while the
+  extended-command prompt is shown for the first time since the game page opened. Restart the app
+  before a repeat: a later showing may cause no inset pass.
+- Count the handles of kind 11 whose stack has `WindowInsetsCompat..ctor` reached from
+  `IOnApplyWindowInsetsListenerInvoker.n_OnApplyWindowInsets` in the second of the tap.
+- At least 1 and at most 12 means the workaround is no longer needed. None means no pass happened
+  and the run does not count.
+
+Checks:
+- 2026-12-27 | Microsoft.Maui.Controls 11.0.20 | still-needed | Pixel 6a, Android 17: showing the extended-command prompt for the first time on the game page made 234 `WindowInsetsCompat` objects at the listener entry without the workaround and 5 with it.

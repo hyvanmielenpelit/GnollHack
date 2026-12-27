@@ -93,6 +93,9 @@ namespace GnollHackX.Pages.MainScreen
             });
         }
 
+        /* The web view may use the window insets itself */
+        protected override bool StopsAndroidInsetsAtContent { get { return false; } }
+
         private async void CloseButton_Clicked(object sender, EventArgs e)
         {
             try

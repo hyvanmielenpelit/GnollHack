@@ -176,13 +176,13 @@ Checks:
 - Defective version: .NET 11.0.0 CoreCLR (SDK 11.0.100)
 - Platforms: Android
 - Impact: hang
-- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC, GNOLLHACK-KG, GNOLLHACK-KH, GNOLLHACK-JQ, GNOLLHACK-HX, GNOLLHACK-KZ, GNOLLHACK-M6, GNOLLHACK-M7, GNOLLHACK-M9, GNOLLHACK-MB
+- Sentry: GNOLLHACK-K8, GNOLLHACK-KB, GNOLLHACK-KC, GNOLLHACK-KG, GNOLLHACK-KH, GNOLLHACK-JQ, GNOLLHACK-HX, GNOLLHACK-KZ, GNOLLHACK-M6, GNOLLHACK-M7, GNOLLHACK-M9, GNOLLHACK-MB, GNOLLHACK-MJ, GNOLLHACK-MG, GNOLLHACK-MH
 - Upstream issue: https://github.com/dotnet/runtime/issues/139025
 - Upstream status when added: unreported
 - Upstream status: reported
-- Last checked: 2026-12-24
+- Last checked: 2026-12-27
 - Resolve when: GnollHack's Android build uses a .NET runtime whose cross-reference processing no longer scans every weak handle once per dead bridge peer, and Verify fix passes.
-- Related: GNOLLHACK-JR, GNOLLHACK-K5, dotnet/runtime#131370, dotnet/runtime#131952, dotnet/runtime#137546, GNOLLHACK-KY, GNOLLHACK-JS, GNOLLHACK-M8, GNOLLHACK-MC, WA-MAUI-0041
+- Related: GNOLLHACK-JR, GNOLLHACK-K5, dotnet/runtime#131370, dotnet/runtime#131952, dotnet/runtime#137546, GNOLLHACK-KY, GNOLLHACK-JS, GNOLLHACK-M8, GNOLLHACK-MC, WA-MAUI-0041, WA-MAUI-0044
 
 **Symptom.** An Android thread that enters .NET from Java while a GC-bridge round is running waits
 in libcoreclr, in an untimed `pthread_cond_wait` directly under the JNI entry (`n_onDraw`,
@@ -204,6 +204,8 @@ restarts from its save, or when a menu, prompt, text window, command canvas or t
 nor on any thread for a memory warning that arrives while the app is in the foreground, but it cannot
 stop the runtime's own collections. It can only leave fewer dead peers for the scan. The largest source
 found, MAUI's tilt-sensor listener with about 95 % of all peers in real play, is avoided by WA-MAUI-0041.
+The next largest, MAUI's window inset listener with one object for each layout at every inset
+pass, is avoided by WA-MAUI-0044.
 The peers of ordinary UI work remain.
 
 **Verify fix.** After GnollHack's Android build moves to a runtime with a fixed scan, run the
@@ -224,6 +226,7 @@ Checks:
 - 2026-12-22 | .NET 11.0.1 (SDK 11.0.101), workload android 37.2.65 | still-present | GnollHack's field data and a one-file reproduction are posted on dotnet/runtime#139025 (https://github.com/dotnet/runtime/issues/139025#issuecomment-7953990244), with a request to service the fix to .NET 11. The reproduction was run on a Pixel 6a (Android 17, Release build): 200,000 weak references and 20,000 dead peers wait 2,261 ms. The issue is still open and untriaged.
 - 2026-12-22 | .NET 11.0.1 (3.63+463), workload android 37.2.65 | still-present | GNOLLHACK-MB with its GNOLLHACK-HX companion (Galaxy XCover 5, Android 14, 4 GB RAM): a 15.9 s UI stall while the game page opened for a second game in the same process. The dump, taken 13.8 s into the stall, has the main thread at pc 0x3c176c under `ScopedFragment.n_onCreateView` and the only running app thread in the scan loop (pc 0x394908). First Android 14 event, and the first from a build that skips the memory-pressure collection in the foreground: the last forced collection was 13 minutes earlier, so the runtime started this one. The scan thread had used 14.08 s of CPU in a process 857 s old, so nearly all of its scanning was this round. `globals=35707` in the dump, like the JNI globals quoted in the lines above, is ART's table height with freed slots included, not a count of live references; .NET's own count right after the stall begins with the digit 8 (the rest was cut off), so most of the references were probably dead peers. Analysis: plans repository, 2026-12-22/sentry_gnollhack_mb.
 - 2026-12-24 | .NET 11.0.1 (3.65+465), workload android 37.2.65 | still-present | Measured on a Pixel 6a with a test app: one collection froze the UI for 5.2 s with 30,000 dead peers and for 8.2 s with 40,000 when pinned to the 1.8 GHz cores, while the .NET pause was at most 0.14 s. In GnollHack, 95 % of the peers made in real play came from DeviceDisplay.MainDisplayInfoChanged, about 3,300 left per minute of holding the phone; WA-MAUI-0041 removes them. Its effect on players' phones is unverified. GNOLLHACK-MC (3.61+461, Galaxy A03s) is probably this issue, but its dump was taken after the UI had recovered; the same phone's next ANR, in GNOLLHACK-KZ, has the scan running at pc 0x394904 in a 21.3 s stall. Analyses: plans repository, 2026-12-24/sentry_gnollhack_mc and gc_bridge_object_count.
+- 2026-12-27 | .NET 11.0.1 (3.65+465), workload android 37.2.65 | still-present | First proven field events from a build with WA-MAUI-0041: GNOLLHACK-MJ (Galaxy A16 5G, Android 17, a 14.1 s stall) and GNOLLHACK-MG (OPPO A18, Android 14, 5.8 s), each with the main thread at pc 0x3c176c and the only running app thread in the scan loop (pc 0x394908 and 0x3948fc). GNOLLHACK-MH and a second GNOLLHACK-KH event, from 3.61+461 on the Galaxy A03s, show the same pair (pc 0x394904). ART's table height was 46,722 and 46,634 in the two 3.65 dumps, about 600 above the 46,080 references at which .NET for Android forces a full collection for every new reference (`AndroidRuntime.CreateGlobalReference`, tag 37.2.65); whether that started these rounds is unproven. On a Pixel 6a, 63 % of the peers made in three minutes of real play were `WindowInsetsCompat` objects from MAUI's inset listener, 232 of them when a text prompt was first shown on the game page; WA-MAUI-0044 stops the passes at each page's content root. Analyses: plans repository, 2026-12-27/sentry_mj_mg_kh_mh_bridge_scan.
 
 ## KI-RUNTIME-0003: CoreCLR segfaults at startup when the OS refuses executable memory
 

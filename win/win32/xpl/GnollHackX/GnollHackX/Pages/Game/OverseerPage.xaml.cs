@@ -147,6 +147,9 @@ namespace GnollHackX.Pages.Game
             });
         }
 
+        /* The web view may use the window insets itself */
+        protected override bool StopsAndroidInsetsAtContent { get { return false; } }
+
 #if GNH_AVALONIA
         private void AvaloniaOverlay_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {

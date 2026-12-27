@@ -127,6 +127,9 @@ namespace GnollHackX.Pages.Game
             });
         }
 
+        /* The web view may use the window insets itself */
+        protected override bool StopsAndroidInsetsAtContent { get { return false; } }
+
         protected override void OnScreenScaleApplied(double scale)
         {
             ButtonRowDefinition.Height = ToolbarRowBaseHeight * scale;
