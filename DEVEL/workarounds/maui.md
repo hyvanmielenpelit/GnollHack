@@ -621,7 +621,7 @@ Checks:
 - Upstream issue: none
 - Upstream status when added: unreported
 - Upstream status: unreported
-- Last checked: 2026-12-22
+- Last checked: 2026-12-27
 - Code: `win/win32/xpl/GnollHackM/Platforms/Android/FrameworkObjectDisposedFilter.cs` (`FrameworkObjectDisposedFilter`); `win/win32/xpl/GnollHackM/Platforms/Android/MainApplication.cs` (`MainApplication` constructor, `UnhandledExceptionRaiser` handler); `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.OnDestroy`); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Android `SetBeforeSend` filter)
 - Remove when: No "Handled framework ObjectDisposedException" warnings reach Sentry from a release built with a Microsoft.Maui.Controls version that fixes the teardown, and Verify removal passes.
 
@@ -636,7 +636,10 @@ Android bindings and the base class library belongs to `Microsoft.Maui`.
 **Workaround.** `FrameworkObjectDisposedFilter` classifies an ObjectDisposedException,
 unwrapping transparent wrappers, as framework teardown by that nearest frame. Such an
 exception is marked handled in `AndroidEnvironment.UnhandledExceptionRaiser`, caught
-around `base.OnDestroy`, and turned into a Sentry warning in `BeforeSend`. Every other
+around `base.OnDestroy`, and turned into a Sentry warning in `BeforeSend`. The raiser
+handler and the `OnDestroy` catch send that warning themselves: .NET for Android stops at
+the first raiser handler that sets `Handled`, so Sentry's own handler, and with it
+`BeforeSend`, does not run for an exception handled there. Every other
 ObjectDisposedException is still reported as an error.
 
 **Verify removal.** Keep the filter and check Sentry first: while releases keep sending
@@ -650,6 +653,7 @@ the four tagged sites, and:
 Checks:
 - 2026-10-23 | Microsoft.Maui.Controls 10.0.120 | unverified | No upstream issue found.
 - 2026-12-22 | Microsoft.Maui.Controls 11.0.20 | unverified | Sentry has no "Handled framework ObjectDisposedException" warning in the last 90 days, on any release. The workaround was not disabled.
+- 2026-12-27 | Microsoft.Maui.Controls 11.0.20 | unverified | The earlier absence of warnings proves nothing: until this date an exception that the raiser handler marked handled was not reported at all, because Sentry's handler never ran for it. The handler now sends the warning itself. The workaround was not disabled.
 
 ## WA-MAUI-0017: Finishing the activity leaves MAUI in an unstable state on Android
 
@@ -745,7 +749,7 @@ Checks:
 - Last checked: 2026-12-22
 - Code: `win/win32/xpl/GnollHackM/Platforms/Windows/App.xaml.cs` (`App` constructor, `UnhandledException` handler); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, iOS `SetBeforeSend` activation filter); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`CreateMauiApp`, Windows `SetBeforeSend` activation filter); `win/win32/xpl/GnollHackM/MauiProgram.cs` (`KeyboardHook.ShouldHandleKeys`); `win/win32/xpl/GnollHackX/GnollHackX/GHApp.Platform.cs` (`GHApp.CompleteWindowsResume`)
 - Remove when: GnollHack uses a Microsoft.Maui.Controls release containing dotnet/maui#41870, and Verify removal passes. The iOS `BeforeSend` filter stays until iOS is fixed too.
-- Related: GNOLLHACK-GK, GNOLLHACK-FA, GNOLLHACK-FB, GNOLLHACK-FD, GNOLLHACK-FP
+- Related: WA-MAUI-0043, GNOLLHACK-GK, GNOLLHACK-FA, GNOLLHACK-FB, GNOLLHACK-FD, GNOLLHACK-FP
 
 **Symptom.** Switching apps occasionally throws an InvalidOperationException "Window was
 already activated" or "already deactivated" from MAUI's window lifecycle, which crashes
@@ -1735,3 +1739,42 @@ battery in the status bar must have the plug.
 
 Checks:
 - 2026-12-25 | Microsoft.Maui.Essentials 11.0.20 | still-needed | Seen by the user on WinUI 3 with the battery held at 95 %, where Windows reported Idle and an adequate supply. Cause read in the MAUI source at 11.0.20.
+
+## WA-MAUI-0043: A resume without a pause throws "Window was already activated" on Android
+
+- Status: active
+- Added: 2026-12-27
+- GnollHack version: 3.66 (466)
+- Component: .NET MAUI
+- Package: Microsoft.Maui.Controls
+- Defective version: Microsoft.Maui.Controls 11.0.20
+- Platforms: Android
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2026-12-27
+- Code: `win/win32/xpl/GnollHackM/Platforms/Android/MainActivity.cs` (`MainActivity.CompleteMissedPause`)
+- Remove when: MAUI tolerates a repeated activation on Android in a release GnollHack uses, and Verify removal passes.
+- Related: WA-MAUI-0019, GNOLLHACK-MF, GNOLLHACK-JH
+
+**Symptom.** The app closes with `InvalidOperationException: Window was already activated` when Android resumes the
+activity a second time without pausing it.
+
+**Cause.** MAUI's `Window.Activated()` throws when the window is already active, and on Android it is called from every
+`onActivityResumed`. Seen once (GNOLLHACK-MF), on a Xiaomi phone with Android 14, 6 s after GnollHack asked Android to open
+a Custom Tab; no pause had reached the app. Unmodified Android 14 cannot resume an activity twice without a pause, so the
+repeat is attributed to the manufacturer's framework, without proof. dotnet/maui#29293 reports the same exception on
+another manufacturer's Android 14 phone. It was closed without a reproduction, so it is not linked as the upstream issue.
+
+**Workaround.** Before `base.OnResume()`, `MainActivity` checks whether its MAUI window is still active. If so, it sends a
+"Repeated Android resume: window still active" warning to Sentry and calls the window's `Deactivated()`, so that MAUI's own
+activation that follows is a normal one.
+
+**Verify removal.** Disable the call to `CompleteMissedPause`, and build a Debug build for Android. Then:
+- Stop the app, and start it with the integer launch extra `gnh_repeat_resume_s` set to 20:
+  `adb shell am start -n <component> --ei gnh_repeat_resume_s 20`.
+- Wait at the main menu. The app must survive the repeated resume that the test hook makes 20 s after the start. The hook
+  has no `catch`, so a surviving process means that MAUI no longer throws.
+
+Checks:
+- 2026-12-27 | Microsoft.Maui.Controls 11.0.20 | still-needed | Without the guard, a Debug build on an Android 14 emulator closed with "Window was already activated" when the test hook resumed the activity again. With it, the same test is survived.

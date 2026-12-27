@@ -498,6 +498,49 @@ After retrieval, extract and record the following for each event:
   between `background` and `top-app`. Only the first stall that begins within
   3 s of the restart is reported, and a return from a pause without a stop is
   not probed.
+- **Repeated resume (Android)**: when Android resumes the activity while
+  MAUI's window is still active, `MainActivity` completes the missed pause
+  (WA-MAUI-0043) and sends the warning "Repeated Android resume: window still
+  active", at most 5 times in a process, all in one issue. Its extras:
+  - `Java Stack`: the Java side of the resume. Compare its line numbers with
+    stock Android to see whether the manufacturer changed that code.
+  - `Pauses Since Last Resume`: the value to read. 0 means that no `OnPause`
+    ran since the previous resume; 1 or more means that it ran and MAUI did
+    not see it. `Resumes` and `Pauses` are running totals for the activity,
+    this resume included, and are context only: after one repeat they stay
+    one further apart.
+  - `Milliseconds Since Last Resume`: an immediate repeat, or a later one.
+  - `Last Activity Start`, `Milliseconds Since Last Activity Start`: whether
+    the repeat followed a launch, as in GNOLLHACK-MF, and what was launched.
+  - `Task`: the app's tasks with their top activity, which is another app's
+    when a browser tab is above the game.
+  - `AndroidX Lifecycle State`: `RESUMED` if Java never began a pause,
+    `STARTED` if it began one, `CREATED` if the activity was stopped and not
+    started again.
+  - `Top Resumed`, `Milliseconds Since Top Resumed Lost`: a floating or
+    split-screen window over the game takes this state away without a pause.
+  - `Multi Window`, `Window Focus` (false whenever a modal page is open),
+    `Vendor Build` (the manufacturer's system version, which `os.build`
+    lacks) and `Activity` (the instance, as in the breadcrumbs).
+
+  Breadcrumbs in `GnollHack Information`: `MainActivity.OnResume` and
+  `MainActivity.OnPause` with the totals, written before MAUI's callbacks run,
+  so they separate "no pause" from "a pause MAUI missed";
+  `MainActivity.StartActivity` for an activity start made through the
+  activity; `MainActivity.OnTopResumedActivityChanged`,
+  `MainActivity.OnMultiWindowModeChanged`, `MainActivity.OnNewIntent` and
+  `MainActivity.OnActivityResult`; and `Repeated Android resume:` whenever the
+  guard acts. An intent is described by a known action, a known URI scheme
+  and its target only, never its URI: a Custom Tab launch reads
+  `VIEW, scheme https, target unresolved, request -1`. Not recorded: starts
+  through the application context (share sheet, `Launcher.OpenAsync`),
+  permission requests, and starts through an `IntentSender`.
+
+  Two things to remember when reading such a crash: a managed-exception event
+  has none of the Java SDK's `ui.lifecycle` activity-state breadcrumbs, which
+  appear only in events the Java SDK sends, such as ANRs; and "Android process
+  exit info: crash" collects every managed and Java crash, so match it to a
+  crash event by user and exit time.
 
 ### A.6 Subagent Considerations
 

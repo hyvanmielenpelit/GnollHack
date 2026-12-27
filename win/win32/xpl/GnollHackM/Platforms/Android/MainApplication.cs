@@ -38,12 +38,24 @@ public class MainApplication : MauiApplication
         FmodService.AndroidInit(this);
 
         // WORKAROUND(WA-MAUI-0016): Framework teardown raises ObjectDisposedException on Android
-        /* Runs before Sentry's raiser handler, which captures the exception either way;
-           a handled framework-teardown ObjectDisposedException becomes a warning in BeforeSend */
+        /* Runs before Sentry's raiser handler, which does not run for an exception handled here,
+           so the warning is sent from this handler */
         AndroidEnvironment.UnhandledExceptionRaiser += (s, e) =>
         {
-            if (FrameworkObjectDisposedFilter.FindFrameworkTeardownDisposal(e.Exception) != null)
+            ObjectDisposedException frameworkDisposal = FrameworkObjectDisposedFilter.FindFrameworkTeardownDisposal(e.Exception);
+            if (frameworkDisposal != null)
             {
+#if SENTRY
+                try
+                {
+                    SentrySdk.CaptureMessage(FrameworkObjectDisposedFilter.Describe(frameworkDisposal) + " (UnhandledExceptionRaiser)",
+                        scope => scope.SetExtra("ObjectDisposedException", frameworkDisposal.ToString()), SentryLevel.Warning);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(ex.Message);
+                }
+#endif
                 e.Handled = true;
             }
         };
