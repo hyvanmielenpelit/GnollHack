@@ -1788,9 +1788,9 @@ Checks:
 - Package: Microsoft.Maui.Controls
 - Defective version: Microsoft.Maui.Controls 11.0.20
 - Platforms: Android
-- Upstream issue: none
+- Upstream issue: https://github.com/dotnet/maui/issues/41480#issuecomment-8119338108
 - Upstream status when added: unreported
-- Upstream status: unreported
+- Upstream status: reported
 - Last checked: 2026-12-27
 - Code: `win/win32/xpl/GnollHackM/Platforms/Android/GHAndroidInsetStopper.cs` (`GHAndroidInsetStopper`); `win/win32/xpl/GnollHackX/GnollHackX/CustomContentPage.cs` (`CustomContentPage.InstallAndroidInsetStopper`)
 - Remove when: GnollHack uses a MAUI release in which a window inset pass leaves no .NET object behind for each layout it reaches, and Verify removal passes.
@@ -1834,3 +1834,4 @@ overrides. Then:
 
 Checks:
 - 2026-12-27 | Microsoft.Maui.Controls 11.0.20 | still-needed | Pixel 6a, Android 17: showing the extended-command prompt for the first time on the game page made 234 `WindowInsetsCompat` objects at the listener entry without the workaround and 5 with it.
+- 2026-12-27 | Microsoft.Maui.Controls 11.0.20 | still-needed | Reported as a comment on dotnet/maui#41480, the maintainers' audit of Android peer allocations, with a reproduction from the stock template: 111 layouts give 116 `WindowInsetsCompat` peers at each dispatch on an Android 14 emulator. On main, read on 2026-12-27, the listener is still set on every layout; dotnet/maui#42517 reduces what is allocated inside each call, not the calls.
