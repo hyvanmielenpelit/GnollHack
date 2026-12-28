@@ -206,6 +206,8 @@ namespace GnollHackM
 
         private static string FindKlidByLayoutId(int layoutId)
         {
+            if (!OperatingSystem.IsWindows())
+                return null;
             try
             {
                 using (RegistryKey layouts = Registry.LocalMachine.OpenSubKey(KeyboardLayoutsKey, writable: false))
@@ -234,6 +236,8 @@ namespace GnollHackM
 
         private static string GetLayoutText(string klid)
         {
+            if (!OperatingSystem.IsWindows())
+                return null;
             try
             {
                 using (RegistryKey layout = Registry.LocalMachine.OpenSubKey(KeyboardLayoutsKey + "\\" + klid, writable: false))
