@@ -323,6 +323,7 @@
                                     <TapGestureRecognizer Tapped="GetLineAutoCompleteTapGestureRecognizer_Tapped" />
                                 </Label.GestureRecognizers>
                             </Label>
+                            <Label x:Name="GetLineErrorLabel" IsVisible="False" Text="" FontSize="16" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="Red" />
                             <Grid x:Name="GetLineButtonGrid" ColumnSpacing="6" WidthRequest="360" HorizontalOptions="Center" VerticalOptions="Center">
                                 <Grid.RowDefinitions>
                                     <RowDefinition x:Name="GetLineButtonRowDefinition" Height="65" />

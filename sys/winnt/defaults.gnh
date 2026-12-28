@@ -53,7 +53,9 @@ OPTIONS=!autopickup
 # When autopickup is on, automatically pick up these types of objects
 #OPTIONS=pickup_types:$"=/!?+
 
-#OPTIONS=packorder:")[%?+/=!(*0_`
+# Order of item types in the inventory and in item menus. A saved game keeps its own order, so
+# this line affects only new games. Use the Options command to change a game in progress.
+#OPTIONS=packorder:$")[8=%?+!/(9*7`0_
 #OPTIONS=scores:10 top/2 around/own
 #OPTIONS=nolegacy,noverbose
 #OPTIONS=menustyle:traditional

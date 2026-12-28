@@ -30,11 +30,7 @@ namespace GnollHackX.Pages.Game
         private bool _getLineTypedBeforeFocus = false;
         private void GetLine(string query, string placeholder, string linesuffix, string introline, string initialText, int style, int attr, int color)
         {
-#if GNH_MAUI
-            GetLineFrame.Stroke = SolidColorBrush.Black;
-#else
-            GetLineFrame.BorderColor = GHColors.Black;
-#endif
+            SetGetLineError(null);
             GetLineOkButton.IsEnabled = true;
             GetLineCancelButton.IsEnabled = true;
             GetLineQuestionMarkButton.IsEnabled = true;
@@ -153,6 +149,11 @@ namespace GnollHackX.Pages.Game
                     GetLineEntryText.Placeholder = "Type the search here";
                     _getLineRegex = new Regex(@"^[A-Za-z0-9_ \`\|\~\^\""\'\%\/\\\[\]\{\}\$\*\&\.\,\<\>\=\?\!\#\(\:\;\)\+\-]{0,128}$");
                     break;
+                case (int)getline_types.GETLINE_PACKORDER:
+                    GetLineEntryText.Placeholder = "Type the item symbols";
+                    GetLineEntryText.Keyboard = Keyboard.Plain; /* No automatic corrections */
+                    _getLineRegex = new Regex(GHPromptText.PrintableAsciiPattern);
+                    break;
                 default:
                     if (PlaceHolderText != null)
                         GetLineEntryText.Placeholder = PlaceHolderText;
@@ -198,6 +199,19 @@ namespace GnollHackX.Pages.Game
 #endif
                 }
             }
+        }
+
+        /* Shows why OK was refused, with a red frame; an empty reason clears both */
+        private void SetGetLineError(string reason)
+        {
+            bool isError = !string.IsNullOrEmpty(reason);
+#if GNH_MAUI
+            GetLineFrame.Stroke = isError ? SolidColorBrush.Red : SolidColorBrush.Black;
+#else
+            GetLineFrame.BorderColor = isError ? GHColors.Red : GHColors.Black;
+#endif
+            GetLineErrorLabel.Text = isError ? reason : "";
+            GetLineErrorLabel.IsVisible = isError;
         }
 
         /* Counts getline prompts, so that a focus timer acts only on the prompt that started it */
@@ -350,13 +364,12 @@ namespace GnollHackX.Pages.Game
                 res.Trim();
             }
 
+            if (_getLineStyle == (int)getline_types.GETLINE_PACKORDER)
+                res = GHPromptText.NormalizePunctuation(res);
+
             if(_getLineRegex != null && !_getLineRegex.IsMatch(res))
             {
-#if GNH_MAUI
-                GetLineFrame.Stroke = SolidColorBrush.Red;
-#else
-                GetLineFrame.BorderColor = GHColors.Red;
-#endif
+                SetGetLineError(GHPromptText.GetRejectionReason(_getLineRegex, res));
                 GetLineEntryText.Focus();
                 GetLineOkButton.IsEnabled = true;
                 GetLineCancelButton.IsEnabled = true;
@@ -364,11 +377,7 @@ namespace GnollHackX.Pages.Game
                 GetLineCloseButton.IsEnabled = true;
                 return;
             }
-#if GNH_MAUI
-            GetLineFrame.Stroke = SolidColorBrush.Black;
-#else
-            GetLineFrame.BorderColor = GHColors.Black;
-#endif
+            SetGetLineError(null);
 
             /* Style-dependent behavior */
             switch (_getLineStyle)
@@ -556,6 +565,8 @@ namespace GnollHackX.Pages.Game
         {
             if (PlayingReplay)
                 return;
+            if (GetLineErrorLabel.IsVisible)
+                SetGetLineError(null);
             if (GetLineAutoComplete.IsVisible)
                 UpdateGetLineAutoComplete();
         }

@@ -1543,6 +1543,7 @@ namespace GnollHackX.Pages.Game
             GetLineQuestionMarkButton.WidthRequest = 50 * customScale;
             GetLineQuestionMarkButton.HeightRequest = 50 * customScale;
             GetLineAutoComplete.FontSize = 18 * customScale;
+            GetLineErrorLabel.FontSize = 16 * customScale;
             GetLineButtonGrid.WidthRequest = 360 * customScale;
             GetLineButtonRowDefinition.Height = 65 * customScale;
             GetLineOkButton.FontSize = 19 * customScale;

@@ -145,11 +145,14 @@ number_pad    alphabetic versus numeric control over movement:          [0]
               -1 -- alphabetic movement but 'z' swapped with 'y'.
               Setting number_pad (to a positive value) affects how all
               digit keys are handled, not just those on numeric keypad.
-packorder     a list of default symbols for kinds of       [")[%?+!=/(*`0_]
+packorder     a list of default symbols for kinds of  [$")[8=%?+!/(9*7`0_]
               objects that gives the order in which your inventory (and
               some other things) gets shown if the 'sortpack' option is on
               (If you specify only some kinds of items, the others from the
               default order will be appended to the end.)
+              (7 is art objects, 8 miscellaneous items, 9 reagents.)
+              (Saved games keep their order; in the options file, this
+              affects new games only.)
 paranoid_confirmation  space separated list    [paranoid_confirmation:pray]
               of situations where alternate prompting is desired
               Confirm -- when requiring "yes", also require "no" to reject

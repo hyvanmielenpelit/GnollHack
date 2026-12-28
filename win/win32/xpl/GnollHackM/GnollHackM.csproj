@@ -407,6 +407,7 @@
     <None Remove="..\GnollHackX\GnollHackX\GHTileBatch.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHTextHistory.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHPremadeNames.cs" />
+    <None Remove="..\GnollHackX\GnollHackX\GHPromptText.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHScreenCornerGeometry.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHScreenCorners.cs" />
     <None Remove="..\GnollHackX\GnollHackX\GHScreenScaleMath.cs" />
@@ -861,6 +862,7 @@
     <Compile Include="..\GnollHackX\GnollHackX\GHTileBatch.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHTextHistory.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHPremadeNames.cs" />
+    <Compile Include="..\GnollHackX\GnollHackX\GHPromptText.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHScreenCornerGeometry.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHScreenCorners.cs" />
     <Compile Include="..\GnollHackX\GnollHackX\GHScreenScaleMath.cs" />

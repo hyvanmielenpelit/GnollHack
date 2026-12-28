@@ -6312,9 +6312,20 @@ doset(void) /* changing options via menu by Per Liboriussen */
                     issue_breadcrumb3(opt_indx >= SIZE(compopt) ? "doset compopt opt_indx too high" : compopt[opt_indx].name ? compopt[opt_indx].name : "doset compopt no name", opt_indx, SIZE(compopt));
                     if (compopt[opt_indx].name && !special_handling(compopt[opt_indx].name, setinitial, fromfile))
                     {
+                        boolean is_packorder = !strcmp(compopt[opt_indx].name, "packorder");
+
                         Sprintf(buf, "Set %s to what?", compopt[opt_indx].name);
                         *buf2 = 0;
-                        getlin(buf, buf2);
+                        if (is_packorder)
+                        {
+                            char hintbuf[QBUFSZ];
+
+                            oc_to_str(flags.inv_order, buf2);
+                            Sprintf(hintbuf, "[%c art, %c misc, %c reagents]", ART_SYM, MISCELLANEOUS_SYM, REAGENT_SYM);
+                            getlin_ex(GETLINE_PACKORDER, ATR_NONE, NO_COLOR, buf, buf2, (char *) 0, hintbuf, (char *) 0);
+                        }
+                        else
+                            getlin(buf, buf2);
                         if (buf2[0] == '\033')
                             continue;
                         Sprintf(buf, "%s:%s", compopt[opt_indx].name, buf2);
@@ -6324,6 +6335,9 @@ doset(void) /* changing options via menu by Per Liboriussen */
                         {
                             multicolor_buffer[0] = CLR_MSG_HINT;
                             multicolor_buffer[1] = CLR_COMPOUND_OPT_SET;
+                            /* Omitted classes have been filled in */
+                            if (is_packorder)
+                                oc_to_str(flags.inv_order, buf2);
                             pline_multi_ex(ATR_NONE, NO_COLOR, no_multiattrs, multicolor_buffer, "Option \'%s\' is now %s.", compopt[opt_indx].name, buf2);
                             if (!strcmp("engrave_quicktext", compopt[opt_indx].name))
                             {

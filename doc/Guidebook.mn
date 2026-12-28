@@ -3236,7 +3236,7 @@ which accept one (such as \(lq12s\(rq to search twelve times), precede it
 with the letter \(oqn\(cq (\(lqn12s\(rq).
 .lp packorder
 .\" \(dq == double quote; literal '"' formats ok but confuses Emacs' nroff-mode
-Specify the order to list object types in (default \(lq\(dq)[%?+!=/(*\`0_\(rq).
+Specify the order to list object types in (default \(lq$\(dq)[8=%?+!/(9*7\`0_\(rq).
 The value of this option should be a string containing the
 symbols for the various object types.
 Any omitted types are filled in at the end from the previous order.

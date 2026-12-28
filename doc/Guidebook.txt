@@ -3770,7 +3770,7 @@
 
           packorder
             Specify   the   order   to   list   object  types  in  (default
-            "")[%?+!=/(*`0_").  The value of this option should be a string
+            "$")[8=%?+!/(9*7`0_").  The value of this option should be a string
             containing the symbols for the various object types.  Any omit-
             ted types are filled in at the end from the previous order.
 
