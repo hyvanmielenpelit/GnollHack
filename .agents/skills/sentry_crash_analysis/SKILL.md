@@ -345,9 +345,11 @@ After retrieval, extract and record the following for each event:
   menu closes and at a level change. `limit` is the end of the process's address space: `0x2D8000000` or
   `0x358000000` leaves 3456 MB for the app, and `0x3D8000000` or `0x458000000` leaves 7552 MB. Apple's published
   source gives the lower limit to devices with 3 GB of memory or less, but an iPad (8th generation) with 3 GB on
-  iPadOS 26.7.3 has the higher one, so read the limit instead of inferring it from the model. A value above these
-  means that the app has the `extended-virtual-addressing` entitlement. A new game used about 3.5 GB on that
-  iPad. `largest gap` bounds a single allocation. A small gap with plenty of `available` memory in `Game start memory:` means that the address space ran out, not the memory
+  iPadOS 26.7.3 has the higher one, so read the limit instead of inferring it from the model. A build with the
+  `extended-virtual-addressing` entitlement, which `GnollHackM.csproj` requests, has `0xFC0000000` and about
+  50,000 MB `free` in a game; one of the lower limits then means an older build, or one signed without the
+  entitlement. A new game used about 3.5 GB on that iPad. `largest gap` bounds a single allocation. A small gap
+  with plenty of `available` memory in `Game start memory:` means that the address space ran out, not the memory
   (GNOLLHACK-KD). Tags `address_space.limit` and `address_space.largest_gap` (a size bucket; `unknown` after an
   incomplete walk) hold the latest figures.
 - **Diagnostics spots**: while a game runs in the foreground, a diagnostic

@@ -179,6 +179,11 @@ Post-build `.proj` files copy libraries and assets to `GnollHackM/Platforms/`:
 
 ### iOS prerequisites: WSL + key-based SSH to the Mac (wiki page *Set Up SSH Access to the Mac for Native Libraries*) + Xcode on the Mac + Pair to Mac for the .NET MAUI app.
 
+The app requests the entitlement `com.apple.developer.kernel.extended-virtual-addressing` (a `CustomEntitlements` item in
+`GnollHackM.csproj`). The App ID needs the *Extended Virtual Addressing* capability, and the development and distribution
+profiles must have been generated after it was enabled. A build with an older profile stops with `MT7140`. The profiles must
+be on the Mac too, because signing happens there.
+
 ### Apple engine libraries over SSH
 
 `gnollhackios.vcxproj` and `gnollhackmac.vcxproj` are Makefile-type projects with `x64` configurations. Both import `win/win32/vs/gnollhackapple.props`, which holds the shared engine source list and the build, rebuild and clean command lines, and run `win/win32/xpl/libapple/Build-AppleEngine.ps1`. The script packs the listed sources and the headers into a tar file, copies it to the Mac with Windows' OpenSSH `scp`, unpacks it beside `~/gnollhack-build/<ios|macos>-<Configuration>-<computer>-<hash>/tree` and copies into the tree only the files whose content changed (`sync-tree.sh`), runs `make -f engine.mk` there (`win/win32/xpl/libapple/engine.mk`) with Xcode's clang through `xcrun`, and copies the library back to the project's output folder. The objects stay on the Mac between runs. Each checkout (the hash is of its path) and each computer has its own folder, so worktrees never share objects.

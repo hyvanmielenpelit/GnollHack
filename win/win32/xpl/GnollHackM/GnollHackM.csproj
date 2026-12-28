@@ -187,6 +187,14 @@
     <ProvisioningType>manual</ProvisioningType>
   </PropertyGroup>
 
+  <!-- Raises the app's address space limit to about 63 GB. A new game was measured using 3479 MB, and Apple's kernel source
+       has a limit of 3456 MB for small devices (GNOLLHACK-KD). Both provisioning profiles must grant this entitlement;
+       otherwise, the build stops with MT7140. CustomEntitlements adds to the SDK's default entitlements, which include the
+       keychain group; an Entitlements.plist replaces them. -->
+  <ItemGroup Condition="$(TargetFramework.Contains('-ios'))">
+    <CustomEntitlements Include="com.apple.developer.kernel.extended-virtual-addressing" Type="Boolean" Value="true" />
+  </ItemGroup>
+
   <!--<ItemGroup Condition=" '$(IncludeWindowsSDKRefFrameworkReferences)' == 'True'">
     <FrameworkReference Include="Microsoft.Windows.SDK.NET.Ref" IsImplicitlyDefined="true" Pack="false" PrivateAssets="All" />
   </ItemGroup>-->
