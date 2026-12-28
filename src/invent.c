@@ -3800,7 +3800,7 @@ ggetobj(const char *word, int (*fn)(struct obj*), int mx, boolean combo, unsigne
     for (;;) {
         Sprintf(qbuf, "What kinds of thing do you want to %s?", word);
         Sprintf(ebuf, "[%s]", ilets);
-        getlin_ex(GETLINE_GENERAL, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, ebuf, (char*)0);
+        getlin_ex(GETLINE_PLAIN, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, ebuf, (char*)0);
         if (buf[0] == '\033')
             return 0;
         if (index(buf, 'i')) {

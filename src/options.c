@@ -3865,7 +3865,7 @@ parseoptions(char *opts, boolean tinitial, boolean tfrom_file)
                 Sprintf(qbuf, "New %s: [%s am] (%s)", fullname, ocl,
                         *tbuf ? tbuf : "all");
                 abuf[0] = '\0';
-                getlin(qbuf, abuf);
+                getlin_ex(GETLINE_PLAIN, ATR_NONE, NO_COLOR, qbuf, abuf, (char *) 0, (char *) 0, (char *) 0);
                 wasspace = (abuf[0] == ' '); /* before mungspaces */
                 op = mungspaces(abuf);
                 if (wasspace && !abuf[0])
@@ -6325,7 +6325,8 @@ doset(void) /* changing options via menu by Per Liboriussen */
                             getlin_ex(GETLINE_PACKORDER, ATR_NONE, NO_COLOR, buf, buf2, (char *) 0, hintbuf, (char *) 0);
                         }
                         else
-                            getlin(buf, buf2);
+                            getlin_ex(!strcmp(compopt[opt_indx].name, "scores") ? GETLINE_PLAIN : GETLINE_GENERAL,
+                                      ATR_NONE, NO_COLOR, buf, buf2, (char *) 0, (char *) 0, (char *) 0);
                         if (buf2[0] == '\033')
                             continue;
                         Sprintf(buf, "%s:%s", compopt[opt_indx].name, buf2);
@@ -7076,7 +7077,8 @@ special_handling(const char *optname, boolean setinitial, boolean setfromfile)
         if (opt_idx == 3) { /* done */
             return TRUE;
         } else if (opt_idx == 0) { /* add new */
-            getlin("What new message pattern?", mtbuf);
+            getlin_ex(GETLINE_PLAIN, ATR_NONE, NO_COLOR, "What new message pattern?", mtbuf,
+                      (char *) 0, (char *) 0, (char *) 0);
             if (*mtbuf == '\033')
                 return TRUE;
             if (*mtbuf
@@ -7142,7 +7144,8 @@ special_handling(const char *optname, boolean setinitial, boolean setfromfile)
     "To have menu colors become active, toggle 'menucolors' option to True.");
             return TRUE;
         } else if (opt_idx == 0) { /* add new */
-            getlin("What new menucolor pattern?", mcbuf);
+            getlin_ex(GETLINE_PLAIN, ATR_NONE, NO_COLOR, "What new menucolor pattern?", mcbuf,
+                      (char *) 0, (char *) 0, (char *) 0);
             if (*mcbuf == '\033')
                 goto menucolors_done;
             if (*mcbuf
@@ -7219,7 +7222,8 @@ special_handling(const char *optname, boolean setinitial, boolean setfromfile)
             /* EDIT_GETLIN:  assume user doesn't user want previous
                exception used as default input string for this one... */
             apebuf[0] = apebuf[1] = '\0';
-            getlin("What new autopickup exception pattern?", &apebuf[1]);
+            getlin_ex(GETLINE_PLAIN, ATR_NONE, NO_COLOR, "What new autopickup exception pattern?", &apebuf[1],
+                      (char *) 0, (char *) 0, (char *) 0);
             mungspaces(&apebuf[1]); /* regularize whitespace */
             if (apebuf[1] == '\033')
                 return TRUE;

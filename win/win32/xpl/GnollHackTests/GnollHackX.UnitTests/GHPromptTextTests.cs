@@ -3,7 +3,7 @@ using Xunit;
 
 namespace GnollHackX.UnitTests
 {
-    /* Covers GHPromptText: what the printable ASCII pattern accepts, the reasons for refused text, and the punctuation
+    /* Covers GHPromptText: what the patterns accept, the reasons for refused text, and the punctuation
        of on-screen keyboards. */
     public class GHPromptTextTests
     {
@@ -27,6 +27,55 @@ namespace GnollHackX.UnitTests
             int i;
             for (i = 0; i < 256; i++)
                 Assert.Equal(i >= 32 && i < 127, Printable.IsMatch("a" + (char)i + "a"));
+        }
+
+        [Theory]
+        [InlineData("don't")]
+        [InlineData("don\u2019t")]
+        [InlineData("Bork's dog")]
+        [InlineData("-5")]
+        [InlineData("*")]
+        [InlineData("?")]
+        public void General_AcceptsWordsAndLevels(string text)
+        {
+            Assert.Matches(GHPromptText.GeneralPattern, GHPromptText.NormalizePunctuation(text));
+        }
+
+        [Fact]
+        public void General_AcceptsItsListOnly()
+        {
+            const string punctuation = "_ $*&.,<>=?!#(:;)+-'";
+            Regex general = new Regex(GHPromptText.GeneralPattern);
+            int i;
+            for (i = 0; i < 256; i++)
+            {
+                char c = (char)i;
+                bool isListed = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || punctuation.IndexOf(c) >= 0;
+                Assert.Equal(isListed, general.IsMatch("a" + c + "a"));
+            }
+        }
+
+        [Theory]
+        [InlineData("<50%", true)]
+        [InlineData(">=50", true)]
+        [InlineData("-10", true)]
+        [InlineData("+5 ", true)]
+        [InlineData("abc", false)]
+        [InlineData("50/2", false)]
+        public void Threshold_AcceptsNumbersWithComparisonAndPercent(string text, bool isAccepted)
+        {
+            Assert.Equal(isAccepted, Regex.IsMatch(text, GHPromptText.ThresholdPattern));
+        }
+
+        [Theory]
+        [InlineData("^You (hear|see) [a-z]+\\.$")]
+        [InlineData("\" blessed \"")]
+        [InlineData("\")[%/`")]
+        [InlineData("10 top/2 around/own")]
+        [InlineData("@")]
+        public void PrintableAscii_AcceptsPatternsAndSymbols(string text)
+        {
+            Assert.Matches(Printable, text);
         }
 
         [Theory]

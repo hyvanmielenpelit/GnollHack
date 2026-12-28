@@ -10,6 +10,12 @@ namespace GnollHackX
         /* For prompts whose text the engine checks itself, reporting what is wrong with it */
         public const string PrintableAsciiPattern = @"^[ -~]{0,128}$";
 
+        /* For names, engravings and other words */
+        public const string GeneralPattern = @"^[A-Za-z0-9_ $*&.,<>=?!#(:;)+\-']{0,128}$";
+
+        /* For a number with an optional comparison and percent sign, such as <=50% */
+        public const string ThresholdPattern = @"^[0-9<>=+\-% ]{0,32}$";
+
         private const int MaxListedCharacters = 8;
 
         /* Turns the curly quotes and long dashes of on-screen keyboards into the ASCII the engine reads */

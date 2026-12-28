@@ -92,16 +92,15 @@ namespace GnollHackX.Pages.Game
                     break;
                 case (int)getline_types.GETLINE_LEVELPORT:
                     GetLineEntryText.Placeholder = "Type the level here";
-                    GetLineEntryText.Keyboard = Keyboard.Numeric;
-                    _getLineRegex = new Regex(@"^[A-Za-z0-9_? ]{0,32}$");
-                    /* '*' could be possible as well, but not implemented at the moment */
+                    GetLineEntryText.Keyboard = Keyboard.Plain; /* Takes level names too */
+                    _getLineRegex = new Regex(GHPromptText.GeneralPattern);
                     break;
                 case (int)getline_types.GETLINE_WIZ_LEVELPORT:
                     GetLineEntryText.WidthRequest = 230;
                     GetLineQuestionMarkButton.IsVisible = true;
                     GetLineEntryText.Placeholder = "Type the level";
-                    GetLineEntryText.Keyboard = Keyboard.Numeric;
-                    _getLineRegex = new Regex(@"^[A-Za-z0-9_? ]{0,32}$");
+                    GetLineEntryText.Keyboard = Keyboard.Plain; /* Takes level names too */
+                    _getLineRegex = new Regex(GHPromptText.GeneralPattern);
                     break;
                 case (int)getline_types.GETLINE_LEVEL_CHANGE:
                 case (int)getline_types.GETLINE_NUMBERS_ONLY:
@@ -115,12 +114,16 @@ namespace GnollHackX.Pages.Game
                     break;
                 case (int)getline_types.GETLINE_WISHING:
                     GetLineEntryText.Placeholder = "Type your wish here";
-                    _getLineRegex = new Regex(@"^[A-Za-z0-9_ \(\:\)\+\-\'\’\?]{0,128}$");
+                    _getLineRegex = new Regex(@"^[A-Za-z0-9_ \(\:\)\+\-\'\?]{0,128}$");
                     GetLineCancelButton.Text = GetLineSuggestText;
                     GetLineMenuButton.IsVisible = true;
                     GetLineCloseButton.IsVisible = true;
                     break;
                 case (int)getline_types.GETLINE_GENESIS:
+                    GetLineEntryText.Placeholder = "Type the monster here";
+                    _getLineRegex = new Regex(GHPromptText.PrintableAsciiPattern);
+                    GetLineMenuButton.IsVisible = true;
+                    break;
                 case (int)getline_types.GETLINE_POLYMORPH:
                 case (int)getline_types.GETLINE_GENOCIDE:
                 case (int)getline_types.GETLINE_MONSTER:
@@ -147,20 +150,27 @@ namespace GnollHackX.Pages.Game
                     break;
                 case (int)getline_types.GETLINE_MENU_SEARCH:
                     GetLineEntryText.Placeholder = "Type the search here";
-                    _getLineRegex = new Regex(@"^[A-Za-z0-9_ \`\|\~\^\""\'\%\/\\\[\]\{\}\$\*\&\.\,\<\>\=\?\!\#\(\:\;\)\+\-]{0,128}$");
+                    _getLineRegex = new Regex(GHPromptText.PrintableAsciiPattern);
                     break;
                 case (int)getline_types.GETLINE_PACKORDER:
                     GetLineEntryText.Placeholder = "Type the item symbols";
                     GetLineEntryText.Keyboard = Keyboard.Plain; /* No automatic corrections */
                     _getLineRegex = new Regex(GHPromptText.PrintableAsciiPattern);
                     break;
+                case (int)getline_types.GETLINE_PLAIN:
+                    GetLineEntryText.Placeholder = PlaceHolderText ?? "Type the text here";
+                    GetLineEntryText.Keyboard = Keyboard.Plain; /* No automatic corrections */
+                    _getLineRegex = new Regex(GHPromptText.PrintableAsciiPattern);
+                    break;
+                case (int)getline_types.GETLINE_THRESHOLD:
+                    GetLineEntryText.Placeholder = "Type the value here";
+                    GetLineEntryText.Keyboard = Keyboard.Plain; /* The numeric keyboard has no comparison signs */
+                    _getLineRegex = new Regex(GHPromptText.ThresholdPattern);
+                    break;
                 default:
-                    if (PlaceHolderText != null)
-                        GetLineEntryText.Placeholder = PlaceHolderText;
-                    else
-                        GetLineEntryText.Placeholder = "Type the text here";
+                    GetLineEntryText.Placeholder = PlaceHolderText ?? "Type the text here";
                     //_getLineRegex = new Regex(@"^[A-Za-z0-9_ åäöÅÄÖ\$\*\&\.\,\<\>\=\?\!\#\(\:\;\)\+\-]{0,128}$");
-                    _getLineRegex = new Regex(@"^[A-Za-z0-9_ \$\*\&\.\,\<\>\=\?\!\#\(\:\;\)\+\-]{0,128}$");
+                    _getLineRegex = new Regex(GHPromptText.GeneralPattern);
                     break;
             }
 
@@ -364,8 +374,7 @@ namespace GnollHackX.Pages.Game
                 res.Trim();
             }
 
-            if (_getLineStyle == (int)getline_types.GETLINE_PACKORDER)
-                res = GHPromptText.NormalizePunctuation(res);
+            res = GHPromptText.NormalizePunctuation(res);
 
             if(_getLineRegex != null && !_getLineRegex.IsMatch(res))
             {
@@ -391,7 +400,6 @@ namespace GnollHackX.Pages.Game
                         ConfirmEmptyWish(res);
                         return;
                     }
-                    res = res.Replace("’", "'");
                     break;
                 case (int)getline_types.GETLINE_GENERAL_PREFILLED:
                 case (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED:

@@ -4186,7 +4186,7 @@ choose_value:
         Sprintf(buf, "Enter %svalue for %s threshold:",
                 percent ? "percentage " : "",
                 initblstats[fld].fldname);
-        getlin(buf, inbuf);
+        getlin_ex(GETLINE_THRESHOLD, ATR_NONE, NO_COLOR, buf, inbuf, (char *) 0, (char *) 0, (char *) 0);
         if (inbuf[0] == '\0' || inbuf[0] == '\033')
             goto choose_behavior;
 

@@ -1802,6 +1802,8 @@ namespace GnollHackX
         GETLINE_GENERAL_PREFILLED,
         GETLINE_GENERAL_PREFILLED_SELECTED,
         GETLINE_PACKORDER,
+        GETLINE_PLAIN,
+        GETLINE_THRESHOLD,
     }
 
     public enum downloaded_file_check_results

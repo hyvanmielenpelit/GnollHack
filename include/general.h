@@ -503,6 +503,8 @@ enum getline_types {
     GETLINE_GENERAL_PREFILLED, /* As GETLINE_GENERAL; the input buffer holds the starting text */
     GETLINE_GENERAL_PREFILLED_SELECTED, /* As GETLINE_GENERAL_PREFILLED, with the starting text selected */
     GETLINE_PACKORDER, /* The packorder option; the input buffer holds the current order */
+    GETLINE_PLAIN, /* As GETLINE_GENERAL, for symbols and patterns: all printable ASCII, no automatic corrections */
+    GETLINE_THRESHOLD, /* A number with an optional comparison and percent sign */
 };
 
 #define POPUP_FLAGS_NONE        0x00000000UL
