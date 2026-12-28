@@ -1758,6 +1758,7 @@ namespace GnollHackX
             return Math.Max(1.0f, Math.Min(possibleScaling, Math.Min(GHConstants.WindowMessageFontSizeMaxMultiplier, (float)relevantScale)));
         }
 
+        /* Markup: **bold**, *italic*, `code`, [[underlined gold]], {{bold blue}} */
         public static void SetMarkdownText(Label label, string markdown, bool isDarkMode)
         {
             if (label == null) return;
@@ -1767,7 +1768,7 @@ namespace GnollHackX
                 return;
             }
 
-            string pattern = @"(\*\*(.*?)\*\*|\*(.*?)\*|`(.*?)`|\[\[(.*?)\]\])";
+            string pattern = @"(\*\*(.*?)\*\*|\*(.*?)\*|`(.*?)`|\[\[(.*?)\]\]|\{\{(.*?)\}\})";
             var matches = Regex.Matches(markdown, pattern);
             if (matches == null || matches.Count == 0)
             {
@@ -1800,6 +1801,10 @@ namespace GnollHackX
                 else if (match.Groups[1].Value.StartsWith("[["))
                 {
                     formattedString.Spans.Add(new Span { Text = match.Groups[5].Value, TextColor = GHColors.TitleGoldColor, TextDecorations = TextDecorations.Underline });
+                }
+                else if (match.Groups[1].Value.StartsWith("{{"))
+                {
+                    formattedString.Spans.Add(new Span { Text = match.Groups[6].Value, FontAttributes = FontAttributes.Bold, TextColor = isDarkMode ? GHColors.LightBlue : GHColors.DarkBlue });
                 }
 
                 currentIndex = match.Index + match.Length;

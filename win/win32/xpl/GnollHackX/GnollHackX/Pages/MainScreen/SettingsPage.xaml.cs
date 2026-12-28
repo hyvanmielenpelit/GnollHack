@@ -55,7 +55,7 @@ namespace GnollHackX.Pages.MainScreen
         public Regex BonesAllowedUsersValidationExpression { get; set; }
 
         /* Ends the description of every setting in _saveFileSettings */
-        private const string SaveFileSettingNote = "\n\n**During a game:** A change is saved in the save file only, so it applies just to that game. To change the default for new games, open Settings from the main menu.";
+        private const string SaveFileSettingNote = "\n\n{{During a game:}} A change is saved in the save file only, so it applies just to that game. To change the default for new games, open Settings from the main menu.";
 
         /* The settings that a running game keeps in its save file; Settings opened during a game shows their labels in blue */
         private static readonly HashSet<string> _saveFileSettings = new HashSet<string>
