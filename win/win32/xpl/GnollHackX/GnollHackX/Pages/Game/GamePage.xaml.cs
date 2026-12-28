@@ -1538,10 +1538,13 @@ namespace GnollHackX.Pages.Game
 
             GetLineCaption.FontSize = 20 * customScale;
             GetLineEntryText.FontSize = 20 * customScale;
-            GetLineEntryText.WidthRequest = 320 * customScale;
+            UpdateGetLineEntryWidth();
             GetLineQuestionMarkButton.FontSize = 18 * customScale;
             GetLineQuestionMarkButton.WidthRequest = 50 * customScale;
             GetLineQuestionMarkButton.HeightRequest = 50 * customScale;
+            GetLineKeyboardButton.FontSize = 16 * customScale;
+            GetLineKeyboardButton.WidthRequest = 50 * customScale;
+            GetLineKeyboardButton.HeightRequest = 50 * customScale;
             GetLineAutoComplete.FontSize = 18 * customScale;
             GetLineErrorLabel.FontSize = 16 * customScale;
             GetLineButtonGrid.WidthRequest = 360 * customScale;

@@ -7,6 +7,7 @@ using GnollHackX;
 
 namespace GnollHackM
 #else
+using Xamarin.Essentials;
 using Xamarin.Forms;
 
 namespace GnollHackX.Pages.Game
@@ -18,6 +19,10 @@ namespace GnollHackX.Pages.Game
     {
         /* The Cancel button's label at a wish, where it answers "?" and the engine opens its suggestion menu */
         internal const string GetLineSuggestText = "Suggest";
+
+        /* The label of the keyboard button names the keyboard that it opens */
+        private const string GetLineTextKeyboardText = "abc";
+        private const string GetLineNumberKeyboardText = "123";
 
         private int _getLineStyle = 0;
         private Regex _getLineRegex = null;
@@ -66,12 +71,13 @@ namespace GnollHackX.Pages.Game
             if (_getLineInitialSelectionPending)
                 GetLineEntryText.Text = initialText;
             GetLineQuestionMarkButton.IsVisible = false;
+            GetLineKeyboardButton.IsVisible = false;
             GetLineMenuButton.IsVisible = false;
             GetLineCloseButton.IsVisible = false;
             GetLineEntryText.IsEnabled = true;
             GetLineEntryText.IsVisible = true;
             GetLineEntryText.Keyboard = Keyboard.Default;
-            GetLineEntryText.WidthRequest = 320;
+            _getLineEntryWidth = 320;
             GetLineAutoComplete.Text = "";
             GetLineAutoComplete.IsVisible = false;
 
@@ -84,7 +90,7 @@ namespace GnollHackX.Pages.Game
             switch (style)
             {
                 case (int)getline_types.GETLINE_EXTENDED_COMMAND:
-                    GetLineEntryText.WidthRequest = 230;
+                    _getLineEntryWidth = 230;
                     GetLineQuestionMarkButton.IsVisible = true;
                     GetLineAutoComplete.IsVisible = true;
                     GetLineEntryText.Placeholder = "Type the command";
@@ -92,19 +98,19 @@ namespace GnollHackX.Pages.Game
                     break;
                 case (int)getline_types.GETLINE_LEVELPORT:
                     GetLineEntryText.Placeholder = "Type the level here";
-                    GetLineEntryText.Keyboard = Keyboard.Plain; /* Takes level names too */
+                    OpenGetLineWithNumbers();
                     _getLineRegex = new Regex(GHPromptText.GeneralPattern);
                     break;
                 case (int)getline_types.GETLINE_WIZ_LEVELPORT:
-                    GetLineEntryText.WidthRequest = 230;
                     GetLineQuestionMarkButton.IsVisible = true;
                     GetLineEntryText.Placeholder = "Type the level";
-                    GetLineEntryText.Keyboard = Keyboard.Plain; /* Takes level names too */
+                    _getLineEntryWidth = 230;
+                    OpenGetLineWithNumbers();
                     _getLineRegex = new Regex(GHPromptText.GeneralPattern);
                     break;
                 case (int)getline_types.GETLINE_LEVEL_CHANGE:
                 case (int)getline_types.GETLINE_NUMBERS_ONLY:
-                    GetLineEntryText.WidthRequest = 240;
+                    _getLineEntryWidth = 240;
                     GetLineEntryText.Keyboard = Keyboard.Numeric;
                     if (style == (int)getline_types.GETLINE_LEVEL_CHANGE)
                         GetLineEntryText.Placeholder = "Type the level here";
@@ -132,7 +138,7 @@ namespace GnollHackX.Pages.Game
                     GetLineMenuButton.IsVisible = true;
                     break;
                 case (int)getline_types.GETLINE_MONSTER_CLASS:
-                    GetLineEntryText.WidthRequest = 230;
+                    _getLineEntryWidth = 230;
                     GetLineEntryText.MaxLength = 1;
                     GetLineQuestionMarkButton.IsVisible = true;
                     GetLineEntryText.Placeholder = "Type the monster class";
@@ -140,7 +146,7 @@ namespace GnollHackX.Pages.Game
                     GetLineMenuButton.IsVisible = true;
                     break;
                 case (int)getline_types.GETLINE_TUNE:
-                    GetLineEntryText.WidthRequest = 240;
+                    _getLineEntryWidth = 240;
                     GetLineEntryText.Placeholder = "Type the tune here";
                     _getLineRegex = new Regex(@"^[A-Za-z]{0,10}$");
                     break;
@@ -173,6 +179,7 @@ namespace GnollHackX.Pages.Game
                     _getLineRegex = new Regex(GHPromptText.GeneralPattern);
                     break;
             }
+            UpdateGetLineEntryWidth();
 
             //if(PlayingReplay)
             //{
@@ -209,6 +216,42 @@ namespace GnollHackX.Pages.Game
 #endif
                 }
             }
+        }
+
+        /* The prompt's entry width at a Screen Scale of 100% */
+        private double _getLineEntryWidth = 320;
+
+        /* Sets the entry's width at the current Screen Scale, narrower if the frame has no room for it beside the buttons */
+        private void UpdateGetLineEntryWidth()
+        {
+            double scale = GHApp.CustomScreenScale;
+            double frameWidth = Math.Min(_currentPageWidth - GetLineGrid.Padding.HorizontalThickness, 440 * scale);
+            double buttonWidth = 50 * scale + 6; /* With the spacing of the row */
+            double roomForEntry = frameWidth - GetLineFrame.Padding.HorizontalThickness
+                - (GetLineQuestionMarkButton.IsVisible ? buttonWidth : 0)
+                - (GetLineKeyboardButton.IsVisible ? buttonWidth : 0);
+            GetLineEntryText.WidthRequest = Math.Max(100, Math.Min(_getLineEntryWidth * scale, roomForEntry));
+        }
+
+        /* Whether a number type opens an on-screen keyboard that has only numbers */
+        private static bool HasNumberScreenKeyboard { get { return (GHApp.IsAndroid || GHApp.IsiOS) && !GHApp.IsKeyboardConnected; } }
+
+        /* On iPad, another tap on the entry replaces the number pad with the full keyboard */
+        private static bool IsNumberScreenKeyboardReplacedByTap { get { return GHApp.IsiOS && DeviceInfo.Idiom == DeviceIdiom.Tablet; } }
+
+        /* For a prompt that takes a number or a name: opens with numbers where they have a keyboard of their own, and shows
+           the keyboard button if nothing else leads to letters */
+        private void OpenGetLineWithNumbers()
+        {
+            bool isNumber = HasNumberScreenKeyboard;
+            GetLineKeyboardButton.IsVisible = isNumber && !IsNumberScreenKeyboardReplacedByTap;
+            SetGetLineNumberKeyboard(isNumber);
+        }
+
+        private void SetGetLineNumberKeyboard(bool isNumber)
+        {
+            GetLineEntryText.Keyboard = isNumber ? Keyboard.Numeric : Keyboard.Plain;
+            GetLineKeyboardButton.Text = isNumber ? GetLineTextKeyboardText : GetLineNumberKeyboardText;
         }
 
         /* Shows why OK was refused, with a red frame; an empty reason clears both */
@@ -474,6 +517,15 @@ namespace GnollHackX.Pages.Game
             GHGame curGame = GHApp.CurrentGHGame;
             curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetLine, res));
             HideGetLine();
+        }
+
+        private void GetLineKeyboardButton_Clicked(object sender, EventArgs e)
+        {
+            if (PlayingReplay || !GetLineGrid.IsVisible)
+                return;
+            AppUtils.PlayButtonClickedSound();
+            SetGetLineNumberKeyboard(GetLineKeyboardButton.Text == GetLineNumberKeyboardText);
+            GetLineEntryText.Focus();
         }
 
         private void GetLineCancelButton_Clicked(object sender, EventArgs e)

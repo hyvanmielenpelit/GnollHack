@@ -317,6 +317,9 @@
                                 <controls:CustomImageButton x:Name="GetLineQuestionMarkButton" IsVisible="False" Text="?" FontSize="18" WidthRequest="50" HeightRequest="50" FontFamily="Diablo" HorizontalOptions="Start" VerticalOptions="Center" 
                                             BackgroundColor="Transparent" TextColor="White"
                                             Clicked="GetLineQuestionMarkButton_Clicked" />
+                                <controls:CustomImageButton x:Name="GetLineKeyboardButton" IsVisible="False" Text="abc" FontSize="16" WidthRequest="50" HeightRequest="50" FontFamily="LatoBold" HorizontalOptions="Start" VerticalOptions="Center" 
+                                            BackgroundColor="Transparent" TextColor="White"
+                                            Clicked="GetLineKeyboardButton_Clicked" />
                             </StackLayout>
                             <Label x:Name="GetLineAutoComplete" IsVisible="False" Text="" FontSize="18" HorizontalOptions="Center" TextColor="LightGray" >
                                 <Label.GestureRecognizers>
