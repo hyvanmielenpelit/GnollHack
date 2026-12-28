@@ -2631,6 +2631,7 @@ namespace GnollHackX.Pages.Game
             AppUtils.PlayMenuSelectSound();
             bool newMode = !MapAutoDig;
             ToggleMapAutoDigOnMainThread(newMode);
+            GHApp.MirroredAutoDig = newMode; /* Settings shows this and writes it back */
             GHGame curGame = GHApp.CurrentGHGame;
             curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SetAutoDig, newMode));
         }
@@ -2663,6 +2664,7 @@ namespace GnollHackX.Pages.Game
             AppUtils.PlayMenuSelectSound();
             bool newMode = !MapIgnoreMode;
             ToggleMapIgnoreModeOnMainThread(newMode);
+            GHApp.MirroredIgnoreStopping = newMode; /* Settings shows this and writes it back */
             GHGame curGame = GHApp.CurrentGHGame;
             curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SetIgnoreStopping, newMode));
         }

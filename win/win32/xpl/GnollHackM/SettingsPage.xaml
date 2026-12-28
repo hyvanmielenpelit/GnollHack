@@ -924,7 +924,7 @@
                                 <StackLayout Grid.Column="1" Spacing="6" Orientation="Horizontal" HeightRequest="40" HorizontalOptions="End">
                                     <Label x:Name="KeyBindingsPresetLabel"
                                         Text=""
-                                        FontFamily="Underwood" TextColor="Blue"
+                                        FontFamily="Underwood" TextColor="DarkBlue"
                                         FontSize="14"
                                         VerticalOptions="Center"
                                         HorizontalOptions="End" />
@@ -2012,7 +2012,7 @@
                                 <StackLayout Grid.Column="1" Spacing="6" Orientation="Horizontal" HeightRequest="40" HorizontalOptions="End">
                                     <Label x:Name="CustomLinkLabel"
                                         Text="Default"
-                                        FontFamily="Underwood" TextColor="Blue"
+                                        FontFamily="Underwood" TextColor="DarkBlue"
                                         FontSize="14"
                                         VerticalOptions="Center" 
                                         HorizontalOptions="End" />
@@ -2062,7 +2062,7 @@
                                 <StackLayout Grid.Column="1" Orientation="Horizontal" Spacing="12" HeightRequest="40" HorizontalOptions="End">
                                     <Label x:Name="CustomXlogAccountLinkLabel"
                                         Text="Default"
-                                        FontFamily="Underwood" TextColor="Blue"
+                                        FontFamily="Underwood" TextColor="DarkBlue"
                                         FontSize="14"
                                         VerticalOptions="Center" 
                                         HorizontalOptions="End" />
@@ -2110,7 +2110,7 @@
                                 <StackLayout Grid.Column="1" Spacing="12" Orientation="Horizontal" HeightRequest="40" HorizontalOptions="End">
                                     <Label x:Name="CustomXlogPostLinkLabel"
                                         Text="Default"
-                                        FontFamily="Underwood" TextColor="Blue"
+                                        FontFamily="Underwood" TextColor="DarkBlue"
                                         FontSize="14"
                                         VerticalOptions="Center" 
                                         HorizontalOptions="End" />
@@ -2228,7 +2228,7 @@
                                 <StackLayout Grid.Column="1" Spacing="6" Orientation="Horizontal" HeightRequest="40" HorizontalOptions="End">
                                     <Label x:Name="CustomCloudStorageLabel"
                                         Text="Default"
-                                        FontFamily="Underwood" TextColor="Blue"
+                                        FontFamily="Underwood" TextColor="DarkBlue"
                                         FontSize="14"
                                         VerticalOptions="Center" 
                                         HorizontalOptions="End" />
@@ -2314,7 +2314,7 @@
                                 <StackLayout Grid.Column="1" Spacing="6" Orientation="Horizontal" HeightRequest="40" HorizontalOptions="End">
                                     <Label x:Name="OverseerConsentStatusLabel"
                                         Text="None"
-                                        FontFamily="Underwood" TextColor="Blue"
+                                        FontFamily="Underwood" TextColor="DarkBlue"
                                         FontSize="14"
                                         VerticalOptions="Center" 
                                         HorizontalOptions="End" />

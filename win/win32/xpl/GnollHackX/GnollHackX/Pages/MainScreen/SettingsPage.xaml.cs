@@ -54,6 +54,15 @@ namespace GnollHackX.Pages.MainScreen
         public Regex XlogUserNameValidationExpression { get; set; }
         public Regex BonesAllowedUsersValidationExpression { get; set; }
 
+        /* Ends the description of every setting in _saveFileSettings */
+        private const string SaveFileSettingNote = "\n\n**During a game:** A change is saved in the save file only, so it applies just to that game. To change the default for new games, open Settings from the main menu.";
+
+        /* The settings that a running game keeps in its save file; Settings opened during a game shows their labels in blue */
+        private static readonly HashSet<string> _saveFileSettings = new HashSet<string>
+        {
+            "Starting and Gifted Pets", "Character Click Action", "Auto-Dig", "Ignore Stopping", "Right Mouse Button", "Middle Mouse Button",
+        };
+
         private static readonly Dictionary<string, (string Tooltip, string Description)> _settingDescriptions = new Dictionary<string, (string Tooltip, string Description)>
         {
             { "GPU Acceleration", ("Toggle GPU vs CPU rendering. May crash on some systems.", "Enables and disables the GPU acceleration of the game. If disabled, the game uses CPU for rendering graphics. Note that GPU acceleration can cause crashes on some systems.") },
@@ -84,7 +93,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Show Equipment Icons", ("Display equipment slot icons in inventory.", "Displays equipment slot icons in the inventory menu.") },
             { "Equipment Flip Animation", ("Enable 3D flip when switching inventory/equipment screens.", "Enables a 3D flip animation when moving between inventory and equipment screens.") },
             { "Worn Shows Equipment", ("Show graphical equipment screen when using the worn command.", "Determines whether the worn item command (`]`) shows a full graphical equipment screen with all body slots or a plain text list of currently worn items. Mirrors the `worn_shows_equipment` option.") },
-            { "Starting and Gifted Pets", ("Start with a pet and receive gifted pets.", "Determines whether the player starts with a pet and receives gifted pets in special situations. Turn off the setting (or enable the option) if you are attempting a petless conduct. Mirrors the `pets_not_gifted` option (with inverted value).") },
+            { "Starting and Gifted Pets", ("Start with a pet and receive gifted pets.", "Determines whether the player starts with a pet and receives gifted pets in special situations. Turn off the setting (or enable the option) if you are attempting a petless conduct. Mirrors the `pets_not_gifted` option (with inverted value)." + SaveFileSettingNote) },
             { "Allow Ghost Levels", ("Enable encountering ghosts of dead characters (bones files).", "Determines if the game uses so-called bones files of dead characters.") },
             { "Simple Command Layout", ("Show fewer command rows with extra commands in menus.", "**Off:** Shows two rows of commands in the bottom of the screen, and extra commands in more commands.\n**On:** Shows one row of commands and only the most important extra commands in more commands.") },
             { "Alternative Zoom Button", ("Show alternative zoom toggle on the map.", "Displays the alternative zoom toggle button in the top-right corner of the map.") },
@@ -126,15 +135,15 @@ namespace GnollHackX.Pages.MainScreen
             { "Breathing Animations", ("Show breathing animations for creatures.", "Determines if the game shows the breathing animations of various creatures.") },
             { "Item Twinkles", ("Make small items you have not examined twinkle now and then.", "**Off:** Items never twinkle.\n**On:** Wands, rings, amulets, gems, coins, items of gold, platinum, orichalcum, mithril, adamantium or crystal, and exceptional, mythic or elementally enchanted items always twinkle now and then, less often once you have seen them up close. Weapons twinkle only when they are one of those. Keys, candles and other small items you have not examined twinkle a few times each.") },
             { "Empty Wish is Nothing", ("Receive nothing on blank wish to preserve wishless conduct.", "**Off:** A random item is received if the wish is left blank.\n**On:** Nothing is received. Keep on to preserve wishless conduct.") },
-            { "Character Click Action", ("Clicking the player performs a context-appropriate action.", "Binds clicking or tapping on the player character to execute an action appropriate to the location (e.g., descending stairs or resting). Mirrors the `self_click_action` option.") },
+            { "Character Click Action", ("Clicking the player performs a context-appropriate action.", "Binds clicking or tapping on the player character to execute an action appropriate to the location (e.g., descending stairs or resting). Mirrors the `self_click_action` option." + SaveFileSettingNote) },
             { "OK on Double Click", ("Double-clicking a menu item also presses OK.", "Double-clicking a menu item also presses OK button automatically in menus.") },
             { "Get Position Arrows", ("Select locations using a cursor instead of tapping.", "When asked to select a location, the location is selected by moving around a tile-based game cursor using arrow icons or keyboard, rather than clicking a location on the map. Looking at the map follows Look Arrows instead.") },
             { "Look Arrows", ("Look at the map with arrows instead of picking a square at once.", "**On:** When you look at the map, travel mode turns off for the prompt, so with Walk Arrows on, the arrows move the cursor one square at a time and the message line describes each square; the middle picks it. Useful on touch screens, where a tap would pick at once.\n**Off:** A click or tap picks the square to describe, and the prompt comes back for the next one. On the desktop versions, with Hover in Get Position on, moving the pointer moves the cursor and describes each square.") },
             { "Hover in Get Position", ("Move the location cursor by hovering the mouse.", "**On:** In every location prompt without arrows, moving the mouse or a hovering pen moves the cursor, and a click or tap picks the square under it. Over the game's buttons, orbs and status bar the cursor stays where it is. A prompt that uses arrows (Get Position Arrows, Look Arrows) is moved with the arrows instead. Hovering works on the desktop versions; elsewhere the cursor moves with keys, the controller or the arrows.\n**Off:** Hovering does not move the cursor. While aiming an area spell or scroll, the first click or tap moves the cursor and its preview, and a click or tap on the cursor's square casts; holding does nothing.") },
-            { "Auto-Dig", ("Automatically dig solid rock if wielding a digging tool.", "Automatically attempts to dig through solid rock or walls when moving into, clicking, or tapping them if wielding a suitable digging tool (like a pick-axe or mattock). Mirrors the `autodig` option.") },
-            { "Ignore Stopping", ("Prevent pathfinding from stopping on items or doors.", "Prevents automated pathfinding travel from stopping when your character passes over items, closed doors, or engravings. Mirrors the `ignore_stopping` option.") },
-            { "Right Mouse Button", ("Configure the command for right mouse click.", "Configures the game command bound to a right mouse button click. The default \"by role\" setting triggers role-specific default actions. Mirrors the `right_click_command` option.") },
-            { "Middle Mouse Button", ("Configure the command for middle mouse click.", "Configures the game command bound to a middle mouse button click. The default \"by role\" setting triggers role-specific default actions. Mirrors the `middle_click_command` option.") },
+            { "Auto-Dig", ("Automatically dig solid rock if wielding a digging tool.", "Automatically attempts to dig through solid rock or walls when moving into, clicking, or tapping them if wielding a suitable digging tool (like a pick-axe or mattock). Mirrors the `autodig` option." + SaveFileSettingNote) },
+            { "Ignore Stopping", ("Prevent pathfinding from stopping on items or doors.", "Prevents automated pathfinding travel from stopping when your character passes over items, closed doors, or engravings. Mirrors the `ignore_stopping` option." + SaveFileSettingNote) },
+            { "Right Mouse Button", ("Configure the command for right mouse click.", "Configures the game command bound to a right mouse button click. The default \"by role\" setting triggers role-specific default actions. Mirrors the `right_click_command` option." + SaveFileSettingNote) },
+            { "Middle Mouse Button", ("Configure the command for middle mouse click.", "Configures the game command bound to a middle mouse button click. The default \"by role\" setting triggers role-specific default actions. Mirrors the `middle_click_command` option." + SaveFileSettingNote) },
             { "Quick Engrave Text", ("Default text used for the quick engrave command.", "The default text written when using the quick engrave command. Mirrors the `engrave_quicktext` option.") },
             { "Quick Engrave Style", ("Tool choice method for the quick engrave command.", "Selects which engraving method or tool is automatically chosen when executing the quick engrave command: ask every time, always use finger, or use last item. Mirrors the `engrave_quickstyle` option.") },
             { "Master", ("Adjust the volume of all sounds and music.", "Changes the volume of all sounds and music.") },
@@ -550,6 +559,8 @@ namespace GnollHackX.Pages.MainScreen
                                 var (tooltip, description) = _settingDescriptions[text];
                                 UIUtils.SetViewCursorOnHandler(label, GameCursorType.Info);
                                 UIUtils.SetStyledToolTip(label, tooltip);
+                                if (_gamePage != null && _saveFileSettings.Contains(text))
+                                    label.TextColor = GHApp.DarkMode ? GHColors.LightBlue : GHColors.DarkBlue;
                                 if (!label.GestureRecognizers.Any(g => g is TapGestureRecognizer))
                                 {
                                     var tapGesture = new TapGestureRecognizer();
@@ -645,8 +656,8 @@ namespace GnollHackX.Pages.MainScreen
                     l.TextColor = darkmode ? GHColors.White : GHColors.Black;
                 else if (darkmode ? l.TextColor == GHColors.Green : l.TextColor == GHColors.LightGreen)
                     l.TextColor = darkmode ? GHColors.LightGreen : GHColors.Green;
-                else if (darkmode ? l.TextColor == GHColors.Blue : l.TextColor == GHColors.LightBlue)
-                    l.TextColor = darkmode ? GHColors.LightBlue : GHColors.Blue;
+                else if (darkmode ? l.TextColor == GHColors.DarkBlue : l.TextColor == GHColors.LightBlue)
+                    l.TextColor = darkmode ? GHColors.LightBlue : GHColors.DarkBlue;
             }
 #if GNH_MAUI
             else if (view is Microsoft.Maui.Controls.Entry)
