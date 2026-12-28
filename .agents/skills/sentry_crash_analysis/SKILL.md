@@ -340,6 +340,16 @@ After retrieval, extract and record the following for each event:
   map surface, and the same GPU values. Skia uploads a raster image whole when its bytes are below
   half the cache limit (WA-SKIASHARP-0005), so a limit of 384 MB or more with tile sheets of about
   190 MB each points at whole-sheet textures.
+- **Address space (iOS)**: `Address space (<moment>): free N MB, largest gap N MB, limit 0x...` breadcrumbs in
+  `GnollHack Information`, written before the tile sheets load, when the loading screen hides, when the game
+  menu closes and at a level change. `limit` is the end of the process's address space: `0x2D8000000` or
+  `0x358000000` leaves 3456 MB for the app, and `0x3D8000000` or `0x458000000` leaves 7552 MB. Apple's published
+  source gives the lower limit to devices with 3 GB of memory or less, but an iPad (8th generation) with 3 GB on
+  iPadOS 26.7.3 has the higher one, so read the limit instead of inferring it from the model. A value above these
+  means that the app has the `extended-virtual-addressing` entitlement. A new game used about 3.5 GB on that
+  iPad. `largest gap` bounds a single allocation. A small gap with plenty of `available` memory in `Game start memory:` means that the address space ran out, not the memory
+  (GNOLLHACK-KD). Tags `address_space.limit` and `address_space.largest_gap` (a size bucket; `unknown` after an
+  incomplete walk) hold the latest figures.
 - **Diagnostics spots**: while a game runs in the foreground, a diagnostic
   timer only marks its job due (`GHDiagnosticsScheduler`). Heavy spots run
   every due job: a level change, a game-menu close, the loading-screen hide at

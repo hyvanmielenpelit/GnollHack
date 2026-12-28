@@ -386,6 +386,7 @@ namespace GnollHackX.Pages.Game
 
         private async Task LoadTileSheetsAsync(List<Task> tasks)
         {
+            GHApp.ReportAddressSpace("before tile sheets");
             Task<SKImage> tileSetTask;
             LoadingDetailsLabel.Text = "Loading Tile Sheet 1/3...";
             tasks.Add(LoadingProgressBar.ProgressTo(0.45, 400, Easing.Linear));

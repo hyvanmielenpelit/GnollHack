@@ -280,6 +280,32 @@ namespace GnollHackX
             {
                 Debug.WriteLine(ex.Message);
             }
+            ReportAddressSpace("game start");
+        }
+
+        /* Any thread but a paint thread. MAUI iOS only: elsewhere the address space does not run out. */
+        public static void ReportAddressSpace(string moment)
+        {
+#if GNH_MAUI && IOS
+            try
+            {
+                long start = Stopwatch.GetTimestamp();
+                GHAddressSpaceInfo info;
+                if (!GnollHackM.PlatformService.TryGetAddressSpaceInfo(out info))
+                {
+                    MaybeWriteGHLog("Address space (" + moment + "): not available", true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    return;
+                }
+                long elapsedMs = (Stopwatch.GetTimestamp() - start) * 1000L / Stopwatch.Frequency;
+                MaybeWriteGHLog(info.ToLogText(moment, elapsedMs), true, GHConstants.SentryGnollHackGeneralCategoryName);
+                SetSentryTag(GHConstants.SentryTagAddressSpaceLimit, info.GetLimitText());
+                SetSentryTag(GHConstants.SentryTagAddressSpaceLargestGap, info.GetLargestFreeBucket());
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+#endif
         }
 
         public static void LogMemory(string tag = "")

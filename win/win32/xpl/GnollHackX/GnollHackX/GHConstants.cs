@@ -556,6 +556,8 @@ namespace GnollHackX
         public const string SentryTagGpuCacheLevel = "gpu.cache_level";
         public const string SentryTagGpuCacheLimit = "gpu.cache_limit";
         public const string SentryTagGpuMaxTexture = "gpu.max_texture";
+        public const string SentryTagAddressSpaceLimit = "address_space.limit";
+        public const string SentryTagAddressSpaceLargestGap = "address_space.largest_gap";
         public const string SentryTagProcessHandles = "process.handles";
         public const string SentryTagSystemCommitGrowth = "system.commit_growth";
         public const string SentryTagProcessSectionCommitShare = "process.section_commit_share";

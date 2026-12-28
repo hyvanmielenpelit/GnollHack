@@ -72,7 +72,16 @@ namespace GnollHackX
             GHDiagnosticsScheduler.Configure(
                 () => IsInGameForDiagnostics,
                 () => CurrentGHGame?.PlayingReplay ?? false,
-                spot => { RefreshFreeDiskSpace(); RefreshUsedMemory(); PublishGPUDiagnosticTags(); },
+                spot =>
+                {
+                    RefreshFreeDiskSpace();
+                    RefreshUsedMemory();
+                    PublishGPUDiagnosticTags();
+                    if (spot.Name == GHDiagnosticsSpotNames.LevelChange)
+                        ReportAddressSpace("level change");
+                    else if (spot.Name == GHDiagnosticsSpotNames.GameMenu)
+                        ReportAddressSpace("game menu");
+                },
                 spot => TryShowPendingResourceWarning(true),
                 message => Debug.WriteLine(message));
             _assembly = typeof(App).GetTypeInfo().Assembly;

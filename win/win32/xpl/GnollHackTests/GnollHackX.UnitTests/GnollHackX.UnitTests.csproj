@@ -53,6 +53,7 @@
     <Compile Include="..\..\GnollHackX\GnollHackX\GHExitReport.cs" Link="Shared\GHExitReport.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHAnrTraceSummary.cs" Link="Shared\GHAnrTraceSummary.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHLowMemoryExitNotice.cs" Link="Shared\GHLowMemoryExitNotice.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHAddressSpaceInfo.cs" Link="Shared\GHAddressSpaceInfo.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHGcPauseTracker.cs" Link="Shared\GHGcPauseTracker.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHStartupTimeline.cs" Link="Shared\GHStartupTimeline.cs" />
     <Compile Include="..\..\GnollHackX\GnollHackX\GHStartupInput.cs" Link="Shared\GHStartupInput.cs" />

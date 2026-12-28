@@ -79,6 +79,10 @@ namespace GnollHackX.iOS
             public ulong compressed_lifetime;
 
             public ulong phys_footprint;
+
+            /* TASK_VM_INFO_REV2 */
+            public ulong min_address;
+            public ulong max_address;
         }
 
         [DllImport("/usr/lib/libSystem.dylib")]
@@ -106,6 +110,50 @@ namespace GnollHackX.iOS
                 return 0;
 
             return info.phys_footprint;
+        }
+
+        private const int KERN_SUCCESS = 0;
+        private const int KERN_INVALID_ADDRESS = 1;
+        private const int VM_REGION_BASIC_INFO_64 = 9;
+        /* sizeof(struct vm_region_basic_info_64) / sizeof(int): 36 bytes under <mach/vm_region.h>'s pack(4) */
+        private const int VM_REGION_BASIC_INFO_COUNT_64 = 9;
+        private const int MaxAddressSpaceRegions = 20000;
+
+        [DllImport("/usr/lib/libSystem.dylib")]
+        private static extern int vm_region_64(int task, ref UIntPtr address, out UIntPtr size, int flavor, [Out] int[] info, ref uint count, out int objectName);
+
+        /* Walks the process's mapped regions; one kernel call per region, a few thousand in a game */
+        public static bool TryGetAddressSpaceInfo(out GHAddressSpaceInfo result)
+        {
+            result = new GHAddressSpaceInfo();
+            task_vm_info_data_t vmInfo = new task_vm_info_data_t();
+            uint vmInfoCount = (uint)(Marshal.SizeOf<task_vm_info_data_t>() / sizeof(int));
+            int task = mach_task_self();
+            if (task_info(task, TASK_VM_INFO, ref vmInfo, ref vmInfoCount) != KERN_SUCCESS || vmInfo.max_address <= vmInfo.min_address)
+                return false;
+
+            GHAddressSpaceWalk walk = new GHAddressSpaceWalk(vmInfo.min_address, vmInfo.max_address);
+            int[] regionInfo = new int[VM_REGION_BASIC_INFO_COUNT_64];
+            bool isComplete = false;
+            while (walk.RegionCount < MaxAddressSpaceRegions)
+            {
+                UIntPtr address = (UIntPtr)walk.NextAddress;
+                UIntPtr size;
+                int objectName;
+                uint count = VM_REGION_BASIC_INFO_COUNT_64;
+                int status = vm_region_64(task, ref address, out size, VM_REGION_BASIC_INFO_64, regionInfo, ref count, out objectName);
+                /* KERN_INVALID_ADDRESS: nothing is mapped at or after the address */
+                if (status != KERN_SUCCESS && status != KERN_INVALID_ADDRESS)
+                    break;
+                if (status == KERN_INVALID_ADDRESS || !walk.AddRegion(address.ToUInt64(), size.ToUInt64())
+                    || walk.NextAddress >= vmInfo.max_address)
+                {
+                    isComplete = true;
+                    break;
+                }
+            }
+            result = walk.Finish(isComplete);
+            return true;
         }
 
         public ulong GetUsedMemoryInBytes()
