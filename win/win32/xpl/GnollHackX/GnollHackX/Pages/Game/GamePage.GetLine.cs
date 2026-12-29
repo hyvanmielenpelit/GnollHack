@@ -173,6 +173,12 @@ namespace GnollHackX.Pages.Game
                     GetLineEntryText.Keyboard = Keyboard.Plain; /* The numeric keyboard has no comparison signs */
                     _getLineRegex = new Regex(GHPromptText.ThresholdPattern);
                     break;
+                case (int)getline_types.GETLINE_LABEL_NAME:
+                case (int)getline_types.GETLINE_LABEL_NAME_PREFILLED_SELECTED:
+                    GetLineEntryText.Placeholder = PlaceHolderText ?? "Type the text here";
+                    GetLineEntryText.MaxLength = GHConstants.PL_PSIZ - 1;
+                    _getLineRegex = new Regex(GHPromptText.GeneralPattern);
+                    break;
                 default:
                     GetLineEntryText.Placeholder = PlaceHolderText ?? "Type the text here";
                     //_getLineRegex = new Regex(@"^[A-Za-z0-9_ åäöÅÄÖ\$\*\&\.\,\<\>\=\?\!\#\(\:\;\)\+\-]{0,128}$");
@@ -291,7 +297,7 @@ namespace GnollHackX.Pages.Game
 
             string text = GetLineEntryText.Text ?? "";
             /* The first character replaces a selected starting text */
-            if (_getLineStyle == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED && !_getLineTypedBeforeFocus)
+            if (IsGetLineStartingTextSelected && !_getLineTypedBeforeFocus)
                 text = "";
             if (text.Length >= GetLineEntryText.MaxLength)
                 return true;
@@ -324,7 +330,17 @@ namespace GnollHackX.Pages.Game
             }
         }
 
-        /* Puts the caret after the text, or selects all of it for GETLINE_GENERAL_PREFILLED_SELECTED until the player has
+        /* Whether the prompt opens with its starting text selected */
+        private bool IsGetLineStartingTextSelected
+        {
+            get
+            {
+                return _getLineStyle == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED
+                    || _getLineStyle == (int)getline_types.GETLINE_LABEL_NAME_PREFILLED_SELECTED;
+            }
+        }
+
+        /* Puts the caret after the text, or selects all of it if IsGetLineStartingTextSelected until the player has
            typed over it */
         private void SetGetLineInitialSelection()
         {
@@ -333,7 +349,7 @@ namespace GnollHackX.Pages.Game
             // WORKAROUND(WA-AVALONIA-0028): ACM's entry does not report caret moves back to the Entry
             GetLineEntryText.SelectionLength = 0;
             GetLineEntryText.CursorPosition = 0;
-            if (_getLineStyle == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED && !_getLineTypedBeforeFocus)
+            if (IsGetLineStartingTextSelected && !_getLineTypedBeforeFocus)
                 GetLineEntryText.SelectionLength = length;
             else
                 GetLineEntryText.CursorPosition = length;
@@ -446,6 +462,7 @@ namespace GnollHackX.Pages.Game
                     break;
                 case (int)getline_types.GETLINE_GENERAL_PREFILLED:
                 case (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED:
+                case (int)getline_types.GETLINE_LABEL_NAME_PREFILLED_SELECTED:
                     /* A cleared pre-filled answer removes the old text */
                     if (res == "" && !string.IsNullOrEmpty(_getLineInitialText))
                         res = " ";

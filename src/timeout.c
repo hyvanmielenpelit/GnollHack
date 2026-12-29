@@ -1800,7 +1800,7 @@ hatch_egg(anything *arg, int64_t timeout)
             /* Give true name to the hatch child */
             Sprintf(qbuf, "Which name do you want to give to %s?",
                 distant_monnam(mon, ARTICLE_THE, hatchedmonnambuf));
-            getlin_ex(GETLINE_ASK_NAME, ATR_NONE, NO_COLOR, qbuf, buf, "type the name", (char*)0, "You have gained offspring.");
+            getlin_ex(GETLINE_LABEL_NAME, ATR_NONE, NO_COLOR, qbuf, buf, "type the name", (char*)0, "You have gained offspring.");
             if (!*buf || *buf == '\033')
             {
                 //Nothing

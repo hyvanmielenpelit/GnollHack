@@ -678,7 +678,7 @@ makedog(void)
         char buf[BUFSZ] = "";
         char qbuf[QBUFSZ] = "";
         Sprintf(qbuf, "What is the name of your %s?", mons[pettype].mname);
-        getlin_ex(GETLINE_ASK_NAME, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, (char*)0);
+        getlin_ex(GETLINE_LABEL_NAME, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, (char*)0);
         if (!*buf || *buf == '\033')
         {
             /* Do nothing */

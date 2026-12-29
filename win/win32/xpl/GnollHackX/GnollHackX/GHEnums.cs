@@ -1784,7 +1784,7 @@ namespace GnollHackX
     {
         GETLINE_GENERAL = 0,
         GETLINE_EXTENDED_COMMAND,
-        GETLINE_ASK_NAME,
+        GETLINE_PLAYER_NAME,
         GETLINE_MENU_SEARCH,
         GETLINE_PARANOID,
         GETLINE_LEVELPORT,
@@ -1804,6 +1804,8 @@ namespace GnollHackX
         GETLINE_PACKORDER,
         GETLINE_PLAIN,
         GETLINE_THRESHOLD,
+        GETLINE_LABEL_NAME,
+        GETLINE_LABEL_NAME_PREFILLED_SELECTED,
     }
 
     public enum downloaded_file_check_results

@@ -1551,7 +1551,7 @@ do_mname(void)
     /* special case similar to the one in lookat() */
     Sprintf(qbuf, "What do you want to call %s?",
             distant_monnam(mtmp, ARTICLE_THE, monnambuf));
-    getlin(qbuf, buf);
+    getlin_ex(GETLINE_LABEL_NAME, ATR_NONE, NO_COLOR, qbuf, buf, (char *) 0, (char *) 0, (char *) 0);
     if (!*buf || *buf == '\033')
         return;
     /* strip leading and trailing spaces; unnames monster if all spaces */
@@ -1643,7 +1643,7 @@ do_uoname(struct obj *obj)
     Sprintf(qbuf, "What do you want to name %s ",
             is_plural(obj) ? "these" : "this");
     (void) safe_qbuf(qbuf, qbuf, "?", obj, xname, simpleonames, "item");
-    getlin(qbuf, buf);
+    getlin_ex(GETLINE_LABEL_NAME, ATR_NONE, NO_COLOR, qbuf, buf, (char *) 0, (char *) 0, (char *) 0);
     if (!*buf || *buf == '\033')
         return;
     /* strip leading and trailing spaces; unnames item if all spaces */
@@ -1941,7 +1941,7 @@ docall(struct obj *obj, const char *introline)
     else
 #endif
 
-    getlin_ex(GETLINE_GENERAL_PREFILLED_SELECTED, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, introline);
+    getlin_ex(GETLINE_LABEL_NAME_PREFILLED_SELECTED, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, introline);
 
     if (!*buf || *buf == '\033')
         return;

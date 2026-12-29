@@ -798,7 +798,7 @@ mswin_askname(void)
             return; /* plname[] has been set */
         }
 #endif /* SELECTSAVED */
-    if (mswin_getlin_window(GETLINE_ASK_NAME, ATR_NONE, NO_COLOR, "Who are you?", plname, PL_NSIZ) == IDCANCEL) {
+    if (mswin_getlin_window(GETLINE_PLAYER_NAME, ATR_NONE, NO_COLOR, "Who are you?", plname, PL_NSIZ) == IDCANCEL) {
         bail("bye-bye");
         /* not reached */
     }

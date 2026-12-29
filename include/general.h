@@ -485,7 +485,7 @@ enum gui_polearm_types {
 enum getline_types {
     GETLINE_GENERAL = 0,
     GETLINE_EXTENDED_COMMAND,
-    GETLINE_ASK_NAME,
+    GETLINE_PLAYER_NAME,
     GETLINE_MENU_SEARCH,
     GETLINE_PARANOID,
     GETLINE_LEVELPORT,
@@ -505,6 +505,8 @@ enum getline_types {
     GETLINE_PACKORDER, /* The packorder option; the input buffer holds the current order */
     GETLINE_PLAIN, /* As GETLINE_GENERAL, for symbols and patterns: all printable ASCII, no automatic corrections */
     GETLINE_THRESHOLD, /* A number with an optional comparison and percent sign */
+    GETLINE_LABEL_NAME, /* A label for an item or a name for a monster, at most PL_PSIZ - 1 characters */
+    GETLINE_LABEL_NAME_PREFILLED_SELECTED, /* As GETLINE_LABEL_NAME, with the starting text selected */
 };
 
 #define POPUP_FLAGS_NONE        0x00000000UL

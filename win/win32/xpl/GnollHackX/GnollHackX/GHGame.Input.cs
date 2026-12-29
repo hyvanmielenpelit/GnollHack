@@ -548,7 +548,8 @@ namespace GnollHackX
             string initialText = null;
             if ((style == (int)getline_types.GETLINE_GENERAL_PREFILLED
                  || style == (int)getline_types.GETLINE_GENERAL_PREFILLED_SELECTED
-                 || style == (int)getline_types.GETLINE_PACKORDER)
+                 || style == (int)getline_types.GETLINE_PACKORDER
+                 || style == (int)getline_types.GETLINE_LABEL_NAME_PREFILLED_SELECTED)
                 && out_string_ptr != IntPtr.Zero)
                 initialText = GHUtils.PtrToEngineString(out_string_ptr);
 
