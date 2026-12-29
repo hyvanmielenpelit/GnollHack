@@ -1777,7 +1777,7 @@ is_innate(int propidx)
 char *
 from_what(int propidx)
 {
-    static char buf[BUFSZ];
+    static char buf[OBUFSZ];
 
     buf[0] = '\0';
     /*
@@ -1867,7 +1867,7 @@ from_what(int propidx)
 
             /* remove some verbosity and/or redundancy */
             if ((p = strstri(buf, " pair of ")) != 0)
-                copynchars(p + 1, p + 9, BUFSZ); /* overlapping buffers ok */
+                copynchars(p + 1, p + 9, (int) sizeof buf); /* overlapping buffers ok */
             else if (propidx == STRANGLED
                      && (p = strstri(buf, " of strangulation")) != 0)
                 *p = '\0';

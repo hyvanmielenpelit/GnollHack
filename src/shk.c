@@ -4993,7 +4993,7 @@ void
 price_quote(struct obj *first_obj)
 {
     struct obj *otmp;
-    char buf[BUFSZ], price[40];
+    char buf[OBUFSZ], price[40];
     int64_t cost = 0L;
     int cnt = 0;
     boolean contentsonly = FALSE;
@@ -5760,7 +5760,7 @@ shk_chastise_pet(struct monst *mtmp, struct obj *obj, boolean eating, boolean ug
                         play_monster_unhappy_sound(mtmp, MONSTER_UNHAPPY_SOUND_WHIMPER);
                         if (ugivingitems)
                         {
-                            char pbuf[BUFSZ];
+                            char pbuf[OBUFSZ];
                             Sprintf(pbuf, "%s backs away from %s.", Monnam(mtmp), the(cxname(obj)));
                             pline_ex1_popup(ATR_NONE, CLR_MSG_FAIL, pbuf, "Too Fearful To Eat", TRUE);
                         }
@@ -5779,7 +5779,7 @@ shk_chastise_pet(struct monst *mtmp, struct obj *obj, boolean eating, boolean ug
                         play_object_floor_sound(obj, OBJECT_SOUND_TYPE_DROP, FALSE);
                         if (ugivingitems)
                         {
-                            char pbuf[BUFSZ];
+                            char pbuf[OBUFSZ];
                             Sprintf(pbuf, "%s drops %s.", Monnam(mtmp), the(cxname(obj)));
                             pline_ex1_popup(ATR_NONE, CLR_MSG_FAIL, pbuf, "Too Fearful To Keep", TRUE);
                         }

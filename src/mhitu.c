@@ -1785,7 +1785,7 @@ hitmu(struct monst *mtmp, struct attack *mattk, struct obj *omonwep)
     int uncancelled, ptmp;
     int extradmg = 0, permdmg, tmphp;
     double damage = 0;
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     struct permonst *olduasmon = youmonst.data;
     int res;
     boolean objectshatters = FALSE;
@@ -3295,10 +3295,10 @@ hitmu(struct monst *mtmp, struct attack *mattk, struct obj *omonwep)
                 /* defer "obj is no longer poisoned" until after hit message */
                 unpoisonmsg = mon_visible(mtmp) && cansee(mtmp->mx, mtmp->my); /* Can see the monster and the weapon */
             }
-            char saved_oname[BUFSZ];
+            char saved_oname[OBUFSZ];
             Strcpy(saved_oname, cxname(omonwep));
 
-            char onmbuf[BUFSZ], knmbuf[BUFSZ];
+            char onmbuf[OBUFSZ], knmbuf[OBUFSZ];
             Strcpy(onmbuf, xname(omonwep));
             Strcpy(knmbuf, killer_xname(omonwep));
             poisoned(onmbuf, A_STR, knmbuf,
@@ -3316,7 +3316,7 @@ hitmu(struct monst *mtmp, struct attack *mattk, struct obj *omonwep)
 
         if (omonwep->elemental_enchantment > 0)
         {
-            char onmbuf[BUFSZ], knmbuf[BUFSZ];
+            char onmbuf[OBUFSZ], knmbuf[OBUFSZ];
 
             Strcpy(onmbuf, xname(mweapon));
             Sprintf(knmbuf, "%s wielded by %s", killer_xname(mweapon), a_monnam(mtmp));

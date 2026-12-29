@@ -1744,7 +1744,7 @@ outer_break:
 
     if (!creation && canseemon(mon))
     {
-        char buf[BUFSZ];
+        char buf[OBUFSZ];
 
         if (old)
             Sprintf(buf, " removes %s and", distant_name(old, doname));

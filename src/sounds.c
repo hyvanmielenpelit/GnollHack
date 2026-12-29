@@ -1036,7 +1036,7 @@ domonnoise_with_popup_nonpc(struct monst *mtmp)
 static int
 domonnoise(struct monst *mtmp, boolean dopopup, boolean fromchatmenu, boolean disallow_npcnoise)
 {
-    char verbuf[BUFSZ];
+    char verbuf[OBUFSZ + BUFSZ];
     const char *pline_msg = 0, /* Monnam(mtmp) will be prepended */
         *verbl_msg = 0,                 /* verbalize_ex(ATR_NONE, CLR_MSG_TALK_NORMAL, ) */
         *verbl_msg_mcan = 0;            /* verbalize_ex(ATR_NONE, CLR_MSG_TALK_NORMAL, ) if cancelled */
@@ -2300,7 +2300,7 @@ dochat(void)
 struct available_chat_item
 {
     int charnum;
-    char name[PL_PSIZ + 64];
+    char name[BUFSZ];
     schar category;
     boolean stops_dialogue;
     boolean inactive;
@@ -5575,7 +5575,7 @@ do_chat_pet_giveitems(struct monst *mtmp)
     menu_item* pick_list;
 
     char qbuf[BUFSZ * 2] = "";
-    char pbuf[BUFSZ * 2] = "";
+    char pbuf[OBUFSZ] = "";
     Sprintf(qbuf, "What would you like to give to %s?", noittame_mon_nam(mtmp));
 
     /* should coordinate with perm invent, maybe not show worn items */
@@ -6819,7 +6819,7 @@ do_chat_buy_items(struct monst *mtmp)
                 }
 
                 any = zeroany;
-                char itembuf[BUFSZ * 2] = "";
+                char itembuf[OBUFSZ] = "";
                 Sprintf(itembuf, "%s", doname(otmp));
 
                 int64_t price = get_cost_of_monster_item(otmp, mtmp);
@@ -6876,7 +6876,7 @@ do_chat_buy_items(struct monst *mtmp)
         }
         else if (!Deaf && is_speaking(mtmp->data))
         {
-            char itembuf[BUFSZ];
+            char itembuf[OBUFSZ];
             if (sellable_item_count == 1 && !iflags.using_gui_sounds && (otmp = get_first_sellable_item(mtmp)) != 0)
                 Strcpy(itembuf, cxname(otmp));
             else if (sellable_item_count == 1)
@@ -6907,9 +6907,9 @@ do_chat_buy_items(struct monst *mtmp)
             if (item_to_buy && quan > 0)
             {
                 int64_t item_cost = quan * get_cost_of_monster_item(item_to_buy, mtmp);
-                char qbuf[QBUFSZ];
+                char qbuf[OBUFSZ + BUFSZ];
                 boolean bought = FALSE;
-                char ibuf[QBUFSZ];
+                char ibuf[OBUFSZ];
                 if(quan == 1)
                     Sprintf(ibuf, "%s", an(cxname_singular(item_to_buy)));
                 else
@@ -7156,7 +7156,7 @@ do_chat_pet_takeitems(struct monst *mtmp)
     /* Now generate the menu */
     int pick_count = 0;
     int take_count = 0;
-    char itembuf[BUFSZ] = "";
+    char itembuf[OBUFSZ] = "";
     if ((pick_count = select_menu(win, PICK_ANY, &pick_list)) > 0)
     {
         for (i = 0; i < pick_count; i++)
@@ -7195,7 +7195,7 @@ do_chat_pet_takeitems(struct monst *mtmp)
 
         if (take_count > 0)
         {
-            char pbuf[BUFSZ];
+            char pbuf[OBUFSZ + BUFSZ];
             if (take_count == 1 && *itembuf)
                 Sprintf(pbuf, "You took %s from %s.", itembuf, noittame_mon_nam(mtmp));
             else
@@ -11179,7 +11179,7 @@ general_service_query_with_item_cost_adjustment_and_extra(struct monst *mtmp, in
 {
     int64_t umoney = money_cnt(invent);
     int64_t u_pay;
-    char qbuf[QBUFSZ];
+    char qbuf[OBUFSZ];
 
     if (maximum_multiplier <= 0L)
         maximum_multiplier = 1L;
@@ -11254,7 +11254,7 @@ item_enchant_service_query(struct monst *mtmp, int enchant_type, int64_t service
 
     int64_t umoney = money_cnt(invent);
     int64_t u_pay;
-    char qbuf[QBUFSZ];
+    char qbuf[OBUFSZ];
 
     const char* selectable_item_categories;
     const char* no_mood_string;
@@ -11517,7 +11517,7 @@ repair_armor_func(struct monst *mtmp)
 {
     const char repair_armor_objects[] = { ALL_CLASSES, ARMOR_CLASS, 0 };
     struct obj* otmp = getobj(repair_armor_objects, "repair", 0, "");
-    char talkbuf[BUFSZ];
+    char talkbuf[OBUFSZ];
 
     if (!otmp)
         return 0;
@@ -11573,7 +11573,7 @@ repair_weapon_func(struct monst *mtmp)
 {
     const char repair_weapon_objects[] = { ALL_CLASSES, WEAPON_CLASS, 0 };
     struct obj* otmp = getobj(repair_weapon_objects, "repair", 0, "");
-    char talkbuf[BUFSZ];
+    char talkbuf[OBUFSZ];
 
     if (!otmp)
         return 0;
@@ -11630,7 +11630,7 @@ refill_lantern_func(struct monst *mtmp)
 {
     const char refill_lantern_objects[] = { ALL_CLASSES, TOOL_CLASS, 0 };
     struct obj* otmp = getobj_ex(refill_lantern_objects, "refill", 0, TRUE, "", maybe_refillable_with_oil, 0, 0U);
-    char talkbuf[BUFSZ];
+    char talkbuf[OBUFSZ];
 
     if (!otmp)
         return 0;
@@ -11722,7 +11722,7 @@ forge_dragon_scale_mail_func(struct monst *mtmp)
 {
     const char forge_objects[] = { ALL_CLASSES, ARMOR_CLASS, 0 };
     struct obj* otmp = getobj_ex(forge_objects, "forge into a dragon scale mail", 0, TRUE, "", maybe_dragon_scales, 0, 0U);
-    char talkbuf[BUFSZ];
+    char talkbuf[OBUFSZ];
 
     if (!otmp)
         return 0;
@@ -11764,7 +11764,7 @@ forge_dragon_scale_mail_func(struct monst *mtmp)
 static int
 forge_special_func(struct monst *mtmp, int forge_source_otyp, int64_t forge_source_quan, int forge_dest_otyp, int64_t quan, int exceptionality, uchar material, boolean initialize)
 {
-    char talkbuf[BUFSZ];
+    char talkbuf[OBUFSZ];
     char forge_objects[3] = { 0, 0, 0 };
     forge_objects[0] = ALL_CLASSES;
     forge_objects[1] = objects[forge_source_otyp].oc_class;

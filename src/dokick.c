@@ -2491,7 +2491,7 @@ deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
 static void
 otransit_msg(struct obj *otmp, boolean nodrop, int64_t num)
 {
-    char *optr = 0, obuf[BUFSZ], xbuf[BUFSZ];
+    char *optr = 0, obuf[OBUFSZ], xbuf[BUFSZ];
 
     if (otmp->otyp == CORPSE) {
         /* Tobjnam() calls xname() and would yield "The corpse";

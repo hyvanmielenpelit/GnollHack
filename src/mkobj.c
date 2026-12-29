@@ -3128,7 +3128,7 @@ random_unique_revive_delay(void)
 static void
 maybe_adjust_light(struct obj *obj, int old_range)
 {
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     xchar ox, oy;
     int new_range = current_arti_light_radius(obj), delta = new_range - old_range;
 
@@ -3163,7 +3163,7 @@ maybe_adjust_light(struct obj *obj, int old_range)
 static void
 maybe_adjust_sound_volume(struct obj *obj, double old_volume)
 {
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     xchar ox, oy;
     double new_volume = obj_ambient_sound_volume(obj), delta = new_volume - old_volume;
 

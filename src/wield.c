@@ -1820,7 +1820,7 @@ enchant_weapon(struct obj *otmp, struct obj *weapon, int amount, boolean dopopup
     const char *xtime, *wepname = "";
     boolean multiple;
     int otyp = STRANGE_OBJECT;
-    char buf[BUFSZ] = "";
+    char buf[OBUFSZ] = "";
     boolean enchwepknown = FALSE;
     if (otmp && (otmp->oclass == SPBOOK_CLASS || objects[otmp->otyp].oc_name_known))
         enchwepknown = TRUE;

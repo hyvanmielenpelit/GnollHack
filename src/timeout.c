@@ -1873,7 +1873,7 @@ slip_or_trip(void)
 {
     struct obj *otmp = vobj_at(u.ux, u.uy), *otmp2;
     const char *what;
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     boolean on_foot = TRUE;
     if (u.usteed)
         on_foot = FALSE;

@@ -586,8 +586,8 @@ pick_lock_core(struct obj *pick, int x, int y, boolean is_auto)
     coord cc;
     struct rm* door;
     struct obj* otmp;
-    char qbuf[QBUFSZ];
-    char kbuf[BUFSZ];
+    char qbuf[OBUFSZ + BUFSZ];
+    char kbuf[OBUFSZ];
 
     if (!pick || !isok(x, y))
         return 0;
@@ -605,7 +605,7 @@ pick_lock_core(struct obj *pick, int x, int y, boolean is_auto)
     if (cc.x == u.ux && cc.y == u.uy) 
     { /* pick lock on a container */
         const char* verb;
-        char qsfx[QBUFSZ];
+        char qsfx[OBUFSZ + BUFSZ];
         boolean it;
         int count;
 

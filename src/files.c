@@ -7118,7 +7118,7 @@ livelog_post_to_forum_rt(unsigned int ll_type, struct u_realtime used_realtime, 
     {
         IfModeAllowsPostToForum
         {
-            char postbuf[BUFSZ * 2];
+            char postbuf[BUFSZ * 4];
             char mbuf[BUFSZ] = "";
             char cbuf[BUFSZ];
             (void)describe_mode(mbuf);
@@ -7152,7 +7152,7 @@ show_gamelog(int final)
 {
     struct gamelog_line* llmsg;
     winid win;
-    char buf[BUFSZ];
+    char buf[BUFSZ * 4];
     int eventcnt = 0;
     int eventidx = 0;
 

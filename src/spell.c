@@ -800,7 +800,7 @@ study_book(struct obj *spellbook)
     boolean hallucinated = (Hallucination != 0);
     boolean too_hard = FALSE;
     char lvlbuf[BUFSZ] = "";
-    char buf[BUFSZ] = "";
+    char buf[OBUFSZ] = "";
     char namebuf[BUFSZ] = "";
     char Namebuf2[BUFSZ] = "";
     boolean takeround = 0;

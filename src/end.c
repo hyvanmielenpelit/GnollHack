@@ -3113,7 +3113,7 @@ void
 container_contents(struct obj *list, boolean identified, boolean all_containers, boolean reportempty, int show_weights, boolean show_quick)
 {
     struct obj *box, *obj;
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     boolean cat, dumping = iflags.in_dumplog;
     int count = 0;
     int totalweight = 0;
@@ -3234,7 +3234,7 @@ void
 magic_chest_contents(boolean identified, boolean all_containers, boolean reportempty, int show_weights, boolean show_quick)
 {
     struct obj* obj;
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     boolean dumping = iflags.in_dumplog;
     int count = 0;
     int totalweight = 0;

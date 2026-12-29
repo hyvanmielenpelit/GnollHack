@@ -51,7 +51,7 @@ thitu(int tlev, int dam, struct obj **objp, const char *name, struct monst *orig
     const char *onm, *knm;
     boolean is_acid;
     int kprefix = KILLED_BY_AN, dieroll;
-    char onmbuf[BUFSZ], knmbuf[BUFSZ];
+    char onmbuf[OBUFSZ], knmbuf[OBUFSZ];
 
     if (!name) {
         if (!obj)
@@ -295,7 +295,7 @@ monshoot(struct monst *mtmp, struct obj *otmp, struct obj *mwep)
     if (canseemon(mtmp)) 
     {
         const char *onm;
-        char onmbuf[BUFSZ], trgbuf[BUFSZ];
+        char onmbuf[OBUFSZ], trgbuf[BUFSZ];
 
         if (multishot > 1) 
         {
@@ -377,7 +377,7 @@ ohitmon(struct monst *mtmp, struct obj *otmp, int range, boolean verbose)
     double poisondamage = 0;
     struct obj *mon_launcher = archer ? MON_WEP(archer) : NULL;
     boolean unpoisonmsg = FALSE;
-    char saved_oname[BUFSZ] = "";
+    char saved_oname[OBUFSZ] = "";
 
     notonhead = (bhitpos.x != mtmp->mx || bhitpos.y != mtmp->my);
     ismimic = M_AP_TYPE(mtmp) && M_AP_TYPE(mtmp) != M_AP_MONSTER;
@@ -1019,7 +1019,7 @@ m_throw(struct monst *mon, int x, int y, int dx, int dy, int range, struct obj *
 
             if (hitu && is_obj_opoisoned(singleobj) && is_poisonable(singleobj))
             {
-                char onmbuf[BUFSZ], knmbuf[BUFSZ];
+                char onmbuf[OBUFSZ], knmbuf[BUFSZ];
 
                 Strcpy(onmbuf, xname(singleobj));
                 Strcpy(knmbuf, killer_xname(singleobj));
@@ -1031,7 +1031,7 @@ m_throw(struct monst *mon, int x, int y, int dx, int dy, int range, struct obj *
 
             if (hitu && singleobj->elemental_enchantment)
             {
-                char onmbuf[BUFSZ], knmbuf[BUFSZ];
+                char onmbuf[OBUFSZ], knmbuf[OBUFSZ];
 
                 Strcpy(onmbuf, xname(singleobj));
                 Sprintf(knmbuf, "%s thrown by %s", killer_xname(singleobj), a_monnam(mon));

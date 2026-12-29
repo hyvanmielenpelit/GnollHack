@@ -1065,7 +1065,8 @@ name_to_mon_ex(const char *in_str, int *fem_ptr)
     char buf[BUFSZ];
     size_t len, slen;
 
-    str = strcpy(buf, in_str);
+    str = strncpy(buf, in_str, sizeof buf - 1);
+    buf[sizeof buf - 1] = '\0';
 
     if (!strncmp(str, "a ", 2))
         str += 2;

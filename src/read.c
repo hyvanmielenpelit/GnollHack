@@ -582,7 +582,7 @@ strip_charges(struct obj *obj, boolean verbose, boolean dopopup)
         /* order matters: message, shop handling, actual transformation */
         if (verbose)
         {
-            char effbuf[BUFSZ];
+            char effbuf[OBUFSZ];
             play_sfx_sound(SFX_STRIP_CHARGES);
             Sprintf(effbuf, "%s briefly.", Yobjnam2(obj, "vibrate"));
             pline_ex1_popup(ATR_NONE, CLR_MSG_WARNING, effbuf, "Vibration", dopopup);
@@ -598,7 +598,7 @@ void
 p_glow1(struct obj *otmp, int pline_attr, int pline_color, const char *title, boolean dopopup)
 {
     play_sfx_sound(SFX_AURA_GLOW);
-    char effbuf[BUFSZ];
+    char effbuf[OBUFSZ];
     Sprintf(effbuf, "%s briefly.", Yobjnam2(otmp, Blind ? "vibrate" : "glow"));
     pline_ex1_popup(pline_attr, pline_color, effbuf, title ? title : Blind ? "Brief Vibration" : "Magical Glow", dopopup);
 }
@@ -637,7 +637,7 @@ recharge(struct obj *obj, int curse_bless, boolean verbose, const char *title, b
     int n;
     boolean is_cursed, is_blessed;
     boolean play_effect = FALSE;
-    char effbuf[BUFSZ] = "";
+    char effbuf[OBUFSZ] = "";
 
     is_cursed = curse_bless < 0;
     is_blessed = curse_bless > 0;
@@ -1343,7 +1343,7 @@ enchant_armor(struct obj *otmp, int curse_bless, int amount, boolean dopopup)
 
     if (otmp->enchantment > max_ench)
     {
-        char effbuf[BUFSZ] = "";
+        char effbuf[OBUFSZ] = "";
         play_sfx_sound(SFX_ENCHANT_ITEM_VIBRATE_WARNING);
         Sprintf(effbuf, "%s %s.", Yobjnam2(otmp, "suddenly vibrate"),
             Blind ? "again" : "unexpectedly");
@@ -1361,7 +1361,7 @@ enchant_ring(struct obj *obj, int curse_bless, int amount, boolean dopopup)
 
     is_cursed = curse_bless < 0;
     is_blessed = curse_bless > 0;
-    char effbuf[BUFSZ] = "";
+    char effbuf[OBUFSZ] = "";
 
     if (obj && (obj->oclass == RING_CLASS || obj->oclass == MISCELLANEOUS_CLASS) && objects[obj->otyp].oc_enchantable)
     {
@@ -1897,7 +1897,7 @@ seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmon
         exercise(A_WIS, TRUE);                       /* just for trying */
     already_known = (sobj->oclass == SPBOOK_CLASS /* spell */
                      || objects[otyp].oc_name_known);
-    char effbuf[BUFSZ] = "";
+    char effbuf[OBUFSZ] = "";
     //boolean isyou = !targetmonst || targetmonst == &youmonst;
 
     switch (otyp) {
@@ -4675,7 +4675,7 @@ dragon_scales_to_scale_mail(struct obj *otmp, boolean sblessed, boolean dopopup)
     special_effect_wait_until_action(0);
 
     /* dragon scales get turned into dragon scale mail */
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     Sprintf(buf, "%s merges and hardens!", Yname2(otmp));
     pline_ex1_popup(ATR_NONE, NO_COLOR, buf, "Dragon Scale Mail", dopopup);
 

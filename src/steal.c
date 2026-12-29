@@ -656,7 +656,7 @@ mpickobj(struct monst *mtmp, struct obj *otmp)
 void
 stealamulet(struct monst *mtmp)
 {
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     struct obj *otmp = 0, *obj = 0;
     int real = 0, fake = 0, n;
 

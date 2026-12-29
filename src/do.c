@@ -117,7 +117,7 @@ docharacterstatistics(void)
     winid datawin = WIN_ERR;
     datawin = create_nhwindow_ex(NHW_MENU, GHWINDOW_STYLE_CHARACTER_SCREEN, gui_glyph, extended_create_window_info_from_mon_with_flags(&youmonst, WINDOW_CREATE_FLAGS_USE_SPECIAL_SYMBOLS));
 
-    char buf[BUFSZ];
+    char buf[OBUFSZ + BUFSZ];
     char buf2[BUFSZ];
 
     /* Name and Rank*/
@@ -338,7 +338,7 @@ docharacterstatistics(void)
             intrinsic_count++;
 
             char dbuf2[BUFSZ];
-            char dbuf3[BUFSZ];
+            char dbuf3[OBUFSZ];
             struct propname pn = get_property_name_ex(i);
             boolean haspdesc = pn.prop_desc != 0;
             Sprintf(dbuf2, "%s%s%s%s", pn.prop_noun ? pn.prop_noun : "", haspdesc ? " (" : "", haspdesc ? pn.prop_desc : "", haspdesc ? ")" : "");

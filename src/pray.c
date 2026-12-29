@@ -2618,7 +2618,7 @@ symbol_prayer(boolean bless_stuff)
     struct obj* otmp;
     int64_t changed = 0;
     boolean other = FALSE, bc_known = !(Blind || Hallucination);
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     Strcpy(buf, "");
     boolean use_items = FALSE;
 

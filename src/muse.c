@@ -3161,7 +3161,7 @@ use_misc(struct monst *mtmp)
             int where_to = rn2(4);
             struct obj *obj = uwep;
             const char *hand;
-            char the_weapon[BUFSZ];
+            char the_weapon[OBUFSZ];
 
             if (!obj || !canletgo(obj, "")
                 || (u.twoweap && uarms && canletgo(uarms, "") && rn2(2)))

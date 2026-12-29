@@ -983,9 +983,9 @@ dipfountain(struct obj *obj)
     else if (ftyp == FOUNTAIN_POISON)
     {
         int oldotyp = obj->otyp;
-        char oldnameturns[BUFSZ];
+        char oldnameturns[OBUFSZ];
         Strcpy(oldnameturns, Tobjnam(obj, "turn"));
-        char oldnamestart[BUFSZ];
+        char oldnamestart[OBUFSZ];
         Strcpy(oldnamestart, Tobjnam(obj, "start"));
         unsigned int olddiluted = obj->odiluted;
 

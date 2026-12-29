@@ -862,7 +862,7 @@ handle_knapsack_prefull(int res, int container_cnt, boolean *do_auto_in_bag_ptr,
                 {
                     bot();
                     Your_ex1(ATR_NONE, CLR_MSG_ATTENTION, "inventory cannot accommodate any more items.");
-                    char qbuf[QBUFSZ];
+                    char qbuf[OBUFSZ];
                     Sprintf(qbuf, "Stash %s and the remaining items into a container?", thecxname(obj));
                     char ans = yn_function_es(YN_STYLE_KNAPSACK_FULL, ATR_NONE, CLR_MSG_ATTENTION, "Your Inventory Is Full", qbuf, ynaqchars, 'a', ynaq3descs, (const char*)0);
                     switch (ans)
@@ -1230,9 +1230,9 @@ query_objlist(const char *qstr, struct obj **olist_p, int qflags, menu_item **pi
                 get_obj_location(curr, &x, &y, CONTAINED_TOO | BURIED_TOO);
                 int glyph = obj_to_glyph(curr, rn2_on_display_rng);
                 int gui_glyph = maybe_get_replaced_glyph(glyph, x, y, data_to_replacement_info(glyph, LAYER_OBJECT, curr, (struct monst*)0, 0UL, 0UL, 0UL, MAT_NONE, 0));
-                char objbuf[BUFSZ * 2];
-                char attrs[BUFSZ * 2];
-                char colors[BUFSZ * 2];
+                char objbuf[OBUFSZ];
+                char attrs[OBUFSZ];
+                char colors[OBUFSZ];
                 memset(attrs, ATR_NONE, sizeof(attrs));
                 memset(colors, NO_COLOR, sizeof(colors));
                 Strcpy(objbuf, 
@@ -1653,7 +1653,7 @@ carry_count(struct obj *obj, struct obj *container, int64_t count, boolean telek
     int64_t qq, savequan, umoney;
     unsigned saveowt;
     const char *verb, *prefx1, *prefx2, *suffx;
-    char obj_nambuf[BUFSZ], where[BUFSZ];
+    char obj_nambuf[OBUFSZ], where[BUFSZ];
 
     savequan = obj->quan;
     saveowt = obj->owt;
@@ -3510,8 +3510,10 @@ in_container_core(struct obj *obj, boolean dobot)
     /* Prompt if trying to put a container in a container (possibly by mistake) */
     if (Is_container(obj))
     {
-        char qbuf[BUFSZ], c;
-        Sprintf(qbuf, "You are putting %s into %s. Continue?", the(xname(obj)), the(xname(current_container)));
+        char qbuf[OBUFSZ * 2], c;
+        Sprintf(qbuf, "You are putting %s into %s. Continue?",
+                the(short_oname(obj, xname, simpleonames, 90)),
+                the(short_oname(current_container, xname, simpleonames, 90)));
         if ((c = yn_function_es(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_ATTENTION, (const char*)0, qbuf, ynchars, 'n', yndescs, (const char*)0)) != 'y')
             return 0;
     }
@@ -4595,7 +4597,7 @@ menu_loot(int retry, int command_id, struct obj *applied_container, struct obj *
 {
     int n, i, n_looted = 0;
     boolean all_categories = TRUE, loot_everything = FALSE;
-    char buf[BUFSZ];
+    char buf[OBUFSZ * 2];
     struct obj* otmp, * otmp2;
     menu_item *pick_list;
     int mflags, res = 0;
@@ -4825,7 +4827,7 @@ menu_loot(int retry, int command_id, struct obj *applied_container, struct obj *
         if (command_id == 0 || command_id == 2)
             set_obj_cknown(current_container, 1);
 
-        char movebuf[BUFSZ] = "";
+        char movebuf[OBUFSZ * 2] = "";
         if ((command_id == 2 || command_id == 3) && current_container && move_target_container)
             Sprintf(movebuf, " from %s to %s", cxname(current_container), cxname(move_target_container));
         else if (applymode && current_container)
@@ -5203,7 +5205,7 @@ dotip(void)
     /* normal case */
     if (Is_container(cobj) || cobj->otyp == HORN_OF_PLENTY) 
     {
-        char ynqbuf[BUFSZ];
+        char ynqbuf[OBUFSZ];
         Sprintf(ynqbuf, "Are you sure to tip %s?", thecxname(cobj));
         if(!paranoid_query_ex(ATR_NONE, CLR_MSG_WARNING, ParanoidTip, "Tipping Container", ynqbuf))
             return 0;

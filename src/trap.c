@@ -677,7 +677,7 @@ animate_statue(struct obj *statue, xchar x, xchar y, int cause, int *fail_reason
     boolean historic = (Role_if(PM_ARCHAEOLOGIST) && statue->special_quality == SPEQUAL_STATUE_HISTORIC),
             golem_xform = FALSE, use_saved_traits = FALSE;
     const char *comes_to_life;
-    char statuename[BUFSZ], tmpbuf[BUFSZ];
+    char statuename[OBUFSZ], tmpbuf[BUFSZ];
     static const char historic_statue_is_gone[] =
         "that the historic statue is now gone";
 

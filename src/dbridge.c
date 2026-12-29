@@ -384,7 +384,7 @@ e_nam(struct entity *etmp)
 static const char *
 E_phrase(struct entity *etmp, const char *verb)
 {
-    static char wholebuf[80];
+    static char wholebuf[MBUFSZ];
 
     Strcpy(wholebuf, is_u(etmp) ? "You" : Monnam(etmp->emon));
     if (!verb || !*verb)

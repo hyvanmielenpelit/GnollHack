@@ -120,7 +120,7 @@ strprepend(char *s, const char *pref)
     return s;
 }
 
-/* manage a pool of BUFSZ buffers, so callers don't have to */
+/* manage a pool of OBUFSZ buffers, so callers don't have to */
 static char NEARDATA obufs[NUMOBUF][OBUFSZ];
 static int obufidx = 0;
 
@@ -151,7 +151,7 @@ releaseobuf(char *bufp)
        the pointer our caller has and is passing to us might be into the
        middle of an obuf rather than the address returned by nextobuf() */
     if (bufp >= obufs[obufidx]
-        && bufp < obufs[obufidx] + sizeof obufs[obufidx]) /* obufs[][BUFSZ] */
+        && bufp < obufs[obufidx] + sizeof obufs[obufidx]) /* obufs[][OBUFSZ] */
         obufidx = (obufidx - 1 + NUMOBUF) % NUMOBUF;
 }
 
@@ -1120,8 +1120,7 @@ xname_flags(struct obj *obj, unsigned cxn_flags)
     return buf;
 }
 
-/* longest doname an AI snapshot tag may produce; container content lines
-   are formatted into BUFSZ behind a short lead (end.c) */
+/* longest doname an AI snapshot tag may produce */
 #define AI_TAG_LINE_LIMIT (BUFSZ - 16)
 
 /* Which still-intact food conducts eating 'obj' would break, judged only

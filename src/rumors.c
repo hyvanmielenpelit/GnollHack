@@ -342,7 +342,7 @@ outrumor(struct monst *mtmp, struct obj *otmp, int truth, int mechanism)
         "This cookie has a scrap of paper inside.";
     const char *line, *title = 0;
     char buf[BUFSZ];
-    char titlebuf[BUFSZ] = "Rumor";
+    char titlebuf[OBUFSZ] = "Rumor";
     boolean reading = (mechanism == BY_COOKIE || mechanism == BY_PAPER);
 
     if (reading) {

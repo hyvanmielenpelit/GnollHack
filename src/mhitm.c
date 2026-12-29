@@ -1925,7 +1925,7 @@ mdamagem(struct monst *magr, struct monst *mdef, struct attack *mattk, struct ob
 
         if (obj)
         {
-            char onambuf[BUFSZ], mdefnambuf[BUFSZ];
+            char onambuf[OBUFSZ], mdefnambuf[BUFSZ];
 
             /* make a special x_monnam() call that never omits
                the saddle, and save it for later messages */

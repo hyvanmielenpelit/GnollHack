@@ -3354,7 +3354,7 @@ enlght_out(const char *buf, int attr)
 static void
 enlght_line(const char *start, const char *middle, const char *end, const char *ps, boolean parentheses)
 {
-    char buf[BUFSZ];
+    char buf[OBUFSZ + BUFSZ];
 
     Sprintf(buf, " %s%s%s%s%s.%s", parentheses ? "(" : "", start, middle, end, ps, parentheses ? ")" : "");
     enlght_out(buf, ATR_NONE);
@@ -4294,7 +4294,7 @@ status_enlightenment(int mode, int final)
     boolean magic = (mode & MAGICENLIGHTENMENT) ? TRUE : FALSE;
     int cap;
     enum p_skills wtype;
-    char buf[BUFSZ], youtoo[BUFSZ];
+    char buf[OBUFSZ], youtoo[BUFSZ];
     boolean Riding = (u.usteed
                       /* if hero dies while dismounting, u.usteed will still
                          be set; we want to ignore steed in that situation */
@@ -4335,7 +4335,7 @@ status_enlightenment(int mode, int final)
         else
         {
             /* normal and spell levitation are reported as separate causes */
-            char levbuf[BUFSZ] = "";
+            char levbuf[OBUFSZ] = "";
             boolean show_cause = (magic || is_innate(LEVITATION) || cause_known(LEVITATION));
             /* the hero cast a timed spell part; an item granting the invocation must have a known power */
             boolean show_spell_cause = (magic || (HLevitation_from_spell & TIMEOUT)
@@ -5142,7 +5142,7 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
         you_are(buf, from_what(ADORNED));
     }
     /* normal and spell invisibility are reported as separate causes */
-    char invisbuf[BUFSZ] = "";
+    char invisbuf[OBUFSZ] = "";
     if (Invisibility)
         append_enlightenment_cause(invisbuf, sizeof invisbuf, from_what(INVISIBILITY));
     if (Invisibility_from_spell)
@@ -5236,7 +5236,7 @@ attributes_enlightenment(int unused_mode UNUSED, int final)
     if (Passwall)
     {
         /* normal and spell passwall are reported as separate causes */
-        char passwallbuf[BUFSZ] = "";
+        char passwallbuf[OBUFSZ] = "";
         if (Passes_walls)
             append_enlightenment_cause(passwallbuf, sizeof passwallbuf, from_what(PASSES_WALLS));
         if (Passes_walls_from_spell)
@@ -9587,7 +9587,7 @@ here_cmd_menu(boolean doit)
 {
     winid win;
     char ch;
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
     schar typ = levl[u.ux][u.uy].typ;
     int npick;
     menu_item *picks = (menu_item *) 0;
@@ -10960,7 +10960,7 @@ paranoid_query_ex(int attr, int color, boolean be_paranoid, const char *title, c
        to give the go-ahead for this query; default is "no" unless the
        ParanoidConfirm flag is set in which case there's no default */
     if (be_paranoid) {
-        char qbuf[QBUFSZ], ans[BUFSZ] = DUMMY;
+        char qbuf[OBUFSZ + BUFSZ], ans[BUFSZ] = DUMMY;
         const char *promptprefix = "", *responsetype = ParanoidConfirm
                                                            ? "(yes|no)"
                                                            : "(yes) [no]";

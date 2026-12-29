@@ -2441,7 +2441,7 @@ potionhit(struct monst *mon, struct obj **obj_ptr, int how)
     } 
     else if (hit_saddle && saddle) 
     {
-        char *mnam, saddle_glows[BUFSZ];
+        char *mnam, saddle_glows[OBUFSZ];
         boolean affected = FALSE;
         boolean useeit = !Blind && canseemon(mon) && cansee(tx, ty);
 

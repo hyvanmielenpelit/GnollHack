@@ -911,7 +911,7 @@ touch_artifact(struct obj *obj, struct monst *mon)
     {
             int dmg = 0;
             double damage = 0;
-            char buf[BUFSZ];
+            char buf[OBUFSZ];
 
             if (!yours)
                 return 0;
@@ -1508,7 +1508,7 @@ artifact_hit(struct monst *magr, struct monst *mdef, struct obj *otmp, double *d
                   || (!youdefend && mdef && canseemon(mdef))
                   || (youattack && u.uswallow && mdef == u.ustuck && !Blind);
     boolean realizes_damage;
-    char wepdesc[BUFSZ * 2] = "";
+    char wepdesc[OBUFSZ] = "";
     static const char you[] = "you";
     char hittee[BUFSZ];
 
@@ -1530,7 +1530,7 @@ artifact_hit(struct monst *magr, struct monst *mdef, struct obj *otmp, double *d
                        /* feel the effect even if not seen */
                        || (youattack && mdef == u.ustuck));
 
-    char artifact_hit_desc[BUFSZ] = "";
+    char artifact_hit_desc[OBUFSZ] = "";
     if(otmp->oartifact && is_obj_nknown(otmp) && artilist[otmp->oartifact].hit_desc && strcmp(artilist[otmp->oartifact].hit_desc, ""))
         Strcpy(artifact_hit_desc, artilist[otmp->oartifact].hit_desc);
     else
@@ -3000,7 +3000,7 @@ arti_invoke(struct obj *obj)
                 play_simple_object_sound(obj, OBJECT_SOUND_TYPE_INVOKE);
                 if ((damage = zapyourself(&pseudo, TRUE)) > 0)
                 {
-                    char buf[BUFSZ];
+                    char buf[OBUFSZ];
 
                     Sprintf(buf, "shot %sself with %s", uhim(), cxname(obj));
                     losehp(damage, buf, NO_KILLER_PREFIX);
@@ -3033,7 +3033,7 @@ arti_invoke(struct obj *obj)
                 play_simple_object_sound(obj, OBJECT_SOUND_TYPE_INVOKE);
                 if ((damage = zapyourself(&pseudo, TRUE)) > 0)
                 {
-                    char buf[BUFSZ];
+                    char buf[OBUFSZ];
 
                     Sprintf(buf, "zapped %sself with %s", uhim(), cxname(obj));
                     losehp(damage, buf, NO_KILLER_PREFIX);
@@ -3199,7 +3199,7 @@ arti_invoke(struct obj *obj)
         case ARTINVOKE_INVOKE_WITH_TIMER:
         {
             play_simple_object_sound(obj, OBJECT_SOUND_TYPE_INVOKE);
-            char artifact_hit_desc[BUFSZ] = "";
+            char artifact_hit_desc[OBUFSZ] = "";
             if (obj->oartifact && artilist[obj->oartifact].hit_desc && strcmp(artilist[obj->oartifact].hit_desc, ""))
                 Strcpy(artifact_hit_desc, artilist[obj->oartifact].hit_desc);
             else
@@ -3884,7 +3884,7 @@ Sting_effects(struct obj *otmp, int orc_count)
                 colorptr = NH_RED;
         }
 
-        char weapbuf[BUFSZ] = "";
+        char weapbuf[OBUFSZ] = "";
         Strcpy(weapbuf, Yname2(otmp));
 
         if (orc_count == -1 && otmp->detectioncount > 0) {

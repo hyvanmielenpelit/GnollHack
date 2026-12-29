@@ -193,7 +193,7 @@ use_grail(struct obj *obj, boolean drink_yourself)
 
     if ((!u.dx && !u.dy && !u.dz) && (is_undead(youmonst.data) || is_demon(youmonst.data)))
     {
-        char rbuf[BUFSZ];
+        char rbuf[OBUFSZ];
         Sprintf(rbuf, "You find drinking from %s remarkably repulsive. Continue?", yname(obj));
         if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Repulsion",
             rbuf) == 'n')
@@ -2177,9 +2177,11 @@ use_candle(struct obj **optr)
     char ans = 'n';
     if (candelabrum_cnt > 0 || floor_cnt > 0)
     {
-        char attachbuf[BUFSZ];
-        Sprintf(attachbuf, "Do you want to attach the %s to %s?", cxname(obj),
-            candelabrum_cnt == 1 && floor_cnt == 0 && candelabrum ? yname(candelabrum) :
+        char attachbuf[OBUFSZ * 2];
+        char candlebuf[OBUFSZ];
+        Strcpy(candlebuf, short_oname(obj, cxname, simpleonames, 90));
+        Sprintf(attachbuf, "Do you want to attach the %s to %s?", candlebuf,
+            candelabrum_cnt == 1 && floor_cnt == 0 && candelabrum ? short_oname(candelabrum, yname, ysimple_name, 90) :
             candelabrum_cnt == 0 && floor_cnt == 1 && floor_candelabrum ? "the candelabrum on the floor here" : 
             "a candelabrum");
 
@@ -3761,7 +3763,7 @@ fig_transform(anything *arg, int64_t timeout)
     cansee_spot = cansee(cc.x, cc.y);
     mtmp = make_familiar(figurine, cc.x, cc.y, TRUE);
     if (mtmp) {
-        char and_vanish[BUFSZ];
+        char and_vanish[OBUFSZ];
         struct obj *mshelter = level.objects[mtmp->mx][mtmp->my];
 
         /* [m_monnam() yields accurate mon type, overriding hallucination] */
@@ -4018,7 +4020,7 @@ static int
 use_wand_on_object(struct obj *obj)
 {
     struct obj* otmp;
-    char buftext[BUFSZ] = "";
+    char buftext[OBUFSZ] = "";
     char buftext2[BUFSZ] = "";
     char buftext3[BUFSZ] = "";
     boolean undonned = FALSE, wandknown = FALSE, suggestnamingwand = FALSE;
@@ -5018,7 +5020,7 @@ use_whip(struct obj **optr)
         }
         otmp = MON_WEP(mtmp); /* can be null */
         if (otmp) {
-            char onambuf[BUFSZ];
+            char onambuf[OBUFSZ];
             const char *mon_hand;
             int gotitroll = rn2(proficient * 2 + 1);
             boolean gotit = gotitroll && (!Fumbling || !rn2(10));

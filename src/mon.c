@@ -2089,7 +2089,7 @@ meatobj(struct monst *mtmp) /* for gelatinous cubes */
     struct obj *otmp, *otmp2;
     struct permonst *ptr, *original_ptr = mtmp->data;
     int poly, grow, heal, eyes, count = 0, ecount = 0;
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
 
     buf[0] = '\0';
     /* If a pet, eating is handled separately, in dog.c */

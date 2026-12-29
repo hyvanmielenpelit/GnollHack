@@ -519,7 +519,7 @@ attack(struct monst *mtmp)
         }
     }
 
-    char qbuf[BUFSZ * 2];
+    char qbuf[OBUFSZ * 2];
     Strcpy(qbuf, "");
     if (unweapon1 && unweapon2)
     {
@@ -1057,8 +1057,8 @@ hmon_hitmon(struct monst *mon, struct obj *obj, int thrown, int dieroll, boolean
     int64_t silverhit = 0L;
     enum p_skills wtype;
     struct obj* monwep;
-    char unconventional[BUFSZ]; /* substituted for word "attack" in msg */
-    char saved_oname[BUFSZ];
+    char unconventional[OBUFSZ]; /* substituted for word "attack" in msg */
+    char saved_oname[OBUFSZ];
 
     unconventional[0] = '\0';
     saved_oname[0] = '\0';
@@ -2135,7 +2135,7 @@ hmon_hitmon(struct monst *mon, struct obj *obj, int thrown, int dieroll, boolean
         struct monst* mclone;
         if ((mclone = clone_mon(mon, 0, 0, TRUE)) != 0) 
         {
-            char withwhat[BUFSZ];
+            char withwhat[OBUFSZ];
 
             withwhat[0] = '\0';
             if (u.twoweap && flags.verbose)
@@ -2210,7 +2210,7 @@ hmon_hitmon(struct monst *mon, struct obj *obj, int thrown, int dieroll, boolean
         const char* fmt;
         char* whom = mon_nam(mon);
         boolean capitalize = FALSE;
-        char silverobjbuf[BUFSZ];
+        char silverobjbuf[OBUFSZ + BUFSZ];
 
         if (canspotmon(mon)) 
         {
@@ -2261,7 +2261,7 @@ hmon_hitmon(struct monst *mon, struct obj *obj, int thrown, int dieroll, boolean
         const char* fmt;
         char* whom = mon_nam(mon);
         boolean capitalize = FALSE;
-        char emitlightobjbuf[BUFSZ];
+        char emitlightobjbuf[OBUFSZ + BUFSZ];
 
         if (canspotmon(mon)) 
         {
@@ -2270,6 +2270,7 @@ hmon_hitmon(struct monst *mon, struct obj *obj, int thrown, int dieroll, boolean
                 Sprintf(emitlightobjbuf,
                     "%s radiance penetrates deep into",
                     s_suffix(saved_oname));
+                (void)strNsubst(emitlightobjbuf, "%", "%%", 0);
                 Strcat(emitlightobjbuf, " %s!");
                 fmt = emitlightobjbuf;
             }
@@ -2310,7 +2311,7 @@ hmon_hitmon(struct monst *mon, struct obj *obj, int thrown, int dieroll, boolean
         /* Shattering is done below, here just the message*/
         objectshatters = TRUE;
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_BREAK);
-        char dcbuf[BUFSZ] = "";
+        char dcbuf[OBUFSZ] = "";
         if(obj->quan == 1)
             Sprintf(dcbuf, "%s from the blow!", Yobjnam2(obj, "shatter"));
         else

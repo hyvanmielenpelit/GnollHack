@@ -1956,7 +1956,7 @@ carry_obj_effects(struct obj *obj)
 struct obj *
 hold_another_object(struct obj *obj, const char *drop_fmt, const char *drop_arg, const char *hold_msg, boolean doprinv)
 {
-    char buf[BUFSZ];
+    char buf[OBUFSZ];
 
     if (!Blind)
         set_obj_dknown(obj, 1); /* maximize mergibility */
@@ -5012,9 +5012,9 @@ add_inventory_menu_item(winid win, struct obj *otmp, char ilet, boolean wizid, b
     int glyph = obj_to_glyph(otmp, rn2_on_display_rng);
     int gui_glyph = maybe_get_replaced_glyph(glyph, u.ux, u.uy, data_to_replacement_info(glyph, LAYER_OBJECT, otmp, (struct monst*)0, 0UL, 0UL, 0UL, MAT_NONE, 0));
 
-    char objbuf[BUFSZ * 2];
-    char attrs[BUFSZ * 2];
-    char colors[BUFSZ * 2];
+    char objbuf[OBUFSZ];
+    char attrs[OBUFSZ];
+    char colors[OBUFSZ];
     memset(attrs, ATR_NONE, sizeof(attrs));
     memset(colors, NO_COLOR, sizeof(colors));
     Strcpy(objbuf,
@@ -6742,7 +6742,7 @@ look_here(int obj_cnt, boolean picked_some, boolean explicit_cmd)
     {
         if (explicit_cmd || flags.pile_limit == 0) // No here window
         {
-            char buf[BUFSZ];
+            char buf[OBUFSZ];
             char buf2[BUFSZ];
             char compbuf[BUFSZ] = "";
             int count = 0;

@@ -1794,7 +1794,7 @@ already_wearing_with_exchange_prompt(const char *cc, struct obj *obj, struct obj
         char tbuf[BUFSZ] = "";
         Sprintf(tbuf, "Already Wearing %s", abuf);
 
-        char qbuf[BUFSZ * 2] = "";
+        char qbuf[OBUFSZ * 2] = "";
         Sprintf(qbuf, "You are currently wearing %s. Exchange it for %s?", acxname(curobj), the(cxname(obj)));
         char ans = yn_function_es(YN_STYLE_ITEM_EXCHANGE, ATR_NONE, CLR_MSG_ATTENTION, tbuf, qbuf, ynchars, 'n', yndescs, (const char*)0);
         if (ans == 'y')
@@ -2280,7 +2280,7 @@ canwearobj(struct obj *otmp, int64_t *mask, boolean noisy, boolean constructing_
                 {
                     if (flags.exchange_prompt)
                     {
-                        char cbuf[BUFSZ] = "your piece of armor";
+                        char cbuf[OBUFSZ] = "your piece of armor";
                         boolean many = FALSE;
                         if (uarm && uarmo && uarmc)
                         {
@@ -2312,7 +2312,7 @@ canwearobj(struct obj *otmp, int64_t *mask, boolean noisy, boolean constructing_
                         char tbuf[BUFSZ];
                         Sprintf(tbuf, "Cannot Wear Shirt Over %s", many ? "Covering Armor" : uarm ? "Suit" : uarmo ? "Robe" : "Cloak");
 
-                        char qbuf[BUFSZ * 2];
+                        char qbuf[OBUFSZ * 2];
                         Sprintf(qbuf, "You cannot wear %s over %s. Take %s off and then wear the shirt?", acxname(otmp), cbuf, many ? "them" : "it");
                         char ans = yn_function_es(YN_STYLE_ITEM_EXCHANGE, ATR_NONE, CLR_MSG_ATTENTION, tbuf, qbuf, ynchars, 'n', yndescs, (const char*)0);
 
@@ -2349,13 +2349,13 @@ canwearobj(struct obj *otmp, int64_t *mask, boolean noisy, boolean constructing_
                 {
                     if (flags.exchange_prompt)
                     {
-                        char cbuf[BUFSZ];
+                        char cbuf[OBUFSZ];
                         Sprintf(cbuf, "%s", yname(uarmc));
 
                         char tbuf[BUFSZ];
                         Sprintf(tbuf, "%s", "Cannot Wear Robe Over Cloak");
 
-                        char qbuf[BUFSZ * 2];
+                        char qbuf[OBUFSZ * 2];
                         Sprintf(qbuf, "You cannot wear %s over %s. Take it off and then wear the robe?", acxname(otmp), cbuf);
                         char ans = yn_function_es(YN_STYLE_ITEM_EXCHANGE, ATR_NONE, CLR_MSG_ATTENTION, tbuf, qbuf, ynchars, 'n', yndescs, (const char*)0);
                         if (ans == 'y')
@@ -2402,7 +2402,7 @@ canwearobj(struct obj *otmp, int64_t *mask, boolean noisy, boolean constructing_
             {
                 if (flags.exchange_prompt)
                 {
-                    char cbuf[BUFSZ] = "your piece of armor";
+                    char cbuf[OBUFSZ] = "your piece of armor";
                     boolean many = FALSE;
                     if (uarmo && uarmc)
                     {
@@ -2417,7 +2417,7 @@ canwearobj(struct obj *otmp, int64_t *mask, boolean noisy, boolean constructing_
                     char tbuf[BUFSZ];
                     Sprintf(tbuf, "Cannot Wear Suit Over %s", many ? "Robe and Cloak" : uarmo ? "Robe" : "Cloak");
 
-                    char qbuf[BUFSZ * 2];
+                    char qbuf[OBUFSZ * 2];
                     Sprintf(qbuf, "You cannot wear %s over %s. Take %s off and then wear the armor?", acxname(otmp), cbuf, many ? "them" : "it");
                     char ans = yn_function_es(YN_STYLE_ITEM_EXCHANGE, ATR_NONE, CLR_MSG_ATTENTION, tbuf, qbuf, ynchars, 'n', yndescs, (const char*)0);
                     if (ans == 'y')
@@ -4365,7 +4365,7 @@ inaccessible_equipment(struct obj *obj, const char *verb, boolean only_if_known_
 {
     static NEARDATA const char need_to_take_off_outer_armor[] =
         "need to take off %s to %s %s.";
-    char buf[BUFSZ];
+    char buf[OBUFSZ * 2];
     boolean anycovering = !only_if_known_cursed; /* more comprehensible... */
 #define BLOCKSACCESS(x) (anycovering || (is_obj_cursed((x)) && is_obj_bknown((x))))
 

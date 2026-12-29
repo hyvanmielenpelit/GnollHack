@@ -207,7 +207,7 @@ mon_yells(struct monst *mon, const char *shout, const char *verb, const char *ad
 
 /*
  * Parameters:
- *   buf: the text of the line; BUFSZ characters
+ *   buf: the text of the line; OBUFSZ + BUFSZ characters
  */
 /* play the line with which a monster offers its items for sale; returns the way in which the monster says it */
 const char *
@@ -215,8 +215,8 @@ play_sales_greeting(struct monst *mon, char *buf)
 {
     const char *adverb = "politely";
     int cnt = count_sellable_items(mon);
-    char itembuf[BUFSZ];
-    char someitembuf[BUFSZ];
+    char itembuf[OBUFSZ];
+    char someitembuf[OBUFSZ];
     struct obj *otmp;
 
     *buf = '\0';
@@ -317,7 +317,7 @@ check_mon_talk(struct monst *mon)
                         || (mon->data == &mons[PM_ORACLE]))))
                     )
                 {
-                    char yellbuf[BUFSZ];
+                    char yellbuf[OBUFSZ + BUFSZ];
                     int cnt = count_sellable_items(mon);
                     if (special_talk && (!cnt  || dist > 4 || rn2(4)))
                     {

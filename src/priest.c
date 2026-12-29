@@ -1725,7 +1725,7 @@ void
 print_mstatusline(char *buf, struct monst *mtmp, int monsternamearticle, boolean showheads)
 {
     aligntyp alignment = mon_aligntyp(mtmp);
-    char info[BUFSZ], monnambuf[BUFSZ];
+    char info[BUFSZ * 2], monnambuf[BUFSZ];
 
     info[0] = 0;
     if (showheads && mtmp->data->heads > 1)

@@ -1369,7 +1369,7 @@ bhitm(struct monst *mtmp, struct obj *otmp, struct monst *origmonst)
             break;
         } else if ((obj = which_armor(mtmp, W_SADDLE)) != 0) {
             res = 1;
-            char buf[BUFSZ];
+            char buf[MBUFSZ];
 
             Strcpy(buf, Monnam_possessive_ex(mtmp, distant_name(obj, xname), "on"));
             if (cansee(mtmp->mx, mtmp->my)) {
@@ -6914,8 +6914,8 @@ dozapcore(struct obj *obj, boolean *stop_readchar_ptr)
             obj->speflags |= SPEFLAGS_EMPTY_NOTICED;
             boolean canstash = can_stash_objs();
             boolean markempty = TRUE;
-            char markbuf[BUFSZ];
-            char querybuf[BUFSZ];
+            char markbuf[OBUFSZ];
+            char querybuf[OBUFSZ + BUFSZ];
             if (is_obj_dknown(obj) && is_obj_known(obj))
             {
                 Sprintf(markbuf, "%s empty. ", Tobjnam(obj, "are"));
@@ -7921,7 +7921,7 @@ zapyourself(struct obj *obj, boolean ordinary)
         boolean effectfinished = FALSE;
         while(otmp)
         {
-            char qbuf[BUFSZ];
+            char qbuf[OBUFSZ];
             Sprintf(qbuf, "There is %s here. Probe it?", acxname(otmp));
             int ans = cnt > 1 ? ynq(qbuf) : yn_query(qbuf);
             switch (ans)
@@ -10215,7 +10215,7 @@ zhitu(int type, struct obj *origobj, struct monst *origmonst, int dmgdice, int d
             else
             {
                 int kformat = KILLED_BY_AN;
-                char kname[BUFSZ];
+                char kname[OBUFSZ];
                 Strcpy(kname, killername);
                 make_stoned((long)DELAYED_PETRIFICATION_TURNS, (char*)0, kformat, kname, HINT_KILLED_PETRIFICATION_RAY);
             }
