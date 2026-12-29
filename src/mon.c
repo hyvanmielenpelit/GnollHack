@@ -3546,11 +3546,13 @@ mondead_with_flags(struct monst *mtmp, uint64_t mondeadflags)
                               || amorphous(mtmp->data));
 
             /* construct a format string before transformation;
-               will be capitalized when used, expects one %s arg */
-            Sprintf(buf, "%s suddenly %s and rises as %%s!",
-                    x_monnam(mtmp, ARTICLE_THE,
-                             spec_mon ? (char *) 0 : "seemingly dead",
-                             (SUPPRESS_INVISIBLE | SUPPRESS_IT), FALSE),
+               will be capitalized when used, expects one %s arg;
+               guard against '%' in the name */
+            Strcpy(buf, x_monnam(mtmp, ARTICLE_THE,
+                                 spec_mon ? (char *) 0 : "seemingly dead",
+                                 (SUPPRESS_INVISIBLE | SUPPRESS_IT), FALSE));
+            (void) strNsubst(buf, "%", "%%", 0);
+            Sprintf(eos(buf), " suddenly %s and rises as %%s!",
                     spec_death ? "reconstitutes" : "transforms");
             set_mon_mcanmove(mtmp, 1);
             mtmp->mfrozen = 0;

@@ -1180,6 +1180,7 @@ E int dovanquished(void);
 E int dokilledmonsters(void);
 E int dogenocidedmonsters(void);
 E int num_genocides(void);
+E void copy_killer_name(char *, const char *);
 E void delayed_killer(int, int, const char *, int);
 E struct kinfo *find_delayed_killer(int);
 E void dealloc_killer(struct kinfo *);

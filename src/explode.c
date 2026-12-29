@@ -750,7 +750,7 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                 if (generic) /* explosion was unseen; str=="explosion", */
                     Strcpy(killer.name, killr_buf); /* "gas spore's explosion" */
                 else if (str != killer.name && str != hallu_buf)
-                    Strcpy(killer.name, str);
+                    copy_killer_name(killer.name, str);
                 killer.format = KILLED_BY_AN;
             }
             else if (type >= 0 && olet != SCROLL_CLASS)
@@ -765,7 +765,7 @@ explode(int x, int y, int type, struct monst *origmonst, int dmg_n, int dmg_d, i
                     || !strcmpi(str, "fireball"))
                     ? KILLED_BY_AN
                     : KILLED_BY;
-                Strcpy(killer.name, str);
+                copy_killer_name(killer.name, str);
             }
 
             if (instadeath)

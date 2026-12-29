@@ -3888,8 +3888,7 @@ void
 you_die(const char *knam, int k_format)
 {
     killer.format = k_format;
-    if (killer.name != knam) /* the thing that killed you */
-        Strcpy(killer.name, knam ? knam : "");
+    copy_killer_name(killer.name, knam); /* the thing that killed you */
     You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "die...");
     done(DIED);
 }

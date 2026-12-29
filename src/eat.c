@@ -4213,7 +4213,10 @@ doeat(void)
         if (!magiceaten && otmp->elemental_enchantment == DEATH_ENCHANTMENT && !(Death_resistance || Invulnerable || is_not_living(youmonst.data) || is_demon(youmonst.data)))
         {
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Ingesting %s is fatal.", acxname(otmp));
-            Sprintf(killer.name, "unwisely ate %s", acxname(otmp));
+            char kbuf[OBUFSZ];
+
+            Sprintf(kbuf, "unwisely ate %s", acxname(otmp));
+            copy_killer_name(killer.name, kbuf);
             killer.format = NO_KILLER_PREFIX;
             done(DIED);
             /* life-saving needed to reach here */

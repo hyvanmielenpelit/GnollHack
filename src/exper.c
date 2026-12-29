@@ -313,8 +313,7 @@ losexp(const char *drainer)
     {
         if (drainer) {
             killer.format = KILLED_BY;
-            if (killer.name != drainer)
-                Strcpy(killer.name, drainer);
+            copy_killer_name(killer.name, drainer);
             done(DIED);
         }
         /* no drainer or lifesaved */

@@ -643,7 +643,7 @@ done_in_by(struct monst *mtmp, int how)
         Sprintf(eos(buf), " in a %s", moat ? "moat" : "pool of water");
     }
 
-    Strcpy(killer.name, buf);
+    copy_killer_name(killer.name, buf);
     /*
      * Chicken and egg issue:
      *  Ordinarily Unchanging ought to override something like this,
@@ -4122,6 +4122,26 @@ list_genocided(char defquery, boolean ask, boolean isend)
     }
 }
 
+/* Room for what is added to a cause of death: "the " and " (in celestial disgrace)" */
+#define KILLER_NAME_ROOM 28
+
+/* Copy a cause of death into a name field of BUFSZ characters, cutting it to fit */
+void
+copy_killer_name(char *dest, const char *src)
+{
+    size_t len;
+
+    if (dest == src)
+        return;
+    if (!src)
+        src = "";
+    len = strlen(src);
+    if (len > BUFSZ - 1 - KILLER_NAME_ROOM)
+        len = BUFSZ - 1 - KILLER_NAME_ROOM;
+    (void) memmove((genericptr_t) dest, (genericptr_t) src, len);
+    dest[len] = '\0';
+}
+
 /* set a delayed killer, ensure non-delayed killer is cleared out */
 void
 delayed_killer(int id, int format, const char *killername, int killerhintidx)
@@ -4139,7 +4159,7 @@ delayed_killer(int id, int format, const char *killername, int killerhintidx)
 
     k->hint_idx = killerhintidx;
     k->format = format;
-    Strcpy(k->name, killername ? killername : "");
+    copy_killer_name(k->name, killername);
     killer.name[0] = 0;
 }
 

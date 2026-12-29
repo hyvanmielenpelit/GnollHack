@@ -1815,7 +1815,7 @@ look_all(boolean nearby, boolean do_mons)
 {
     winid win;
     int x, y, lo_x, lo_y, hi_x, hi_y, glyph, count = 0;
-    char lookbuf[BUFSZ], outbuf[BUFSZ];
+    char lookbuf[OBUFSZ], outbuf[BUFSZ];
 
     win = create_nhwindow(NHW_TEXT);
     lo_y = nearby ? max(u.uy - NEARBY_CUTOFF_RANGE_CAN_SEE, 0) : 0;
@@ -1881,7 +1881,8 @@ look_all(boolean nearby, boolean do_mons)
                         coord_desc(x, y, coordbuf, cmode));
                 Sprintf(eos(outbuf), "%s  ", encglyph(glyph));
                 /* guard against potential overflow */
-                lookbuf[sizeof lookbuf - 1 - strlen(outbuf)] = '\0';
+                if (strlen(lookbuf) > sizeof outbuf - 1 - strlen(outbuf))
+                    lookbuf[sizeof outbuf - 1 - strlen(outbuf)] = '\0';
                 Strcat(outbuf, lookbuf);
                 putmixed(win, 0, outbuf);
             }

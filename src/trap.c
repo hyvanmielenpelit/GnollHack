@@ -3601,8 +3601,7 @@ instapetrify(const char *str)
     play_sfx_sound(SFX_PETRIFY);
     You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "turn to stone...");
     killer.format = KILLED_BY;
-    if (str != killer.name)
-        Strcpy(killer.name, str ? str : "");
+    copy_killer_name(killer.name, str);
     done(STONING);
 }
 

@@ -517,7 +517,7 @@ poisoned(const char *reason, int typ, const char *pkiller, int fatal, boolean th
     {
         pline_The_ex(ATR_NONE, CLR_MSG_NEGATIVE, "poison was deadly...");
         killer.format = kprefix;
-        Strcpy(killer.name, pkiller);
+        copy_killer_name(killer.name, pkiller);
         /* "Poisoned by a poisoned ___" is redundant */
         done(strstri(pkiller, "poison") ? DIED : POISONING);
     }
@@ -651,7 +651,7 @@ extra_enchantment_damage(const char *reason, uchar elemental_enchantment, const 
 
     if (u.uhp < 1) {
         killer.format = kprefix;
-        Strcpy(killer.name, pkiller);
+        copy_killer_name(killer.name, pkiller);
         done(DIED);
     }
     (void)encumber_msg();

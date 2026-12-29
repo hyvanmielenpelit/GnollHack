@@ -38,11 +38,11 @@ extern const char what_is_an_unknown_object[]; /* from pager.c */
 
 #define NUMMBUF 5
 
-/* manage a pool of BUFSZ buffers, so callers don't have to */
+/* manage a pool of MBUFSZ buffers, so callers don't have to */
 static char *
 nextmbuf(void)
 {
-    static char NEARDATA bufs[NUMMBUF][BUFSZ];
+    static char NEARDATA bufs[NUMMBUF][MBUFSZ];
     static int bufidx = 0;
 
     bufidx = (bufidx + 1) % NUMMBUF;

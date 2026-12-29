@@ -6942,7 +6942,8 @@ dozapcore(struct obj *obj, boolean *stop_readchar_ptr)
                 if (has_uoname(obj))
                 {
                     char emptybuf[PL_PSIZ + 10];
-                    Sprintf(emptybuf, "%s empty", UONAME(obj));
+                    /* a full label is shortened to keep the mark */
+                    Sprintf(emptybuf, "%.*s empty", (int) (PL_PSIZ - 1 - (sizeof " empty" - 1)), UONAME(obj));
                     (void)uoname(obj, emptybuf);
                 }
                 else
@@ -10152,7 +10153,7 @@ zhitu(int type, struct obj *origobj, struct monst *origmonst, int dmgdice, int d
             (void) destroy_arm(uarmu);
         killer.hint_idx = HINT_KILLED_DISINTEGRATION_RAY;
         killer.format = KILLED_BY_AN;
-        Strcpy(killer.name, killername);
+        copy_killer_name(killer.name, killername);
         /* when killed by disintegration attack, don't leave corpse */
         u.ugrave_arise = (abstyp % 10 == ZT_DISINTEGRATION) ? -3 : NON_PM;
         display_u_being_hit(HIT_DISINTEGRATED, 0, 0UL);
@@ -10178,7 +10179,7 @@ zhitu(int type, struct obj *origobj, struct monst *origmonst, int dmgdice, int d
         }
 #endif
         killer.format = KILLED_BY_AN;
-        Strcpy(killer.name, killername);
+        copy_killer_name(killer.name, killername);
         killer.hint_idx = HINT_KILLED_DEATH_RAY;
         display_u_being_hit(HIT_DEATH, 0, 0UL);
         done(DIED);

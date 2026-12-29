@@ -391,7 +391,9 @@ struct savefile_info {
 #define PBUFSZ (IBUFSZ + QBUFSZ + BUFSZ)  /* for getlin combined introline + question (+ extras) buffers */
 #define TBUFSZ 300 /* toplines[] buffer max msg: 3 81char names */
 #define PREFIXBUFSZ 128 /* for object prefix buffer; "an uncursed greased partly eaten guardian naga hatchling [corpse]" and "an uncursed +10 erodeproof greased poisoned death-magical witch-king's primordial adamantium [long sword]" */
-#define OBUFSZ (BUFSZ * 2 + PL_FSIZ + PL_PSIZ * 2 + PREFIXBUFSZ)  /* for object name buffers */
+/* For object name buffers. Holds an object name and other text; use OBUFSZ * 2 for two or three object names. */
+#define OBUFSZ (BUFSZ * 2 + PL_FSIZ + PL_PSIZ * 3 + PREFIXBUFSZ)
+#define MBUFSZ (OBUFSZ)
 #define UTF8BUFSZ (BUFSZ * 4)  /* for getlin buffers in UTF8 */
 #define UTF8QBUFSZ (QBUFSZ * 4)  /* for building question text in UTF8 */
 #define UTF8IBUFSZ (IBUFSZ * 4)  /* for getlin introline buffers in UTF8 */
