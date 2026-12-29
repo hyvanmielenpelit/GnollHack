@@ -400,6 +400,19 @@ namespace GnollHackX
             return 0;
         }
 
+        /* The command the key runs while playing, whatever read is waiting now; null for none, a macro, a movement or an
+           interface action. state24 gives the movement scheme, and commandOfByte the command bound to a byte. */
+        public string CommandInPlay(GHKeyIdentity id, byte[] state24, bool engineSupport, IGHKeyResolveLookups lookups,
+            Func<int, string> commandOfByte)
+        {
+            if (id.IsEmpty || state24 == null || state24.Length < 1 || commandOfByte == null)
+                return null;
+            byte[] play = (byte[])state24.Clone();
+            play[0] = 1; /* in_parse */
+            int[] codes = new int[2];
+            return Resolve(id, GHKeyReadKind.GetChar, play, engineSupport, lookups, codes) == 1 ? commandOfByte(codes[0]) : null;
+        }
+
         /* The key whose bindings a non-ASCII character on a letter key has: the US letter there; empty for any other
            key */
         private static GHKeyIdentity PositionalKey(GHKeyIdentity id)

@@ -532,6 +532,11 @@ namespace GnollHackX
             if (c <= 0 || c >= 256)
                 return c;
 
+            GHLiveKeyBindings live = CurrentLiveKeyBindings;
+            int specialKey = GHKeyBindingCatalog.ButtonSpecialKeyByte(c, live != null ? live.SpecialKeys : null);
+            if (specialKey > 0)
+                return specialKey;
+
             KeyMap[] arr = KeyMapArray;
             if (arr[c].MappedCommand == 0)
                 return c;

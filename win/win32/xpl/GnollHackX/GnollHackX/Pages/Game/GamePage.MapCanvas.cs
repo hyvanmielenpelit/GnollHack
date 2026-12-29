@@ -1391,23 +1391,23 @@ namespace GnollHackX.Pages.Game
                             }
                             else if (_touchWithinSkillButton && !PlayingReplay)
                             {
-                                GenericButton_Clicked(sender, e, (int)'S');
+                                GenericButton_Clicked(sender, e, GHApp.MapCommand('S'));
                             }
                             else if (_touchWithinPoleButton && !PlayingReplay)
                             {
-                                GenericButton_Clicked(sender, e, GHUtils.Meta('P'));
+                                GenericButton_Clicked(sender, e, GHApp.MapCommand(GHUtils.Meta('P')));
                             }
                             else if (_touchWithinPrevWepButton && !PlayingReplay)
                             {
-                                GenericButton_Clicked(sender, e, GHUtils.Meta('W'));
+                                GenericButton_Clicked(sender, e, GHApp.MapCommand(GHUtils.Meta('W')));
                             }
                             else if (_touchWithinMonsterButton && !PlayingReplay)
                             {
-                                GenericButton_Clicked(sender, e, GHUtils.Meta('M'));
+                                GenericButton_Clicked(sender, e, GHApp.MapCommand(GHUtils.Meta('M')));
                             }
                             else if (_touchWithinEffectsButton && !PlayingReplay)
                             {
-                                GenericButton_Clicked(sender, e, GHUtils.Meta('Z'));
+                                GenericButton_Clicked(sender, e, GHApp.MapCommand(GHUtils.Meta('Z')));
                             }
                             else if (_touchWithinContextButton != 0 && !PlayingReplay)
                             {
@@ -1434,12 +1434,12 @@ namespace GnollHackX.Pages.Game
                             else if (_touchWithinYouButton && !PlayingReplay)
                             {
                                 ShowExtendedStatusBar = false;
-                                GenericButton_Clicked(sender, e, (int)'}');
+                                GenericButton_Clicked(sender, e, GHApp.MapCommand('}'));
                             }
                             else if (_touchWithinPet > 0 && !ShowDirections && !ShowNumberPad && !PlayingReplay)
                             {
                                 curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SetPetMID, _touchWithinPet));
-                                curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetChar, (int)'{'));
+                                curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetChar, GHApp.MapCommand('{')));
                             }
                             else if (_touchWithinButtonDeadZone)
                             {
@@ -1968,7 +1968,7 @@ namespace GnollHackX.Pages.Game
                                 {
                                     int dres = -1 * (5 + dx - 3 * dy);
                                     if (dres == -5)
-                                        resp = GHConstants.SelfChar; /* '.', or self */
+                                        resp = MapK(nh_keyfunc.NHKF_GETDIR_SELF); /* yourself */
                                     else
                                         resp += dres;
                                 }
@@ -1979,8 +1979,12 @@ namespace GnollHackX.Pages.Game
                             {
                                 if (ShowNumberPad)
                                     resp += -5;
+                                else if (ShowDirections)
+                                    resp = MapK(nh_keyfunc.NHKF_GETDIR_SELF); /* yourself */
+                                else if (IsGetPosCursor())
+                                    resp = MapK(nh_keyfunc.NHKF_GETPOS_PICK); /* pick the position */
                                 else
-                                    resp = GHConstants.SelfChar; /* '.', or self */
+                                    resp = GHApp.MapCommand('.'); /* wait */
                             }
                         }
 

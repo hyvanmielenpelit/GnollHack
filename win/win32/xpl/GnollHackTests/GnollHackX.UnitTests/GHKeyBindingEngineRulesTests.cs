@@ -268,6 +268,127 @@ namespace GnollHackX.UnitTests
             Assert.True(Catalog.GetCommand("deletesavedgame").IsCasualMode);
         }
 
+        /* ---------- Repeat and Fight buttons ---------- */
+
+        private static int[] SpecialKeys(GHKeyBindingEditor ed)
+        {
+            int[] keys = new int[GHKeyBindingCatalog.NhkfFight + 1];
+            keys[GHKeyBindingCatalog.NhkfDoAgain] = SpecialKeyByte(ed, "repeat");
+            keys[GHKeyBindingCatalog.NhkfFight] = SpecialKeyByte(ed, "fight");
+            return keys;
+        }
+
+        [Fact]
+        public void RepeatAndFightButtons_FollowTheirMovedKeys()
+        {
+            Assert.Equal(GHKeyBindingCatalog.NhkfDoAgain, Catalog.GetSpecialKeyNhkf("repeat"));
+            Assert.Equal(GHKeyBindingCatalog.NhkfFight, Catalog.GetSpecialKeyNhkf("fight"));
+
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.Equal(1, GHKeyBindingCatalog.ButtonSpecialKeyByte(1, SpecialKeys(ed)));
+            Assert.Equal('F', GHKeyBindingCatalog.ButtonSpecialKeyByte('F', SpecialKeys(ed)));
+
+            Assert.True(ed.Assign(Key(1), GHKeyContextKind.Play, Name("apply")).Succeeded);
+            Assert.True(ed.Assign(Key('F'), GHKeyContextKind.Play, Name("kick")).Succeeded);
+            int repeat = GHKeyBindingCatalog.ButtonSpecialKeyByte(1, SpecialKeys(ed));
+            int fight = GHKeyBindingCatalog.ButtonSpecialKeyByte('F', SpecialKeys(ed));
+            Assert.Equal(SpecialKeyByte(ed, "repeat"), repeat);
+            Assert.Equal(SpecialKeyByte(ed, "fight"), fight);
+            Assert.True(repeat > 1);
+            Assert.True(fight > 0 && fight != 'F');
+        }
+
+        [Fact]
+        public void ButtonSpecialKeyByte_IsZeroWhenNotKnown()
+        {
+            int[] keys = SpecialKeys(NewEditor());
+            Assert.Equal(0, GHKeyBindingCatalog.ButtonSpecialKeyByte('a', keys));
+            Assert.Equal(0, GHKeyBindingCatalog.ButtonSpecialKeyByte(1, null));
+            Assert.Equal(0, GHKeyBindingCatalog.ButtonSpecialKeyByte(1, new int[1]));
+            keys[GHKeyBindingCatalog.NhkfDoAgain] = 0;
+            keys[GHKeyBindingCatalog.NhkfFight] = 256;
+            Assert.Equal(0, GHKeyBindingCatalog.ButtonSpecialKeyByte(1, keys));
+            Assert.Equal(0, GHKeyBindingCatalog.ButtonSpecialKeyByte('F', keys));
+        }
+
+        /* ---------- The command a key runs while playing ---------- */
+
+        private sealed class TableLookups : IGHKeyResolveLookups
+        {
+            private readonly GHEngineKeyTable _table;
+
+            public TableLookups(GHEngineKeyTable table)
+            {
+                _table = table;
+            }
+
+            public int GetUsableCommandByte(string commandName)
+            {
+                return _table.UsableByte(commandName);
+            }
+
+            public int GetSpecialKeyNhkf(string specialKeyName)
+            {
+                return Catalog.GetSpecialKeyNhkf(specialKeyName);
+            }
+
+            public bool IsClickOrTravelByte(int b)
+            {
+                return Catalog.ClickAndTravelKeyBytes().Contains(b);
+            }
+        }
+
+        /* The key's command by the editor's bindings and further keymap.gnh lines, while a location prompt is waiting */
+        private static string CommandInPlay(GHKeyBindingEditor ed, GHKeyIdentity id, string keymapLines = "")
+        {
+            GHEngineKeyTable table = ed.Resolver.EffectiveTable;
+            GHKeyMapResolver map = GHKeyMapResolver.Create(GHKeyBindingFile.ParseKeymapText(ed.FormatKeymapText("\n") + keymapLines).Entries);
+            byte[] state = new byte[24];
+            state[0] = 2; /* in_getpos */
+            string command = map.CommandInPlay(id, state, true, new TableLookups(table), b => table.GetCommand(b));
+            Assert.Equal(2, state[0]);
+            return command;
+        }
+
+        [Fact]
+        public void CommandInPlay_FollowsTheBindings()
+        {
+            GHKeyIdentity ctrlP = Key(KeyBindingTestData.C('p'));
+            GHKeyIdentity f5 = KeyBindingTestData.F(5);
+            GHKeyIdentity altM = Key(KeyBindingTestData.M('m'));
+
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.Equal("prevmsg", CommandInPlay(ed, ctrlP));
+            Assert.NotEqual("prevmsg", CommandInPlay(ed, f5));
+            Assert.Null(CommandInPlay(ed, Key(27)));
+            Assert.Null(CommandInPlay(ed, default(GHKeyIdentity)));
+
+            foreach (GHKeyIdentity id in new GHKeyIdentity[] { f5, altM })
+                Assert.True(ed.Assign(id, GHKeyContextKind.Play, Name("prevmsg")).Succeeded);
+            foreach (GHKeyIdentity id in new GHKeyIdentity[] { ctrlP, f5, altM })
+                Assert.Equal("prevmsg", CommandInPlay(ed, id));
+
+            foreach (GHKeyIdentity id in new GHKeyIdentity[] { ctrlP, f5, altM })
+            {
+                Assert.True(ed.Assign(id, GHKeyContextKind.Play, Name("kick")).Succeeded);
+                Assert.Equal("kick", CommandInPlay(ed, id));
+            }
+        }
+
+        [Fact]
+        public void CommandInPlay_FollowsPositionalLettersAndKeyEntries()
+        {
+            GHKeyIdentity altRussianP = GHKeyIdentity.From(GHPhysicalKey.KeyP, "\u0437", false, false, true);
+            GHKeyBindingEditor ed = NewEditor();
+            Assert.Equal("pray", CommandInPlay(ed, altRussianP));
+            Assert.True(ed.Assign(Key(KeyBindingTestData.M('p')), GHKeyContextKind.Play, Name("prevmsg")).Succeeded);
+            Assert.Equal("prevmsg", CommandInPlay(ed, altRussianP));
+
+            GHKeyIdentity f8 = KeyBindingTestData.F(8);
+            Assert.Equal("prevmsg", CommandInPlay(NewEditor(), f8, "KEYMAP=<f8>:key:^p\n"));
+            Assert.Equal("wield", CommandInPlay(NewEditor(), f8, "KEYMAP=<f8>:key:w\n"));
+        }
+
         /* ---------- Nits ---------- */
 
         [Fact]

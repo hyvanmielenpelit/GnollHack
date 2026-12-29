@@ -451,6 +451,28 @@ namespace GnollHackX
             return false;
         }
 
+        /* The current byte of the special key that a command button's default code stands for, from specialKeys, the
+           running game's Cmd.spkeys[] by NHKF; 0 when the code is an ordinary command's or the byte is not known */
+        public static int ButtonSpecialKeyByte(int command, int[] specialKeys)
+        {
+            int nhkf;
+            switch (command)
+            {
+            case 0x01: /* Ctrl+A */
+                nhkf = NhkfDoAgain;
+                break;
+            case 'F':
+                nhkf = NhkfFight;
+                break;
+            default:
+                return 0;
+            }
+            if (specialKeys == null || nhkf >= specialKeys.Length)
+                return 0;
+            int b = specialKeys[nhkf];
+            return b > 0 && b <= 255 ? b : 0;
+        }
+
         /* The keys after which rhack() reads a second key: run, rush, fight and the no-pickup keys (with number_pad
            also run.numpad and fight.numpad, as IsActiveInPlay says) */
         public static bool IsPrefix(int nhkf)

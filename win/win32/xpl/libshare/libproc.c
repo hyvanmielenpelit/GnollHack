@@ -841,7 +841,7 @@ void lib_nhbell(void)
 
 int lib_doprev_message(void)
 {
-    return 0;
+    return lib_callbacks.callback_doprev_message();
 }
 
 static char _defs[16] = { 0 };

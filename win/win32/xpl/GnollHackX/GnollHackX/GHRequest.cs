@@ -126,6 +126,7 @@ namespace GnollHackX
         PrintTransientMessage,
         DrainPendingAmbientDeletes,
         KeyboardKey,    /* response only: a key press by its identity, resolved when the game thread reads it */
+        ToggleMessageHistory,
     }
 
     public struct AddContextMenuData

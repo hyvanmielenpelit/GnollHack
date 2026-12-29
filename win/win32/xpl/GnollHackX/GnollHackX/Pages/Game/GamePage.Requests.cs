@@ -294,6 +294,9 @@ namespace GnollHackX.Pages.Game
                             case GHRequestType.ToggleZoomMini:
                                 ToggleZoomMiniButton_Clicked(this, EventArgs.Empty);
                                 break;
+                            case GHRequestType.ToggleMessageHistory:
+                                ToggleMessageNumberButton_Clicked(null, EventArgs.Empty);
+                                break;
                             case GHRequestType.SaveFileTrackingSave:
                                 EnqueueTask(ref tasks, DoSaveFileTrackingSave(req.RequestLong, req.RequestString, req.RequestLong2, req.RequestString2));
                                 break;

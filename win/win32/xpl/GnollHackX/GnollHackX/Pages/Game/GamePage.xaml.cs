@@ -2144,13 +2144,13 @@ namespace GnollHackX.Pages.Game
                     {
                         YnButton_Pressed(this, EventArgs.Empty, charForSaving);
                         if (alsoPressSave)
-                            GenericButton_Clicked(this, EventArgs.Empty, GHUtils.Meta('s'));
+                            GenericButton_Clicked(this, EventArgs.Empty, GHApp.MapCommand(GHUtils.Meta('s')));
                     }
                 }
             }
             else if (!GameEnded && GameEnteredMoveloop)
             {
-                GenericButton_Clicked(this, EventArgs.Empty, GHUtils.Meta('s'));
+                GenericButton_Clicked(this, EventArgs.Empty, GHApp.MapCommand(GHUtils.Meta('s')));
             }
         }
 

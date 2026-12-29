@@ -309,7 +309,10 @@ namespace GnollHackX.Pages.Game
                         GHKeyIdentity id = GHApp.CurrentKeyIdentity;
                         if (id.IsEmpty)
                             id = GHKeyIdentity.FromCharacter(key, isCtrl, isMeta, false, GHPhysicalKey.None);
-                        SendKeyToGamePath(id);
+                        if (ForceAllMessages && IsMessageHistoryKey(id))
+                            ToggleMessageNumberButton_Clicked(null, EventArgs.Empty);
+                        else
+                            SendKeyToGamePath(id);
                         handled = true;
                     }
                 }
@@ -565,10 +568,15 @@ namespace GnollHackX.Pages.Game
                 {
                     /* Not handled: the focused filter takes the key; a keypad digit reaches it as its digit character */
                 }
+                else if (ForceAllMessages && !PlayingReplay && IsMessageHistoryKey(id))
+                {
+                    ToggleMessageNumberButton_Clicked(null, EventArgs.Empty);
+                    handled = true;
+                }
                 else if (!ForceAllMessages && !PlayingReplay && (key == GHSpecialKey.Enter || key == GHSpecialKey.Space) && IsGetPosCursor())
                 {
                     /* Main or keypad Enter, or Space, picks the position */
-                    GenericButton_Clicked(null, null, '.');
+                    GenericButton_Clicked(null, null, MapK(nh_keyfunc.NHKF_GETPOS_PICK));
                     handled = true;
                 }
                 else if (RunKeyOnUiThread(id))
@@ -621,6 +629,18 @@ namespace GnollHackX.Pages.Game
             default:
                 return key;
             }
+        }
+
+        /* Whether the key runs the command that shows and hides the message history in the running game */
+        private static bool IsMessageHistoryKey(GHKeyIdentity id)
+        {
+            GHLiveCommandTable table = GHApp.LiveCommandTable;
+            GHKeyBindingsEngineState state = GHApp.KeyBindingsEngineState;
+            if (table == null || state == null)
+                return false;
+            string command = GHKeyMapResolver.Current.CommandInPlay(id, state.GetRawState(), GHApp.KeyBindingsEngineSupport, table,
+                b => table.IsPlaySpecialKeyByte(b) ? null : table.GetCommandName(b));
+            return string.Equals(command, "prevmsg", StringComparison.Ordinal);
         }
 
         /* A key on the game path: run or dropped at once when the key map makes it an interface action or

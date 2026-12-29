@@ -8617,7 +8617,7 @@ rhack(char *cmd)
         context.move = FALSE;
         return;
     }
-    if ((*cmd == DOAGAIN || *cmd == Cmd.spkeys[NHKF_DOAGAIN] || *cmd == Cmd.spkeys[NHKF_DOAGAIN2]) && !in_doagain && saveq[0]) {
+    if ((*cmd == Cmd.spkeys[NHKF_DOAGAIN] || *cmd == Cmd.spkeys[NHKF_DOAGAIN2]) && !in_doagain && saveq[0]) {
         in_doagain = TRUE;
         stail = 0;
         rhack((char *) 0); /* read and execute command */

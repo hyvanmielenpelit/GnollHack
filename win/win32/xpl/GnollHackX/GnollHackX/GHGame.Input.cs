@@ -29,6 +29,14 @@ namespace GnollHackX
             }
         }
 
+        /* Game thread: the prevmsg command, which shows or hides the message history */
+        public int ClientCallback_DoPrevMessage()
+        {
+            if (!PlayingReplay)
+                RequestQueue.Enqueue(new GHRequest(this, GHRequestType.ToggleMessageHistory));
+            return 0;
+        }
+
         public int ClientCallback_nhgetch()
         {
             return GetCharCore(GHKeyWaitKind.GetChar);

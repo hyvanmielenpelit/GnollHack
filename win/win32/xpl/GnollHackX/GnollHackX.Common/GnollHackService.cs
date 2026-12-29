@@ -1915,7 +1915,7 @@ namespace GnollHackX.Unknown
                 ghGame.ClientCallback_nhgetch,
                 ghGame.ClientCallback_nh_poskey,
                 ghGame.ClientCallback_VoidVoidDummy,
-                ghGame.ClientCallback_IntVoidDummy,
+                ghGame.ClientCallback_DoPrevMessage,
                 ghGame.ClientCallback_YnFunction,
                 ghGame.ClientCallback_GetLine,
                 ghGame.ClientCallback_IntVoidDummy,
