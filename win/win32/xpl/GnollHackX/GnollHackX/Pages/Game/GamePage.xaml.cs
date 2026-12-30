@@ -32,7 +32,6 @@ namespace GnollHackX.Pages.Game
             //UIUtils.AdjustRootLayout(RootGrid);
             //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
             //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
-            UIUtils.SetViewCursorOnHandler(ToggleMessageNumberButton, GameCursorType.Info);
             SizeChanged += GamePage_SizeChanged;
             PropertyChanged += GamePage_PropertyChanged;
             GetLineEntryText.Focused += GetLineEntryText_Focused;

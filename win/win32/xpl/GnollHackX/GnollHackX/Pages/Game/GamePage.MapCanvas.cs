@@ -779,6 +779,7 @@ namespace GnollHackX.Pages.Game
         private bool _touchWithinYouButton = false;
         private int _touchWithinContextButton = 0;
         private bool _touchWithinButtonDeadZone = false;
+        private bool _touchWithinMessageHistoryButton = false;
         private bool _touchWithinDashboardToggle = false;
         private bool _touchWithinDashboardLogToggle = false;
         private object _savedSender = null;
@@ -820,6 +821,8 @@ namespace GnollHackX.Pages.Game
         private SKRect _uiCornerButtonsDeadZoneRect;
         private SKRect _uiContextFullColumnsDeadZoneRect;
         private SKRect _uiContextPartialColumnDeadZoneRect;
+        private SKRect _uiMessageHistoryRect;
+        private SKRect _uiMessageHistoryDeadZoneRect;
         private int _uiMapCursorX = -1;
         private int _uiMapCursorY = -1;
 
@@ -838,6 +841,8 @@ namespace GnollHackX.Pages.Game
         private SKRect _uiLocalCornerButtonsDeadZoneRect;
         private SKRect _uiLocalContextFullColumnsDeadZoneRect;
         private SKRect _uiLocalContextPartialColumnDeadZoneRect;
+        private SKRect _uiLocalMessageHistoryRect;
+        private SKRect _uiLocalMessageHistoryDeadZoneRect;
         private int _uiLocalMapCursorX = -1;
         private int _uiLocalMapCursorY = -1;
 
@@ -866,6 +871,8 @@ namespace GnollHackX.Pages.Game
                     _uiLocalCornerButtonsDeadZoneRect = _uiCornerButtonsDeadZoneRect;
                     _uiLocalContextFullColumnsDeadZoneRect = _uiContextFullColumnsDeadZoneRect;
                     _uiLocalContextPartialColumnDeadZoneRect = _uiContextPartialColumnDeadZoneRect;
+                    _uiLocalMessageHistoryRect = _uiMessageHistoryRect;
+                    _uiLocalMessageHistoryDeadZoneRect = _uiMessageHistoryDeadZoneRect;
                     _uiLocalMapCursorX = _uiMapCursorX;
                     _uiLocalMapCursorY = _uiMapCursorY;
                 }
@@ -903,9 +910,10 @@ namespace GnollHackX.Pages.Game
                         _touchWithinYouButton = false;
                         _touchWithinContextButton = 0;
                         _touchWithinButtonDeadZone = false;
+                        _touchWithinMessageHistoryButton = false;
                         _touchWithinDashboardToggle = false;
                         _touchWithinDashboardLogToggle = false;
-                        bool hiddenStoneArea = false;
+                        bool invisibleUIArea = false;
 
                         if (TouchDictionary.ContainsKey(e.Id))
                             TouchDictionary[e.Id] = new TouchEntry(e.Location, DateTime.Now);
@@ -968,6 +976,10 @@ namespace GnollHackX.Pages.Game
                             {
                                 _touchWithinPet = m_id;
                             }
+                            else if (_uiLocalMessageHistoryRect.Contains(e.Location))
+                            {
+                                _touchWithinMessageHistoryButton = true;
+                            }
                             else if (!ShowDirections && !ShowNumberPad
                                 && (_uiLocalLeftButtonsDeadZoneRect.Contains(e.Location)
                                     || _uiLocalCornerButtonsDeadZoneRect.Contains(e.Location)
@@ -976,11 +988,17 @@ namespace GnollHackX.Pages.Game
                             {
                                 _touchWithinButtonDeadZone = true;
                             }
+                            else if (!ShowDirections && !ShowNumberPad && _uiLocalMessageHistoryDeadZoneRect.Contains(e.Location))
+                            {
+                                /* Beside an invisible button, so the press ends controller mode as one on the map does */
+                                _touchWithinButtonDeadZone = true;
+                                invisibleUIArea = true;
+                            }
                             else if (IsPointWithinHiddenStoneButtons(e.Location))
                             {
                                 /* Also during a direction prompt, which a press on the map would answer */
                                 _touchWithinButtonDeadZone = true;
-                                hiddenStoneArea = true;
+                                invisibleUIArea = true;
                             }
                             else if (!MapLookMode && !MapTravelMode)
                             {
@@ -1018,7 +1036,7 @@ namespace GnollHackX.Pages.Game
                             }
                         }
                         /* A press on a visible canvas button, or just beside one, keeps controller mode */
-                        GHGamepadService.ResolvePointerPress(TouchDictionary.Count <= 1 && !hiddenStoneArea && IsTouchWithinCanvasButton());
+                        GHGamepadService.ResolvePointerPress(TouchDictionary.Count <= 1 && !invisibleUIArea && IsTouchWithinCanvasButton());
                         e.Handled = true;
                         break;
                     case SKTouchAction.Moved:
@@ -1037,7 +1055,7 @@ namespace GnollHackX.Pages.Game
 
                                 if (TouchDictionary.Count == 1)
                                 {
-                                    if (_touchWithinSkillButton || _touchWithinPoleButton || _touchWithinPrevWepButton || _touchWithinMonsterButton || _touchWithinEffectsButton || _touchWithinHealthOrb || _touchWithinManaOrb || _touchWithinStatusBar || (_touchWithinPet > 0 && !ShowDirections && !ShowNumberPad) || _touchWithinYouButton || _touchWithinContextButton != 0 || _touchWithinButtonDeadZone || _touchWithinDashboardToggle || _touchWithinDashboardLogToggle)
+                                    if (_touchWithinSkillButton || _touchWithinPoleButton || _touchWithinPrevWepButton || _touchWithinMonsterButton || _touchWithinEffectsButton || _touchWithinHealthOrb || _touchWithinManaOrb || _touchWithinStatusBar || (_touchWithinPet > 0 && !ShowDirections && !ShowNumberPad) || _touchWithinYouButton || _touchWithinContextButton != 0 || _touchWithinButtonDeadZone || _touchWithinMessageHistoryButton || _touchWithinDashboardToggle || _touchWithinDashboardLogToggle)
                                     {
                                         /* Do nothing */
                                     }
@@ -1240,6 +1258,7 @@ namespace GnollHackX.Pages.Game
                                     _touchWithinYouButton = false;
                                     _touchWithinContextButton = 0;
                                     _touchWithinButtonDeadZone = false;
+                                    _touchWithinMessageHistoryButton = false;
                                     _touchWithinDashboardToggle = false;
                                     _touchWithinDashboardLogToggle = false;
 
@@ -1440,6 +1459,10 @@ namespace GnollHackX.Pages.Game
                             {
                                 curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.SetPetMID, _touchWithinPet));
                                 curGame?.ResponseQueue.Enqueue(new GHResponse(curGame, GHRequestType.GetChar, GHApp.MapCommand('{')));
+                            }
+                            else if (_touchWithinMessageHistoryButton)
+                            {
+                                ToggleMessageNumberButton_Clicked(sender, e);
                             }
                             else if (_touchWithinButtonDeadZone)
                             {
@@ -1732,6 +1755,8 @@ namespace GnollHackX.Pages.Game
                 return true;
             if (PointWithinContextMenuButton(p) != 0)
                 return true;
+            if (_uiLocalMessageHistoryRect.Contains(p))
+                return true;
             if (ShowDirections || ShowNumberPad)
                 return false;
             if (ShowPets && PetRectContains(p) != 0)
@@ -1739,7 +1764,8 @@ namespace GnollHackX.Pages.Game
             return _uiLocalLeftButtonsDeadZoneRect.Contains(p)
                 || _uiLocalCornerButtonsDeadZoneRect.Contains(p)
                 || _uiLocalContextFullColumnsDeadZoneRect.Contains(p)
-                || _uiLocalContextPartialColumnDeadZoneRect.Contains(p);
+                || _uiLocalContextPartialColumnDeadZoneRect.Contains(p)
+                || _uiLocalMessageHistoryDeadZoneRect.Contains(p);
         }
 #endif
 
@@ -2280,6 +2306,7 @@ namespace GnollHackX.Pages.Game
             _touchWithinYouButton = false;
             _touchWithinContextButton = 0;
             _touchWithinButtonDeadZone = false;
+            _touchWithinMessageHistoryButton = false;
             _touchWithinDashboardToggle = false;
             _touchWithinDashboardLogToggle = false;
         }

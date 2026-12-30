@@ -38,6 +38,7 @@ namespace GnollHackX.Pages.Game
         private bool _blockingTipView = true;
         private SKRect _tipPaintLocalHealthRect;
         private SKRect _tipPaintLocalManaRect;
+        private SKRect _tipPaintLocalMessageHistoryRect;
 
         private void TipView_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
         {
@@ -75,6 +76,7 @@ namespace GnollHackX.Pages.Game
                     {
                         _tipPaintLocalHealthRect = _uiHealthRect;
                         _tipPaintLocalManaRect = _uiManaRect;
+                        _tipPaintLocalMessageHistoryRect = _uiMessageHistoryRect;
                     }
                 }
                 finally
@@ -202,7 +204,7 @@ namespace GnollHackX.Pages.Game
                             1.0f, centerfontsize, fontsize, false, landscape ? -2.0f : -0.5f, DesktopButtons ? -2.0f : 2.0f, canvaswidth, canvasheight);
                         break;
                     case 13:
-                        PaintTipButton(canvas, textPaint, ToggleMessageNumberButton, "", AppUtils.GetClickTapWord(true, false) + " here to see more messages", 1.0f, centerfontsize, fontsize, true, 0.5f, -1.0f, canvaswidth, canvasheight);
+                        PaintTipButtonByRect(canvas, textPaint, _tipPaintLocalMessageHistoryRect, "", AppUtils.GetClickTapWord(true, false) + " here to see more messages", 1.0f, centerfontsize, fontsize, true, 0.25f, -0.75f, canvaswidth, canvasheight, xscale, yscale);
                         break;
                     case 14:
                         PaintTipButtonByRect(canvas, textPaint, _tipPaintLocalHealthRect, AppUtils.GetClickTapWord(true, true) + " shows your maximum health.", "Health Orb", 1.1f, centerfontsize, fontsize, true, 0.15f, 0.0f, canvaswidth, canvasheight, xscale, yscale);

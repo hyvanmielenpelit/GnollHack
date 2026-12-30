@@ -351,6 +351,8 @@ namespace GnollHackX.Pages.Game
             SKRect cornerButtonsDeadZoneRect = new SKRect();
             SKRect contextFullColumnsDeadZoneRect = new SKRect();
             SKRect contextPartialColumnDeadZoneRect = new SKRect();
+            SKRect messageHistoryRect = new SKRect();
+            SKRect messageHistoryDeadZoneRect = new SKRect();
             /* Set where the orb geometry is in scope, consumed further down where it is not */
             SKRect debugDashboardAnchor = new SKRect();
             SKRect dashboardPanelToggleRect = new SKRect();
@@ -5274,6 +5276,19 @@ namespace GnollHackX.Pages.Game
                     InflateNonEmptyRect(ref leftButtonsDeadZoneRect, GHConstants.MapUIButtonDeadZoneMargin * inverse_canvas_scale);
                     InflateNonEmptyRect(ref cornerButtonsDeadZoneRect, GHConstants.MapUIButtonDeadZoneMargin * inverse_canvas_scale);
 
+                    /* The invisible message history button: a square in the bottom-left corner, from the canvas's left edge
+                       and the command bar's top, or the canvas's bottom without a bar */
+                    if (UIGrid.ThreadSafeIsVisible)
+                    {
+                        float messageHistoryBottom = canvasheight;
+                        if (ButtonRowGrid.ThreadSafeIsVisible && ButtonRowGrid.ThreadSafeHeight > 0.0)
+                            messageHistoryBottom = GetThreadSafeViewScreenRect(ButtonRowGrid).Top - GetThreadSafeViewScreenRect(MainCanvasView).Top;
+                        float messageHistorySize = GHConstants.MessageHistoryButtonSize * inverse_canvas_scale;
+                        messageHistoryRect = new SKRect(0, messageHistoryBottom - messageHistorySize, messageHistorySize, messageHistoryBottom);
+                        messageHistoryDeadZoneRect = messageHistoryRect;
+                        InflateNonEmptyRect(ref messageHistoryDeadZoneRect, GHConstants.MapUIButtonDeadZoneMargin * inverse_canvas_scale);
+                    }
+
                     /* Context Menu */
                     //lock(_contextMenuDataLock)
                     {
@@ -5596,7 +5611,7 @@ namespace GnollHackX.Pages.Game
                 bool doChangeCursor = false;
                 //lock (_canvasPointerLock)
                 {
-                    GameCursorType usedCursor = _localIsPointerHovering && (statusBarRect.Contains(_localPointerHoverLocation) || youRect.Contains(_localPointerHoverLocation) || healthRect.Contains(_localPointerHoverLocation) || manaRect.Contains(_localPointerHoverLocation) || dashboardPanelToggleRect.Contains(_localPointerHoverLocation) || dashboardLogToggleRect.Contains(_localPointerHoverLocation)) ? GameCursorType.Info : GameCursorType.Normal;
+                    GameCursorType usedCursor = _localIsPointerHovering && (statusBarRect.Contains(_localPointerHoverLocation) || youRect.Contains(_localPointerHoverLocation) || healthRect.Contains(_localPointerHoverLocation) || manaRect.Contains(_localPointerHoverLocation) || dashboardPanelToggleRect.Contains(_localPointerHoverLocation) || dashboardLogToggleRect.Contains(_localPointerHoverLocation) || messageHistoryRect.Contains(_localPointerHoverLocation)) ? GameCursorType.Info : GameCursorType.Normal;
                     if (usedCursor != _localCurrentCursorType)
                     {
                         doChangeCursor = true;
@@ -5704,6 +5719,8 @@ namespace GnollHackX.Pages.Game
                     _uiCornerButtonsDeadZoneRect = cornerButtonsDeadZoneRect;
                     _uiContextFullColumnsDeadZoneRect = contextFullColumnsDeadZoneRect;
                     _uiContextPartialColumnDeadZoneRect = contextPartialColumnDeadZoneRect;
+                    _uiMessageHistoryRect = messageHistoryRect;
+                    _uiMessageHistoryDeadZoneRect = messageHistoryDeadZoneRect;
                     _uiMapCursorX = _localMapCursorX;
                     _uiMapCursorY = _localMapCursorY;
                 }
