@@ -88,7 +88,8 @@ use_salve(struct obj *obj, boolean drink_yourself)
     debugprint_pos();
     if (drink_yourself)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE, FALSE, "Apply", getdir_objname(obj)))
+    else if (!getdir_ex((char*)0, "Apply", getdir_objname(obj),
+                        GETDIR_FLAGS_SELF_ALWAYS_OK | GETDIR_FLAGS_DOWN_IS_STEED))
         return 0;
 
     update_u_facing(TRUE);
@@ -100,7 +101,7 @@ use_salve(struct obj *obj, boolean drink_yourself)
     int trackidx = add_to_obj_tracking(obj);
     if (u.dz) 
     {
-        if (u.dz > 0 && !u.ux && !u.uy && u.usteed)
+        if (u.dz > 0 && u.usteed)
         {
             You("apply some %s on %s.", contents, mon_nam(u.usteed));
             weffects(obj);
@@ -188,7 +189,8 @@ use_grail(struct obj *obj, boolean drink_yourself)
     debugprint_pos();
     if (drink_yourself)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE, FALSE, "Apply", getdir_objname(obj)))
+    else if (!getdir_ex((char*)0, "Apply", getdir_objname(obj),
+                        GETDIR_FLAGS_SELF_ALWAYS_OK | GETDIR_FLAGS_DOWN_IS_STEED))
         return 0;
 
     if ((!u.dx && !u.dy && !u.dz) && (is_undead(youmonst.data) || is_demon(youmonst.data)))
@@ -208,9 +210,9 @@ use_grail(struct obj *obj, boolean drink_yourself)
     if (u.dz)
     {
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_APPLY);
-        if (u.dz > 0 && !u.ux && !u.uy && u.usteed)
+        if (u.dz > 0 && u.usteed)
         {
-            You("apply some %s on %s.", contents, mon_nam(u.usteed));
+            You("give some %s to %s.", contents, mon_nam(u.usteed));
             weffects(obj);
         }
         else
@@ -685,7 +687,7 @@ use_stethoscope(struct obj *obj)
         return 0;
     }
     debugprint_pos();
-    if (!getdir((char *) 0, "Apply", getdir_objname(obj)))
+    if (!getdir_ex((char *) 0, "Apply", getdir_objname(obj), GETDIR_FLAGS_DOWN_IS_STEED))
         return 0;
 
     update_u_facing(TRUE);
@@ -1041,7 +1043,8 @@ use_leash(struct obj *obj)
         return 0;
     }
 
-    if (!get_adjacent_loc((char *) 0, (char *) 0, u.ux, u.uy, &cc, "Apply", getdir_objname(obj)))
+    if (!get_adjacent_loc_ex((char *) 0, (char *) 0, u.ux, u.uy, &cc, "Apply", getdir_objname(obj),
+                             GETDIR_FLAGS_DOWN_IS_STEED))
         return 0;
 
     if (cc.x == u.ux && cc.y == u.uy)
@@ -3442,7 +3445,8 @@ use_unicorn_horn(struct obj *obj, boolean you_only)
     debugprint_pos();
     if (you_only)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE, FALSE, "Apply", getdir_objname(obj)))
+    else if (!getdir_ex((char*)0, "Apply", getdir_objname(obj),
+                        GETDIR_FLAGS_SELF_ALWAYS_OK | GETDIR_FLAGS_DOWN_IS_STEED))
     {
         pline1(Never_mind);
         return 0;

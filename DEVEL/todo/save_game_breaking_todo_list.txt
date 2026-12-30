@@ -59,8 +59,8 @@ Change
   2. Add the new spells' material components to src/matcomps.c.
   3. Handle the new spells wherever the current two are handled:
      spelleffects() (src/spell.c), and bhitm(), bhito(), zapyourself() and
-     zap_steed() (src/zap.c). The "better" messages and the cures for a caster
-     who is undead depend on the spell.
+     zap_down_hits_steed() (src/zap.c). The "better" messages and the cures
+     for a caster who is undead depend on the spell.
   4. Review who gives the spells: chaotic priests teach replenish undeath
      (src/sounds.c), and a chaotic crowning gift can hold greater undeath
      replenishment (gcrownu() in src/pray.c).

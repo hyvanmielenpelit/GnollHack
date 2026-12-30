@@ -393,12 +393,13 @@ E void dtoxy(coord *, int);
 E int movecmd(char);
 E int dxdy_moveok(void);
 E int getdir(const char *, const char *, const char *);
-E int getdir_ex(const char *, boolean, boolean, const char *, const char *);
+E int getdir_ex(const char *, const char *, const char *, unsigned);
 E char *getdir_objname(struct obj *);
 E void confdir(void);
 E const char *directionname(int);
 E int isok(int, int);
 E int get_adjacent_loc(const char *, const char *, xchar, xchar, coord *, const char *, const char *);
+E int get_adjacent_loc_ex(const char *, const char *, xchar, xchar, coord *, const char *, const char *, unsigned);
 E const char *click_to_cmd(int, int, int);
 E char get_count(char *, char, int64_t, int64_t *, boolean);
 #ifdef HANGUPHANDLING
@@ -4731,6 +4732,7 @@ E boolean cancel_monst(struct monst *, struct obj *, boolean, boolean, boolean, 
 E boolean add_temporary_property(struct monst*, struct obj*, boolean, boolean, boolean, int, int);
 E void zapsetup(void);
 E void zapwrapup(void);
+E boolean zap_down_hits_steed(int);
 E void weffects(struct obj *);
 E const char *exclam(int force);
 E void hit(const char *, struct monst *, const char *, int, const char*);

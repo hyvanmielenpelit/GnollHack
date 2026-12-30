@@ -124,8 +124,11 @@ namespace GnollHackX
                 case '>':
                     switch (data.style)
                     {
-                        case (int)context_menu_styles.CONTEXT_MENU_STYLE_GETDIR: /* Downwards */
-                            icon_string = GHApp.AppResourceName + ".Assets.UI.target-downwards.png";
+                        case (int)context_menu_styles.CONTEXT_MENU_STYLE_GETDIR: /* Downwards, or the steed under the rider */
+                            if (data.cmd_text == "Steed")
+                                icon_string = GHApp.AppResourceName + ".Assets.UI.ride.png";
+                            else
+                                icon_string = GHApp.AppResourceName + ".Assets.UI.target-downwards.png";
                             break;
                         case (int)context_menu_styles.CONTEXT_MENU_STYLE_GETPOS:
                             icon_string = GHApp.AppResourceName + ".Assets.UI.stairs-down.png";

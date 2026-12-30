@@ -553,12 +553,19 @@ enum main_menu_command {
     MAIN_MENU_EXIT_GAME
 };
 
+/* getdir_flags of getdir_ex() and get_adjacent_loc_ex() */
+#define GETDIR_FLAGS_NONE               0x00000000U
+#define GETDIR_FLAGS_SELF_ALWAYS_OK     0x00000001U /* a stunned or confused hero can still choose self */
+#define GETDIR_FLAGS_SKIP_CONTEXT_MENU  0x00000002U /* the caller has no use for Upwards, Downwards and Self */
+#define GETDIR_FLAGS_DOWN_IS_STEED      0x00000004U /* while riding, the caller's downward target is the steed */
+
 enum create_context_menu_types {
     CREATE_CONTEXT_MENU_NORMAL = 0,
     CREATE_CONTEXT_MENU_IN_GETPOS_GENERAL,
     CREATE_CONTEXT_MENU_IN_GETPOS_MONSTER,
     CREATE_CONTEXT_MENU_IN_GETPOS_TRAVEL_MODE,
     CREATE_CONTEXT_MENU_IN_GETDIR,
+    CREATE_CONTEXT_MENU_IN_GETDIR_STEED, /* the downward direction is the steed */
     CREATE_CONTEXT_MENU_BLOCKING_WINDOW,
 };
 

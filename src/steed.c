@@ -36,17 +36,19 @@ use_saddle(struct obj *otmp)
     struct permonst *ptr;
     int chance;
     const char *s;
+    boolean at_steed;
 
     if (!u_handsy() && !is_telekinetic_operator(youmonst.data))
         return 0;
 
     debugprint_pos();
     /* Select an animal */
-    if (u.uswallow || Underwater || !getdir((char *) 0, "Apply", getdir_objname(otmp))) {
+    if (u.uswallow || Underwater || !getdir_ex((char *) 0, "Apply", getdir_objname(otmp), GETDIR_FLAGS_DOWN_IS_STEED)) {
         pline1(Never_mind);
         return 0;
     }
-    if (!u.dx && !u.dy) {
+    at_steed = u.usteed && u.dz > 0;
+    if (!u.dx && !u.dy && !at_steed) {
         play_sfx_sound(SFX_GENERAL_THATS_SILLY);
         pline_ex(ATR_NONE, NO_COLOR, "Saddle yourself?  Very funny...");
         return 0;
@@ -54,7 +56,9 @@ use_saddle(struct obj *otmp)
 
     update_u_facing(TRUE);
 
-    if (!isok(u.ux + u.dx, u.uy + u.dy)
+    if (at_steed) {
+        mtmp = u.usteed;
+    } else if (!isok(u.ux + u.dx, u.uy + u.dy)
         || !(mtmp = m_at(u.ux + u.dx, u.uy + u.dy)) || !canspotmon(mtmp)) {
         play_sfx_sound(SFX_GENERAL_NOTHING_THERE);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "I see nobody there.");

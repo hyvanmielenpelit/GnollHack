@@ -5797,7 +5797,7 @@ doface(void)
     int res, saved_skip_savech = skip_savech;
 
     skip_savech = 1;
-    res = getdir_ex((char *) 0, FALSE, TRUE, "Face", (const char *) 0);
+    res = getdir_ex((char *) 0, "Face", (const char *) 0, GETDIR_FLAGS_SKIP_CONTEXT_MENU);
     skip_savech = saved_skip_savech;
     if (res && !u.dz && (u.dx || u.dy))
         update_u_facing(2);
@@ -9052,8 +9052,15 @@ int
 get_adjacent_loc(const char *prompt, const char *emsg, xchar x, xchar y, coord *cc,
                  const char *cmdname, const char *objname)
 {
+    return get_adjacent_loc_ex(prompt, emsg, x, y, cc, cmdname, objname, GETDIR_FLAGS_NONE);
+}
+
+int
+get_adjacent_loc_ex(const char *prompt, const char *emsg, xchar x, xchar y, coord *cc,
+                    const char *cmdname, const char *objname, unsigned getdir_flags)
+{
     xchar new_x, new_y;
-    if (!getdir(prompt, cmdname, objname)) {
+    if (!getdir_ex(prompt, cmdname, objname, getdir_flags)) {
         pline1(Never_mind);
         return 0;
     }
@@ -9073,13 +9080,17 @@ get_adjacent_loc(const char *prompt, const char *emsg, xchar x, xchar y, coord *
 int
 getdir(const char *s, const char *cmdname, const char *objname)
 {
-    return getdir_ex(s, FALSE, FALSE, cmdname, objname);
+    return getdir_ex(s, cmdname, objname, GETDIR_FLAGS_NONE);
 }
 
-/* skip_context_menu: the caller has no use for the direction prompt's context buttons, Upwards, Downwards and Self */
+/* getdir_flags: GETDIR_FLAGS_ bits. GETDIR_FLAGS_DOWN_IS_STEED only names the direction, and only while riding; the
+   caller applies its effect to the steed. Without it the prompt offers Downwards, which is the floor or not known. */
 int
-getdir_ex(const char *s, boolean self_always_ok, boolean skip_context_menu, const char *cmdname, const char *objname)
+getdir_ex(const char *s, const char *cmdname, const char *objname, unsigned getdir_flags)
 {
+    boolean self_always_ok = (getdir_flags & GETDIR_FLAGS_SELF_ALWAYS_OK) != 0;
+    boolean skip_context_menu = (getdir_flags & GETDIR_FLAGS_SKIP_CONTEXT_MENU) != 0;
+    boolean down_is_steed = (getdir_flags & GETDIR_FLAGS_DOWN_IS_STEED) != 0 && u.usteed != 0;
     char dirsym;
     int is_mov;
     boolean context_menu_shown = FALSE;
@@ -9102,7 +9113,7 @@ retry:
     /* A repeated command and a map click have their direction ready, so no buttons are needed to give one */
     if (!skip_context_menu && !in_doagain && !*readchar_queue)
     {
-        create_context_menu(CREATE_CONTEXT_MENU_IN_GETDIR);
+        create_context_menu(down_is_steed ? CREATE_CONTEXT_MENU_IN_GETDIR_STEED : CREATE_CONTEXT_MENU_IN_GETDIR);
         context_menu_shown = TRUE;
     }
     escape_sequence_key_start_allowed = 1;
@@ -11371,11 +11382,16 @@ create_context_menu(enum create_context_menu_types menu_type)
             0, 0, NO_COLOR);
         break;
     case CREATE_CONTEXT_MENU_IN_GETDIR:
+    case CREATE_CONTEXT_MENU_IN_GETDIR_STEED:
         add_context_menu('<', cmd_from_func(doup), CONTEXT_MENU_STYLE_GETDIR, cmap_to_glyph(S_upstair), "Upwards",
             0, 0, NO_COLOR);
 
-        add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GETDIR, cmap_to_glyph(S_dnstair), "Downwards",
-            0, 0, NO_COLOR);
+        if (menu_type == CREATE_CONTEXT_MENU_IN_GETDIR_STEED && u.usteed)
+            add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GETDIR,
+                any_mon_to_glyph(u.usteed, rn2_on_display_rng), "Steed", Monnam(u.usteed), 0, NO_COLOR);
+        else
+            add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GETDIR, cmap_to_glyph(S_dnstair),
+                "Downwards", 0, 0, NO_COLOR);
 
         add_context_menu('.', Cmd.spkeys[NHKF_GETDIR_SELF], CONTEXT_MENU_STYLE_GETDIR, u_to_glyph(), "Self",
             0, 0, NO_COLOR);

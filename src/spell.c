@@ -3271,7 +3271,9 @@ spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_r
             {
                 u.dx = u.dy = u.dz = 0;
             } 
-            else if (!corpse_spell && !getdir((char *) 0, "Cast", spellname(spell)))
+            else if (!corpse_spell
+                     && !getdir_ex((char *) 0, "Cast", spellname(spell),
+                                   zap_down_hits_steed(otyp) ? GETDIR_FLAGS_DOWN_IS_STEED : GETDIR_FLAGS_NONE))
             {
                 /* getdir cancelled, re-use previous direction */
                 /*

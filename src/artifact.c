@@ -2990,7 +2990,8 @@ arti_invoke(struct obj *obj)
             double damage = 0;
 
             debugprint_pos();
-            if (!getdir((char*)0, "Invoke", getdir_objname(obj)))
+            if (!getdir_ex((char*)0, "Invoke", getdir_objname(obj),
+                           zap_down_hits_steed(pseudo.otyp) ? GETDIR_FLAGS_DOWN_IS_STEED : GETDIR_FLAGS_NONE))
             {
                 pline1(Never_mind);
                 return 0;

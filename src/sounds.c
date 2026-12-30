@@ -2211,7 +2211,7 @@ dochat(void)
     boolean target_is_steed = FALSE;
 
     debugprint_pos();
-    if (!getdir("Talk to whom? (in what direction)", "Chat", (const char *) 0))
+    if (!getdir_ex("Talk to whom? (in what direction)", "Chat", (const char *) 0, GETDIR_FLAGS_DOWN_IS_STEED))
     {
         /* decided not to chat */
         return 0;

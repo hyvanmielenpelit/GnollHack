@@ -15,7 +15,7 @@ namespace GnollHackX
         public readonly string TargetText;  /* what the command acts on; may be null */
         public readonly string ShortcutText;
         public readonly int Sector;         /* the compass sector of the neighboring square it is for, 0-7 clockwise from north; or a GHGamepadFacing.ContextSector value */
-        public readonly bool IsDirectionPrompt; /* Upwards, Downwards or Self, which answer a direction prompt */
+        public readonly bool IsDirectionPrompt; /* Upwards, Downwards or Steed, or Self, which answer a direction prompt */
 
         //public SKRect Rect;
         public ContextMenuButton(string lblText, string imgSourcePath, SKImage bitmap, int btnCommand, int defCommand, string targetText, int style)

@@ -88,6 +88,7 @@ namespace GnollHackX.Pages.Game
         /* The direction radial's center items, numbered from GHGamepadFacing.Self as the facings are */
         private static readonly string[] GamepadDirectionRadialCenterLabels = { "Self", "Upwards", "Downwards" };
         private static readonly string[] GamepadDirectionRadialCenterIcons = { "target-self.png", "target-upwards.png", "target-downwards.png" };
+        private static readonly char[] GamepadDirectionRadialCenterCommands = { '.', '<', '>' }; /* the default commands of the engine's buttons for them */
 
         /* Bits of the held D-pad directions */
         private const int GamepadDPadUpBit = GHGamepadDPad.UpBit;
@@ -2741,9 +2742,26 @@ namespace GnollHackX.Pages.Game
                 OpenGamepadDirectionRadial(GHGamepadButton.Count);
         }
 
+        /* The button the engine offers for a direction prompt's answer, by its default command; null for none */
+        private static ContextMenuButton GetDirectionPromptButton(GHGame game, int defCommand)
+        {
+            if (game == null)
+                return null;
+            lock (game._contextMenuDataLock)
+            {
+                foreach (ContextMenuButton button in game._contextMenuData)
+                {
+                    if (button != null && button.IsDirectionPrompt && button.DefCommand == defCommand)
+                        return button;
+                }
+            }
+            return null;
+        }
+
         /* The eight directions at their compass angles; a held trigger confirms on release, and with no trigger A does.
            The center items Self, Upwards and Downwards are selected by L1 and R1 + D-pad Up and Down and confirmed like
-           a direction. The hint bar names the prompt's other answers. */
+           a direction. They take their names and icons from the prompt's buttons, where Steed replaces Downwards when
+           down is the steed. The hint bar names the prompt's other answers. */
         private GHRadialMenuDefinition BuildGamepadDirectionRadial(GHGamepadButton trigger)
         {
             bool held = trigger != GHGamepadButton.Count;
@@ -2769,8 +2787,10 @@ namespace GnollHackX.Pages.Game
                 int key = GamepadFacingKeys[GHGamepadFacing.Self + c];
                 GHRadialItem item = new GHRadialItem();
                 item.Id = "dir:center:" + c.ToString();
-                item.Label = GamepadDirectionRadialCenterLabels[c];
-                item.IconPath = GetGamepadUIIconPath(GamepadDirectionRadialCenterIcons[c]);
+                ContextMenuButton button = GetDirectionPromptButton(GHApp.CurrentGHGame, GamepadDirectionRadialCenterCommands[c]);
+                item.Label = button != null ? button.LblText : GamepadDirectionRadialCenterLabels[c];
+                item.Description = button != null ? GetGamepadItemDescription(button.TargetText, button.LblText) : null;
+                item.IconPath = button != null ? button.ImgSourcePath : GetGamepadUIIconPath(GamepadDirectionRadialCenterIcons[c]);
                 item.Kind = GHRadialItemKind.Command;
                 item.Tag = (Action)(() => SubmitGamepadKeys(GHGamepadMapContext.GetDir, Stopwatch.GetTimestamp(), key));
                 centerItems[c] = item;

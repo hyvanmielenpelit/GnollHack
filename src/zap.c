@@ -6868,6 +6868,7 @@ dozapcore(struct obj *obj, boolean *stop_readchar_ptr)
 {
     double damage;
     boolean taketurn = TRUE;
+    unsigned getdir_flags = GETDIR_FLAGS_NONE;
 
     if (!obj)
     {
@@ -6875,6 +6876,10 @@ dozapcore(struct obj *obj, boolean *stop_readchar_ptr)
             *stop_readchar_ptr = TRUE;
         return 0;
     }
+
+    /* The direction prompt must not tell which wand an unidentified one is */
+    if (is_obj_dknown(obj) && objects[obj->otyp].oc_name_known && zap_down_hits_steed(obj->otyp))
+        getdir_flags |= GETDIR_FLAGS_DOWN_IS_STEED;
 
     if (obj->otyp == WAN_PROBING)
         taketurn = FALSE;
@@ -6985,7 +6990,7 @@ dozapcore(struct obj *obj, boolean *stop_readchar_ptr)
             *stop_readchar_ptr = TRUE;
         return taketurn;
     }
-    else if (!(objects[obj->otyp].oc_dir == NODIR) && !getdir((char*)0, "Zap", getdir_objname(obj)))
+    else if (!(objects[obj->otyp].oc_dir == NODIR) && !getdir_ex((char*)0, "Zap", getdir_objname(obj), getdir_flags))
     {
         play_sfx_sound(SFX_WALL_GLOWS_THEN_FADES);
         if (!Blind)
@@ -8100,59 +8105,24 @@ flashburn(int64_t duration)
     return FALSE;
 }
 
-/*
- * Parameters:
- *   obj: wand or spell
- */
-/* you've zapped a wand downwards while riding
- * Return TRUE if the steed was hit by the wand.
- * Return FALSE if the steed was not hit by the wand.
- */
-static boolean
-zap_steed(struct obj *obj)
+/* Whether a wand or spell of type otyp zapped downward is at the steed. What is not listed here affects the floor, and
+   the objects, traps and engravings on it: digging, rays, locking, resurrection and the like. */
+boolean
+zap_down_hits_steed(int otyp)
 {
-    if (!obj)
+    if (!u.usteed)
         return FALSE;
 
-    int steedhit = FALSE;
-    int otyp = obj->otyp;
-
-    bhitpos.x = u.usteed->mx, bhitpos.y = u.usteed->my;
-    notonhead = FALSE;
-    switch (obj->otyp) {
+    switch (otyp)
+    {
     /*
      * Wands that are allowed to hit the steed
-     * Carefully test the results of any that are
-     * moved here from the bottom section.
+     * Carefully test the results of any that are added.
      */
     case WAN_PROBING:
     case SPE_PROBE:
-        issue_achievement(GUI_ACHIEVEMENT_USED_WAND_OF_PROBING);
-        probe_monster(u.usteed);
-        learnwand(obj);
-        steedhit = TRUE;
-        break;
     case WAN_TELEPORTATION:
     case SPE_TELEPORT_MONSTER:
-    {
-        /* you go together */
-        debugprint("zap_steed: otyp=%d", obj->otyp);
-        int trackid = add_to_obj_tracking(obj);
-        tele();
-        boolean obj_gone = finish_obj_tracking(trackid);
-        /* same criteria as when unmounted (zapyourself) */
-        if ((Teleport_control && !Stunned) || !couldsee(u.ux0, u.uy0) || distu(u.ux0, u.uy0) >= 16)
-        {
-            if (obj_gone)
-                makeknown(otyp);
-            else
-                learnwand(obj);
-        }
-        steedhit = TRUE;
-        break;
-    }
-
-    /* Default processing via bhitm() for these */
     case WAN_MAKE_INVISIBLE:
     case WAN_CANCELLATION:
     case SPE_CANCELLATION:
@@ -8217,12 +8187,79 @@ zap_steed(struct obj *obj)
     case SPE_DRAIN_LEVEL:
     case WAN_OPENING:
     case SPE_KNOCK:
-        (void) bhitm(u.usteed, obj, &youmonst);
+    case SPE_CHARM_MONSTER:
+    case SPE_DOMINATE_MONSTER:
+    case SPE_CONTROL_UNDEAD:
+    case SPE_DOMINATE_UNDEAD:
+    case SPE_FEAR:
+    case SPE_NEGATE_UNDEATH:
+    case SPE_BANISH_DEMON:
+    case SPE_OBLITERATE:
+        return TRUE;
+    case WAN_UNDEAD_TURNING:
+    case SPE_TURN_UNDEAD:
+        /* A steed that is not affected must not identify the wand; the same test as in bhitm() */
+        return is_undead(u.usteed->data) || is_vampshifter(u.usteed)
+            || (is_demon(u.usteed->data) && !is_dlord(u.usteed->data) && !is_dprince(u.usteed->data));
+    default:
+        return FALSE;
+    }
+}
+
+/*
+ * Parameters:
+ *   obj: wand or spell
+ */
+/* you've zapped a wand downwards while riding
+ * Return TRUE if the steed was hit by the wand.
+ * Return FALSE if the steed was not hit by the wand.
+ */
+static boolean
+zap_steed(struct obj *obj)
+{
+    if (!obj)
+        return FALSE;
+
+    int steedhit = FALSE;
+    int otyp = obj->otyp;
+
+    bhitpos.x = u.usteed->mx, bhitpos.y = u.usteed->my;
+    notonhead = FALSE;
+    switch (obj->otyp) {
+    case WAN_PROBING:
+    case SPE_PROBE:
+        issue_achievement(GUI_ACHIEVEMENT_USED_WAND_OF_PROBING);
+        probe_monster(u.usteed);
+        learnwand(obj);
         steedhit = TRUE;
         break;
+    case WAN_TELEPORTATION:
+    case SPE_TELEPORT_MONSTER:
+    {
+        /* you go together */
+        debugprint("zap_steed: otyp=%d", obj->otyp);
+        int trackid = add_to_obj_tracking(obj);
+        tele();
+        boolean obj_gone = finish_obj_tracking(trackid);
+        /* same criteria as when unmounted (zapyourself) */
+        if ((Teleport_control && !Stunned) || !couldsee(u.ux0, u.uy0) || distu(u.ux0, u.uy0) >= 16)
+        {
+            if (obj_gone)
+                makeknown(otyp);
+            else
+                learnwand(obj);
+        }
+        steedhit = TRUE;
+        break;
+    }
 
     default:
-        steedhit = FALSE;
+        /* Default processing via bhitm() */
+        if (zap_down_hits_steed(otyp))
+        {
+            (void) bhitm(u.usteed, obj, &youmonst);
+            steedhit = TRUE;
+        }
         break;
     }
     return steedhit;
