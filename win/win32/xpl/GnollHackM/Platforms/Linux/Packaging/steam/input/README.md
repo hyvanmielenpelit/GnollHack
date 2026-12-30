@@ -13,4 +13,4 @@ as the left mouse button, the left trackpad's click as L3, the back grips bound 
 gyro off. How to author, export
 and publish it, and why the Steamworks setting waits until both files are in every live Linux
 depot, is in
-[DEVEL/gamepad_controls.md](../../../../../../../../../DEVEL/gamepad_controls.md).
+[DEVEL/guides/gamepad_controls.md](../../../../../../../../../DEVEL/guides/gamepad_controls.md).

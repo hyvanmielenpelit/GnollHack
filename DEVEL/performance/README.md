@@ -6,7 +6,7 @@ timeline in `win/win32/xpl/GnollHackX/GnollHackX/Performance/`, `FrameTimeProfil
 debug dashboard) and the offline analyzer in
 `win/win32/xpl/GnollHackTests/GnollHack.PerformanceAnalyzer` implement it.
 
-`DEVEL/performance.txt`, next to this directory, is a different thing: the manual,
+`DEVEL/performance/performance.txt`, in this directory, is a different thing: the manual,
 human-readable benchmark log kept by the `performance_benchmarks` skill.
 
 The point of all of it: a claim such as "the map judders on a 90 Hz phone" or "Build 15

@@ -1,0 +1,92 @@
+# GnollHack save_game_breaking_todo_list.txt
+# GnollHack may be freely redistributed.  See license for details.
+
+Register of changes and ideas that would break saved games. They are collected
+here so that they can be made together in the yearly release that breaks
+saves, and are not forgotten before it. The next one is likely in July 2027.
+
+Typical causes are a new object, monster, artifact or spell, which changes the
+size of saved arrays and the numbers of everything after it, and a new or
+resized field in a saved struct.
+
+Each entry has an ID (SB-nnnn, never reused), a target version, a status
+(Idea, Open, In progress, Done in <version>, or Dropped), the current state,
+the intended change, the files involved, what it breaks, and how to verify it.
+An Idea still needs a decision on whether and how to make it. When an entry is
+done, keep it and set its status.
+
+The release that breaks saves raises EDITLEVEL or a higher version number, and
+sets VERSION_COMPATIBILITY to the new version (include/patchlevel.h). Changes
+that break replays are listed in replay_breaking_todo_list.txt.
+
+==============================================
+SB-0001  Full line of replenish undeath spells
+
+Target:   The next save-breaking release, likely July 2027
+Status:   Idea (recorded 2026-12-30, suggested on Discord)
+
+Suggestion
+  Even the stronger of the two undead healing spells does not do nearly enough
+  to help a tame dracolich or skeleton lord. There should be a full range of
+  them, like the healing spells: the current replenish undeath is renamed to
+  minor replenish undeath, and stronger spells follow, all the way up to full
+  replenish undeath.
+
+Now
+  There are two necromancy spells (src/objects.c), against six healing spells:
+
+    Healing spell        Level  Mana  Heals  Undead spell
+    minor healing           -1     3    2d6  -
+    healing                  1     9    6d6  replenish undeath
+                                             (level 2, mana 8)
+    extra healing            3    15   12d6  greater undeath replenishment
+                                             (level 4, mana 15)
+    greater healing          5    30   24d6  -
+    prodigious healing       7    45   36d6  -
+    full healing             9   150   1000  -
+
+  Greater undeath replenishment heals 42 hit points on average. At its base
+  level, a skeleton lord has about 180 hit points on average, a dracolich
+  about 200 and an elder dracolich about 390. The healing spells do not work on
+  undead.
+
+Change
+  1. Rename replenish undeath to minor replenish undeath, and add the stronger
+     spells up to full replenish undeath, with SPELL() entries in
+     src/objects.c. Each needs its own book description. The probabilities of
+     the spellbook class must still add up to 1000, or the game stops at
+     startup with an init-prob error.
+  2. Add the new spells' material components to src/matcomps.c.
+  3. Handle the new spells wherever the current two are handled:
+     spelleffects() (src/spell.c), and bhitm(), bhito(), zapyourself() and
+     zap_steed() (src/zap.c). The "better" messages and the cures for a caster
+     who is undead depend on the spell.
+  4. Review who gives the spells: chaotic priests teach replenish undeath
+     (src/sounds.c), and a chaotic crowning gift can hold greater undeath
+     replenishment (gcrownu() in src/pray.c).
+  5. Add spellbook and spell tiles to the tile set. The spell tile's name is
+     made from the spell's name (src/tiledata.c), so a rename changes it too.
+
+Decide first
+  - How many spells there are, and their levels, mana costs and dice. The
+    current replenish undeath already heals as much as healing, not minor
+    healing, so the lines match only if minor replenish undeath is weakened or
+    the undead line has fewer steps.
+  - What becomes of greater undeath replenishment: it needs a name that fits
+    the new line, and a place in it.
+
+What it breaks
+  - Saves and bones: NUM_OBJECTS and MAXSPELL grow, and with them the saved
+    objects[], disco[] and spl_book[] arrays. The object types after the new
+    spells also get new numbers.
+  - Possibly replays: a replay stores the tile numbers of its own version, so
+    new tiles that move existing ones make an old replay draw wrong tiles.
+    Check whether GHConstants.ReplayVersionCompatibility must be raised too.
+
+Verify
+  - A new game starts without an init-prob error, and a save from the previous
+    version is refused as incompatible instead of loading wrongly.
+  - In wizard mode, each spell heals a wounded tame dracolich by its own
+    amount, full replenish undeath heals it completely, and a living target is
+    not healed.
+  - Every new spell shows its own book and spell tiles.

@@ -41,7 +41,7 @@ shows them as reserved then (`GHGamepadKeyMap.BridgeActive`). `GHGamepadKeyMap.P
 maps the four keys back to the grips, and `GHAvaloniaGamepad.TryHandleKey` passes them to
 the back-grip key bridge, an auxiliary controller that delivers them as grip buttons of the
 active pad and marks the keys handled.
-See `DEVEL/gamepad_controls.md`.
+See `DEVEL/guides/gamepad_controls.md`.
 
 **Verify removal.** If Steam Input gains paddle outputs on the virtual pad, or GnollHack
 gets a Steam Input API backend:
@@ -83,7 +83,7 @@ Input gives the game a virtual pad rather than keys. A missing feature, not a de
 **Workaround.** `FileDialogView`, drawn inside the page, replaces the system's dialog for
 attaching, importing, sharing and saving downloads whenever
 `GHFileDialogHost.UseCustomDialog` is true, including outside Gaming Mode when the last input
-came from a controller. See `DEVEL/gamepad_controls.md`.
+came from a controller. See `DEVEL/guides/gamepad_controls.md`.
 
 **Verify removal.** Set `GNOLLHACK_FILE_DIALOG=system` in `~/gnollhack-dev/dev.env` on a
 Deck, run in Gaming Mode, and share a file twice to the same name with the controller. The

@@ -1,19 +1,19 @@
 ---
 name: performance_benchmarks
-description: How to add new performance benchmark entries to DEVEL/performance.txt, the informal FPS log. Covers the required file format, where to find version numbers, the benchmark test procedure, and formatting rules. Not the A/B performance suite or the in-game performance test; those are in DEVEL/performance/README.md.
+description: How to add new performance benchmark entries to DEVEL/performance/performance.txt, the informal FPS log. Covers the required file format, where to find version numbers, the benchmark test procedure, and formatting rules. Not the A/B performance suite or the in-game performance test; those are in DEVEL/performance/README.md.
 ---
 
 # Performance Benchmarks
 
 ## Overview
 
-The file `DEVEL/performance.txt` records FPS benchmarks measured in **minimap mode** using **GPU rendering** on the **first dungeon level** with the **whole map revealed** in **wizard mode**.
+The file `DEVEL/performance/performance.txt` records FPS benchmarks measured in **minimap mode** using **GPU rendering** on the **first dungeon level** with the **whole map revealed** in **wizard mode**.
 
 Each dated entry contains shared version information followed by per-platform results.
 
 ## Relationship to the Performance Suite
 
-`DEVEL/performance.txt` is an informal FPS log: one eyeballed number per platform, with no
+`DEVEL/performance/performance.txt` is an informal FPS log: one eyeballed number per platform, with no
 repetitions, statistics or smoothness metrics. Decisions and regressions use the
 measurement tooling described in `DEVEL/performance/README.md` instead:
 
@@ -26,7 +26,7 @@ Add an entry here only when the user asks for one; do not use it to judge a chan
 
 ## File Location
 
-- **Performance record**: `DEVEL/performance.txt`
+- **Performance record**: `DEVEL/performance/performance.txt`
 
 ## Entry Structure
 
@@ -75,7 +75,7 @@ Windows
 ## Formatting Rules
 
 - **Line width**: Maximum 78 characters per line.
-- **Line endings**: Match the existing endings of `DEVEL/performance.txt` rather than assuming a platform. Check with `git ls-files --eol DEVEL/performance.txt` (`w/crlf` on Windows, `w/lf` on Linux/macOS) and append in the same convention. Never leave the file with mixed endings. See the Line Ending Policy in `AGENTS.md` — in particular, `grep` and `head` cannot reliably detect CR.
+- **Line endings**: Match the existing endings of `DEVEL/performance/performance.txt` rather than assuming a platform. Check with `git ls-files --eol DEVEL/performance/performance.txt` (`w/crlf` on Windows, `w/lf` on Linux/macOS) and append in the same convention. Never leave the file with mixed endings. See the Line Ending Policy in `AGENTS.md` — in particular, `grep` and `head` cannot reliably detect CR.
 - **Indentation**: Two spaces before field names in platform sections. Field values aligned with spaces to column 21 (after `  Test Device:    `).
 - **Platform heading underlines**: Use `-` characters matching the length of the platform name (e.g., `Android` → `-------`, `iOS` → `---`, `Windows` → `-------`).
 - **Date heading underline**: Use `=` characters matching the length of the `Date: YYYY-MM-DD` line (16 `=` characters).

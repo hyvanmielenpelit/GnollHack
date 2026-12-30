@@ -47,7 +47,7 @@ description: >-
 A plan whose only remaining step is the commit has no runbook. A check that belongs to the next
 release candidate is a `TEST`, left `blocked` with a note saying so.
 
-**`DEVEL/developer_runbooks.md`** is the short guide for developers; keep it in step with this
+**`DEVEL/guides/developer_runbooks.md`** is the short guide for developers; keep it in step with this
 skill and with `agent-developer-runbook`.
 
 ### `Where` values

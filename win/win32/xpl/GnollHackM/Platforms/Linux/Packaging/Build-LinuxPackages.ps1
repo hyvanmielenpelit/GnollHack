@@ -632,7 +632,7 @@ if ($BuildSteam)
     # The Steamworks setting that activates the manifest waits until the layout ships in every live depot
     if (-not (Test-Path -LiteralPath $SteamInputLayoutPath -PathType Leaf))
     {
-        Write-Warning "'$SteamInputLayoutPath' does not exist: the Steam content gets the Steam Input manifest without the layout it names. Export the layout from the Steam client (DEVEL\gamepad_controls.md) before selecting the bundled configuration in Steamworks."
+        Write-Warning "'$SteamInputLayoutPath' does not exist: the Steam content gets the Steam Input manifest without the layout it names. Export the layout from the Steam client (DEVEL\guides\gamepad_controls.md) before selecting the bundled configuration in Steamworks."
     }
 }
 

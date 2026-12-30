@@ -144,7 +144,7 @@ Run these too, but none of them satisfies the rule:
 - **WSL.** It has no gamepad drivers.
 - **A build without a device run.** An iOS or Android build that no controller drives only proves that the code
   compiles, so the usual verification builds still apply.
-- **The Deck's Desktop Mode.** Game Mode is the real target; `DEVEL/gamepad_controls.md` lists the differences.
+- **The Deck's Desktop Mode.** Game Mode is the real target; `DEVEL/guides/gamepad_controls.md` lists the differences.
 - **Another platform's device, for that platform's code.** Each row tests its own.
 
 ## Procedure
@@ -299,7 +299,7 @@ such as the Backbone One or a Bluetooth one, and needs no Deck.
 3. The checks are a `TEST` session in the task's Developer Runbook with `Where` = `Android`.
 4. If anything goes wrong, read the log: `adb logcat -d | Select-String 'GAMEPAD'`. The `GAMEPAD android` lines name
    each controller, its axis layout and its axes; their meanings are in the Diagnostics section of
-   `DEVEL/gamepad_controls.md`.
+   `DEVEL/guides/gamepad_controls.md`.
 
 **What it cannot cover:** the back grips, Steam Input and its layouts, evdev and device filtering, the Steam keyboard,
 Gaming Mode and the Deck itself. A Bluetooth Xbox controller is a second Android controller, for Android's own code; it
@@ -330,7 +330,7 @@ Backbone One or a Bluetooth one, and needs no Deck.
    game before a test whose log matters.
 4. The checks are a `TEST` session in the task's Developer Runbook with `Where` = `iOS`.
 5. If anything goes wrong, ask for the `GAMEPAD` lines of the app log; their meanings are in the Diagnostics section of
-   `DEVEL/gamepad_controls.md`.
+   `DEVEL/guides/gamepad_controls.md`.
 
 **What it cannot cover:** the back grips, Steam Input and its layouts, evdev and device filtering, the Steam keyboard,
 Gaming Mode and the Deck itself. An iOS version below 18 runs without `GCEventInteraction`, so a device on iOS 18 or
@@ -339,7 +339,7 @@ later says nothing about that path. The iPad app on a Mac runs the same code and
 ## First-Time Setup
 
 These are one-time steps for a person, documented in `Deploy-SteamDeck.ps1` and
-`DEVEL/gamepad_controls.md`: the SSH key, the Non-Steam Game shortcut, and the shortcut's Steam
+`DEVEL/guides/gamepad_controls.md`: the SSH key, the Non-Steam Game shortcut, and the shortcut's Steam
 Input layout. Without a gamepad layout there is no virtual pad and the controller does nothing, which
 looks like a code bug. The `GAMEPAD hint:` lines in the log say so.
 
@@ -360,7 +360,7 @@ write a script to the scratch directory and pipe it to `ssh ... bash -s` through
 - `~/gnollhack-dev/logs/latest.log`: the newest run, starting with its environment. `XDG_CURRENT_DESKTOP=KDE`
   means the run was in Desktop Mode, so it does not count as the Game Mode test
 - `GAMEPAD` lines: backend eligibility, opened devices and hints; their meanings are in the Diagnostics
-  section of `DEVEL/gamepad_controls.md`
+  section of `DEVEL/guides/gamepad_controls.md`
 - `~/gnollhack-dev/dev.env`: optional environment for the next run, such as `GNOLLHACK_GAMEPAD_LOG=raw`
   or `GNOLLHACK_KEY_LOG=1`. It is the user's file: ask before changing it, and say what you changed
 

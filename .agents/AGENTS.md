@@ -143,7 +143,7 @@ Git stores all text files with **LF** line endings in the repository. On checkou
 | VS solution | `win/win32/vs/GnollHack.sln` |
 | Dev documentation | `DEVEL/` |
 | Workaround and known-issue register | `DEVEL/workarounds/` |
-| Developer runbook guide | `DEVEL/developer_runbooks.md` |
+| Developer runbook guide | `DEVEL/guides/developer_runbooks.md` |
 
 ## Build Prerequisites
 
