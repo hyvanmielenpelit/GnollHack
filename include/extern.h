@@ -2255,6 +2255,7 @@ E struct obj *mlifesaver(struct monst *);
 E boolean corpse_chance(struct monst *, struct monst *, boolean);
 E void mondead(struct monst *);
 E void mondead_with_flags(struct monst*, uint64_t);
+E void display_pet_warning_text(struct monst *, const char *);
 E void mondied(struct monst *);
 E void mongone(struct monst *);
 E void monstone(struct monst *);

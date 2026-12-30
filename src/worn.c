@@ -723,6 +723,7 @@ verbose_wrapper(enum verbose_function_types function_choice, struct monst *mtmp,
         {
             res = TRUE;
             pline_ex(ATR_NONE, is_tame(mtmp) ? CLR_MSG_NEGATIVE : CLR_MSG_ATTENTION, "%s starts turning into stone!", Monnam(mtmp));
+            display_pet_warning_text(mtmp, "turning to stone");
         }
         else if (!is_stoning(mtmp) && was_stoning)
         {
@@ -735,6 +736,7 @@ verbose_wrapper(enum verbose_function_types function_choice, struct monst *mtmp,
         {
             res = TRUE;
             pline_ex(ATR_NONE, is_tame(mtmp) ? CLR_MSG_NEGATIVE : CLR_MSG_ATTENTION, "%s is turning into green slime!", Monnam(mtmp));
+            display_pet_warning_text(mtmp, "turning to slime");
         }
         else if (!is_turning_into_slime(mtmp) && was_turning_into_slime)
         {

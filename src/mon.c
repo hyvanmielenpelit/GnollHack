@@ -3467,6 +3467,53 @@ lifesaved_monster(struct monst *mtmp)
     }
 }
 
+#define MAX_PET_TEXTS_PER_TURN 3
+#define MAX_PET_TEXT_NAME_LENGTH 30
+
+static int64_t pet_text_move = 0;
+static int pet_text_count = 0;
+
+/* Shows "<pet> <what>" as a condition text with a warning sound, for a pet that the hero can see or sense */
+void
+display_pet_warning_text(struct monst *mtmp, const char *what)
+{
+    char txtbuf[BUFSZ];
+    boolean is_steed;
+
+    if (!mtmp || !what || !*what || program_state.gameover || !is_tame(mtmp))
+        return;
+
+    is_steed = (mtmp == u.usteed);
+    if (!is_steed && !canspotmon(mtmp))
+        return;
+
+    if (pet_text_move != moves)
+    {
+        pet_text_move = moves;
+        pet_text_count = 0;
+    }
+    /* condition texts are shown one after another, so many of them would delay the hero's own */
+    if (!is_steed && pet_text_count >= MAX_PET_TEXTS_PER_TURN)
+        return;
+
+    if (!pet_text_count)
+        play_sfx_sound(SFX_WARNING);
+    pet_text_count++;
+
+    if (!(windowprocs.wincap2 & WC2_SCREEN_TEXT))
+        return;
+
+    (void) strncpy(txtbuf, x_monnam(mtmp, ARTICLE_NONE, (char *) 0,
+                                    SUPPRESS_IT | SUPPRESS_INVISIBLE | SUPPRESS_SADDLE | SUPPRESS_POLYMORPH, FALSE),
+                   MAX_PET_TEXT_NAME_LENGTH);
+    txtbuf[MAX_PET_TEXT_NAME_LENGTH] = '\0';
+    Sprintf(eos(txtbuf), " %s", what);
+    (void) upstart(txtbuf);
+    /* 2UL shows it as a condition text */
+    display_screen_text(txtbuf, (const char *) 0, (const char *) 0, SCREEN_TEXT_PET_WARNING, ATR_NONE,
+                        NO_COLOR, 2UL);
+}
+
 void
 mondead(struct monst *mtmp)
 {
@@ -3630,6 +3677,9 @@ mondead_with_flags(struct monst *mtmp, uint64_t mondeadflags)
        need to do this after life-saving and before m_detach() */
     if (is_mon_isgd(mtmp) && !grddead(mtmp))
         return;
+
+    display_pet_warning_text(mtmp, stoned ? "petrified" : disintegrated ? "disintegrated"
+                             : is_not_living(mtmp->data) ? "destroyed" : "died");
 
     if (!(mondeadflags & MONDEAD_FLAGS_NO_DEATH_ACTION))
     {
@@ -7644,6 +7694,8 @@ void
 reset_mon(void)
 {
     vamp_rise_msg = 0;
+    pet_text_move = 0;
+    pet_text_count = 0;
 }
 
 

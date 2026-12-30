@@ -604,6 +604,7 @@ namespace GnollHackX
         SCREEN_TEXT_EXTRA_LIFE_SPENT,
         SCREEN_TEXT_SNAPSHOT,
         SCREEN_TEXT_ACTION_INTERRUPTED,
+        SCREEN_TEXT_PET_WARNING,
     }
 
     public enum game_cursor_types

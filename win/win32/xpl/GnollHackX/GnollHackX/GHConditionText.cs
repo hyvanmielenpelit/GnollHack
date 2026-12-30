@@ -99,6 +99,7 @@ namespace GnollHackX
             switch (_data.style)
             {
                 case (int)screen_text_types.SCREEN_TEXT_ACTION_INTERRUPTED:
+                case (int)screen_text_types.SCREEN_TEXT_PET_WARNING:
                     return "Disrobing interrupted";
                 default:
                     break;
@@ -110,6 +111,7 @@ namespace GnollHackX
             switch (_data.style)
             {
                 case (int)screen_text_types.SCREEN_TEXT_ACTION_INTERRUPTED:
+                case (int)screen_text_types.SCREEN_TEXT_PET_WARNING:
                     return 0.85f;
                 default:
                     break;
@@ -121,6 +123,7 @@ namespace GnollHackX
             switch (_data.style)
             {
                 case (int)screen_text_types.SCREEN_TEXT_ACTION_INTERRUPTED:
+                case (int)screen_text_types.SCREEN_TEXT_PET_WARNING:
                     return true;
                 default:
                     break;

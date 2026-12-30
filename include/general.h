@@ -451,6 +451,7 @@ enum screen_text_types {
     SCREEN_TEXT_EXTRA_LIFE_SPENT,
     SCREEN_TEXT_SNAPSHOT,
     SCREEN_TEXT_ACTION_INTERRUPTED,
+    SCREEN_TEXT_PET_WARNING,
 };
 
 enum popup_text_types {
