@@ -108,20 +108,74 @@ namespace GnollHackX
     /* Rounded display corner detection. References no MAUI type and no GHApp, so the unit tests can link it. */
     public static class GHScreenCorners
     {
-        /* Assumed corner radius on Android devices that report no rounded corners, calibrated on a Galaxy A52s, and on iPads */
+        /* Assumed corner radius on Android devices that report no rounded corners, calibrated on a Galaxy A52s, and on
+           iPads whose model is not in _iPadCornerRadii */
         public const float EstimatedCornerRadiusDp = 32f;
 
-        /* Assumed corner radius of the iPad mini (A20 Pro), the one iPad known to be rounder than the estimate; on iOS a dp
-           is a point */
-        public const float IPadMiniA20ProCornerRadiusDp = 47f;
-
-        /* The corner radius in dp to assume on an iPad with a rounded display, whose native size in pixels tells the
-           rounder iPad mini apart; the order of the two sides does not matter */
-        public static float GetAssumedIPadCornerRadius(double nativeWidthPx, double nativeHeightPx)
+        /* A range of iPad model identifiers, such as iPad13,16 to iPad13,17, and its display's corner radius in points */
+        private struct IPadCornerRadius
         {
-            double shortSide = Math.Min(nativeWidthPx, nativeHeightPx);
-            double longSide = Math.Max(nativeWidthPx, nativeHeightPx);
-            return shortSide == 1512.0 && longSide == 2316.0 ? IPadMiniA20ProCornerRadiusDp : EstimatedCornerRadiusDp;
+            public readonly int Major;
+            public readonly int FirstMinor;
+            public readonly int LastMinor;
+            public readonly float Radius;
+
+            public IPadCornerRadius(int major, int firstMinor, int lastMinor, float radius)
+            {
+                Major = major;
+                FirstMinor = firstMinor;
+                LastMinor = lastMinor;
+                Radius = radius;
+            }
+        }
+
+        /* Every iPad with a rounded display in Xcode 27.2, from DeviceCornerRadius in the capabilities.plist of its simulator
+           device type; WA-IOS-0006 in DEVEL/workarounds/ios.md says where to find a new model's */
+        private static readonly IPadCornerRadius[] _iPadCornerRadii =
+        {
+            new IPadCornerRadius(8, 1, 12, 18f),    /* Pro 11-inch 1st-2nd, Pro 12.9-inch 3rd-4th generation */
+            new IPadCornerRadius(13, 1, 2, 18f),    /* Air 4th generation */
+            new IPadCornerRadius(13, 4, 11, 18f),   /* Pro 11-inch 3rd, Pro 12.9-inch 5th generation */
+            new IPadCornerRadius(13, 16, 17, 18f),  /* Air 5th generation */
+            new IPadCornerRadius(13, 18, 19, 25f),  /* iPad 10th generation */
+            new IPadCornerRadius(14, 1, 2, 21.5f),  /* mini 6th generation */
+            new IPadCornerRadius(14, 3, 6, 18f),    /* Pro 11-inch 4th, Pro 12.9-inch 6th generation */
+            new IPadCornerRadius(14, 8, 11, 18f),   /* Air M2 */
+            new IPadCornerRadius(15, 3, 6, 18f),    /* Air M3 */
+            new IPadCornerRadius(15, 7, 8, 25f),    /* iPad A16 */
+            new IPadCornerRadius(16, 1, 2, 21.5f),  /* mini A17 Pro */
+            new IPadCornerRadius(16, 3, 6, 30f),    /* Pro M4 */
+            new IPadCornerRadius(16, 8, 11, 18f),   /* Air M4 */
+            new IPadCornerRadius(17, 1, 4, 30f),    /* Pro M5 */
+            new IPadCornerRadius(19, 1, 2, 47f),    /* mini A20 Pro */
+        };
+
+        /* The corner radius in points of an iPad with a rounded display, by its model identifier, such as iPad13,17;
+           EstimatedCornerRadiusDp for a model not in the table */
+        public static float GetIPadCornerRadius(string model)
+        {
+            const string prefix = "iPad";
+            if (model == null || !model.StartsWith(prefix, StringComparison.Ordinal))
+                return EstimatedCornerRadiusDp;
+            string[] parts = model.Substring(prefix.Length).Split(',');
+            int major, minor;
+            if (parts.Length != 2 || !int.TryParse(parts[0], out major) || !int.TryParse(parts[1], out minor))
+                return EstimatedCornerRadiusDp;
+            foreach (IPadCornerRadius entry in _iPadCornerRadii)
+            {
+                if (major == entry.Major && minor >= entry.FirstMinor && minor <= entry.LastMinor)
+                    return entry.Radius;
+            }
+            return EstimatedCornerRadiusDp;
+        }
+
+        /* How much larger a length on an iPad's display is in points than without Display Zoom, when every iPad has two
+           pixels to a point; from the long side of the screen in points and in pixels */
+        public static float GetIPadDisplayZoomFactor(double longSidePoints, double longSidePixels)
+        {
+            if (longSidePoints <= 0 || longSidePixels <= 0)
+                return 1f;
+            return (float)(2.0 * longSidePoints / longSidePixels);
         }
 
         /* Set once at startup to the platform service's GetDisplayCornerInfo */

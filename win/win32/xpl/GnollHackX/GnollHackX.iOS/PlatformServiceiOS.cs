@@ -735,7 +735,10 @@ namespace GnollHackX.iOS
                     return false;
                 UIEdgeInsets safeArea = window.SafeAreaInsets;
                 UIScreen screen = window.WindowScene?.Screen;
-                CoreGraphics.CGSize native = screen?.NativeBounds.Size ?? CoreGraphics.CGSize.Empty;
+                CoreGraphics.CGSize points = screen?.Bounds.Size ?? CoreGraphics.CGSize.Empty;
+                CoreGraphics.CGSize pixels = screen?.NativeBounds.Size ?? CoreGraphics.CGSize.Empty;
+                string model = Microsoft.Maui.Devices.DeviceInfo.Model;
+                float zoom = GHScreenCorners.GetIPadDisplayZoomFactor(Math.Max(points.Width, points.Height), Math.Max(pixels.Width, pixels.Height));
 
                 float radius = 0f;
 #if DEBUG
@@ -747,7 +750,7 @@ namespace GnollHackX.iOS
                     if (UIDevice.CurrentDevice.UserInterfaceIdiom != UIUserInterfaceIdiom.Pad || IsRunningOnDesktop() || safeArea.Bottom <= 0)
                         return false;
                     // WORKAROUND(WA-IOS-0006): iPadOS does not report the display's corner radius
-                    radius = GHScreenCorners.GetAssumedIPadCornerRadius(native.Width, native.Height);
+                    radius = GHScreenCorners.GetIPadCornerRadius(model) * zoom;
                 }
 
                 /* With Edge to Edge on, the pages cancel the safe area and their content fills the window */
@@ -759,7 +762,7 @@ namespace GnollHackX.iOS
                 info.IsEstimated = isEstimated;
 
                 string logLine = FormattableString.Invariant($"Display corners: window={width}x{height}, safeArea={(double)safeArea.Top},{(double)safeArea.Left},{(double)safeArea.Bottom},{(double)safeArea.Right}, ")
-                    + FormattableString.Invariant($"native={(double)native.Width}x{(double)native.Height}, scale={(double)(screen?.Scale ?? 0)}, nativeScale={(double)(screen?.NativeScale ?? 0)}, ")
+                    + FormattableString.Invariant($"model={model}, screen={(double)points.Width}x{(double)points.Height} pt, {(double)pixels.Width}x{(double)pixels.Height} px, zoom={zoom}, ")
                     + FormattableString.Invariant($"edge2edge={GHApp.Edge2Edge}, estimated={isEstimated}, radius={radius}");
                 if (logLine != _lastCornerLog)
                 {

@@ -391,14 +391,54 @@ namespace GnollHackX.UnitTests
         }
 
         [Theory]
-        [InlineData(1512, 2316, 47)] /* iPad mini (A20 Pro) */
-        [InlineData(2316, 1512, 47)]
-        [InlineData(1488, 2266, 32)] /* Earlier iPad mini */
-        [InlineData(2064, 2752, 32)] /* iPad Pro 13-inch */
-        [InlineData(0, 0, 32)]       /* Unknown screen */
-        public void GetAssumedIPadCornerRadius_KnowsTheRounderMini(double nativeWidth, double nativeHeight, float expected)
+        [InlineData("iPad8,1", 18)]
+        [InlineData("iPad8,12", 18)]
+        [InlineData("iPad13,2", 18)]
+        [InlineData("iPad13,11", 18)]
+        [InlineData("iPad13,17", 18)]   /* Air 5th generation */
+        [InlineData("iPad13,18", 25)]   /* iPad 10th generation, next to it */
+        [InlineData("iPad14,2", 21.5)]
+        [InlineData("iPad14,3", 18)]
+        [InlineData("iPad14,11", 18)]
+        [InlineData("iPad15,6", 18)]
+        [InlineData("iPad15,7", 25)]    /* iPad A16 */
+        [InlineData("iPad16,2", 21.5)]
+        [InlineData("iPad16,6", 30)]
+        [InlineData("iPad16,8", 18)]
+        [InlineData("iPad17,4", 30)]
+        [InlineData("iPad19,2", 47)]
+        [InlineData("iPad99,1", 32)]    /* Not in the table */
+        [InlineData("iPad17,5", 32)]
+        [InlineData("iPad", 32)]
+        [InlineData("iPad13,", 32)]
+        [InlineData("arm64", 32)]       /* The simulator */
+        [InlineData("", 32)]
+        [InlineData(null, 32)]
+        public void GetIPadCornerRadius_ByModel(string model, float expected)
         {
-            Assert.Equal(expected, GHScreenCorners.GetAssumedIPadCornerRadius(nativeWidth, nativeHeight));
+            Assert.Equal(expected, GHScreenCorners.GetIPadCornerRadius(model));
+        }
+
+        [Theory]
+        [InlineData(18, 8.3)]
+        [InlineData(21.5, 10.9)]
+        [InlineData(25, 13.6)]
+        [InlineData(30, 17.5)]
+        [InlineData(47, 31.4)]
+        public void IPadFirstRowShift_FollowsTheRadius(float radius, double expectedShift)
+        {
+            GHDisplayCornerInfo info = GHScreenCornerGeometry.CornersAtDisplayRect(0f, 0f, 820f, 1180f, radius, 0f, 0f, 820f, 1160f, 1f);
+            AssertNear(expectedShift, GHScreenCornerGeometry.ShiftAlongX(info.TopLeft, 2.5f, 2.5f), 0.1);
+            AssertNear(expectedShift, GHScreenCornerGeometry.ShiftAlongX(info.TopRight, 2.5f, 2.5f), 0.1);
+        }
+
+        [Fact]
+        public void GetIPadDisplayZoomFactor_IsOneWithoutDisplayZoom()
+        {
+            Assert.Equal(1f, GHScreenCorners.GetIPadDisplayZoomFactor(1180, 2360));
+            Assert.Equal(1f, GHScreenCorners.GetIPadDisplayZoomFactor(0, 2360));
+            Assert.Equal(1f, GHScreenCorners.GetIPadDisplayZoomFactor(1180, 0));
+            AssertNear(1.2, GHScreenCorners.GetIPadDisplayZoomFactor(1416, 2360), 0.0001);
         }
 
         [Fact]

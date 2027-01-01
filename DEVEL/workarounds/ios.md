@@ -180,10 +180,15 @@ with a container-concentric corner returned 32 on every full-screen iPad simulat
 reading, whatever the display's radius. `UIScreen._displayCornerRadius` is private.
 
 **Workaround.** On an iPad whose window has a bottom safe-area inset, which iPads with square corners do
-not have, `GetDisplayCornerInfo` assumes a radius of `GHScreenCorners.EstimatedCornerRadiusDp`, or
-`IPadMiniA20ProCornerRadiusDp` on the iPad mini (A20 Pro), recognized by its native screen size. The corners
-are marked estimated, so the Settings popup says that the radius is assumed. With Debug Logging on, each
-new result is written to the app log as a "Display corners" line.
+not have, `GetDisplayCornerInfo` looks the radius up by model identifier in `GHScreenCorners`, and corrects
+it for Display Zoom. A model not in the table gets `EstimatedCornerRadiusDp`. The corners are marked
+estimated, so the Settings popup says that the radius is assumed. With Debug Logging on, each new result is
+written to the app log as a "Display corners" line.
+
+**Adding a model.** When a new Xcode knows a new iPad, read `DeviceCornerRadius` from
+`/Library/Developer/CoreSimulator/Profiles/DeviceTypes/<model>.simdevicetype/Contents/Resources/capabilities.plist`
+on the Mac, and the model identifiers from `representedModelIdentifiers` in the `profile.plist` beside it. Add
+a row to `_iPadCornerRadii`. Skip iPads with a home button: the iPad Air (3rd generation) is listed with 18 pt.
 
 **Verify removal.** Replace the assumed radius with the new API's value. Then:
 - Build for iOS and run on iPads with different corner radii, such as an iPad Pro and an iPad mini.
