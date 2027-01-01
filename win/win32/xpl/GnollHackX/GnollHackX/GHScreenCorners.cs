@@ -10,7 +10,7 @@ namespace GnollHackX
         public GHCornerCircle BottomRight;
         public GHCornerCircle BottomLeft;
 
-        /* True when the radius is GHScreenCorners.EstimatedCornerRadiusDp because the device reports no corners */
+        /* True when the radius is assumed because the device reports no corners */
         public bool IsEstimated;
 
         public float MaxRadius
@@ -108,14 +108,28 @@ namespace GnollHackX
     /* Rounded display corner detection. References no MAUI type and no GHApp, so the unit tests can link it. */
     public static class GHScreenCorners
     {
-        /* Assumed corner radius on Android devices that report no rounded corners; calibrated on a Galaxy A52s */
+        /* Assumed corner radius on Android devices that report no rounded corners, calibrated on a Galaxy A52s, and on iPads */
         public const float EstimatedCornerRadiusDp = 32f;
+
+        /* Assumed corner radius of the iPad mini (A20 Pro), the one iPad known to be rounder than the estimate; on iOS a dp
+           is a point */
+        public const float IPadMiniA20ProCornerRadiusDp = 47f;
+
+        /* The corner radius in dp to assume on an iPad with a rounded display, whose native size in pixels tells the
+           rounder iPad mini apart; the order of the two sides does not matter */
+        public static float GetAssumedIPadCornerRadius(double nativeWidthPx, double nativeHeightPx)
+        {
+            double shortSide = Math.Min(nativeWidthPx, nativeHeightPx);
+            double longSide = Math.Max(nativeWidthPx, nativeHeightPx);
+            return shortSide == 1512.0 && longSide == 2316.0 ? IPadMiniA20ProCornerRadiusDp : EstimatedCornerRadiusDp;
+        }
 
         /* Set once at startup to the platform service's GetDisplayCornerInfo */
         public static DisplayCornerInfoProvider CornerInfoProvider;
 
 #if DEBUG
-        /* When above 0, the Android platform service reports this radius at all four corners instead of the real ones */
+        /* When above 0, the Android and iOS platform services report this radius at all four corners instead of the real
+           ones */
         public static float DebugSimulatedRadiusDp = 0f;
 #endif
 

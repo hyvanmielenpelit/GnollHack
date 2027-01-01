@@ -33,6 +33,10 @@ namespace GnollHackX.Pages.Game
             //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
             //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
             SizeChanged += GamePage_SizeChanged;
+#if IOS
+            /* Showing or hiding the system's status bar resizes the page's content but not the page itself */
+            RootGrid.SizeChanged += (s, e) => PostScreenCornerRefresh();
+#endif
             PropertyChanged += GamePage_PropertyChanged;
             GetLineEntryText.Focused += GetLineEntryText_Focused;
             MenuCountEntry.Focused += MenuCountEntry_Focused;

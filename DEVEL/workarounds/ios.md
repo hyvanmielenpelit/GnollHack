@@ -153,3 +153,43 @@ same output directory, and deletes the zips.
 
 Checks:
 - 2026-10-23 | workload ios 27.0.10722 | still-needed | `CopyDSYMFromMac` on dotnet/macios main still requires `BuildIpa` or `CopyAppBundle`.
+
+## WA-IOS-0006: iPadOS does not report the display's corner radius
+
+- Status: active
+- Added: 2027-01-01
+- GnollHack version: 3.68 (468)
+- Component: UIKit
+- Package: iOS
+- Defective version: iPadOS 26 and 27 (published simulator readings); earlier versions have no such API
+- Platforms: iOS
+- Upstream issue: none
+- Upstream status when added: unreported
+- Upstream status: unreported
+- Last checked: 2027-01-01
+- Code: `win/win32/xpl/GnollHackX/GnollHackX.iOS/PlatformServiceiOS.cs` (`PlatformService.GetDisplayCornerInfo`)
+- Remove when: A public API gives the display's corner radius on every iPadOS version GnollHack supports, and Verify removal passes.
+- Related: WA-ANDROID-0002
+
+**Symptom.** On an iPad with a rounded display and the system's status bar hidden, the first row of the
+game's status bar is cut by the display's corners.
+
+**Cause.** An iPad's top safe-area inset is only the height of the system's status bar, so it is 0 when
+that bar is hidden, and no public API gives the display's corner radius. `UIView.effectiveRadius(corner:)`
+with a container-concentric corner returned 32 on every full-screen iPad simulator with a published
+reading, whatever the display's radius. `UIScreen._displayCornerRadius` is private.
+
+**Workaround.** On an iPad whose window has a bottom safe-area inset, which iPads with square corners do
+not have, `GetDisplayCornerInfo` assumes a radius of `GHScreenCorners.EstimatedCornerRadiusDp`, or
+`IPadMiniA20ProCornerRadiusDp` on the iPad mini (A20 Pro), recognized by its native screen size. The corners
+are marked estimated, so the Settings popup says that the radius is assumed. With Debug Logging on, each
+new result is written to the app log as a "Display corners" line.
+
+**Verify removal.** Replace the assumed radius with the new API's value. Then:
+- Build for iOS and run on iPads with different corner radii, such as an iPad Pro and an iPad mini.
+- Open Settings, tap "Avoid Rounded Corners", and confirm that the popup's radius differs between them and
+  matches the display.
+- Start a game with Hide Status Bar on, and confirm that the status bar's first row is fully visible.
+
+Checks:
+- 2027-01-01 | iPadOS 26 and 27, by published simulator readings | unverified | Not yet tested on a physical iPad.

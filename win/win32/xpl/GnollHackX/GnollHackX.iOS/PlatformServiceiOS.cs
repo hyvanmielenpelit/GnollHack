@@ -719,12 +719,70 @@ namespace GnollHackX.iOS
             return false;
         }
 
-        /* The safe area already keeps content clear of the display's rounded corners */
+        /* The assumed corners of an iPad with a rounded display, as seen from the content of a page that fills the window.
+           False on every other device: an iPhone's safe area keeps content clear of the corners unless Edge to Edge is on,
+           and an iPad with square corners has no home indicator and so no bottom inset. */
         public bool GetDisplayCornerInfo(object page, out GHDisplayCornerInfo info)
         {
             info = new GHDisplayCornerInfo();
+#if GNH_MAUI
+            try
+            {
+                /* A page under a full-screen modal page, or one not shown yet, has no window of its own */
+                UIView view = (page as Microsoft.Maui.Controls.Page)?.Handler?.PlatformView as UIView;
+                UIWindow window = view?.Window ?? GetKeyWindow();
+                if (window == null)
+                    return false;
+                UIEdgeInsets safeArea = window.SafeAreaInsets;
+                UIScreen screen = window.WindowScene?.Screen;
+                CoreGraphics.CGSize native = screen?.NativeBounds.Size ?? CoreGraphics.CGSize.Empty;
+
+                float radius = 0f;
+#if DEBUG
+                radius = GHScreenCorners.DebugSimulatedRadiusDp;
+#endif
+                bool isEstimated = radius <= 0f;
+                if (isEstimated)
+                {
+                    if (UIDevice.CurrentDevice.UserInterfaceIdiom != UIUserInterfaceIdiom.Pad || IsRunningOnDesktop() || safeArea.Bottom <= 0)
+                        return false;
+                    // WORKAROUND(WA-IOS-0006): iPadOS does not report the display's corner radius
+                    radius = GHScreenCorners.GetAssumedIPadCornerRadius(native.Width, native.Height);
+                }
+
+                /* With Edge to Edge on, the pages cancel the safe area and their content fills the window */
+                UIEdgeInsets insets = GHApp.Edge2Edge ? UIEdgeInsets.Zero : safeArea;
+                float width = (float)window.Bounds.Width;
+                float height = (float)window.Bounds.Height;
+                info = GHScreenCornerGeometry.CornersAtDisplayRect(0f, 0f, width, height, radius, (float)insets.Left, (float)insets.Top,
+                    width - (float)insets.Right, height - (float)insets.Bottom, 1f);
+                info.IsEstimated = isEstimated;
+
+                string logLine = FormattableString.Invariant($"Display corners: window={width}x{height}, safeArea={(double)safeArea.Top},{(double)safeArea.Left},{(double)safeArea.Bottom},{(double)safeArea.Right}, ")
+                    + FormattableString.Invariant($"native={(double)native.Width}x{(double)native.Height}, scale={(double)(screen?.Scale ?? 0)}, nativeScale={(double)(screen?.NativeScale ?? 0)}, ")
+                    + FormattableString.Invariant($"edge2edge={GHApp.Edge2Edge}, estimated={isEstimated}, radius={radius}");
+                if (logLine != _lastCornerLog)
+                {
+                    _lastCornerLog = logLine;
+                    GHApp.MaybeWriteGHLog(logLine);
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("GetDisplayCornerInfo: " + ex.Message);
+                info = new GHDisplayCornerInfo();
+                return false;
+            }
+#else
             return false;
+#endif
         }
+
+#if GNH_MAUI
+        /* The last corners logged, so unchanged corners are not logged on every layout pass; UI thread only */
+        private static string _lastCornerLog = null;
+#endif
 
         private static string ReadSysctlString(string name)
         {

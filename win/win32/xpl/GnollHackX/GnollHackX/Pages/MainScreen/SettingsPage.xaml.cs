@@ -74,7 +74,7 @@ namespace GnollHackX.Pages.MainScreen
             { "Menu and Text Size", ("Text size in menus, text windows and messages.", "Makes the text in menus, text windows and the message window larger, on top of **Screen Scale**, without enlarging the rest of the game screen.") },
             { "Windowed Mode", ("Run game in windowed or fullscreen mode.", "Determines if the game runs in windowed or fullscreen mode.") },
             { "Edge to Edge", ("Extend game screen over notches and cutouts.", "Determines whether the game screen extends over notches and similar areas.") },
-            { "Avoid Rounded Corners", ("Keep controls clear of rounded screen corners.", "Moves the game's controls inward where the screen's rounded corners would cut them off. Uses the corner size the device reports.") },
+            { "Avoid Rounded Corners", ("Keep controls clear of rounded screen corners.", "Moves the game's controls inward where the screen's rounded corners would cut them off. Uses the corner size the device reports, or a typical size if it reports none.") },
             { "Cursor Style", ("(ASCII only) How the player character is indicated.", "*(ASCII graphics only)* Determines the way how the player character is indicated in the game.") },
             { "Hide Navigation", ("Hide OS navigation buttons at the bottom of the screen.", "Determines whether to hide the operating system navigation buttons in the bottom of the screen.") },
             { "Hide Status Bar", ("Hide OS status bar at the top of the screen.", "Determines if the top status bar of the operating system is hidden.") },
@@ -2363,7 +2363,7 @@ namespace GnollHackX.Pages.MainScreen
             }
 
             AvoidRoundedCornersSwitch.IsToggled = GHApp.AvoidRoundedCorners;
-            if (!GHApp.IsAndroid)
+            if (!GHApp.IsAndroid && !GHScreenCorners.TryGetDisplayCornerInfo(this, out _))
             {
                 AvoidRoundedCornersSwitch.IsEnabled = false;
                 AvoidRoundedCornersLabel.IsEnabled = false;

@@ -389,5 +389,36 @@ namespace GnollHackX.UnitTests
             }
             Assert.Equal(0f, GHScreenCornerGeometry.DiagonalClearance(info.BottomLeft));
         }
+
+        [Theory]
+        [InlineData(1512, 2316, 47)] /* iPad mini (A20 Pro) */
+        [InlineData(2316, 1512, 47)]
+        [InlineData(1488, 2266, 32)] /* Earlier iPad mini */
+        [InlineData(2064, 2752, 32)] /* iPad Pro 13-inch */
+        [InlineData(0, 0, 32)]       /* Unknown screen */
+        public void GetAssumedIPadCornerRadius_KnowsTheRounderMini(double nativeWidth, double nativeHeight, float expected)
+        {
+            Assert.Equal(expected, GHScreenCorners.GetAssumedIPadCornerRadius(nativeWidth, nativeHeight));
+        }
+
+        [Fact]
+        public void CornersAtDisplayRect_IPadStatusBarHidden()
+        {
+            /* An 834 x 1194 pt iPad window whose safe area is only the 20 pt home indicator: the first row moves, the second does not */
+            GHDisplayCornerInfo info = GHScreenCornerGeometry.CornersAtDisplayRect(0f, 0f, 834f, 1194f, 32f, 0f, 0f, 834f, 1174f, 1f);
+            AssertCircle(info.TopLeft, 32, 32, 32);
+            AssertCircle(info.BottomLeft, 32, 12, 32);
+            AssertNear(19.1, GHScreenCornerGeometry.ShiftAlongX(info.TopLeft, 2.5f, 2.5f), 0.1);
+            Assert.Equal(0f, GHScreenCornerGeometry.ShiftAlongX(info.TopLeft, 27.6f, 2.5f));
+        }
+
+        [Fact]
+        public void CornersAtDisplayRect_IPadStatusBarShown()
+        {
+            /* The same window with a 24 pt status bar above the content: nothing at the top moves */
+            GHDisplayCornerInfo info = GHScreenCornerGeometry.CornersAtDisplayRect(0f, 0f, 834f, 1194f, 32f, 0f, 24f, 834f, 1174f, 1f);
+            AssertCircle(info.TopLeft, 32, 8, 32);
+            Assert.Equal(0f, GHScreenCornerGeometry.ShiftAlongX(info.TopLeft, 2.5f, 2.5f));
+        }
     }
 }
