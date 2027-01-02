@@ -2885,12 +2885,14 @@ namespace GnollHackX.Pages.Game
                                 if (ghWindow.WindowType == GHWinType.Message)
                                 {
                                     float newleft = 0;
-                                    float newtop = canvasheight - height * ActualDisplayedMessages - (float)usedButtonRowStackHeight * inverse_canvas_scale - GHConstants.ContextButtonBottomStartMargin;
+                                    float newbottom = canvasheight - (float)usedButtonRowStackHeight * inverse_canvas_scale - GHConstants.ContextButtonBottomStartMargin;
+                                    float newtop = newbottom - height * ActualDisplayedMessages;
                                     if (!cornerModel.IsEmpty)
                                     {
-                                        /* The text moves in from the rounded corners; its padding already keeps it off the side */
+                                        /* The text moves in from the rounded corners; its padding already keeps it off the side. Only the rows
+                                           shown without the message history count, so that opening the history does not move the text */
                                         float windowRightShift;
-                                        GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, newtop, newtop + height * ActualDisplayedMessages, ghWindow.Padding.Left, canvasheight,
+                                        GetCornerShiftForBandPx(cornerModel, inverse_canvas_scale, newbottom - height * NumDisplayedMessages, newbottom, ghWindow.Padding.Left, canvasheight,
                                             out newleft, out windowRightShift);
                                     }
                                     ghWindow.Left = newleft;
